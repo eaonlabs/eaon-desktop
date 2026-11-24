@@ -1186,8 +1186,9 @@ body[data-platform='darwin'][data-translucent='on']:not([data-see-through='on'])
    the blurred picture under it (a see-through wallpaper) met the sharp one. */
 .scroll-veil--foot {
   --veil-ramp: 76px;
+  --veil-run: 40px;
   top: calc(-1 * var(--veil-ramp));
-  bottom: -40px;
+  bottom: calc(-1 * var(--veil-run));
   height: auto;
   background: linear-gradient(
     to top,
@@ -1215,6 +1216,25 @@ body[data-platform='darwin'][data-translucent='on']:not([data-see-through='on'])
 .scroll-veil--foot > span:last-child {
   -webkit-mask-image: linear-gradient(to bottom, transparent calc(var(--veil-ramp) * 0.66), #000 calc(var(--veil-ramp) * 0.92));
   mask-image: linear-gradient(to bottom, transparent calc(var(--veil-ramp) * 0.66), #000 calc(var(--veil-ramp) * 0.92));
+}
+/* With the terminal under the conversation, the run-on is behind the panel
+   (dock.css .term-drawer, over the veil) and shows only in the margins beside
+   it. There the blur eases off instead of stopping part way down in a line. */
+.composer-dock:has(+ .term-drawer) > .scroll-veil--foot > span:last-child {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent calc(var(--veil-ramp) * 0.66),
+    #000 calc(var(--veil-ramp) * 0.92),
+    #000 calc(100% - var(--veil-run)),
+    transparent
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent calc(var(--veil-ramp) * 0.66),
+    #000 calc(var(--veil-ramp) * 0.92),
+    #000 calc(100% - var(--veil-run)),
+    transparent
+  );
 }
 /* The box and what is pinned over it stay above the veil that runs on behind them. */
 .composer-dock > .composer-stack,
