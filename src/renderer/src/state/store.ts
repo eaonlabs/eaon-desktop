@@ -1884,8 +1884,13 @@ export function settleTabs(): void {
   }
 }
 
-/** The top bar's tabs as set, which one is in front, and whether Chat and the IDE split the chats between them. */
-export function useTabs(): { tabs: AppTab[]; active: AppTab; split: boolean } {
+/**
+ * The top bar's tabs as set, which one is in front, and whether Chat and the
+ * IDE split the chats between them. `visiting` is the one in front when it
+ * isn't one of them: the legacy ADE, opened from an issue, a review or Settings
+ * by someone who doesn't keep it as a tab. The top bar shows it while it's there.
+ */
+export function useTabs(): { tabs: AppTab[]; active: AppTab; split: boolean; visiting: AppTab | null } {
   const { setting, kind, side } = useApp(
     useShallow((s) => ({
       setting: s.settings?.general.tabs,
@@ -1894,7 +1899,21 @@ export function useTabs(): { tabs: AppTab[]; active: AppTab; split: boolean } {
     }))
   )
   const tabs = useMemo(() => shownTabs(setting), [setting])
-  return { tabs, active: activeTab(kind === 'work' ? 'chat' : kind, side, tabs), split: splitsChats(tabs) }
+  const active = activeTab(kind === 'work' ? 'chat' : kind, side, tabs)
+  return { tabs, active, split: splitsChats(tabs), visiting: tabs.includes(active) ? null : active }
+}
+
+/**
+ * Shows a tab, after the others, or hides it; the last one shown stays. For
+ * the legacy ADE's switch in Settings → ADE, and for bringing sessions into
+ * the ADE, which shows it: they're no use in a tab that isn't there.
+ */
+export function setTabShown(tab: AppTab, on: boolean): void {
+  const app = useApp.getState()
+  const shown = shownTabs(app.settings?.general.tabs)
+  if (on === shown.includes(tab)) return
+  const tabs = on ? [...shown, tab] : shown.filter((t) => t !== tab)
+  if (tabs.length > 0) void app.patchSettings({ general: { tabs } })
 }
 
 /** Chat or the IDE, when they split the chats and one of them is in front; null shows every chat. */

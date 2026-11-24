@@ -57,7 +57,7 @@ export function GeneralPage(): JSX.Element {
       <p className="settings__lede">How Eaon starts, how chats behave{isWork ? ', and what the agent may do on its own' : ''}.</p>
 
       <Section label="Tabs">
-        <p className="settings__section-note">Which tabs the top bar has, in order from left to right. Chat holds ordinary chats, and the IDE holds chats that code in a project folder.</p>
+        <p className="settings__section-note">Which tabs the top bar has, in order from left to right. Chat holds ordinary chats, and Code holds chats that code in a project folder. The ADE is legacy: it stays for as long as you use it.</p>
         <Card>
           <TabsPicker />
         </Card>

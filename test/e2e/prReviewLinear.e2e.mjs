@@ -174,7 +174,14 @@ if (fs.existsSync('.eaon/review-task.md')) {
     const page = app.page
     assert.equal(realpathSync(s.homeDir), home)
 
-    // The ADE's Pull requests page: the PR asked of us, and Start review.
+    // The ADE's Pull requests page: the PR asked of us, and Start review. The
+    // ADE is legacy, and a new install's tabs leave it out: turned on as its
+    // users have it.
+    await page.eval(async () => {
+      const { general } = await window.api.settings.get()
+      await window.api.settings.patch({ general: { ...general, tabs: ['chat', 'workers', 'ide', 'ade'] } })
+    })
+    await page.reload()
     await page.click('.mode-switch__option', { text: 'ADE' })
     await page.click('.sidebar .nav-item, .sidebar .foot-bar__btn', { text: /^Pull requests$/ })
     await page.click('.gh-row__title', { text: 'Retry the login three times', timeout: 20_000 })

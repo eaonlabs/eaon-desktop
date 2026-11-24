@@ -1,15 +1,17 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { activeTab, APP_TABS, chatSideIn, shownTabs, sideOfChat, splitsChats, tabsPromptDue } from '../src/shared/tabs'
+import { activeTab, APP_TABS, chatSideIn, DEFAULT_TABS, LEGACY_TABS, shownTabs, sideOfChat, splitsChats, TAB_LABEL, tabsPromptDue } from '../src/shared/tabs'
 
 /**
  * The top bar's tabs, as Settings → General → Tabs sets them: which are
  * there and in what order, and how Chat and the IDE share the chats.
  */
 
-test('the tabs shown are the setting cleaned up, or all four', () => {
-  assert.deepEqual(shownTabs(undefined), ['chat', 'workers', 'ide', 'ade'])
-  assert.deepEqual(shownTabs([]), [...APP_TABS], 'none left is every tab, never an empty bar')
+test('the tabs shown are the setting cleaned up, or a new install’s: Chat, Workers and Code, without the legacy ADE', () => {
+  assert.deepEqual(shownTabs(undefined), ['chat', 'workers', 'ide'])
+  assert.deepEqual(shownTabs([]), [...DEFAULT_TABS], 'none left is a new install’s tabs, never an empty bar')
+  assert.equal(TAB_LABEL.ide, 'Code', 'the IDE is called Code; its id stays, so saved tabs keep working')
+  assert.ok(LEGACY_TABS.has('ade') && APP_TABS.includes('ade'), 'the ADE is still a tab to pick')
   assert.deepEqual(shownTabs(['ide', 'chat']), ['ide', 'chat'], 'in the order picked')
   assert.deepEqual(shownTabs(['ade', 'ade', 'code', 7, null, 'workers']), ['ade', 'workers'], 'unknown and repeated tabs dropped')
 })

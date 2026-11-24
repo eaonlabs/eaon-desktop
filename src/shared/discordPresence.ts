@@ -55,7 +55,7 @@ const STATUS_TEXT: Record<DiscordStatus, string> = {
 const PLACE_TEXT: Record<DiscordPlace, string> = {
   chat: 'In a chat',
   work: 'In a chat',
-  ide: 'In the IDE',
+  ide: 'Coding in a project',
   code: 'In the ADE',
   workers: 'Managing Workers'
 }

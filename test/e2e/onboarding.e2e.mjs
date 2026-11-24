@@ -54,14 +54,19 @@ scenario('first run: the setup signs in with Tokn, links tokn, picks dark, and t
     await s.shot(page, 'setup-look')
     await page.click('.onboarding .onboarding__btn--primary', { text: 'Continue' })
 
-    // Tabs: the four, in the top bar's order, each with its key; one moved first, then back.
+    // Tabs: Chat, Workers and Code, in the top bar's order, each with its key, and the legacy ADE off; one moved first, then back.
     await page.find('.onboarding__title', { text: 'Pick your tabs' })
-    assert.deepEqual(await page.eval(() => [...document.querySelectorAll('.onboarding .tabs-pick__name')].map((n) => n.firstChild?.textContent)), ['Chat', 'Workers', 'IDE', 'ADE'])
-    await page.click('.onboarding [aria-label="Move IDE up"]')
-    await page.waitFor(async () => JSON.stringify((await window.api.settings.get()).general.tabs) === JSON.stringify(['chat', 'ide', 'workers', 'ade']), { message: 'the IDE moved up' })
+    assert.deepEqual(await page.eval(() => [...document.querySelectorAll('.onboarding .tabs-pick__name')].map((n) => n.firstChild?.textContent)), ['Chat', 'Workers', 'Code', 'ADE'])
+    assert.deepEqual(
+      await page.eval(() => [...document.querySelectorAll('.onboarding .tabs-pick__row[data-off] .tabs-pick__name')].map((n) => n.textContent)),
+      ['ADELegacy'],
+      'the ADE is off, and marked legacy'
+    )
+    await page.click('.onboarding [aria-label="Move Code up"]')
+    await page.waitFor(async () => JSON.stringify((await window.api.settings.get()).general.tabs) === JSON.stringify(['chat', 'ide', 'workers']), { message: 'Code moved up' })
     await s.shot(page, 'setup-tabs')
-    await page.click('.onboarding [aria-label="Move IDE down"]')
-    await page.waitFor(async () => JSON.stringify((await window.api.settings.get()).general.tabs) === JSON.stringify(['chat', 'workers', 'ide', 'ade']), { message: 'and back' })
+    await page.click('.onboarding [aria-label="Move Code down"]')
+    await page.waitFor(async () => JSON.stringify((await window.api.settings.get()).general.tabs) === JSON.stringify(['chat', 'workers', 'ide']), { message: 'and back' })
     await page.click('.onboarding .onboarding__btn--primary', { text: 'Continue' })
 
     // Tokn: sign in, with the coding CLIs tracked too (the switch starts on).
@@ -118,7 +123,7 @@ scenario('first run: the setup signs in with Tokn, links tokn, picks dark, and t
       if (stop === 1 || stop >= 5) await s.shot(page, `tour-${stop}`)
       await page.click('.tour__card .btn--primary')
     }
-    assert.deepEqual(titles, ['Your tabs', 'Ask, or hand over a task', 'Pick a model', 'Your chats', 'Automations', 'The ADE', 'Your plan’s limits', 'Settings'])
+    assert.deepEqual(titles, ['Your tabs', 'Ask, or hand over a task', 'Pick a model', 'Your chats', 'Automations', 'Code', 'Your plan’s limits', 'Settings'])
     await page.waitFor(() => !document.querySelector('.tour'), { message: 'the tour to close' })
     // A fresh install starts on this release, so its what's new never shows on top of the tour.
     assert.deepEqual({ ...(await onboarding(page)), finishedAt: null }, { setup: 'done', tour: 'done', finishedAt: null, whatsNew: '2026.7', fresh: true, tabsAsked: true })
@@ -157,8 +162,9 @@ scenario('first run: skipping the setup, and the tour from Settings', { timeout:
 /** The what's-new tour's titles, stop by stop, pressing Next on each. */
 async function walkWhatsNew(s, page, shots) {
   const titles = []
-  for (let stop = 1; stop <= 10; stop++) {
-    await page.waitFor((stop) => document.querySelector('.tour__count')?.textContent === `${stop} of 10`, { args: [stop], message: `stop ${stop}` })
+  const count = WHATS_NEW_TITLES.length
+  for (let stop = 1; stop <= count; stop++) {
+    await page.waitFor((stop, count) => document.querySelector('.tour__count')?.textContent === `${stop} of ${count}`, { args: [stop, count], message: `stop ${stop}` })
     await page.waitFor(() => {
       const card = document.querySelector('.tour__card[data-settled]')
       return card ? card.getAnimations().every((a) => a.playState !== 'running') : false
@@ -180,7 +186,7 @@ const WHATS_NEW_TITLES = [
   'Workers that keep going for hours',
   'Automations',
   'A worker computer, and more chat apps',
-  'Plan limits, up top',
+  // 'Plan limits, up top' is the ADE's header, and these installs never used the ADE: it's legacy, and not a tab.
   'And in Settings'
 ]
 
@@ -235,13 +241,13 @@ scenario('an update from a 2026.7 beta that went through the setup: only what’
   await page.waitFor(() => !document.querySelector('.tour'), { message: 'Escape to end the tour' })
   assert.equal((await onboarding(page)).tour, 'skipped', 'the tour of the app is left as it was')
 
-  // Set up before the IDE had a tab: asked which tabs to have, after what's new. Escape keeps all four.
+  // Set up before Code (the IDE) had a tab: asked which tabs to have, after what's new. Escape keeps what's there.
   await page.find('.modal__title', { text: 'Pick your tabs' })
   await page.press('Escape')
   await page.waitFor(() => !document.querySelector('.modal'), { message: 'Escape to close Pick your tabs' })
   const settings = await page.eval(() => window.api.settings.get())
   assert.equal(settings.onboarding.tabsAsked, true)
-  assert.equal(settings.general.tabs, undefined, 'closed without a change: every tab, as before')
+  assert.equal(settings.general.tabs, undefined, 'closed without a change: a new install’s tabs, the ADE left out as it was never used')
 
   await openSettings(page, 'General')
   await page.click('.settings button', { text: /^Show me$/ })
@@ -249,7 +255,7 @@ scenario('an update from a 2026.7 beta that went through the setup: only what’
 })
 
 scenario('an update from 2026.7.8: asked once which tabs to have', { timeout: 90_000 }, async (s) => {
-  // Set up, and shown what's new, before the IDE had a tab of its own.
+  // Set up, and shown what's new, before Code (the IDE) had a tab of its own.
   const app = await s.launch({
     env: { EAON_ONBOARDING: 'on' },
     seed: { 'settings.json': { onboarding: { setup: 'done', tour: 'done', finishedAt: Date.now() - 86_400_000, whatsNew: '2026.7' } } }
@@ -258,19 +264,21 @@ scenario('an update from 2026.7.8: asked once which tabs to have', { timeout: 90
   await page.find('.modal__title', { text: 'Pick your tabs' })
   assert.equal(await page.eval(() => Boolean(document.querySelector('.onboarding, .tour'))), false, 'no setup or tour with it')
   const tabs = () => page.eval(() => [...document.querySelectorAll('.mode-switch__option')].map((tab) => tab.textContent?.trim()))
-  assert.deepEqual(await tabs(), ['Chat', 'Workers', 'IDE', 'ADE'])
+  // It never used the ADE, which is legacy now: not in the bar, but in the popup to turn on.
+  assert.deepEqual(await tabs(), ['Chat', 'Workers', 'Code'])
+  assert.equal(await page.eval(() => document.querySelector('.modal .tabs-bar__tab[data-tab="ade"]')?.getAttribute('aria-pressed')), 'false')
   await s.shot(page, 'tabs-prompt')
 
   // Each change shows in the top bar at once, and the popup stays for the next.
   await page.click('.modal .tabs-bar__tab[data-tab="workers"]')
-  await page.waitFor(async () => (await window.api.settings.get()).general.tabs?.join() === 'chat,ide,ade', { message: 'Workers off to save' })
+  await page.waitFor(async () => (await window.api.settings.get()).general.tabs?.join() === 'chat,ide', { message: 'Workers off to save' })
   assert.equal(await page.eval(() => document.querySelector('.modal .tabs-bar__tab[data-tab="workers"]')?.getAttribute('aria-pressed')), 'false', 'Workers kept in the row, hidden')
   // From the keyboard, ⌥← moves a tab: past the hidden Workers, then past Chat.
   await page.eval(() => document.querySelector('.modal .tabs-bar__tab[data-tab="ide"]')?.focus())
   await page.press('Alt+ArrowLeft')
   await page.press('Alt+ArrowLeft')
-  await page.waitFor(async () => (await window.api.settings.get()).general.tabs?.join() === 'ide,chat,ade', { message: 'the IDE moved first' })
-  assert.deepEqual(await tabs(), ['IDE', 'Chat', 'ADE'])
+  await page.waitFor(async () => (await window.api.settings.get()).general.tabs?.join() === 'ide,chat', { message: 'Code moved first' })
+  assert.deepEqual(await tabs(), ['Code', 'Chat'])
   assert.equal(await page.eval(() => document.querySelector('.modal__title')?.textContent), 'Pick your tabs', 'still open after a change')
   await page.click('.modal .btn--primary', { text: 'Done' })
   await page.waitFor(() => !document.querySelector('.modal'), { message: 'Done to close it' })
@@ -282,5 +290,5 @@ scenario('an update from 2026.7.8: asked once which tabs to have', { timeout: 90
   await again.page.find('.composer')
   await sleep(1_200)
   assert.equal(await again.page.eval(() => Boolean(document.querySelector('.modal, .onboarding, .tour'))), false)
-  assert.deepEqual(await again.page.eval(() => [...document.querySelectorAll('.mode-switch__option')].map((tab) => tab.textContent?.trim())), ['IDE', 'Chat', 'ADE'])
+  assert.deepEqual(await again.page.eval(() => [...document.querySelectorAll('.mode-switch__option')].map((tab) => tab.textContent?.trim())), ['Code', 'Chat'])
 })

@@ -5,6 +5,9 @@ All notable changes to Eaon are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Changed
+- **The IDE is called Code, and the ADE is legacy.** The tabs are Chat, Workers and Code. Code is the tab that was the IDE, with the same project chats; only its name changed, so tabs you picked stay as they were. The ADE is kept for the people who use it: an install with ADE sessions or terminals, or one that opens on it, keeps its ADE tab after the update, and one that never used it no longer shows it. A new install doesn't have it. Turn it back on any time in Settings → General → Tabs, where it's marked Legacy, or with Show the ADE tab in Settings → ADE. Bringing sessions into the ADE (from Conductor, Orca and the like, or Bring back ADE sessions) turns it on too. Starting an issue or a review, which still happens in the ADE, opens it without its tab: the top bar shows it after the other tabs until you leave. The first-run tour shows Code in its place, and Eaon CLI can go to `code` as well as `ide`.
+
 ## [2026.7.8.2] — 2026-11-23
 
 ### Added

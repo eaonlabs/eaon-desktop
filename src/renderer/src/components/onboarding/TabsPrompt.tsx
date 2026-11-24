@@ -7,8 +7,8 @@ import { useOnboarding } from './onboardingStore'
 import '../../styles/tabsPicker.css'
 
 /**
- * "Pick your tabs", once, for an install set up before the IDE had its own
- * tab: it updated into four tabs it never chose. The tabs are drawn as the
+ * "Pick your tabs", once, for an install set up before Code (then the IDE)
+ * had its own tab: it updated into tabs it never chose. The tabs are drawn as the
  * top bar draws them, and the bar is the control: click a tab to show or
  * hide it, drag it (or ⌥← ⌥→) to move it. Done and Escape keep what's
  * picked; it isn't asked again.
@@ -54,7 +54,7 @@ export function TabsPrompt(): JSX.Element | null {
         </>
       }
     >
-      <p className="tabs-prompt__lead">The IDE has its own tab now. Keep the ones you use.</p>
+      <p className="tabs-prompt__lead">Code has its own tab now. Keep the ones you use.</p>
       <TabsBar />
     </Modal>
   )

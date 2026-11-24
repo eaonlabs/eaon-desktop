@@ -7,17 +7,19 @@ import { isMac } from '../lib/platform'
 
 /**
  * The tabs, centred in the top bar of every screen: the ones picked in
- * Settings → General → Tabs, in that order.
+ * Settings → General → Tabs, in that order, and after them the one in front
+ * when it isn't one of those (the legacy ADE, opened from elsewhere) until
+ * the window moves on.
  *
  * A segmented control rather than a dropdown: every destination is always
  * visible and switching is one click.
  *
  * - Chat is the assistant, and an agent underneath: files, shell, browser and
  *   plugins, with the extra controls tucked behind the composer's + button.
- * - The IDE is coding in a project: a chat working in its folder, the code
- *   panel beside it.
+ * - Code (id `ide`, once the IDE) is coding in a project: a chat working in
+ *   its folder, the code panel beside it.
  * - Workers are the always-on agents, each with its own face and thread.
- * - ADE is the agentic development environment: coding agents in terminals.
+ * - The ADE is legacy: coding agents side by side in terminals.
  */
 export const TAB_ICON: Record<AppTab, (size: number) => JSX.Element> = {
   chat: (size) => <ChatGlyph size={size} strokeWidth={2} />,
@@ -27,7 +29,7 @@ export const TAB_ICON: Record<AppTab, (size: number) => JSX.Element> = {
 }
 
 export function ModeSwitch(): JSX.Element | null {
-  const { tabs, active } = useTabs()
+  const { tabs, active, visiting } = useTabs()
   const setTab = useApp((s) => s.setTab)
   const setView = useApp((s) => s.setView)
   const view = useApp((s) => s.view)
@@ -35,15 +37,16 @@ export function ModeSwitch(): JSX.Element | null {
   // A worker waiting on the user is worth a dot on its tab from anywhere in the app.
   const workersAttention = useWorkers((s) => s.workers.some((w) => w.unread > 0 || w.status === 'failed'))
 
+  const row = visiting ? [...tabs, visiting] : tabs
   // One tab is nowhere to switch to.
-  if (tabs.length < 2) return null
+  if (row.length < 2) return null
 
   return (
     <div className="mode-switch" role="tablist" aria-label="Mode">
-      {tabs.map((tab, place) => {
+      {row.map((tab, place) => {
         const on = tab === active
-        // ⌘1–⌘4 by place (lib/keys.ts), unless changed in Settings → Keyboard shortcuts.
-        const keys = formatBinding(effectiveBinding(`tab-${place + 1}`, shortcuts, isMac), isMac)
+        // ⌘1–⌘4 by place (lib/keys.ts), unless changed in Settings → Keyboard shortcuts; none for a tab only visited.
+        const keys = tab === visiting ? '' : formatBinding(effectiveBinding(`tab-${place + 1}`, shortcuts, isMac), isMac)
         return (
           <button
             key={tab}
@@ -52,7 +55,8 @@ export function ModeSwitch(): JSX.Element | null {
             aria-selected={on}
             data-active={on || undefined}
             data-tab={tab}
-            title={`${TAB_LABEL[tab]}: ${TAB_HINT[tab]}${keys ? ` (${keys})` : ''}`}
+            data-visiting={tab === visiting || undefined}
+            title={`${TAB_LABEL[tab]}: ${TAB_HINT[tab]}${keys ? ` (${keys})` : ''}${tab === visiting ? '. Not one of your tabs: add it in Settings → General → Tabs.' : ''}`}
             onClick={() => {
               if (!on) setTab(tab)
               // Switching mode from a full-page view (Plugins, Models) lands on
@@ -89,7 +93,7 @@ export function ChatGlyph({ size, strokeWidth }: GlyphProps): JSX.Element {
   )
 }
 
-/** The IDE: code in a window. */
+/** Code (the IDE): code in a window. */
 export function IdeGlyph({ size, strokeWidth }: GlyphProps): JSX.Element {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" strokeWidth={strokeWidth} {...GLYPH}>

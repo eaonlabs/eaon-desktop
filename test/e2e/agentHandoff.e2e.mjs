@@ -11,7 +11,7 @@ import { execFileSync } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
-import { scenario } from './fixtures.mjs'
+import { openAde, scenario } from './fixtures.mjs'
 
 const SESSION = '3f1c2a9e-5b7d-4e21-9a0c-6d8e2f4b1a37'
 
@@ -88,9 +88,7 @@ process.stdin.on('data', (d) => fs.appendFileSync(${JSON.stringify(logs.amp)}, '
     git('add', '.')
     git('commit', '-q', '-m', 'first')
     const settings = await page.eval(() => window.api.settings.get())
-    const ade = (await page.eval(() => window.api.workspaces.get())).find((w) => w.kind === 'code')
-    await page.eval((id, cwd, eaonCode) => window.api.settings.patch({ activeWorkspaceId: id, eaonCode: { ...eaonCode, lastCwd: cwd } }), ade.id, project, settings.eaonCode)
-    await page.reload()
+    await openAde(page, { eaonCode: { ...settings.eaonCode, lastCwd: project } })
 
     // Claude Code works on the task.
     await page.click('.code-header .header-btn', { text: /New terminal/ })

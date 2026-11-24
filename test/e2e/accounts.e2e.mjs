@@ -13,7 +13,7 @@ import assert from 'node:assert/strict'
 import { chmodSync, copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { scenario } from './fixtures.mjs'
+import { openAde, scenario } from './fixtures.mjs'
 
 const FAKE_CODEX = fileURLToPath(new URL('../fixtures/fake-codex.mjs', import.meta.url))
 
@@ -52,10 +52,8 @@ scenario('Accounts: every Codex account’s limits in the usage meter, one click
   }
   const app = await s.launch({ env, seed: { 'cli-accounts.json': accounts } })
   const page = app.page
-  const ade = (await page.eval(() => window.api.workspaces.get())).find((w) => w.kind === 'code')
   // The bar meter in the ADE's header (Settings → Accounts; the default is rings in the sidebar).
-  await page.eval((id) => window.api.settings.patch({ activeWorkspaceId: id, cliUsage: { placement: 'header', style: 'bar' } }), ade.id)
-  await page.reload()
+  await openAde(page, { cliUsage: { placement: 'header', style: 'bar' } })
 
   // The pill: the account in use, as Codex reports it.
   await page.waitFor(() => /34%/.test(document.querySelector('.usage-pill')?.textContent ?? ''), { message: 'the meter to show the personal account’s session', timeout: 40_000 })

@@ -35,7 +35,9 @@
 
 ## What's inside
 
-Eaon has three tabs, always at the top of the window (<kbd>⌘1</kbd> <kbd>⌘2</kbd> <kbd>⌘3</kbd>).
+Eaon has three tabs, always at the top of the window (<kbd>⌘1</kbd> <kbd>⌘2</kbd> <kbd>⌘3</kbd>):
+Chat, Workers and Code. Settings → General → Tabs picks and orders them, and
+has the legacy ADE for the people who still use it.
 
 ### Chat
 
@@ -84,7 +86,19 @@ Workers run on Eaon's own agent with any model, including Claude Agent on your
 own Claude plan, or on an installed Codex, Claude Code, GitHub Copilot or
 Gemini CLI.
 
-### ADE
+### Code
+
+Coding in a project. Pick a folder and the chat works in it, listed under its
+project. The switches at the top right open a terminal under the chat, and a
+dock beside it with the files, a browser and what the agent changed. A chat in
+Code runs on any model, including Claude Agent on your own Claude plan, or on
+an installed Codex, GitHub Copilot or Gemini CLI.
+
+### ADE (legacy)
+
+Code is where coding happens now. The ADE stays for the people who use it: an
+install that used it keeps its tab, and anyone can turn it back on in Settings
+→ General → Tabs or Settings → ADE. A new install doesn't show it.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/ade-dark.png">

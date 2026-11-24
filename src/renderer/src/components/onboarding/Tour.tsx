@@ -23,6 +23,8 @@ import { useOnboarding, type TourKind } from './onboardingStore'
 interface Stop {
   /** The tab the stop is in. */
   tab: AppTab
+  /** Where it shows when its tab is hidden, for what is in that one too (the plan's limits, Settings). */
+  or?: AppTab
   selector?: string
   text?: string
   /** Where the card goes, if there's room. */
@@ -31,16 +33,30 @@ interface Stop {
   body: string
 }
 
-/** Where a stop shows with the tabs as set: its own tab, or Chat for the IDE's (and back) when only one of them is there; none when its tab is hidden. */
-function tourTab(tab: AppTab): AppTab | null {
+/** Where a stop shows with the tabs as set: its own tab, or Chat for Code's (and back) when only one of them is there; none when its tab is hidden. */
+function tourTab(tab: AppTab, or?: AppTab): AppTab | null {
   const tabs = shownTabs(useApp.getState().settings?.general.tabs)
   if (tabs.includes(tab)) return tab
   if (tab === 'ide' && tabs.includes('chat')) return 'chat'
   if (tab === 'chat' && tabs.includes('ide')) return 'ide'
-  return null
+  return or ? tourTab(or) : null
 }
 
 const mod = (): string => (window.api.platform === 'darwin' ? '⌘' : 'Ctrl+')
+
+/** What each tab is for, as the first stop says it. */
+const TAB_FOR: Record<AppTab, string> = {
+  chat: 'Chat for questions and tasks',
+  workers: 'Workers for agents that keep going on their own',
+  ide: 'Code for coding in a project',
+  ade: 'the ADE for coding agents in terminals'
+}
+
+/** The tabs as set, in a sentence: "A, B and C". */
+function tabsSaid(): string {
+  const parts = shownTabs(useApp.getState().settings?.general.tabs).map((tab) => TAB_FOR[tab])
+  return parts.length < 2 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`
+}
 
 const stops = (): Stop[] => [
   {
@@ -48,7 +64,7 @@ const stops = (): Stop[] => [
     selector: '.mode-switch',
     side: 'bottom',
     title: 'Your tabs',
-    body: `Chat for questions and tasks, Workers for agents that keep going on their own, the IDE for coding in a project, and the ADE for coding agents in terminals. ${mod()}1, ${mod()}2 and so on switch between them, and Settings → General picks which you have.`
+    body: `${tabsSaid().replace(/^./, (c) => c.toUpperCase())}. ${mod()}1, ${mod()}2 and so on switch between them, and Settings → General picks which you have.`
   },
   {
     tab: 'chat',
@@ -81,6 +97,14 @@ const stops = (): Stop[] => [
     body: 'Run a prompt on its own: every morning, every few minutes, or on any cron schedule. Each run lands in the sidebar as a new chat.'
   },
   {
+    tab: 'ide',
+    // The project under the box on Code's start page; in a chat, its card.
+    selector: '.main .composer-pill--project, .main .ws-card',
+    side: 'top',
+    title: 'Code',
+    body: 'Pick a project folder and the chat codes in it. The switches at the top right open a terminal under the chat, and a dock beside it with the files, a browser and what the agent changed.'
+  },
+  {
     tab: 'ade',
     // "Choose folder…" on the ADE's first page; with a project open, its header.
     selector: '.main .code-home__cta, .main .code-header',
@@ -90,6 +114,7 @@ const stops = (): Stop[] => [
   },
   {
     tab: 'ade',
+    or: 'chat',
     // Rings or a bar, whichever Settings → Usage & limits shows.
     selector: '.usage-rings, .usage-pill',
     side: 'bottom',
@@ -98,6 +123,7 @@ const stops = (): Stop[] => [
   },
   {
     tab: 'ade',
+    or: 'chat',
     selector: '.sidebar .nav-item, .sidebar .foot-bar__btn',
     text: 'Settings',
     side: 'right',
@@ -176,6 +202,7 @@ const whatsNewStops = (): Stop[] => [
   },
   {
     tab: 'ade',
+    or: 'chat',
     selector: '.sidebar .nav-item, .sidebar .foot-bar__btn',
     text: 'Settings',
     side: 'right',
@@ -261,9 +288,9 @@ export function Tour(): JSX.Element | null {
 
 function TourOverlay({ tour }: { tour: TourKind }): JSX.Element {
   const endTour = useOnboarding((s) => s.endTour)
-  // Only the stops in tabs that are there; the IDE's go to Chat when Chat has the projects too.
+  // Only the stops in tabs that are there; Code's go to Chat when Chat has the projects too.
   const [list] = useState(() => (tour === 'whatsNew' ? whatsNewStops() : stops()).flatMap((stop) => {
-    const tab = tourTab(stop.tab)
+    const tab = tourTab(stop.tab, stop.or)
     return tab ? [{ ...stop, tab }] : []
   }))
   const [index, setIndex] = useState(0)

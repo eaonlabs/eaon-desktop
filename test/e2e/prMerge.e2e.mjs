@@ -11,7 +11,7 @@
 import assert from 'node:assert/strict'
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { scenario } from './fixtures.mjs'
+import { openAde, scenario } from './fixtures.mjs'
 
 const URL = 'https://github.com/acme/app/pull/7'
 
@@ -105,9 +105,7 @@ scenario('Pull requests: a pull request’s Conversation, Files changed and Chec
 
   const app = await s.launch({ env: { EAON_GH_BIN: join(bin, 'gh') } })
   const page = app.page
-  const ade = (await page.eval(() => window.api.workspaces.get())).find((w) => w.kind === 'code')
-  await page.eval((id) => window.api.settings.patch({ activeWorkspaceId: id }), ade.id)
-  await page.reload()
+  await openAde(page)
   await page.click('.sidebar .nav-item, .sidebar .foot-bar__btn', { text: /^Pull requests$/ })
   // The list, as github.com/pulls: the title, then the repository, number, author and when.
   await page.find('.gh-row .gh-row__meta', { text: /acme\/app#7 opened .* by alexrivera/, timeout: 20_000 })

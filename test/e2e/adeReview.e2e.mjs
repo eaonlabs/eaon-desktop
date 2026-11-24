@@ -15,7 +15,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { scenario } from './fixtures.mjs'
+import { openAde, scenario } from './fixtures.mjs'
 
 const gitEnv = { ...process.env, GIT_AUTHOR_NAME: 'T', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 'T', GIT_COMMITTER_EMAIL: 't@example.com' }
 const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { env: gitEnv, encoding: 'utf8' }).trim()
@@ -83,9 +83,7 @@ scenario('ADE review and SSH sessions: diff, line comments to an agent, commit, 
   writeFileSync(join(home, '.ssh', 'config'), 'Host devbox\n  HostName devbox.example\n  User me\n\nHost *\n  ServerAliveInterval 30\n')
 
   const settings = await page.eval(() => window.api.settings.get())
-  const ade = (await page.eval(() => window.api.workspaces.get())).find((w) => w.kind === 'code')
-  await page.eval((id, folder, eaonCode) => window.api.settings.patch({ activeWorkspaceId: id, eaonCode: { ...eaonCode, lastCwd: folder } }), ade.id, repo, settings.eaonCode)
-  await page.reload()
+  await openAde(page, { eaonCode: { ...settings.eaonCode, lastCwd: repo } })
   await page.find('.ade-session__title', { text: 'acme' })
 
   // Review: the branch's files, committed and not, new ones included.

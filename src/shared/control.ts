@@ -11,6 +11,7 @@ import type { TerminalAgentId } from './terminals'
 /** Where the app can be sent: the top bar's tabs, and the pages behind the sidebar. */
 export const CONTROL_TARGETS = [
   'chat',
+  'code',
   'ide',
   'workers',
   'ade',

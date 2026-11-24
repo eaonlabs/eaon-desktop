@@ -793,7 +793,7 @@ export const Composer = memo(function Composer({ variant = 'home' }: { variant?:
       aria-label={streaming ? 'Stop' : 'Send'}
       title={
         !streaming && needsProject
-          ? 'Open a project first: the IDE works in a folder'
+          ? 'Open a project first: Code works in a folder'
           : !streaming && needsConnect
             ? 'Connect a model to send this'
             : !streaming && noModel
