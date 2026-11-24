@@ -26,6 +26,7 @@ import {
   X
 } from 'lucide-react'
 import { resolveSelection } from '@shared/modelSelection'
+import { ENGINE_LABEL } from '@shared/engines'
 import { useApp } from '../../state/store'
 import { useTradingOn } from '../trading/useTradingOn'
 import { TopBar } from '../TopBar'
@@ -584,6 +585,8 @@ function WorkerProfile({ worker, now, mood }: { worker: Worker; now: number; moo
   const providers = useApp((s) => s.providers)
   // A pinned model that's gone says so; it used to read "Uses your selected model", which it doesn't.
   const pinned = worker.model ? resolveSelection(worker.model, providers) : null
+  // Without one of its own it's on Auto: the model picked in Chat, named here.
+  const chatModel = useApp((s) => s.currentModel()?.label)
   const creator = useWorkers((s) => (worker.createdBy ? s.workers.find((w) => w.id === worker.createdBy) : null))
   const servers = useApp((s) => s.mcpServers)
   const { on: tradingOn } = useTradingOn()
@@ -621,7 +624,13 @@ function WorkerProfile({ worker, now, mood }: { worker: Worker; now: number; moo
         )}
         <span className="worker-fact" title={pinned?.reason ?? undefined}>
           <span className="worker-fact__text">
-            {!pinned ? 'Uses your selected model' : pinned.model ? pinned.model.label : `${pinned.wanted?.label ?? worker.model!.modelId} · unavailable`}
+            {!pinned
+              ? worker.engine && worker.engine !== 'native'
+                ? `${ENGINE_LABEL[worker.engine]}’s default`
+                : chatModel
+                  ? `Auto · ${chatModel}`
+                  : 'Auto'
+              : pinned.model ? pinned.model.label : `${pinned.wanted?.label ?? worker.model!.modelId} · unavailable`}
           </span>
         </span>
         {worker.trading && tradingOn && (

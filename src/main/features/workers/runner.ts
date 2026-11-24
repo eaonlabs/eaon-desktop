@@ -252,7 +252,7 @@ export function resolveWorkerModel(model: Worker['model'], settings: Settings, p
   if (!model && wanted && !same) {
     return {
       ok: false,
-      error: `This worker follows Chat's model (${settings.selectedModelId}), which isn't available right now. Pick a model for the worker in its settings, or fix the provider in Settings → Model providers.`
+      error: `This worker is on Auto, which uses the model picked in Chat (${settings.selectedModelId}), and that isn't available right now. Pick a model for the worker in its settings, or fix the provider in Settings → Model providers.`
     }
   }
   return target

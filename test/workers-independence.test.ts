@@ -267,7 +267,7 @@ test('changing Chat’s model or one worker’s model leaves pinned workers alon
   agent.of('Vega')!.release()
 })
 
-test('a worker that follows Chat’s model never runs on some other model when that one is gone', async () => {
+test('a worker on Auto (Chat’s model) never runs on some other model when that one is gone', async () => {
   const agent = heldAgent()
   const { engine } = start(agent.runAgent)
   const nova = engine.save(draft('Nova', { model: null }))
@@ -275,7 +275,7 @@ test('a worker that follows Chat’s model never runs on some other model when t
   engine.send(nova.id, 'Go')
   await until(() => receipts(engine, nova.id).at(-1)?.state === 'failed')
   assert.equal(agent.requests.length, 0, 'no turn was sent to a substitute model')
-  assert.match(worker(engine, nova.id).lastError ?? '', /follows Chat's model \(model-that-is-gone\)/)
+  assert.match(worker(engine, nova.id).lastError ?? '', /on Auto, which uses the model picked in Chat \(model-that-is-gone\)/)
 })
 
 test('a worker has several threads that run side by side and stop on their own', async () => {

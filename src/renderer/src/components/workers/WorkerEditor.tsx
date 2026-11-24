@@ -73,6 +73,8 @@ export function WorkerEditor({ workerId }: { workerId: string | null }): JSX.Ele
   )
   const existing = workerId ? workers.find((w) => w.id === workerId) ?? null : null
   const models = useApp((s) => s.availableModels())
+  // What Auto (no model of its own) runs on: the model picked in Chat.
+  const chatModel = useApp((s) => s.currentModel()?.label)
 
   const [name, setName] = useState(existing?.name ?? '')
   const [color, setColor] = useState(existing?.color ?? pickColor(workers.map((w) => w.color)))
@@ -259,7 +261,8 @@ export function WorkerEditor({ workerId }: { workerId: string | null }): JSX.Ele
               label="Model"
               value={model ? { providerId: model.split('::')[0], modelId: model.split('::')[1] } : null}
               onChange={(ref) => setModel(ref && ref.modelId ? `${ref.providerId ?? engine}::${ref.modelId}` : '')}
-              defaultLabel={engine === 'native' ? 'Follow Chat’s model' : `${ENGINE_LABEL[engine]}’s default`}
+              defaultLabel={engine === 'native' ? 'Auto' : `${ENGINE_LABEL[engine]}’s default`}
+              defaultNote={engine === 'native' ? chatModel : undefined}
             />
           </div>
           {effortLevels.length > 0 && (
@@ -269,7 +272,7 @@ export function WorkerEditor({ workerId }: { workerId: string | null }): JSX.Ele
                 width={160}
                 value={effort}
                 onChange={(next: EffortLevel | '') => setEffort(next)}
-                options={[{ value: '', label: 'Follow Chat' }, ...effortLevels.map((level) => ({ value: level, label: EFFORT_LABEL[level] }))]}
+                options={[{ value: '', label: 'Auto' }, ...effortLevels.map((level) => ({ value: level, label: EFFORT_LABEL[level] }))]}
               />
             </div>
           )}

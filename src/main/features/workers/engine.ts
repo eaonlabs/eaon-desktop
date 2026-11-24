@@ -1275,7 +1275,7 @@ export class WorkersEngine {
    */
   importSetup(setup: WorkerSetup, options: { name?: string; access?: WorkerAccess; pluginIds: string[] | null; model?: null }): Worker {
     const { plugins: _named, routines, playbooks, ...rest } = setup
-    // `model: null`: the one the file names isn't here, so the worker follows Chat's.
+    // `model: null`: the one the file names isn't here, so the worker is on Auto (the model picked in Chat).
     const settings: WorkerSettings = { ...rest, plugins: options.pluginIds, access: options.access ?? importAccess(setup.access), ...(options.model === null ? { model: null } : {}) }
     return this.createFrom({ ...settingsDraft(settings), name: str(options.name) || setup.name }, routines, playbooks)
   }

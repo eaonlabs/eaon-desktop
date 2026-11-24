@@ -63,6 +63,8 @@ export function WorkerComposer({ worker, threadId = MAIN_THREAD }: { worker: Wor
       setView: s.setView
     }))
   )
+  // What Auto (no model of its own) runs on: the model picked in Chat.
+  const chatModel = useApp((s) => s.currentModel()?.label)
   const statuses = useMcpStatuses()
   const { skills } = useSkills()
   const [text, setText] = useState('')
@@ -457,7 +459,8 @@ export function WorkerComposer({ worker, threadId = MAIN_THREAD }: { worker: Wor
           engine={worker.engine ?? 'native'}
           label={`${worker.name}’s model`}
           value={worker.model}
-          defaultLabel={worker.engine && worker.engine !== 'native' ? `${ENGINE_LABEL[worker.engine]}’s default` : 'Chat’s model'}
+          defaultLabel={worker.engine && worker.engine !== 'native' ? `${ENGINE_LABEL[worker.engine]}’s default` : 'Auto'}
+          defaultNote={worker.engine && worker.engine !== 'native' ? undefined : chatModel}
           onChange={(ref) =>
             void save({
               id: worker.id,
