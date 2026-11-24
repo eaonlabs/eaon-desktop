@@ -28,6 +28,7 @@ import {
 import { resolveSelection } from '@shared/modelSelection'
 import { ENGINE_LABEL } from '@shared/engines'
 import { useApp } from '../../state/store'
+import { setVeil } from '../../lib/veil'
 import { useTradingOn } from '../trading/useTradingOn'
 import { TopBar } from '../TopBar'
 import { MessageRow } from '../ChatView'
@@ -370,7 +371,7 @@ function WorkerPage({ worker }: { worker: Worker }): JSX.Element {
       const t = Math.min(1, Math.max(0, top / distance))
       return (t * t * (3 - 2 * t)).toFixed(3)
     }
-    veil.current?.style.setProperty('--veil', over(140))
+    setVeil(veil.current, over(140))
     scroller.current?.style.setProperty('--veil', over(48))
   }
   useLayoutEffect(() => {

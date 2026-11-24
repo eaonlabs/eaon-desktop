@@ -71,6 +71,20 @@ const SETTLE_MS = 160
 
 type Plate = HTMLCanvasElement | HTMLVideoElement
 
+/**
+ * A canvas drawn on the CPU. The picture is drawn into these once (its
+ * style, its adjustment, Fade out's blurred steps), and a canvas on the GPU
+ * kept its own copies there, and the blurs' scratch surfaces with them, for
+ * as long as it lived: hundreds of megabytes in the GPU process for one
+ * still picture. Drawn here, the compositor holds only what is on screen.
+ */
+function cpuCanvas(w: number, h: number): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D | null } {
+  const canvas = document.createElement('canvas')
+  canvas.width = w
+  canvas.height = h
+  return { canvas, ctx: canvas.getContext('2d', { willReadFrequently: true }) }
+}
+
 const sizeOf = (plate: Plate): { width: number; height: number } =>
   plate instanceof HTMLVideoElement ? { width: plate.videoWidth, height: plate.videoHeight } : { width: plate.width, height: plate.height }
 
@@ -154,11 +168,8 @@ function adjustmentFor(plate: Plate, light: boolean, displayWidth: number, softe
 /** A picture's plate with its adjustment drawn in, once; a softened one smaller (a quarter, very soft), which nobody can tell blurred. */
 function bake(plate: HTMLCanvasElement, adjust: Adjustment, displayWidth: number): HTMLCanvasElement {
   const scale = adjust.blur >= 16 ? 0.25 : adjust.blur >= 4 ? 0.5 : 1
-  const out = document.createElement('canvas')
-  out.width = Math.max(1, Math.round(plate.width * scale))
-  out.height = Math.max(1, Math.round(plate.height * scale))
+  const { canvas: out, ctx } = cpuCanvas(Math.max(1, Math.round(plate.width * scale)), Math.max(1, Math.round(plate.height * scale)))
   out.className = plate.className
-  const ctx = out.getContext('2d')
   if (!ctx) return plate
   drawAdjusted(ctx, plate, out.width, out.height, adjust, out.width / displayWidth)
   return out
@@ -224,8 +235,8 @@ export function SeeThrough(): JSX.Element | null {
   const readable = options?.readable !== false
   const blur = useSettled(blurOf(options?.blur), SETTLE_MS)
   const layer = useRef<HTMLDivElement>(null)
-  /** Fade out's steps when baked (BakedFade): copies of the picture that slide with it. */
-  const fadeShifts = useRef<(HTMLDivElement | null)[]>([])
+  /** Draws Fade out's baked steps for where the picture is now (FadeCanvas), when there are some. */
+  const drawFade = useRef<((dx: number, dy: number) => void) | null>(null)
   const latest = useRef<WallpaperFrame | null>(null)
 
   /** Slides the layer so the picture's corner sits on the display's, wherever the window is. */
@@ -237,9 +248,8 @@ export function SeeThrough(): JSX.Element | null {
     // rather than running off into black.
     const dx = Math.min(0, Math.max(window.innerWidth - f.display.width, f.display.x - f.content.x))
     const dy = Math.min(0, Math.max(window.innerHeight - f.display.height, f.display.y - f.content.y))
-    const shift = `translate3d(${dx}px, ${dy}px, 0)`
-    el.style.transform = shift
-    for (const step of fadeShifts.current) if (step) step.style.transform = shift
+    el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`
+    drawFade.current?.(dx, dy)
   }
 
   // The window's place on the screen, as it moves: straight onto the layer.
@@ -292,11 +302,8 @@ export function SeeThrough(): JSX.Element | null {
     const image = new Image()
     image.onload = () => {
       if (!live) return
-      const next = document.createElement('canvas')
-      next.width = image.naturalWidth
-      next.height = image.naturalHeight
+      const { canvas: next, ctx } = cpuCanvas(image.naturalWidth, image.naturalHeight)
       next.className = 'see-through__picture'
-      const ctx = next.getContext('2d')
       if (!ctx) return
       renderStyle(style, ctx, (c, w, h) => c.drawImage(image, 0, 0, w, h), next.width / display.width, light)
       setBase(next)
@@ -423,6 +430,13 @@ export function SeeThrough(): JSX.Element | null {
   // anything moves over them (bakeFade). A video changes under them: live.
   const fading = Boolean(options?.fade)
   const [fadeCopies, setFadeCopies] = useState<HTMLCanvasElement[] | null>(null)
+
+  // Off, it lets go of its pictures, and the GPU of its copies of them; on again, it draws them again.
+  useEffect(() => {
+    if (on) return
+    setPicture(null)
+    setBase(null)
+  }, [on])
   useEffect(() => {
     setFadeCopies(fading && !clip && plate instanceof HTMLCanvasElement && display ? bakeFade(plate, display.width) : null)
   }, [fading, clip, plate, display])
@@ -597,7 +611,7 @@ export function SeeThrough(): JSX.Element | null {
   return (
     <div className="see-through" data-ready={ready || undefined} style={{ '--see-tint': wash } as CSSProperties} aria-hidden="true">
       <div ref={layer} className="see-through__layer" />
-      {fadeCopies && display && <BakedFade copies={fadeCopies} display={display} shifts={fadeShifts} />}
+      {fadeCopies && display && <FadeCanvas copies={fadeCopies} display={display} draw={drawFade} />}
       <div className="see-through__tint" />
       {fading && <FadeOut baked={fadeCopies !== null} />}
     </div>
@@ -617,7 +631,7 @@ const FADE_BLURS = [1, 2, 4, 8, 16, 32]
  * blurring more, eased in over its step, so the blur grows smoothly rather
  * than in bands; and a veil of the page's colour over the lower part. It
  * belongs to the window, not the picture, so it stays put as the picture
- * slides. Over a still picture the steps are baked (BakedFade) and only the
+ * slides. Over a still picture the steps are baked (FadeCanvas) and only the
  * veil is here.
  */
 function FadeOut({ baked }: { baked: boolean }): JSX.Element {
@@ -631,44 +645,85 @@ function FadeOut({ baked }: { baked: boolean }): JSX.Element {
 }
 
 /**
- * Fade out's steps over a still picture: each a copy of the picture already
- * as soft as the frosted layer would leave it (bakeFade), sliding with the
- * picture under the layer's mask, which keeps to the window. Frosted layers
- * behind the page were blurred again on every frame of a scroll, as anything
- * frosted over the thread (its top and foot veils) asked for what lay under
- * it, and scrolling a long chat dropped frames; copies cost no more than the
- * picture. Under the tint, where the frosted layers sit over it: the tint is
- * one colour all over, so blurring it changes nothing.
+ * Fade out's steps over a still picture, in one canvas the size of the
+ * window: each step a copy of the picture already as soft as the frosted
+ * layer would leave it (bakeFade), drawn where the picture is now and eased
+ * in over its step, as the frosted layers' masks did. Frosted layers behind
+ * the page were blurred again on every frame of a scroll, and the six masked
+ * copies that replaced them kept a window's worth of GPU memory each, with
+ * every mask; this is one small picture, drawn again only when the window
+ * moves or changes size (SeeThrough's `place`, which also slides the
+ * picture). Under the tint, where the frosted layers sat: the tint is one
+ * colour all over, so blurring it changes nothing.
  */
-function BakedFade({
+function FadeCanvas({
   copies,
   display,
-  shifts
+  draw
 }: {
   copies: HTMLCanvasElement[]
   display: WallpaperFrame['display']
-  shifts: MutableRefObject<(HTMLDivElement | null)[]>
+  draw: MutableRefObject<((dx: number, dy: number) => void) | null>
 }): JSX.Element {
-  const holders = useRef<(HTMLDivElement | null)[]>([])
+  const canvas = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
-    copies.forEach((copy, i) => holders.current[i]?.replaceChildren(copy))
-  }, [copies])
-  return (
-    <div className="see-through__baked" style={{ '--fade-from': FADE_FROM, '--fade-step': FADE_STEP } as CSSProperties}>
-      {copies.map((_, i) => (
-        <div key={i} className="see-through__baked-step" style={{ '--fade-i': i } as CSSProperties}>
-          <div
-            ref={(el) => {
-              holders.current[i] = el
-              shifts.current[i] = el
-            }}
-            className="see-through__baked-shift"
-            style={{ width: display.width, height: display.height }}
-          />
-        </div>
-      ))}
-    </div>
-  )
+    const el = canvas.current
+    if (!el) return
+    draw.current = (dx, dy) => composeFade(el, copies, display, dx, dy)
+    return () => {
+      draw.current = null
+    }
+  }, [copies, display, draw])
+  return <canvas ref={canvas} className="see-through__faded" />
+}
+
+/** A band of one step, eased in from its top: reused, as it is drawn many times a second while the window moves. */
+let band: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D | null } | null = null
+
+/**
+ * Fade out's steps over the window, at a point a pixel (they are blurred a
+ * point and more): from FADE_FROM down, each step eases in over FADE_STEP of
+ * the window's height and is whole below that, until the next step is whole
+ * over it. `dx`, `dy` are where the picture's corner is, as the layer is slid.
+ */
+function composeFade(el: HTMLCanvasElement, copies: HTMLCanvasElement[], display: WallpaperFrame['display'], dx: number, dy: number): void {
+  const w = Math.max(1, Math.round(window.innerWidth))
+  const h = Math.max(1, Math.round(window.innerHeight))
+  if (el.width !== w || el.height !== h) {
+    el.width = w
+    el.height = h
+  }
+  const ctx = el.getContext('2d', { willReadFrequently: true })
+  if (!ctx) return
+  ctx.clearRect(0, 0, w, h)
+  const step = (h * FADE_STEP) / 100
+  const bandH = Math.max(1, Math.ceil(step))
+  if (!band || band.canvas.width !== w || band.canvas.height !== bandH) band = cpuCanvas(w, bandH)
+  const b = band.ctx
+  if (!b) return
+  copies.forEach((copy, i) => {
+    const top = (h * (FADE_FROM + i * FADE_STEP)) / 100
+    const whole = top + step
+    const until = i === copies.length - 1 ? h : whole + step
+    // Whole, from the end of its ease until the next step is whole over it.
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(0, whole, w, until - whole)
+    ctx.clip()
+    ctx.drawImage(copy, dx, dy, display.width, display.height)
+    ctx.restore()
+    // Its ease: the band of picture, then only as much of it as the gradient keeps.
+    b.globalCompositeOperation = 'copy'
+    b.drawImage(copy, dx, dy - top, display.width, display.height)
+    b.globalCompositeOperation = 'destination-in'
+    const ease = b.createLinearGradient(0, 0, 0, step)
+    ease.addColorStop(0, 'rgba(0,0,0,0)')
+    ease.addColorStop(1, '#000')
+    b.fillStyle = ease
+    b.fillRect(0, 0, w, bandH)
+    b.globalCompositeOperation = 'source-over'
+    ctx.drawImage(band!.canvas, 0, top)
+  })
 }
 
 /**
@@ -686,10 +741,7 @@ function bakeFade(plate: HTMLCanvasElement, displayWidth: number): HTMLCanvasEle
     squares += step * step
     const blur = Math.sqrt(squares)
     const perPoint = Math.min(platePerPoint, blur >= 4 ? 0.5 : 1)
-    const out = document.createElement('canvas')
-    out.width = Math.max(1, Math.round((plate.width * perPoint) / platePerPoint))
-    out.height = Math.max(1, Math.round((plate.height * perPoint) / platePerPoint))
-    const ctx = out.getContext('2d')
+    const { canvas: out, ctx } = cpuCanvas(Math.max(1, Math.round((plate.width * perPoint) / platePerPoint)), Math.max(1, Math.round((plate.height * perPoint) / platePerPoint)))
     if (!ctx) return out
     const pad = Math.ceil(blur * perPoint * 3)
     ctx.filter = `blur(${blur * perPoint}px)`
@@ -701,10 +753,7 @@ function bakeFade(plate: HTMLCanvasElement, displayWidth: number): HTMLCanvasEle
 
 /** The picture at w × h, its outermost pixels carried `pad` further out on every side. */
 function edged(plate: HTMLCanvasElement, w: number, h: number, pad: number): HTMLCanvasElement {
-  const out = document.createElement('canvas')
-  out.width = w + pad * 2
-  out.height = h + pad * 2
-  const ctx = out.getContext('2d')
+  const { canvas: out, ctx } = cpuCanvas(w + pad * 2, h + pad * 2)
   if (!ctx) return out
   const [sw, sh] = [plate.width, plate.height]
   ctx.drawImage(plate, pad, pad, w, h)

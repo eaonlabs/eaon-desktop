@@ -1158,6 +1158,11 @@ body[data-see-through='on'] .scroll-veil {
     transparent calc((var(--i) + 3) * 16.66%)
   );
 }
+/* Eased out to nothing (lib/veil.ts): its layers off the page, since blurring
+   nothing each still held a copy of what lay behind it on the GPU. */
+.scroll-veil[data-resting] > span {
+  display: none;
+}
 /* The top layer runs to the very top rather than fading out there. */
 .scroll-veil > span:last-child {
   -webkit-mask-image: linear-gradient(to top, transparent 66%, #000 92%);
@@ -1212,6 +1217,13 @@ body[data-platform='darwin'][data-translucent='on']:not([data-see-through='on'])
     #000 calc((var(--i) + 2) * var(--veil-ramp) / 6),
     transparent calc((var(--i) + 3) * var(--veil-ramp) / 6)
   );
+}
+/* Every layer but the last is clear below its band, near the veil's top: it
+   is only that tall, so the GPU keeps a copy of what is behind that band, not
+   of the whole veil down past the message box. */
+.scroll-veil--foot > span:not(:last-child) {
+  bottom: auto;
+  height: calc((var(--i) + 3) * var(--veil-ramp) / 6);
 }
 .scroll-veil--foot > span:last-child {
   -webkit-mask-image: linear-gradient(to bottom, transparent calc(var(--veil-ramp) * 0.66), #000 calc(var(--veil-ramp) * 0.92));

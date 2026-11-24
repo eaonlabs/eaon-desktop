@@ -27,6 +27,7 @@ import {
   X
 } from 'lucide-react'
 import { codeFolder, codeProject, messageText, runIn, useApp, useCoding, useIsWork, vmDeletedWith } from '../state/store'
+import { setVeil } from '../lib/veil'
 import { Composer } from './Composer'
 import { FolderMenu } from './composer/ComposerBits'
 import { ContextMenu } from './Sidebar'
@@ -456,9 +457,9 @@ function Conversation({ chat }: { chat: Chat }): JSX.Element {
       const t = Math.min(1, Math.max(0, value / distance))
       return (t * t * (3 - 2 * t)).toFixed(3)
     }
-    veil.current?.style.setProperty('--veil', ease(top, 140))
+    setVeil(veil.current, ease(top, 140))
     thread.current?.style.setProperty('--veil', ease(top, 48))
-    footVeil.current?.style.setProperty('--veil', ease(gap, 140))
+    setVeil(footVeil.current, ease(gap, 140))
     thread.current?.style.setProperty('--veil-foot', ease(gap, 48))
   }
   const gapOf = (node: HTMLElement | null): number => (node ? Math.max(0, node.scrollHeight - node.scrollTop - node.clientHeight) : 0)

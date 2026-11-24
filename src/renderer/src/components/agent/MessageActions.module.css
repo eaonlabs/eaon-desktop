@@ -69,10 +69,13 @@
   opacity: 0;
   transform: translateY(1px);
   filter: blur(2px);
+  /* Hidden, out of the compositor's way: every reply has one, and each kept its blur. */
+  visibility: hidden;
   transition:
     opacity 50ms ease,
     transform 50ms ease,
     filter 50ms ease,
+    visibility 0s linear 50ms,
     translate 160ms cubic-bezier(0.22, 1, 0.36, 1),
     width 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -85,10 +88,12 @@
   opacity: 1;
   transform: none;
   filter: none;
+  visibility: visible;
   transition:
     opacity 150ms ease 80ms,
     transform 150ms ease 80ms,
     filter 150ms ease 80ms,
+    visibility 0s linear 80ms,
     translate 160ms cubic-bezier(0.22, 1, 0.36, 1),
     width 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
