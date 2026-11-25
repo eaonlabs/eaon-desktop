@@ -64,8 +64,8 @@ function placesSource(): PaletteAction[] {
       run: () => (tab === 'ide' ? goToCodeMode(lastCodeMode()) : goToTab(tab))
     })
   })
-  // Code's two modes, each by name.
-  if (tabs.includes('ide')) {
+  // Code's two modes, each by name; the legacy ADE only while it's on.
+  if (tabs.includes('ide') && s.settings?.ade.shown) {
     for (const mode of ['ide', 'ade'] as const) {
       out.push({
         id: `go:code-${mode}`,

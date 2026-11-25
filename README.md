@@ -37,7 +37,7 @@
 
 Eaon has three tabs, always at the top of the window (<kbd>⌘1</kbd> <kbd>⌘2</kbd> <kbd>⌘3</kbd>):
 Chat, Workers and Code. Settings → General → Tabs picks and orders them. Code
-has two modes: Chat and the ADE.
+is coding in a project in a chat; the legacy ADE can sit beside it.
 
 ### Chat
 
@@ -97,10 +97,11 @@ beside it with the files, a browser and what the agent changed. A chat in Code
 runs on any model, including Claude Agent on your own Claude plan, or on an
 installed Codex, GitHub Copilot or Gemini CLI.
 
-**The ADE.** Open a project folder and run coding agents
-side by side, each in a real terminal: Eaon Code, Claude Code, Codex, Gemini
-CLI, Cursor CLI, GitHub Copilot, OpenCode, Amp and more than a dozen others, or
-a plain shell.
+**The ADE** (legacy). Turned on in Settings → ADE, or kept for anyone who
+used it, it is Code's second mode: Chat | ADE at the top left of Code. Open
+a project folder and run coding agents side by side, each in a real terminal:
+Eaon Code, Claude Code, Codex, Gemini CLI, Cursor CLI, GitHub Copilot,
+OpenCode, Amp and more than a dozen others, or a plain shell.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/ade-dark.png">

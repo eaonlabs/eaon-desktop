@@ -3,7 +3,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode
 import { createPortal } from 'react-dom'
 import { useShallow } from 'zustand/react/shallow'
 import { Archive, ArrowDownWideNarrow, ArrowRight, AtSign, Boxes, CandlestickChart, ChevronDown, ChevronRight, ChevronsDownUp, CircleAlert, Clock3, FolderInput, FolderOpen, FolderPlus, GitPullRequest, LibraryBig, ListFilter, ListTodo, Monitor, PanelLeft, PencilLine, Pin, PinOff, Plus, ScrollText, Settings as SettingsIcon, SquarePen, SquareTerminal, Trash2 } from 'lucide-react'
-import { useApp, useChatSide, useTabs, useWorkspaceKind, vmDeletedWith, type ChatListItem } from '../state/store'
+import { useAdeShown, useApp, useChatSide, useTabs, useWorkspaceKind, vmDeletedWith, type ChatListItem } from '../state/store'
 import { DownloadsButton } from './DownloadsPanel'
 import { WindowTitle } from './WindowTitle'
 import { FadingBody } from './FadingBody'
@@ -752,10 +752,11 @@ function ProjectSortButton(): JSX.Element {
 /**
  * Under a project in Code's Chat: its sessions in Code's ADE, with how
  * many terminals they have, a click away (lib/codeModes.ts). Only for a
- * project that has some, while Code is a tab.
+ * project that has some, while Code is a tab and has the ADE.
  */
 function ProjectTerminals({ folder }: { folder: string }): JSX.Element | null {
   const code = useTabs().tabs.includes('ide')
+  const ade = useAdeShown()
   const sessions = useAdeSessions(useShallow((s) => s.sessions.filter((x) => !x.archivedAt && (x.project === folder || x.cwd === folder)).map((x) => x.cwd)))
   const open = useTerminals((s) => sessions.reduce((n, cwd) => n + (s.layout[cwd]?.length ?? 0), 0))
   // Read here too: they load with the ADE, which may not have been opened yet.
@@ -763,7 +764,7 @@ function ProjectTerminals({ folder }: { folder: string }): JSX.Element | null {
     if (!useAdeSessions.getState().loaded) void useAdeSessions.getState().load()
     void useTerminals.getState().load()
   }, [])
-  if (!code || sessions.length === 0) return null
+  if (!code || !ade || sessions.length === 0) return null
   return (
     <button className="nav-item nav-item--sub nav-item--muted" title="This project in the ADE" onClick={() => void switchCodeMode('ade', folder)}>
       <span className="nav-item__icon">

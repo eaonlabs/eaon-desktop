@@ -101,12 +101,12 @@ scenario('first run: the setup signs in with Tokn, links tokn, picks dark, and t
     await s.shot(page, 'setup-ready')
     await page.click('.onboarding .onboarding__btn--primary', { text: 'Show me around' })
 
-    // The tour: nine stops across the three tabs and Code's two modes, then back to Chat.
+    // The tour: eight stops across the three tabs (the legacy ADE is off for a new install), then back to Chat.
     await page.waitFor(() => !document.querySelector('.onboarding'), { message: 'the setup to close' })
     const titles = []
-    for (let stop = 1; stop <= 9; stop++) {
+    for (let stop = 1; stop <= 8; stop++) {
       // textContent: the count is drawn in capitals ("1 OF 7").
-      await page.waitFor((stop) => document.querySelector('.tour__count')?.textContent === `${stop} of 9`, { args: [stop], message: `stop ${stop}` })
+      await page.waitFor((stop) => document.querySelector('.tour__count')?.textContent === `${stop} of 8`, { args: [stop], message: `stop ${stop}` })
       // Placed for this stop and done gliding there (the tab it's in may take a moment to draw what it points at).
       await page.waitFor(() => {
         const card = document.querySelector('.tour__card[data-settled]')
@@ -119,7 +119,7 @@ scenario('first run: the setup signs in with Tokn, links tokn, picks dark, and t
       if (stop === 1 || stop >= 5) await s.shot(page, `tour-${stop}`)
       await page.click('.tour__card .btn--primary')
     }
-    assert.deepEqual(titles, ['Your tabs', 'Ask, or hand over a task', 'Pick a model', 'Your chats', 'Automations', 'Code', 'The ADE', 'Your plan’s limits', 'Settings'])
+    assert.deepEqual(titles, ['Your tabs', 'Ask, or hand over a task', 'Pick a model', 'Your chats', 'Automations', 'Code', 'Your plan’s limits', 'Settings'])
     await page.waitFor(() => !document.querySelector('.tour'), { message: 'the tour to close' })
     // A fresh install starts on this release, so its what's new never shows on top of the tour.
     assert.deepEqual({ ...(await onboarding(page)), finishedAt: null }, { setup: 'done', tour: 'done', finishedAt: null, whatsNew: '2026.7', fresh: true, tabsAsked: true })
@@ -182,8 +182,7 @@ const WHATS_NEW_TITLES = [
   'Workers that keep going for hours',
   'Automations',
   'A worker computer, and more chat apps',
-  // In the header of Code's ADE.
-  'Plan limits, up top',
+  // 'Plan limits, up top' is in the ADE's header, and these installs never used the ADE: it's legacy, and off.
   'And in Settings'
 ]
 

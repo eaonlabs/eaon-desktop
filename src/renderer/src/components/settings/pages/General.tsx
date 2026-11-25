@@ -57,7 +57,7 @@ export function GeneralPage(): JSX.Element {
       <p className="settings__lede">How Eaon starts, how chats behave{isWork ? ', and what the agent may do on its own' : ''}.</p>
 
       <Section label="Tabs">
-        <p className="settings__section-note">Which tabs the top bar has, in order from left to right. Chat holds ordinary chats, and Code is coding in a project folder: in a chat, or in the ADE, with Claude Code, Codex and other agents side by side in terminals, switched at the top left of Code.</p>
+        <p className="settings__section-note">Which tabs the top bar has, in order from left to right. Chat holds ordinary chats, and Code is coding in a project folder, in a chat. The ADE, Claude Code, Codex and other agents side by side in terminals, is legacy: Settings → ADE puts it in Code beside Chat.</p>
         <Card>
           <TabsPicker />
         </Card>
@@ -70,9 +70,9 @@ export function GeneralPage(): JSX.Element {
               value={g.launchMode ?? 'chat'}
               onChange={(value) => void patchSettings({ general: { launchMode: value as LaunchMode } })}
               options={[
-                // The tabs shown, in their order, Code in each of its modes; one opened on before it was hidden stays listed so the choice still reads.
+                // The tabs shown, in their order, Code in each of its modes (the legacy ADE while it's on); one opened on before it was hidden stays listed so the choice still reads.
                 ...shownTabs(g.tabs)
-                  .flatMap((tab): AppTab[] => (tab === 'ide' ? ['ide', 'ade'] : [tab]))
+                  .flatMap((tab): AppTab[] => (tab === 'ide' && settings.ade.shown ? ['ide', 'ade'] : [tab]))
                   .concat(g.launchMode && g.launchMode !== 'last' && !shownTabs(g.tabs).includes(barTab(g.launchMode)) ? [g.launchMode] : [])
                   .map((tab) => ({ value: tab, label: tab === 'ide' || tab === 'ade' ? `Code: ${CODE_MODE_LABEL[tab]}` : TAB_LABEL[tab] })),
                 { value: 'last', label: 'Where I left off' }

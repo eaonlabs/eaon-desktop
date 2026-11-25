@@ -1907,21 +1907,29 @@ export function useTabs(): { tabs: AppTab[]; active: AppTab; mode: CodeMode | nu
 
 const CODE_MODE_KEY = 'eaon.codeMode'
 
+/** Whether Code has its legacy ADE side (Settings → ADE): off for a new install. */
+export const adeShown = (): boolean => useApp.getState().settings?.ade.shown === true
+export const useAdeShown = (): boolean => useApp((s) => s.settings?.ade.shown === true)
+
 /** The mode Code was last in: the top bar's Code (and its key) goes back to it. */
 export function lastCodeMode(): CodeMode {
   try {
-    return localStorage.getItem(CODE_MODE_KEY) === 'ade' ? 'ade' : 'ide'
+    return localStorage.getItem(CODE_MODE_KEY) === 'ade' && adeShown() ? 'ade' : 'ide'
   } catch {
     return 'ide'
   }
 }
 
 // Remembered whenever Code is in front, in either mode.
+const kindInFront = (s: AppState): Workspace['kind'] | undefined => s.workspaces.find((w) => w.id === s.settings?.activeWorkspaceId)?.kind
 useApp.subscribe((state, prev) => {
-  if (state.settings?.activeWorkspaceId === prev.settings?.activeWorkspaceId && state.settings?.chatSide === prev.settings?.chatSide) return
-  const kind = state.workspaces.find((w) => w.id === state.settings?.activeWorkspaceId)?.kind
+  const kind = kindInFront(state)
+  // (The workspaces can load after the settings.)
+  if (state.settings?.activeWorkspaceId === prev.settings?.activeWorkspaceId && state.settings?.chatSide === prev.settings?.chatSide && kind === kindInFront(prev)) return
   const mode = kind === 'code' ? 'ade' : isAgentKind(kind) && state.settings?.chatSide === 'ide' ? 'ide' : null
   if (!mode) return
+  // Sent to the hidden ADE (an issue, a review, an import, Eaon CLI): it has work there now, so Code shows it.
+  if (mode === 'ade' && state.settings && !state.settings.ade.shown) void state.patchSettings({ ade: { shown: true } })
   try {
     localStorage.setItem(CODE_MODE_KEY, mode)
   } catch {

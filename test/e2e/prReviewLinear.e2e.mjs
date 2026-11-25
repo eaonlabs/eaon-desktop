@@ -175,7 +175,9 @@ if (fs.existsSync('.eaon/review-task.md')) {
         EAON_LINEAR_API: linear.url,
         CLAUDE_CONFIG_DIR: join(home, '.claude'),
         CODEX_HOME: join(home, '.codex')
-      }
+      },
+      // The ADE is legacy, off for a new install: on, as its users have it.
+      seed: { 'settings.json': { ade: { shown: true } } }
     })
     const page = app.page
     assert.equal(realpathSync(s.homeDir), home)

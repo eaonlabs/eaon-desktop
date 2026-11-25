@@ -651,6 +651,12 @@ export interface Settings {
       speechModelId: string | null
     }
     /**
+     * The ADE is legacy: Code shows its Chat | ADE switch only while this is
+     * on. Off for a new install; on for one that used the ADE (main/codeModes.ts),
+     * and turned on by being sent to the ADE or bringing sessions into it.
+     */
+    shown: boolean
+    /**
      * Coding agents in the ADE's terminals may use its other terminals: open
      * more, type into them and read them (main/features/terminals/agentTools.ts).
      */

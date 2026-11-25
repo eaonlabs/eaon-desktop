@@ -680,9 +680,19 @@ a:hover {
 .code-modes__option svg {
   flex: none;
 }
+/* The ADE, kept for the people who use it. */
+.code-modes__tag {
+  padding: 0 5px;
+  border-radius: var(--r-xs);
+  box-shadow: 0 0 0 1px var(--border-soft);
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  line-height: 15px;
+}
 /* Narrow: the icons, each with its title. */
 @container main (max-width: 900px) {
-  .code-modes__label {
+  .code-modes__label,
+  .code-modes__tag {
     display: none;
   }
   .code-modes__option {

@@ -120,6 +120,7 @@ export function AdePage(): JSX.Element {
       const made = await window.api.ade.import(folders)
       setImported(made.length)
       await useAdeSessions.getState().load()
+      if (made.length > 0) void useApp.getState().patchSettings({ ade: { shown: true } })
       setFound((list) => list.map((c) => (picked.has(c.cwd) ? { ...c, already: true } : c)))
       setPicked(new Set())
     } catch (e) {
@@ -143,6 +144,8 @@ export function AdePage(): JSX.Element {
     <>
       <h1 className="settings__h1">ADE</h1>
       <p className="settings__lede">The ADE, in Code: Claude Code, Codex and other agents side by side in terminals, each session a piece of work in a project, on a branch of its own.</p>
+
+      <LegacySection />
       <LookSection />
       <AgentTerminalsSection />
 
@@ -290,6 +293,33 @@ export function AdePage(): JSX.Element {
  * tab stays for whoever uses it, and comes back here, as in Settings →
  * General → Tabs. Everything in it stays either way.
  */
+/**
+ * The ADE is legacy: Code's Chat is where coding happens now. It stays in
+ * Code for whoever uses it, as its second mode, and comes back here. Its
+ * sessions and terminals stay either way.
+ */
+function LegacySection(): JSX.Element {
+  const shown = useApp((s) => s.settings?.ade.shown === true)
+  const patchSettings = useApp((s) => s.patchSettings)
+  const toggle = (next: boolean): void => {
+    void patchSettings({ ade: { shown: next } })
+    // Off while in it: Code goes on in Chat.
+    if (!next && useApp.getState().workspaces.find((w) => w.id === useApp.getState().settings?.activeWorkspaceId)?.kind === 'code') useApp.getState().setTab('ide')
+  }
+  return (
+    <Section label="Legacy">
+      <Card>
+        <Row
+          title="Show the ADE in Code"
+          description="The ADE is legacy: Code’s Chat is where coding happens now. While this is on, Chat | ADE at the top left of Code switches between them. It comes on by itself when sessions come into the ADE: imported, or started for an issue or a review. Your sessions and terminals stay either way."
+        >
+          <Switch label="Show the ADE in Code" checked={shown} onChange={toggle} />
+        </Row>
+      </Card>
+    </Section>
+  )
+}
+
 /** How the terminals are drawn: squared (the default) or as rounded cards. */
 function LookSection(): JSX.Element {
   const look = useApp((s) => s.settings?.ade.look ?? 'squared')

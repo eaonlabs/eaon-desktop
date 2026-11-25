@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, X } from 'lucide-react'
 import { WHATS_NEW_RELEASE } from '@shared/whatsNew'
 import { barTab, shownTabs, type AppTab } from '@shared/tabs'
 import { shortcutLabel } from '../../lib/platform'
-import { useApp } from '../../state/store'
+import { adeShown, useApp } from '../../state/store'
 import { useOnboarding, type TourKind } from './onboardingStore'
 
 /**
@@ -36,7 +36,8 @@ interface Stop {
 /** Where a stop shows with the tabs as set: its own tab, or Chat for Code's (and back) when only one of them is there; none when its tab is hidden. */
 function tourTab(tab: AppTab, or?: AppTab): AppTab | null {
   const tabs = shownTabs(useApp.getState().settings?.general.tabs)
-  // Code's ADE is there whenever Code is.
+  // Code's legacy ADE is there with Code while it's on.
+  if (tab === 'ade' && !adeShown()) return or ? tourTab(or) : null
   if (tabs.includes(barTab(tab))) return tab
   if (tab === 'ide' && tabs.includes('chat')) return 'chat'
   if (tab === 'chat' && tabs.includes('ide')) return 'ide'
@@ -49,7 +50,7 @@ const mod = (): string => (window.api.platform === 'darwin' ? '⌘' : 'Ctrl+')
 const TAB_FOR: Record<AppTab, string> = {
   chat: 'Chat for questions and tasks',
   workers: 'Workers for agents that keep going on their own',
-  ide: 'Code for coding in a project, with an agent in a chat or agents side by side in the ADE',
+  ide: 'Code for coding in a project',
   ade: 'the ADE in Code for coding agents side by side in terminals'
 }
 
