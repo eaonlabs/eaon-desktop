@@ -596,9 +596,9 @@ function AdeBackgroundSection(): JSX.Element | null {
   if (!ade) return null
   const set = (patch: Partial<typeof ade>): void => void patchSettings({ ade: { ...ade, ...patch } })
   return (
-    <Section label="ADE background">
+    <Section label="Terminal background">
       <Card>
-        <Row title="Scenes" description="Draw each terminal theme’s scene behind the text. Pick a theme from the ADE’s theme button">
+        <Row title="Scenes" description="Draw each terminal theme’s scene behind the text. Pick a theme in Settings → Terminals">
           <Switch label="Scenes" checked={ade.scenes} onChange={(scenes) => set({ scenes })} />
         </Row>
         {ade.scenes && (

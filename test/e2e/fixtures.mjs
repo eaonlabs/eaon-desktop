@@ -271,9 +271,8 @@ export async function waitForReply(page, { text, streaming, error, timeout = 20_
 }
 
 /**
- * The legacy ADE in front, as its users have it: its tab on (a new install
- * leaves it out, shared/tabs.ts) and the window reloaded into it. `patch`
- * is more settings to save with it.
+ * Code's Terminals (what was the ADE) in front, the window reloaded into it.
+ * `patch` is more settings to save with it.
  * @param {import('./harness.mjs').Page} page
  * @param {Record<string, unknown>} [patch]
  */
@@ -282,8 +281,7 @@ export async function openAde(page, patch = {}) {
   if (!ade) throw new Error('No ADE workspace')
   await page.eval(
     async (id, extra) => {
-      const { general } = await window.api.settings.get()
-      await window.api.settings.patch({ ...extra, activeWorkspaceId: id, general: { ...general, tabs: ['chat', 'workers', 'ide', 'ade'] } })
+      await window.api.settings.patch({ ...extra, activeWorkspaceId: id })
     },
     ade.id,
     patch

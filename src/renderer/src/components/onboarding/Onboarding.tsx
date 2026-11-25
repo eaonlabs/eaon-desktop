@@ -548,8 +548,8 @@ function LookStep({ onNext }: { onNext: () => void }): JSX.Element {
 }
 
 /**
- * Which tabs the top bar has and their order: Chat, Workers and Code, and
- * the legacy ADE, each on or off. The same list as Settings → General → Tabs.
+ * Which tabs the top bar has and their order: Chat, Workers and Code, each
+ * on or off. The same list as Settings → General → Tabs.
  */
 function TabsStep({ onNext }: { onNext: () => void }): JSX.Element {
   return (

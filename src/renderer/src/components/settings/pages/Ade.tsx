@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState, type JSX } from 'react'
 import { Download, FolderSearch, Loader2 } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
-import { setTabShown, useApp } from '../../../state/store'
-import { shownTabs } from '@shared/tabs'
+import { useApp } from '../../../state/store'
 import { useAdeSessions } from '../../code/sessionsStore'
 import { AgentMark } from '../../code/terminal/TerminalWorkspace'
 import { Card, Row, Section, Segmented, Select, Switch } from '../../ui'
@@ -61,7 +60,7 @@ function OtherApps({ onOpen }: { onOpen: () => void }): JSX.Element {
                 {importedLine(done)}
                 {done.sessions > 0 && (
                   <button type="button" className="ade-import__toggle" onClick={onOpen}>
-                    Open the ADE
+                    Open Terminals
                   </button>
                 )}
               </span>
@@ -121,7 +120,6 @@ export function AdePage(): JSX.Element {
       const made = await window.api.ade.import(folders)
       setImported(made.length)
       await useAdeSessions.getState().load()
-      if (made.length > 0) setTabShown('ade', true)
       setFound((list) => list.map((c) => (picked.has(c.cwd) ? { ...c, already: true } : c)))
       setPicked(new Set())
     } catch (e) {
@@ -143,18 +141,16 @@ export function AdePage(): JSX.Element {
 
   return (
     <>
-      <h1 className="settings__h1">ADE</h1>
-      <p className="settings__lede">Sessions in the ADE: a piece of work in a project, on a branch of its own, with the coding agents working on it.</p>
-
-      <AdeTabSection />
+      <h1 className="settings__h1">Terminals</h1>
+      <p className="settings__lede">Code’s Terminals (what was the ADE): Claude Code, Codex and other agents side by side in terminals, each session a piece of work in a project, on a branch of its own.</p>
       <LookSection />
       <AgentTerminalsSection />
 
       <Section label="Import sessions">
         <Card>
           <Row
-            title="Bring back ADE sessions"
-            description="Finds the Claude Code and Codex conversations that ran in the ADE’s own terminals and adds a session for each folder they ran in. Sessions you removed, and conversations from anywhere else, are left out. Nothing in Claude Code or Codex changes."
+            title="Bring back sessions"
+            description="Finds the Claude Code and Codex conversations that ran in these terminals and adds a session for each folder they ran in. Sessions you removed, and conversations from anywhere else, are left out. Nothing in Claude Code or Codex changes."
           >
             <button type="button" className="btn btn--sm" onClick={() => void look()} disabled={scan === 'looking'}>
               {scan === 'looking' ? <Loader2 size={13} strokeWidth={2} className="spinner" /> : <FolderSearch size={13} strokeWidth={1.9} />}
@@ -173,7 +169,7 @@ export function AdePage(): JSX.Element {
           {scan === 'done' && found.length === 0 && (
             <div className="row">
               <div className="row__body">
-                <div className="row__desc">Nothing to bring back: every Claude Code or Codex conversation that ran in the ADE is in a session already, or its folder is gone or was removed.</div>
+                <div className="row__desc">Nothing to bring back: every Claude Code or Codex conversation that ran here is in a session already, or its folder is gone or was removed.</div>
               </div>
             </div>
           )}
@@ -238,7 +234,7 @@ export function AdePage(): JSX.Element {
                               {codex}
                             </span>
                           )}
-                          <span className="ade-import__age">{candidate.already ? 'In the ADE' : latest ? ageLabel(latest.touched, now) : ''}</span>
+                          <span className="ade-import__age">{candidate.already ? 'In Terminals' : latest ? ageLabel(latest.touched, now) : ''}</span>
                         </span>
                       </label>
                     </li>
@@ -251,7 +247,7 @@ export function AdePage(): JSX.Element {
                     {imported === 0 ? 'Nothing new to import.' : `Imported ${imported} ${imported === 1 ? 'session' : 'sessions'}.`}
                     {imported > 0 && (
                       <button type="button" className="ade-import__toggle" onClick={openAde}>
-                        Open the ADE
+                        Open Terminals
                       </button>
                     )}
                   </span>
@@ -294,27 +290,6 @@ export function AdePage(): JSX.Element {
  * tab stays for whoever uses it, and comes back here, as in Settings →
  * General → Tabs. Everything in it stays either way.
  */
-function AdeTabSection(): JSX.Element {
-  const tabs = useApp((s) => s.settings?.general.tabs)
-  const shown = shownTabs(tabs)
-  const on = shown.includes('ade')
-  const last = on && shown.length === 1
-  return (
-    <Section label="Legacy">
-      <Card>
-        <Row
-          title="Show the ADE tab"
-          description="The ADE is legacy: Code is where coding happens now. Keep it as a tab for as long as you use it. Your sessions and terminals stay either way, and issues and reviews still open in it."
-        >
-          <span title={last ? 'One tab stays' : undefined}>
-            <Switch label="Show the ADE tab" checked={on} disabled={last} onChange={(next) => setTabShown('ade', next)} />
-          </span>
-        </Row>
-      </Card>
-    </Section>
-  )
-}
-
 /** How the terminals are drawn: squared (the default) or as rounded cards. */
 function LookSection(): JSX.Element {
   const look = useApp((s) => s.settings?.ade.look ?? 'squared')
@@ -372,7 +347,7 @@ function SleepSection(): JSX.Element {
             onChange={(next) => void patchSettings({ ade: { autoSleepMinutes: Number(next) } })}
           />
         </Row>
-        <Row title="By hand" description="Right-click a session in the ADE’s sidebar: Sleep session, or Sleep other sessions. Asleep sessions show a moon." />
+        <Row title="By hand" description="Right-click a session in the sidebar: Sleep session, or Sleep other sessions. Asleep sessions show a moon." />
       </Card>
     </Section>
   )
@@ -411,7 +386,7 @@ function TerminalThemeSection(): JSX.Element {
         <Row title="Scenes" description="Draw the theme’s picture (a forest, a night sky…) behind the terminal text.">
           <Switch label="Scenes" checked={scenes} onChange={(on) => saveLook({ scenes: on })} />
         </Row>
-        <Row title="In a terminal" description="Type /theme in any ADE terminal to try themes on your panes before keeping one." />
+        <Row title="In a terminal" description="Type /theme in any terminal here to try themes on your panes before keeping one." />
       </Card>
     </Section>
   )
@@ -482,8 +457,8 @@ function DictationSection(): JSX.Element {
   return (
     <Section label="Speech to text">
       <Card>
-        <HoldToTalkRows description="Hold the key and speak. In the ADE, what you said goes into the terminal you last typed in, ready for you to press Enter; in Chat and Workers, into the message box. The same key everywhere." />
-        <Row title="Model in the ADE" description="Online models send the recording to that provider. Models on this computer download once and never send anything.">
+        <HoldToTalkRows description="Hold the key and speak. In Terminals, what you said goes into the terminal you last typed in, ready for you to press Enter; in Chat and Workers, into the message box. The same key everywhere." />
+        <Row title="Model in Terminals" description="Online models send the recording to that provider. Models on this computer download once and never send anything.">
           <Select
             value={options.some((o) => o.value === value) ? value : SAME}
             options={options}

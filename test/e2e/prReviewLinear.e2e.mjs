@@ -180,15 +180,9 @@ if (fs.existsSync('.eaon/review-task.md')) {
     const page = app.page
     assert.equal(realpathSync(s.homeDir), home)
 
-    // The ADE's Pull requests page: the PR asked of us, and Start review. The
-    // ADE is legacy, and a new install's tabs leave it out: turned on as its
-    // users have it.
-    await page.eval(async () => {
-      const { general } = await window.api.settings.get()
-      await window.api.settings.patch({ general: { ...general, tabs: ['chat', 'workers', 'ide', 'ade'] } })
-    })
-    await page.reload()
-    await page.click('.mode-switch__option', { text: 'ADE' })
+    // Code's Terminals' Pull requests page: the PR asked of us, and Start review.
+    await page.click('.mode-switch__option', { text: 'Code' })
+    await page.click('.code-modes__option', { text: 'Terminals' })
     await page.click('.sidebar .nav-item, .sidebar .foot-bar__btn', { text: /^Pull requests$/ })
     await page.click('.gh-row__title', { text: 'Retry the login three times', timeout: 20_000 })
     await page.find('.pr-review', { text: /Agent review/ })
@@ -245,9 +239,9 @@ if (fs.existsSync('.eaon/review-task.md')) {
     await page.fill('.linear-connect input', KEY)
     await page.click('.linear-connect button', { text: /^Connect$/ })
     await page.click('.pr-row__title', { text: 'Add search to the docs', timeout: 20_000 })
-    await page.find('.linear-actions button', { text: /Start in the ADE/ })
+    await page.find('.linear-actions button', { text: /Start in Terminals/ })
     await s.shot(page, 'linear-issue')
-    await page.click('.linear-actions button', { text: /Start in the ADE/ })
+    await page.click('.linear-actions button', { text: /Start in Terminals/ })
 
     await page.waitFor(() => document.querySelectorAll('.term-pane').length > 0 && !document.querySelector('.linear-actions'), { message: 'the issue’s session', timeout: 60_000 })
     const runs = await linesOf(claudeLog, 2)
@@ -266,7 +260,7 @@ if (fs.existsSync('.eaon/review-task.md')) {
 
     // The page now says the issue is in the ADE.
     await page.click('.sidebar .nav-item, .sidebar .foot-bar__btn', { text: /^Issues$/ })
-    await page.find('.linear-started', { text: 'In the ADE', timeout: 20_000 })
+    await page.find('.linear-started', { text: 'In Terminals', timeout: 20_000 })
     await page.click('.pr-row__title', { text: 'Add search to the docs' })
     await page.find('.linear-actions button', { text: /Open session/ })
     await s.shot(page, 'linear-in-ade')

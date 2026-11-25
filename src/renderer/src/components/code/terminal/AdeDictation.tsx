@@ -77,7 +77,7 @@ export function AdeDictation(): JSX.Element | null {
   const dictation = useDictation(onText, {
     pick: () => pick.current,
     missing: (local) =>
-      local ? 'Download the speech model first, in Settings → ADE → Speech to text.' : 'Pick a speech-to-text model in Settings → ADE → Speech to text, or add an OpenAI or Groq key.'
+      local ? 'Download the speech model first, in Settings → Terminals → Speech to text.' : 'Pick a speech-to-text model in Settings → Terminals → Speech to text, or add an OpenAI or Groq key.'
   })
   const { state, error, needsSetup, startedAt, analyser, dismissError } = dictation
 

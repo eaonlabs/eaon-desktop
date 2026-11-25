@@ -262,7 +262,7 @@ test('the tools over the server: a pane’s key, MCP for Claude Code and Codex, 
     enabled = false
     const off = await post({ authorization: `Bearer ${env.EAON_TERM_KEY}` })
     assert.equal(off.status, 403)
-    assert.match(((await off.json()) as { error: { message: string } }).error.message, /turned off in Eaon → Settings → ADE/)
+    assert.match(((await off.json()) as { error: { message: string } }).error.message, /turned off in Eaon → Settings → Terminals/)
     enabled = true
 
     // eaon-term, the launcher on the pane's PATH. (Run apart: the server it calls is in this process.)

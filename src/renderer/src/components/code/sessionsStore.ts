@@ -241,7 +241,7 @@ export const useAdeSessions = create<SessionsState>((set, get) => ({
     } catch (error) {
       return clean(error)
     }
-    if (!archived) return 'That session isn’t in the ADE any more.'
+    if (!archived) return 'That session isn’t in Terminals any more.'
     const done = archived
     useTerminals.getState().park(session.cwd, held)
     set((s) => ({ sessions: s.sessions.map((x) => (x.id === done.id ? done : x)) }))
@@ -281,7 +281,7 @@ export const useAdeSessions = create<SessionsState>((set, get) => ({
     } catch (error) {
       return clean(error)
     }
-    if (!restored) return 'That session isn’t in the ADE any more.'
+    if (!restored) return 'That session isn’t in Terminals any more.'
     const back = restored
     set((s) => ({ sessions: s.sessions.map((x) => (x.id === back.id ? back : x)), collapsed: { ...s.collapsed, [back.project]: false } }))
     await get().show(back)
@@ -345,7 +345,7 @@ export const useAdeSessions = create<SessionsState>((set, get) => ({
     await useTerminals.getState().load()
     const agents = useTerminals.getState().agents
     const agent = agents.find((a) => a.id === 'claude' && a.installed) ?? agents.find((a) => a.id === 'codex' && a.installed)
-    if (!agent) return 'Install Claude Code or Codex to have an agent work on this. The session is ready in the ADE.'
+    if (!agent) return 'Install Claude Code or Codex to have an agent work on this. The session is ready in Terminals.'
     await get().open(session)
     showAde()
     useTerminals.getState().add(session.cwd, agent.id, undefined, prompt)

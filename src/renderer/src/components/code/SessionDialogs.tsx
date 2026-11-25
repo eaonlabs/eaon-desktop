@@ -346,7 +346,7 @@ export function NewSessionDialog(): JSX.Element | null {
               </p>
             )}
             <p className="ade-dialog__hint">
-              Which files count is set in Settings → ADE{copyDefault ? '; copying is ticked by default' : ''}. Dependency folders and files over 1 MB are never copied.
+              Which files count is set in Settings → Terminals{copyDefault ? '; copying is ticked by default' : ''}. Dependency folders and files over 1 MB are never copied.
             </p>
           </div>
         )}

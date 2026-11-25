@@ -272,7 +272,7 @@ export function IssuesPage(): JSX.Element {
                     <span className="pr-row__repo">
                       {source.id === 'github' ? `${issue.group.name}${issue.key}` : `${issue.key} · ${issue.status.name}`}
                     </span>
-                    {data?.ok && data.sessions[issue.id] && <span className="linear-started">In the ADE</span>}
+                    {data?.ok && data.sessions[issue.id] && <span className="linear-started">In Terminals</span>}
                   </div>
                 </div>
               </div>
@@ -369,13 +369,13 @@ function IssueDetail({ source, issue, sessionCwd, onStarted }: { source: SourceD
             Open session
           </button>
         ) : projects.length === 0 ? (
-          <p className="pr-review__text">Open a project folder in the ADE first; the issue gets a branch of its own there.</p>
+          <p className="pr-review__text">Open a project folder in Code’s Terminals first; the issue gets a branch of its own there.</p>
         ) : (
           <>
             <Select value={chosen} options={projects.map((p) => ({ value: p, label: folderName(p) }))} onChange={setProject} width={220} />
             <button className="btn btn--accent" disabled={starting} onClick={() => void start()}>
               {starting ? <Loader2 size={14} strokeWidth={2} className="spinner" /> : <Play size={14} strokeWidth={1.9} />}
-              {starting ? 'Starting…' : 'Start in the ADE'}
+              {starting ? 'Starting…' : 'Start in Terminals'}
             </button>
           </>
         )}

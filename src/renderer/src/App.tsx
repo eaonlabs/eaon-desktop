@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { isAgentKind, settleTabs, useApp, useIsWork, useTabs, useWorkspaceKind } from './state/store'
+import { isAgentKind, openTab, settleTabs, useApp, useIsWork, useTabs, useWorkspaceKind } from './state/store'
 import { Sidebar } from './components/Sidebar'
 import { ApprovalPrompt, ARCHIVE_REQUEST, ChatView } from './components/ChatView'
 import { ImageViewer } from './components/chat/ImageViewer'
@@ -351,10 +351,8 @@ function GlobalKeys({ onSettings, onPlugins }: { onSettings: () => void; onPlugi
       // views would throw away what's being filled in.
       const inside = document.activeElement instanceof Element && document.activeElement.closest('[role="dialog"], [aria-modal="true"], [role="listbox"], [role="menu"]')
       if (tab && !event.defaultPrevented && !inside) {
-        const app = useApp.getState()
         event.preventDefault()
-        app.setTab(tab)
-        if (app.view !== 'chat') app.setView('chat')
+        openTab(tab)
       }
     }
     window.addEventListener('keydown', onKey)

@@ -90,7 +90,7 @@ scenario('import from other agent apps: Claude Squad and T3 Code sessions, and a
   db.close()
 
   // Settings → ADE: a row per app, with its logo and what it has in plain words; no folders or commands.
-  await openSettings(page, 'ADE')
+  await openSettings(page, 'Terminals')
   const rows = await page.waitFor(
     () => {
       const list = [...document.querySelectorAll('.ade-apps .sources__app')]

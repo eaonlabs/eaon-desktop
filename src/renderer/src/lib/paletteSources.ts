@@ -1,6 +1,7 @@
 import { SETTINGS_PAGES } from '@shared/settingsIndex'
-import { isAgentKind, useApp, type WorkspaceKind } from '../state/store'
-import { activeTab, shownTabs, TAB_LABEL, type AppTab } from '@shared/tabs'
+import { isAgentKind, lastCodeMode, useApp, type WorkspaceKind } from '../state/store'
+import { activeTab, barTab, CODE_MODE_LABEL, shownTabs, TAB_LABEL, type AppTab, type CodeMode } from '@shared/tabs'
+import { switchCodeMode } from './codeModes'
 import { useOnboarding } from '../components/onboarding/onboardingStore'
 import { KEYWORDS } from '../components/settings/SettingsShell'
 import { registerPaletteSource, type PaletteAction } from './commands'
@@ -29,11 +30,17 @@ function goToTab(tab: AppTab): void {
   if (s.view !== 'chat') s.setView('chat')
 }
 
+/** Code's modes keep the project as the switch in Code's top bar does. */
+function goToCodeMode(mode: CodeMode): void {
+  void switchCodeMode(mode)
+  if (app().view !== 'chat') app().setView('chat')
+}
+
 const TAB_KEYWORDS: Record<AppTab, string> = {
   chat: 'conversation assistant',
   ide: 'code project editor coding',
   workers: 'background agents automations',
-  ade: 'terminals coding agents sessions'
+  ade: 'ade terminals coding agents sessions claude codex'
 }
 
 /** The places in the app, and what the menu and keys do. */
@@ -49,14 +56,27 @@ function placesSource(): PaletteAction[] {
   tabs.forEach((tab, place) => {
     out.push({
       id: `go:${tab}`,
-      title: tab === 'ide' || tab === 'ade' ? `Go to the ${TAB_LABEL[tab]}` : `Go to ${TAB_LABEL[tab]}`,
+      title: `Go to ${TAB_LABEL[tab]}`,
       group: 'Go to',
       keywords: TAB_KEYWORDS[tab],
       shortcut: `tab-${place + 1}`,
-      current: s.view === 'chat' && on === tab,
-      run: () => goToTab(tab)
+      current: s.view === 'chat' && barTab(on) === tab,
+      run: () => (tab === 'ide' ? goToCodeMode(lastCodeMode()) : goToTab(tab))
     })
   })
+  // Code's two modes, each by name.
+  if (tabs.includes('ide')) {
+    for (const mode of ['ide', 'ade'] as const) {
+      out.push({
+        id: `go:code-${mode}`,
+        title: `Go to Code: ${CODE_MODE_LABEL[mode]}`,
+        group: 'Go to',
+        keywords: TAB_KEYWORDS[mode],
+        current: s.view === 'chat' && on === mode,
+        run: () => goToCodeMode(mode)
+      })
+    }
+  }
   out.push(
     { id: 'go:models', title: 'Models', group: 'Go to', keywords: 'download local models llama gguf', run: () => { app().setView('models'); app().setModelsRepo(null) } },
     { id: 'go:library', title: 'Library', group: 'Go to', keywords: 'files images generated', run: () => app().setView('library') },

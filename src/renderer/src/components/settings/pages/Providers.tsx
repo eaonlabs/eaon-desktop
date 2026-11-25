@@ -1147,7 +1147,7 @@ function KeySection({
             )}
             {meta.planInAde && (
               <button className="provider-link provider-no-signin__action" onClick={() => void openInAde(meta.planInAde!)}>
-                Open {PLAN_CLI[meta.planInAde]} in the ADE
+                Open {PLAN_CLI[meta.planInAde]} in Terminals
               </button>
             )}
           </span>

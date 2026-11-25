@@ -172,11 +172,11 @@ export function AppControlPage(): JSX.Element {
             <Switch label="Enable app control" checked={ac.enabled} onChange={(on) => void patchSettings({ appControl: { enabled: on } })} />
           </Row>
           <Row
-            title="Coding agents in the ADE"
-            description="Claude Code, Codex and the other agents in ADE terminals can run eaon-apps, and Claude Code gets it through Eaon's MCP server. Their own permission prompts apply. Uses the Local API Server on this computer only; new terminals pick it up."
+            title="Coding agents in Terminals"
+            description="Claude Code, Codex and the other agents in Code’s terminals can run eaon-apps, and Claude Code gets it through Eaon's MCP server. Their own permission prompts apply. Uses the Local API Server on this computer only; new terminals pick it up."
           >
             <Switch
-              label="Coding agents in the ADE"
+              label="Coding agents in Terminals"
               checked={ac.terminalAgents}
               dimmed={!ac.enabled}
               onChange={(on) => void patchSettings({ appControl: { terminalAgents: on } })}
@@ -225,7 +225,7 @@ export function AppControlPage(): JSX.Element {
 
       <Section label="For coding agents">
         <Card>
-          <Row title="eaon-apps" description="In an ADE terminal, with coding agents allowed above. Every command prints one JSON result.">
+          <Row title="eaon-apps" description="In a terminal in Code, with coding agents allowed above. Every command prints one JSON result.">
             <code className="appctl__cmd">{status?.cli.command ?? 'eaon-apps'} guide</code>
           </Row>
           <pre className="appctl__tree appctl__tree--sample">{`eaon-apps snapshot Calculator -i

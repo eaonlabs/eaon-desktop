@@ -209,7 +209,7 @@ export function ShortcutsPage(): JSX.Element {
 
       {app.length > 0 && <Section label="App">{list(app)}</Section>}
       {chat.length > 0 && <Section label="Chat">{list(chat)}</Section>}
-      {ade.length > 0 && <Section label="ADE">{list(ade)}</Section>}
+      {ade.length > 0 && <Section label="Terminals">{list(ade)}</Section>}
       {composer.length > 0 && <Section label="Message box">{list(composer)}</Section>}
       {holdShown && (
         <Section label="Speech to text">

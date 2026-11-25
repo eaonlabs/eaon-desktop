@@ -157,7 +157,7 @@ scenario('ADE sessions: import from Claude Code and Codex, a new session on its 
   claudeTranscript(home, repo, CLAUDE_HEADLESS, 'a scripted run', 3, 'sdk-cli')
 
   // Settings → ADE → Find sessions: both folders, with what each has.
-  await openSettings(page, 'ADE')
+  await openSettings(page, 'Terminals')
   await page.click('.settings__inner button', { text: /^Find sessions$/ })
   const found = await page.waitFor(
     () => {
@@ -177,7 +177,7 @@ scenario('ADE sessions: import from Claude Code and Codex, a new session on its 
   await s.shot(page, 'settings-imported')
 
   // The ADE: one project, its two sessions.
-  await page.click('.ade-import__toggle', { text: /^Open the ADE$/ })
+  await page.click('.ade-import__toggle', { text: /^Open Terminals$/ })
   await page.find('.ade-group[data-project="acme-internal"] .ade-session__title', { text: /^acme-internal$/ })
   await page.click('.ade-session__title', { text: /^acme-internal$/ })
   await page.find('.term-past__open', { timeout: 20_000 })

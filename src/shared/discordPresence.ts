@@ -56,7 +56,7 @@ const PLACE_TEXT: Record<DiscordPlace, string> = {
   chat: 'In a chat',
   work: 'In a chat',
   ide: 'Coding in a project',
-  code: 'In the ADE',
+  code: 'Running agents in terminals',
   workers: 'Managing Workers'
 }
 

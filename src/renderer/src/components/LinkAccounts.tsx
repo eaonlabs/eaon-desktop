@@ -385,7 +385,7 @@ function LinkRow({
                   onPicked()
                 }}
               >
-                Open Claude Code in the ADE
+                Open Claude Code in Terminals
               </button>
             </>
           )}
