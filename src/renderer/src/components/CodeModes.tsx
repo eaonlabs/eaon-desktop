@@ -7,8 +7,8 @@ const MODES: readonly CodeMode[] = ['ide', 'ade']
 
 /**
  * Code's two modes, at the start of the top bar while Code is in front:
- * Chat (an agent coding in the project in a chat) and Terminals (Claude
- * Code, Codex and the rest side by side in terminals, what was the ADE).
+ * Chat (an agent coding in the project in a chat) and the ADE (Claude
+ * Code, Codex and the rest side by side in terminals).
  * Switching keeps the project (lib/codeModes.ts).
  */
 export function CodeModes({ mode }: { mode: CodeMode }): JSX.Element {

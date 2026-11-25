@@ -80,7 +80,7 @@ export const MIGRATIONS: Migration[] = [
     run: () => noStepLimitByDefault()
   },
   {
-    // The ADE is Code's Terminals: a tab picked for it is Code's (codeModes.ts).
+    // The ADE is in Code: a tab picked for it is Code's (codeModes.ts).
     version: 7,
     name: 'ade-in-code',
     files: ['settings.json'],

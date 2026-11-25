@@ -165,7 +165,7 @@ export class AgentBridge {
     // it sends an Origin, and a rebound name doesn't match the Host.
     const host = req.headers.host ?? ''
     if (req.headers.origin !== undefined || (host !== `127.0.0.1:${this.port}` && host !== `localhost:${this.port}`)) return fail(res, 403, 'Not from here.')
-    if (this.options.enabled && !this.options.enabled()) return fail(res, 403, 'Agents’ use of the terminals is turned off in Eaon → Settings → Terminals → Agents.')
+    if (this.options.enabled && !this.options.enabled()) return fail(res, 403, 'Agents’ use of the terminals is turned off in Eaon → Settings → ADE → Agents.')
     const caller = this.caller(req)
     if (!caller) return fail(res, 401, 'This needs an ADE terminal’s key (EAON_TERM_KEY). Open a new terminal if this one is from before Eaon restarted.')
     const path = (req.url ?? '/').split('?')[0].replace(/\/+$/, '')
@@ -308,7 +308,7 @@ if (!command || command === 'help' || command === '--help' || command === '-h') 
 const url = process.env.EAON_TERM_URL
 const key = process.env.EAON_TERM_KEY
 if (!url || !key) {
-  process.stderr.write('eaon-term works in the terminals of Eaon’s Code → Terminals, while Settings → Terminals lets agents use them.\\n')
+  process.stderr.write('eaon-term works in the Eaon ADE’s terminals, while Settings → ADE lets agents use them.\\n')
   process.exit(1)
 }
 const args = {}

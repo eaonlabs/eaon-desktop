@@ -37,7 +37,7 @@
 
 Eaon has three tabs, always at the top of the window (<kbd>⌘1</kbd> <kbd>⌘2</kbd> <kbd>⌘3</kbd>):
 Chat, Workers and Code. Settings → General → Tabs picks and orders them. Code
-has two modes: Chat, and Terminals, what was the ADE.
+has two modes: Chat and the ADE.
 
 ### Chat
 
@@ -97,30 +97,30 @@ beside it with the files, a browser and what the agent changed. A chat in Code
 runs on any model, including Claude Agent on your own Claude plan, or on an
 installed Codex, GitHub Copilot or Gemini CLI.
 
-**Terminals** (what was the ADE). Open a project folder and run coding agents
+**The ADE.** Open a project folder and run coding agents
 side by side, each in a real terminal: Eaon Code, Claude Code, Codex, Gemini
 CLI, Cursor CLI, GitHub Copilot, OpenCode, Amp and more than a dozen others, or
 a plain shell.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/ade-dark.png">
-  <img src="docs/images/ade-light.png" alt="Code's Terminals: a project's launcher with Eaon Code, Claude Code, Codex, OpenCode, Cursor CLI, GitHub Copilot and more">
+  <img src="docs/images/ade-light.png" alt="The ADE in Code: a project's launcher with Eaon Code, Claude Code, Codex, OpenCode, Cursor CLI, GitHub Copilot and more">
 </picture>
 
 - **Agents run other agents.** An agent in a terminal can open more terminals
   (Claude Code, Codex, any CLI or a shell), give them work, wait for them,
   read what they show and close them when done. Claude Code and Codex get this
   as MCP tools (`eaon-terminals`); every terminal also has the `eaon-term`
-  command. Settings → Terminals turns it off.
+  command. Settings → ADE turns it off.
 - **Tabs**, each a grid of terminals of its own. Agents can open terminals in a
   new tab, so your own stay where they are.
 - **Squared or rounded.** Terminals are square in a thin line by default, the
-  one you're typing in outlined; Settings → Terminals has the rounded cards.
+  one you're typing in outlined; Settings → ADE has the rounded cards.
 - **Sessions on their own branches.** New session makes a git worktree, so
   agents don't trip over each other.
 - **Hand off** a stuck task to a different agent. Eaon writes what was asked,
   said and done so far into the project, and the new agent starts from there.
-- **Review, commit and open pull requests** from Terminals, with checks and merge
+- **Review, commit and open pull requests** from the ADE, with checks and merge
   conflicts handled in place. Pull requests and Linear issues have pages of
   their own.
 - Claude Code panes start with `--dangerously-skip-permissions`, so they

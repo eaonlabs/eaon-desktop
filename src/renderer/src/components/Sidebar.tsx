@@ -750,7 +750,7 @@ function ProjectSortButton(): JSX.Element {
 }
 
 /**
- * Under a project in Code's Chat: its sessions in Code's Terminals, with how
+ * Under a project in Code's Chat: its sessions in Code's ADE, with how
  * many terminals they have, a click away (lib/codeModes.ts). Only for a
  * project that has some, while Code is a tab.
  */
@@ -758,18 +758,18 @@ function ProjectTerminals({ folder }: { folder: string }): JSX.Element | null {
   const code = useTabs().tabs.includes('ide')
   const sessions = useAdeSessions(useShallow((s) => s.sessions.filter((x) => !x.archivedAt && (x.project === folder || x.cwd === folder)).map((x) => x.cwd)))
   const open = useTerminals((s) => sessions.reduce((n, cwd) => n + (s.layout[cwd]?.length ?? 0), 0))
-  // Read here too: they load with Terminals, which may not have been opened yet.
+  // Read here too: they load with the ADE, which may not have been opened yet.
   useEffect(() => {
     if (!useAdeSessions.getState().loaded) void useAdeSessions.getState().load()
     void useTerminals.getState().load()
   }, [])
   if (!code || sessions.length === 0) return null
   return (
-    <button className="nav-item nav-item--sub nav-item--muted" title="This project in Code’s Terminals" onClick={() => void switchCodeMode('ade', folder)}>
+    <button className="nav-item nav-item--sub nav-item--muted" title="This project in the ADE" onClick={() => void switchCodeMode('ade', folder)}>
       <span className="nav-item__icon">
         <SquareTerminal size={14} strokeWidth={1.9} />
       </span>
-      <span className="nav-item__label">{open > 0 ? `Terminals · ${open} open` : 'Terminals'}</span>
+      <span className="nav-item__label">{open > 0 ? `ADE · ${open} ${open === 1 ? 'terminal' : 'terminals'}` : 'ADE'}</span>
     </button>
   )
 }

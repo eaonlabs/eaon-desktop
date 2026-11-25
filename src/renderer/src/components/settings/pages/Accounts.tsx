@@ -58,7 +58,7 @@ export function AccountsPage(): JSX.Element {
 
       <Section label="Usage meter">
         <Card>
-          <Row title="Show the usage meter" description="In the header of Code’s Terminals: your session and week at a glance, with every limit and when it resets one click away.">
+          <Row title="Show the usage meter" description="In the ADE’s header: your session and week at a glance, with every limit and when it resets one click away.">
             <Switch label="Show the usage meter" checked={meter.meter} onChange={(on) => void patchSettings({ cliUsage: { ...meter, meter: on } })} />
           </Row>
           <Row

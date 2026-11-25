@@ -18,8 +18,8 @@ import { isMac } from '../lib/platform'
  *   plugins, with the extra controls tucked behind the composer's + button.
  * - Code (id `ide`, once the IDE) is coding in a project, in two modes
  *   (CodeModes.tsx): Chat, a chat working in its folder with the code panel
- *   beside it, and Terminals (`ade`, what was the ADE), coding agents side by
- *   side in terminals. Code opens in the mode it was last in.
+ *   beside it, and the ADE (`ade`), coding agents side by side in
+ *   terminals. Code opens in the mode it was last in.
  * - Workers are the always-on agents, each with its own face and thread.
  */
 export const TAB_ICON: Record<AppTab, (size: number) => JSX.Element> = {

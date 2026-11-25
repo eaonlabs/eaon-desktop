@@ -57,7 +57,7 @@ export function GeneralPage(): JSX.Element {
       <p className="settings__lede">How Eaon starts, how chats behave{isWork ? ', and what the agent may do on its own' : ''}.</p>
 
       <Section label="Tabs">
-        <p className="settings__section-note">Which tabs the top bar has, in order from left to right. Chat holds ordinary chats, and Code is coding in a project folder: in a chat, or with Claude Code, Codex and other agents side by side in terminals (what was the ADE), switched at the top left of Code.</p>
+        <p className="settings__section-note">Which tabs the top bar has, in order from left to right. Chat holds ordinary chats, and Code is coding in a project folder: in a chat, or in the ADE, with Claude Code, Codex and other agents side by side in terminals, switched at the top left of Code.</p>
         <Card>
           <TabsPicker />
         </Card>

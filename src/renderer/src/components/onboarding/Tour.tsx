@@ -36,7 +36,7 @@ interface Stop {
 /** Where a stop shows with the tabs as set: its own tab, or Chat for Code's (and back) when only one of them is there; none when its tab is hidden. */
 function tourTab(tab: AppTab, or?: AppTab): AppTab | null {
   const tabs = shownTabs(useApp.getState().settings?.general.tabs)
-  // Code's Terminals are there whenever Code is.
+  // Code's ADE is there whenever Code is.
   if (tabs.includes(barTab(tab))) return tab
   if (tab === 'ide' && tabs.includes('chat')) return 'chat'
   if (tab === 'chat' && tabs.includes('ide')) return 'ide'
@@ -49,8 +49,8 @@ const mod = (): string => (window.api.platform === 'darwin' ? '⌘' : 'Ctrl+')
 const TAB_FOR: Record<AppTab, string> = {
   chat: 'Chat for questions and tasks',
   workers: 'Workers for agents that keep going on their own',
-  ide: 'Code for coding in a project, with an agent in a chat or agents side by side in terminals',
-  ade: 'Code’s Terminals for coding agents side by side'
+  ide: 'Code for coding in a project, with an agent in a chat or agents side by side in the ADE',
+  ade: 'the ADE in Code for coding agents side by side in terminals'
 }
 
 /** The tabs as set, in a sentence: "A, B and C". */
@@ -107,11 +107,11 @@ const stops = (): Stop[] => [
   },
   {
     tab: 'ade',
-    // Code's Chat | Terminals switch, in Terminals.
+    // Code's Chat | ADE switch, in the ADE.
     selector: '.main .code-modes',
     side: 'bottom',
-    title: 'Terminals',
-    body: 'Switch a project in Code to Terminals to run Claude Code, Codex and other agents side by side in real terminals. They can open and drive more terminals themselves. Review what they changed, comment on any line, and send the comments back.'
+    title: 'The ADE',
+    body: 'Switch a project in Code to the ADE to run Claude Code, Codex and other agents side by side in real terminals. They can open and drive more terminals themselves. Review what they changed, comment on any line, and send the comments back.'
   },
   {
     tab: 'ade',
@@ -168,7 +168,7 @@ const whatsNewStops = (): Stop[] => [
     selector: '.main .panel-toggles [aria-label="Dock"], .dock',
     side: 'bottom',
     title: 'A dock beside your agents',
-    body: `The dock at the top right, beside a chat and beside a session's terminals, shows a page in the browser (${shortcutLabel('⇧⌘B')}), the files, the diff and the pull request. Design Mode sends what you point at to an agent, and in Terminals, Hand off passes a stuck agent's work to another.`
+    body: `The dock at the top right, beside a chat and beside a session's terminals, shows a page in the browser (${shortcutLabel('⇧⌘B')}), the files, the diff and the pull request. Design Mode sends what you point at to an agent, and in the ADE, Hand off passes a stuck agent's work to another.`
   },
   {
     tab: 'workers',

@@ -1,7 +1,7 @@
 /**
- * Code's two modes: Chat, an agent coding in a project in a chat, and
- * Terminals, what was the ADE. The top bar has one Code tab for both; the
- * switch at the start of Code's top bar goes between them on the same
+ * Code's two modes: Chat, an agent coding in a project in a chat, and the
+ * ADE, agents side by side in terminals. The top bar has one Code tab for
+ * both; the switch at the start of Code's top bar goes between them on the same
  * project, the sidebar of each points at the other, and Code comes back in
  * the mode it was left in. An install that kept the ADE as a tab has Code in
  * its place.
@@ -33,7 +33,7 @@ const bar = (page) =>
 /** Code's mode switch: the mode in front, or null when it isn't shown. @param {import('./harness.mjs').Page} page */
 const mode = (page) => page.eval(() => document.querySelector('.code-modes__option[data-active]')?.textContent?.trim() ?? null)
 
-scenario('Code: Chat and Terminals on the same project, one tab in the top bar', { timeout: 120_000 }, async (s) => {
+scenario('Code: Chat and the ADE on the same project, one tab in the top bar', { timeout: 120_000 }, async (s) => {
   // Started clean here rather than by the launch, which would clear the lists written below.
   rmSync(s.profileDir, { recursive: true, force: true })
   rmSync(s.homeDir, { recursive: true, force: true })
@@ -55,28 +55,28 @@ scenario('Code: Chat and Terminals on the same project, one tab in the top bar',
   await page.waitFor(() => document.querySelector('.code-modes__option[data-active]')?.textContent?.trim() === 'Chat', { message: 'Code in Chat' })
   await page.find('.sidebar', { text: 'shop-app' })
 
-  // To Terminals: the same project, Code still the tab in front.
-  await page.click('.code-modes__option', { text: 'Terminals' })
+  // To the ADE: the same project, Code still the tab in front.
+  await page.click('.code-modes__option', { text: 'ADE' })
   await page.find('.code-header .code-folder', { text: 'shop-app' })
-  assert.equal(await mode(page), 'Terminals')
+  assert.equal(await mode(page), 'ADE')
   assert.deepEqual(await bar(page), ['Chat', 'Workers', 'Code *'])
   // The project's chats, a click away in its sidebar.
   await page.find('.ade-chats', { text: '1 chat' })
   await s.shot(page, 'terminals')
 
-  // Away and back: Code comes back in Terminals.
+  // Away and back: Code comes back in the ADE.
   await page.click('.mode-switch__option', { text: 'Workers' })
   await page.find('.mode-switch__option[data-tab="workers"][data-active]')
   await page.click('.mode-switch__option', { text: 'Code' })
-  await page.waitFor(() => document.querySelector('.code-modes__option[data-active]')?.textContent?.trim() === 'Terminals', { message: 'Code back in Terminals' })
+  await page.waitFor(() => document.querySelector('.code-modes__option[data-active]')?.textContent?.trim() === 'ADE', { message: 'Code back in the ADE' })
 
-  // From the sidebar to Chat, on the project; there, the project's Terminals a click away.
+  // From the sidebar to Chat, on the project; there, the project's ADE a click away.
   await page.click('.ade-chats')
   await page.waitFor(() => document.querySelector('.code-modes__option[data-active]')?.textContent?.trim() === 'Chat', { message: 'Code in Chat again' })
-  await page.find('.sidebar .nav-item', { text: /^Terminals/ })
+  await page.find('.sidebar .nav-item', { text: /^ADE/ })
   await s.shot(page, 'chat')
-  await page.click('.sidebar .nav-item', { text: /^Terminals/ })
-  await page.waitFor(() => document.querySelector('.code-modes__option[data-active]')?.textContent?.trim() === 'Terminals', { message: 'and Terminals from its sidebar' })
+  await page.click('.sidebar .nav-item', { text: /^ADE/ })
+  await page.waitFor(() => document.querySelector('.code-modes__option[data-active]')?.textContent?.trim() === 'ADE', { message: 'and the ADE from its sidebar' })
   await page.find('.code-header .code-folder', { text: 'shop-app' })
 })
 

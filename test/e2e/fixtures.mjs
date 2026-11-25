@@ -271,7 +271,7 @@ export async function waitForReply(page, { text, streaming, error, timeout = 20_
 }
 
 /**
- * Code's Terminals (what was the ADE) in front, the window reloaded into it.
+ * Code's ADE in front, the window reloaded into it.
  * `patch` is more settings to save with it.
  * @param {import('./harness.mjs').Page} page
  * @param {Record<string, unknown>} [patch]

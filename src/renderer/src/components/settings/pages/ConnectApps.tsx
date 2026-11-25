@@ -272,7 +272,7 @@ function ClaudeToolsSection({ onChanged }: { onChanged: () => void }): JSX.Eleme
         ? `Every new Claude Code session has them, as the ${status.name} MCP server (/mcp lists it). Eaon has to be open while Claude Code uses them.`
         : !status.installed
           ? 'Install Claude Code first (npm install -g @anthropic-ai/claude-code). If it is installed somewhere Eaon can’t see, copy the command and run it in your terminal.'
-          : 'Claude Code, signed in with your Claude plan, can use your chats, workers, models and Code’s terminals. Eaon doesn’t sign in to your Claude account or add to what Claude Code is told.'
+          : 'Claude Code, signed in with your Claude plan, can use your chats, workers, models and the ADE. Eaon doesn’t sign in to your Claude account or add to what Claude Code is told.'
 
   return (
     <Section label="Your Claude plan">

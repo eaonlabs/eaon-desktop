@@ -62,7 +62,7 @@ export function PrReviewPanel({ pr }: { pr: PullRequestSummary }): JSX.Element |
     setDraft(null)
     const session = await sessionOf(result.state)
     if (!session) {
-      notify('The review’s session in Terminals couldn’t be found. Try Review again.', 'error')
+      notify('The review’s ADE session couldn’t be found. Try Review again.', 'error')
       return
     }
     const failed = await useAdeSessions.getState().startTask(session, result.prompt)
@@ -88,7 +88,7 @@ export function PrReviewPanel({ pr }: { pr: PullRequestSummary }): JSX.Element |
     const session = await sessionOf(state)
     // Removed from the ADE since the review started.
     if (!session) {
-      notify('That review’s session isn’t in Terminals any more. Review again to check the pull request out again.', 'error')
+      notify('That review’s session isn’t in the ADE any more. Review again to check the pull request out again.', 'error')
       return
     }
     await useAdeSessions.getState().show(session)
@@ -120,7 +120,7 @@ export function PrReviewPanel({ pr }: { pr: PullRequestSummary }): JSX.Element |
       {state && !state.review && !state.postedUrl && (
         <p className="pr-review__text pr-review__waiting">
           <Loader2 size={14} strokeWidth={2} className="spinner" />
-          The agent is reviewing it in Code’s Terminals. Its review shows here when it’s written.
+          The agent is reviewing it in the ADE. Its review shows here when it’s written.
         </p>
       )}
 

@@ -340,7 +340,7 @@ export function EnvironmentDialog({
                     <div className="envd-switch">
                       <span className="envd-switch__text">
                         <span className="envd-switch__title">Delete the VM with its chat</span>
-                        <span className="envd-switch__sub">Sessions in Terminals keep theirs until you delete it here</span>
+                        <span className="envd-switch__sub">Sessions in the ADE keep theirs until you delete it here</span>
                       </span>
                       <Switch checked={removeWithChat} onChange={setRemoveWithChat} label="Delete the VM with its chat" />
                     </div>

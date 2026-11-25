@@ -84,7 +84,7 @@ export function EaonCodePage(): JSX.Element {
     <>
       <h1 className="settings__h1">Eaon Code</h1>
       <p className="settings__lede">
-        Eaon Code is Eaon&rsquo;s coding agent. In Code’s Terminals, choose <strong>New terminal → Eaon Code</strong> to run it
+        Eaon Code is Eaon&rsquo;s coding agent. In the ADE, choose <strong>New terminal → Eaon Code</strong> to run it
         in your project folder, next to Claude Code, Codex or a plain shell.
       </p>
 

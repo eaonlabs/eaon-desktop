@@ -13,9 +13,8 @@ import type { Settings, Workspace } from './types'
  * Code was called the IDE, and keeps that id (`ide`) in saved settings.
  *
  * Code has two modes for a project, switched in its header: Chat (`ide`), an
- * agent coding in a chat with the code panel beside it, and Terminals
- * (`ade`, what was the ADE), Claude Code, Codex and the rest side by side in
- * terminals. The top bar has one Code tab for both. A saved `ade` tab (from
+ * agent coding in a chat with the code panel beside it, and the ADE
+ * (`ade`), Claude Code, Codex and the rest side by side in terminals. The top bar has one Code tab for both. A saved `ade` tab (from
  * when the ADE had a tab of its own) is Code's (main/codeModes.ts).
  */
 export type AppTab = 'chat' | 'ide' | 'workers' | 'ade'
@@ -26,21 +25,21 @@ export const APP_TABS: readonly AppTab[] = ['chat', 'workers', 'ide']
 /** The tabs a new install shows, in order. */
 export const DEFAULT_TABS: readonly AppTab[] = ['chat', 'workers', 'ide']
 
-/** Code's two modes: Chat (`ide`) and Terminals (`ade`). */
+/** Code's two modes: Chat (`ide`) and the ADE (`ade`). */
 export type CodeMode = 'ide' | 'ade'
-export const CODE_MODE_LABEL: Record<CodeMode, string> = { ide: 'Chat', ade: 'Terminals' }
+export const CODE_MODE_LABEL: Record<CodeMode, string> = { ide: 'Chat', ade: 'ADE' }
 export const CODE_MODE_HINT: Record<CodeMode, string> = {
   ide: 'An agent codes in this project in a chat, the code panel beside it',
   ade: 'Claude Code, Codex and other agents side by side in terminals, in this project'
 }
 
-/** The top bar's tab a place is under: Code's Terminals are Code's. */
+/** The top bar's tab a place is under: Code's ADE is Code's. */
 export const barTab = (tab: AppTab): AppTab => (tab === 'ade' ? 'ide' : tab)
 
 /** The workspace behind each tab. */
 export const TAB_KIND: Record<AppTab, Workspace['kind']> = { chat: 'chat', ide: 'chat', workers: 'workers', ade: 'code' }
 
-export const TAB_LABEL: Record<AppTab, string> = { chat: 'Chat', ide: 'Code', workers: 'Workers', ade: 'Terminals' }
+export const TAB_LABEL: Record<AppTab, string> = { chat: 'Chat', ide: 'Code', workers: 'Workers', ade: 'ADE' }
 
 /** What each tab is for, for its tooltip and the Tabs settings. */
 export const TAB_HINT: Record<AppTab, string> = {

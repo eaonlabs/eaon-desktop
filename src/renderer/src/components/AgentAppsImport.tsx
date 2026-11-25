@@ -94,7 +94,7 @@ export function useAgentAppsImport(): AgentAppsState {
       setPicked(new Set())
       return result
     } catch {
-      setError('Couldn’t import those. Try again, or open them in Code’s Terminals yourself.')
+      setError('Couldn’t import those. Try again, or open them in the ADE yourself.')
       return null
     } finally {
       setWorking(false)

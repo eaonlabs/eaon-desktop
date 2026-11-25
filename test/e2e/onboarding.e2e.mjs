@@ -54,7 +54,7 @@ scenario('first run: the setup signs in with Tokn, links tokn, picks dark, and t
     await s.shot(page, 'setup-look')
     await page.click('.onboarding .onboarding__btn--primary', { text: 'Continue' })
 
-    // Tabs: Chat, Workers and Code (the ADE is Code's Terminals), in the top bar's order, each with its key; one moved first, then back.
+    // Tabs: Chat, Workers and Code (the ADE is in Code), in the top bar's order, each with its key; one moved first, then back.
     await page.find('.onboarding__title', { text: 'Pick your tabs' })
     assert.deepEqual(await page.eval(() => [...document.querySelectorAll('.onboarding .tabs-pick__name')].map((n) => n.firstChild?.textContent)), ['Chat', 'Workers', 'Code'])
     assert.equal(await page.eval(() => document.querySelectorAll('.onboarding .tabs-pick__row[data-off]').length), 0, 'every tab on')
@@ -119,7 +119,7 @@ scenario('first run: the setup signs in with Tokn, links tokn, picks dark, and t
       if (stop === 1 || stop >= 5) await s.shot(page, `tour-${stop}`)
       await page.click('.tour__card .btn--primary')
     }
-    assert.deepEqual(titles, ['Your tabs', 'Ask, or hand over a task', 'Pick a model', 'Your chats', 'Automations', 'Code', 'Terminals', 'Your plan’s limits', 'Settings'])
+    assert.deepEqual(titles, ['Your tabs', 'Ask, or hand over a task', 'Pick a model', 'Your chats', 'Automations', 'Code', 'The ADE', 'Your plan’s limits', 'Settings'])
     await page.waitFor(() => !document.querySelector('.tour'), { message: 'the tour to close' })
     // A fresh install starts on this release, so its what's new never shows on top of the tour.
     assert.deepEqual({ ...(await onboarding(page)), finishedAt: null }, { setup: 'done', tour: 'done', finishedAt: null, whatsNew: '2026.7', fresh: true, tabsAsked: true })
@@ -182,7 +182,7 @@ const WHATS_NEW_TITLES = [
   'Workers that keep going for hours',
   'Automations',
   'A worker computer, and more chat apps',
-  // In Code's Terminals' header.
+  // In the header of Code's ADE.
   'Plan limits, up top',
   'And in Settings'
 ]
@@ -261,7 +261,7 @@ scenario('an update from 2026.7.8: asked once which tabs to have', { timeout: 90
   await page.find('.modal__title', { text: 'Pick your tabs' })
   assert.equal(await page.eval(() => Boolean(document.querySelector('.onboarding, .tour'))), false, 'no setup or tour with it')
   const tabs = () => page.eval(() => [...document.querySelectorAll('.mode-switch__option')].map((tab) => tab.textContent?.trim()))
-  // The ADE is Code's Terminals: not a tab of its own, in the bar or the popup.
+  // The ADE is in Code: not a tab of its own, in the bar or the popup.
   assert.deepEqual(await tabs(), ['Chat', 'Workers', 'Code'])
   assert.equal(await page.eval(() => Boolean(document.querySelector('.modal .tabs-bar__tab[data-tab="ade"]'))), false)
   await s.shot(page, 'tabs-prompt')

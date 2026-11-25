@@ -143,7 +143,7 @@ const NAV: NavEntry[] = [
   { id: 'browser-control', label: 'Browser control', icon: <Chrome size={size} strokeWidth={stroke} />, group: 'Agents' },
   { id: 'plugins', label: 'Plugins', icon: <AtSign size={size} strokeWidth={stroke} />, group: 'Models and tools' },
   { id: 'eaon-code', label: 'Eaon Code', icon: <Code2 size={size} strokeWidth={stroke} />, group: 'Agents' },
-  { id: 'ade', label: 'Terminals', icon: <AdeGlyph size={size} strokeWidth={stroke} />, group: 'Agents' },
+  { id: 'ade', label: 'ADE', icon: <AdeGlyph size={size} strokeWidth={stroke} />, group: 'Agents' },
   { id: 'environments', label: 'Environments', icon: <Cloud size={size} strokeWidth={stroke} />, group: 'Agents' },
   { id: 'workers', label: 'Workers', icon: <WorkersGlyph size={size} strokeWidth={stroke} />, group: 'Agents' },
   ...WORKER_TABS.map((tab) => ({ id: tab.id, label: tab.label, icon: <tab.icon size={size} strokeWidth={stroke} />, group: 'Agents', parent: 'workers' })),

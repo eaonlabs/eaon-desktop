@@ -6,10 +6,10 @@ import { useAdeSessions } from '../components/code/sessionsStore'
 
 /**
  * Code's two modes for a project (shared/tabs.ts): Chat, an agent coding in
- * a chat, and Terminals, agents side by side in terminals (what was the
- * ADE). Switching keeps the project: Terminals opens on the project Chat is
+ * a chat, and the ADE, agents side by side in terminals. Switching keeps
+ * the project: the ADE opens on the project Chat is
  * in (its session, or the folder itself the first time), and Chat opens on
- * the project Terminals has open, made a project the first time.
+ * the project the ADE has open, made a project the first time.
  */
 
 /** The folder of the project Code's Chat is in: the open chat's, else its start page's. */
@@ -19,7 +19,7 @@ function chatFolder(): string | null {
   return app.projects.find((p) => p.id === projectId)?.folder ?? null
 }
 
-/** The project folder Terminals has open: its session's project (a worktree's main folder), else the folder. */
+/** The project folder the ADE has open: its session's project (a worktree's main folder), else the folder. */
 function terminalsFolder(): string | null {
   const cwd = useCode.getState().cwd
   if (!cwd) return null
@@ -31,7 +31,7 @@ export async function switchCodeMode(mode: CodeMode, to?: string): Promise<void>
   const app = useApp.getState()
   if (mode === 'ade') {
     const folder = to ?? chatFolder()
-    // Terminals' own folder first, so the project opened below isn't then replaced by the last one it had.
+    // The ADE's own folder first, so the project opened below isn't then replaced by the last one it had.
     await useCode.getState().init()
     if (!useAdeSessions.getState().loaded) await useAdeSessions.getState().load()
     app.setTab('ade')

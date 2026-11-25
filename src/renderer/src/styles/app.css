@@ -640,7 +640,7 @@ a:hover {
 .mode-switch__option {
   position: relative;
 }
-/* Code's Chat | Terminals (CodeModes.tsx), at the start of the top bar: the switch above, smaller. */
+/* Code's Chat | ADE (CodeModes.tsx), at the start of the top bar: the switch above, smaller. */
 .code-modes {
   flex: none;
   display: flex;

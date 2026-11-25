@@ -37,7 +37,7 @@ export function SpeechMark({ size }: { size: number }): JSX.Element {
 
 /**
  * Settings → Model providers → Speech to text: which model turns dictation
- * into text in Chat, Workers and Code. First the models that run on this
+ * into text in Chat, Workers and the ADE. First the models that run on this
  * computer, each with its download, so getting dictation going never needs
  * a key, and any other whisper.cpp model from Hugging Face; then the
  * online ones: any provider that serves OpenAI's /audio/transcriptions
@@ -106,7 +106,7 @@ export function SpeechToTextDetail({ onOpenProvider }: { onOpenProvider: (id: st
         <SpeechMark size={40} />
         <div className="provider-detail__heading">
           <span className="provider-detail__name">Speech to text</span>
-          <span className="provider-detail__tagline">The model that turns dictation into text in Chat, Workers and Code</span>
+          <span className="provider-detail__tagline">The model that turns dictation into text in Chat, Workers and the ADE</span>
         </div>
       </div>
 

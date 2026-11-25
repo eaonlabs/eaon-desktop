@@ -5,7 +5,7 @@ import { foldAdeIntoCode } from '../src/main/codeModes'
 import { barTab, shownTabs } from '../src/shared/tabs'
 
 /**
- * The ADE is Code's Terminals, not a tab: tabs picked with the ADE among them
+ * The ADE is in Code, not a tab: tabs picked with the ADE among them
  * have Code in its place, and nothing else about them changes.
  */
 

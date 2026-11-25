@@ -107,7 +107,7 @@ export function AgentProvidersPage(): JSX.Element {
           Restore defaults
         </button>
       </div>
-      <p className="settings__lede">Choose the coding agents Code’s Terminals offer and manage their installed CLI tools.</p>
+      <p className="settings__lede">Choose the coding agents the ADE offers and manage their installed CLI tools.</p>
 
       <Section label="Provider activity">
         <Card>
@@ -115,7 +115,7 @@ export function AgentProvidersPage(): JSX.Element {
             <div>
               <div className="agentp-head__title">Enabled providers</div>
               <div className="agentp-head__desc">
-                Hidden providers are left out of the “New terminal” picker in Terminals; their terminals already open keep running. Enabling doesn’t install a CLI or
+                Hidden providers are left out of the ADE’s “New terminal” picker; their terminals already open keep running. Enabling doesn’t install a CLI or
                 sign it in.
               </div>
               {!looking && (
@@ -151,7 +151,7 @@ export function AgentProvidersPage(): JSX.Element {
         <Card>
           <Row
             title="All agents"
-            description="What the coding agents in Terminals may do without asking, in terminals opened from now on. An agent set on its own above keeps its choice, and one with no switch for this uses its own settings."
+            description="What the ADE’s coding agents may do without asking, in terminals opened from now on. An agent set on its own above keeps its choice, and one with no switch for this uses its own settings."
           >
             <PermissionButton
               current={prefs.permissions}
@@ -329,7 +329,7 @@ function ProviderRow({
         </button>
       )}
       {permission}
-      <Switch label={`Offer ${tool.label} in Terminals`} checked={enabled} onChange={onToggle} />
+      <Switch label={`Offer ${tool.label} in the ADE`} checked={enabled} onChange={onToggle} />
     </div>
   )
 }
