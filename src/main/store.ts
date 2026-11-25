@@ -235,7 +235,9 @@ export const defaultSettings: Settings = {
       key: 'AltRight',
       speechProviderId: null,
       speechModelId: null
-    }
+    },
+    agentTerminals: true,
+    look: 'squared'
   },
   starPrompt: {
     status: 'pending',

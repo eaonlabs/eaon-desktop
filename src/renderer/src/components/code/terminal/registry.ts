@@ -849,7 +849,19 @@ class TerminalRegistry {
   }
 
   focus(paneId: string): void {
+    // In a tab not on screen: its tab first, then the pane once it's drawn.
+    if (this.reveal?.(paneId)) {
+      requestAnimationFrame(() => requestAnimationFrame(() => this.panes.get(paneId)?.term.focus()))
+      return
+    }
     this.panes.get(paneId)?.term.focus()
+  }
+
+  private reveal: ((paneId: string) => boolean) | null = null
+
+  /** How a pane in another tab is brought on screen (terminalStore.ts); true when its tab had to be switched to. */
+  setRevealer(reveal: (paneId: string) => boolean): void {
+    this.reveal = reveal
   }
 
   /** Text as if pasted (bracketed when the program asked for it, as Claude Code does), then the pane focused. False when there is no such pane, or nothing running in it to read it. */

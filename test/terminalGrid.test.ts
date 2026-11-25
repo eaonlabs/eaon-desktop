@@ -18,24 +18,39 @@ import {
  */
 
 test('terminals sit on the grid’s lines, with the last of a short row stretching to the end', () => {
-  const three = shapeFor(3)
-  assert.deepEqual(three, { cols: 2, rows: 2 })
+  const five = shapeFor(5)
+  assert.deepEqual(five, { cols: 3, rows: 2 })
   assert.deepEqual(
-    [0, 1, 2].map((i) => placement(i, 3, three)),
+    [0, 1, 2, 3, 4].map((i) => placement(i, 5, five)),
     [
       { gridColumn: '1 / 2', gridRow: '1 / 2' },
       { gridColumn: '3 / 4', gridRow: '1 / 2' },
-      // Row 2, from the first column to the end: over the divider track too.
-      { gridColumn: '1 / 4', gridRow: '3 / 4' }
+      { gridColumn: '5 / 6', gridRow: '1 / 2' },
+      { gridColumn: '1 / 2', gridRow: '3 / 4' },
+      // Row 2, from its column to the end: over the divider track too.
+      { gridColumn: '3 / 6', gridRow: '3 / 4' }
     ]
   )
-  assert.deepEqual(placement(4, 5, shapeFor(5)), { gridColumn: '3 / 6', gridRow: '3 / 4' })
   assert.equal(template([1, 2]), 'minmax(0, 1fr) 8px minmax(0, 2fr)')
 })
 
+test('three terminals: the first the whole height on the left, the other two stacked beside it', () => {
+  const three = shapeFor(3)
+  assert.deepEqual(three, { cols: 2, rows: 2, main: true })
+  assert.deepEqual(
+    [0, 1, 2].map((i) => placement(i, 3, three)),
+    [
+      { gridColumn: '1 / 2', gridRow: '1 / -1' },
+      { gridColumn: '3 / 4', gridRow: '1 / 2' },
+      { gridColumn: '3 / 4', gridRow: '3 / 4' }
+    ]
+  )
+  // The column divider runs the whole height; the row divider only between the two on the right.
+  assert.deepEqual(columnDividers(3, three), [{ index: 0, gridColumn: '2 / 3', gridRow: '1 / -1' }])
+  assert.deepEqual(rowDividers(three), [{ index: 0, gridColumn: '3 / -1', gridRow: '2 / 3' }])
+})
+
 test('a column divider stops above a short last row where no terminal is on its right', () => {
-  // Three terminals: two above, one stretched below. The one divider runs through the top row only.
-  assert.deepEqual(columnDividers(3, shapeFor(3)), [{ index: 0, gridColumn: '2 / 3', gridRow: '1 / 3' }])
   // Four: the divider runs the whole height.
   assert.deepEqual(columnDividers(4, shapeFor(4)), [{ index: 0, gridColumn: '2 / 3', gridRow: '1 / -1' }])
   // Five on three columns: the first divider runs through both rows (two terminals below), the second stops above.

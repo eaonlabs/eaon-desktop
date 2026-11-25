@@ -5,7 +5,7 @@ import { setTabShown, useApp } from '../../../state/store'
 import { shownTabs } from '@shared/tabs'
 import { useAdeSessions } from '../../code/sessionsStore'
 import { AgentMark } from '../../code/terminal/TerminalWorkspace'
-import { Card, Row, Section, Select, Switch } from '../../ui'
+import { Card, Row, Section, Segmented, Select, Switch } from '../../ui'
 import { useLocalSpeech } from '../../../lib/localSpeech'
 import { LOCAL_SPEECH_ID, LOCAL_SPEECH_MODELS, SPEECH_PROVIDERS, localSpeechModel } from '@shared/speech'
 import { useTerminals } from '../../code/terminal/terminalStore'
@@ -147,6 +147,8 @@ export function AdePage(): JSX.Element {
       <p className="settings__lede">Sessions in the ADE: a piece of work in a project, on a branch of its own, with the coding agents working on it.</p>
 
       <AdeTabSection />
+      <LookSection />
+      <AgentTerminalsSection />
 
       <Section label="Import sessions">
         <Card>
@@ -307,6 +309,46 @@ function AdeTabSection(): JSX.Element {
           <span title={last ? 'One tab stays' : undefined}>
             <Switch label="Show the ADE tab" checked={on} disabled={last} onChange={(next) => setTabShown('ade', next)} />
           </span>
+        </Row>
+      </Card>
+    </Section>
+  )
+}
+
+/** How the terminals are drawn: squared (the default) or as rounded cards. */
+function LookSection(): JSX.Element {
+  const look = useApp((s) => s.settings?.ade.look ?? 'squared')
+  const patchSettings = useApp((s) => s.patchSettings)
+  return (
+    <Section label="Look">
+      <Card>
+        <Row title="Terminals" description="Squared: square terminals in a thin line, the one you’re typing in outlined in your accent colour. Rounded: rounded cards with a title bar, as before.">
+          <Segmented
+            value={look}
+            options={[
+              { value: 'squared', label: 'Squared' },
+              { value: 'rounded', label: 'Rounded' }
+            ]}
+            onChange={(next) => void patchSettings({ ade: { look: next } })}
+          />
+        </Row>
+      </Card>
+    </Section>
+  )
+}
+
+/** Coding agents in the terminals may use the other terminals (main/features/terminals/agentTools.ts). */
+function AgentTerminalsSection(): JSX.Element {
+  const on = useApp((s) => s.settings?.ade.agentTerminals ?? true)
+  const patchSettings = useApp((s) => s.patchSettings)
+  return (
+    <Section label="Agents">
+      <Card>
+        <Row
+          title="Agents can use the terminals"
+          description="A coding agent in a terminal can open more terminals (Claude Code, Codex, any CLI or a shell), type into them, read what they show, wait for them and close the ones agents opened. Claude Code and Codex get these as tools; every terminal also has the eaon-term command. Applies to terminals opened from now on."
+        >
+          <Switch label="Agents can use the terminals" checked={on} onChange={(next) => void patchSettings({ ade: { agentTerminals: next } })} />
         </Row>
       </Card>
     </Section>

@@ -327,9 +327,102 @@ body[data-reduce-motion='on'] .term-pane__dot {
 
 /* No panes yet: one card per agent CLI, the missing ones greyed with how to get them. */
 .term-empty {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
+  overflow: auto;
+}
+
+/* The folder's tabs over the grid (TerminalTabs): each a grid of its own, and "+" for another. */
+.term-tabs {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 30px;
+  margin-bottom: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.term-tab {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  max-width: 200px;
+  padding: 0 11px;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  white-space: nowrap;
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.term-tab:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.term-tab[aria-selected='true'] {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.term-tab__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.term-tab__dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: #34c759;
+}
+/* An agent just used a terminal in a tab not on screen. */
+.term-tab[data-lit] {
+  color: var(--accent);
+}
+.term-tab--new {
+  width: 24px;
+  padding: 0;
+  justify-content: center;
+}
+.term-tab--rename {
+  width: auto;
+  min-width: 40px;
+  border: 1px solid var(--border-strong);
+  background: var(--sunken);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-xs);
+  outline: none;
+}
+
+/* Opened by another pane's agent, and used by one just now. */
+.term-pane__via,
+.term-pane__touched {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-3);
+}
+.term-pane__touched {
+  color: var(--accent);
+  animation: term-touched-in 180ms var(--ease) backwards;
+}
+@keyframes term-touched-in {
+  from {
+    opacity: 0;
+  }
+}
+.term-pane[data-touched] {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 70%, transparent);
 }
 .term-empty .home__title {
   margin-bottom: 10px;

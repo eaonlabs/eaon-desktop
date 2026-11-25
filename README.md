@@ -110,6 +110,15 @@ agents side by side, each in a real terminal: Eaon Code, Claude Code, Codex,
 Gemini CLI, Cursor CLI, GitHub Copilot, OpenCode, Amp and more than a dozen
 others, or a plain shell.
 
+- **Agents run other agents.** An agent in a terminal can open more terminals
+  (Claude Code, Codex, any CLI or a shell), give them work, wait for them,
+  read what they show and close them when done. Claude Code and Codex get this
+  as MCP tools (`eaon-terminals`); every terminal also has the `eaon-term`
+  command. Settings → ADE turns it off.
+- **Tabs**, each a grid of terminals of its own. Agents can open terminals in a
+  new tab, so your own stay where they are.
+- **Squared or rounded.** Terminals are square in a thin line by default, the
+  one you're typing in outlined; Settings → ADE has the rounded cards.
 - **Sessions on their own branches.** New session makes a git worktree, so
   agents don't trip over each other.
 - **Hand off** a stuck task to a different agent. Eaon writes what was asked,

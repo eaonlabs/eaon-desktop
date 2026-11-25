@@ -1,0 +1,122 @@
+/*
+ * The ADE's terminals drawn squared (Settings → ADE → Look), the default:
+ * square terminals in a thin line, the one with the keyboard outlined in the
+ * accent, a quiet title row, and the tabs over them drawn as the top bar's
+ * switch is. Everything around the terminals (the sidebar, the window, the
+ * type) is the app's own; only the terminals change.
+ */
+
+.term-workspace[data-look='squared'] {
+  --ade-line: var(--border);
+  --ade-focus: color-mix(in srgb, var(--accent) 75%, transparent);
+}
+
+/* ----------------------------------------------------------------- terminals */
+
+.term-workspace[data-look='squared'] .term-pane {
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px var(--ade-line);
+  animation: term-sq-in 160ms var(--ease) backwards;
+}
+@keyframes term-sq-in {
+  from {
+    opacity: 0;
+  }
+}
+.term-workspace[data-look='squared'] .term-pane:focus-within {
+  box-shadow: 0 0 0 1px var(--ade-focus);
+}
+.term-workspace[data-look='squared'] .term-pane[data-touched] {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, var(--ade-line));
+}
+
+/* The title row: no bar under it, the terminal right below. */
+.term-workspace[data-look='squared'] .term-pane__head {
+  height: 26px;
+  padding: 0 4px 0 10px;
+  gap: 6px;
+  border-bottom: 0;
+}
+.term-workspace[data-look='squared'] .term-pane__dot {
+  width: 6px;
+  height: 6px;
+}
+.term-workspace[data-look='squared'] .term-pane:focus-within .term-pane__dot {
+  background: var(--accent);
+}
+.term-workspace[data-look='squared'] .term-pane[data-status='working'] .term-pane__dot {
+  background: #34c759;
+}
+.term-workspace[data-look='squared'] .term-pane__name {
+  font-weight: 500;
+  color: var(--text-2);
+}
+.term-workspace[data-look='squared'] .term-pane:focus-within .term-pane__name {
+  color: var(--text);
+}
+/* The buttons on the title row: only while the pointer is over the terminal. */
+.term-workspace[data-look='squared'] .term-pane__btn {
+  width: 22px;
+  height: 22px;
+  opacity: 0;
+}
+.term-workspace[data-look='squared'] .term-pane:hover .term-pane__btn,
+.term-workspace[data-look='squared'] .term-pane__btn:focus-visible {
+  opacity: 1;
+}
+.term-workspace[data-look='squared'] .term-pane__screen {
+  padding-top: 2px;
+}
+.term-workspace[data-look='squared'] .term-pane__drop {
+  border-radius: inherit;
+}
+
+/* ---------------------------------------------------------------------- tabs */
+
+/* As the top bar's Chat / Workers / Code / ADE switch: a sunken tray, the tab on screen raised in it. */
+.term-workspace[data-look='squared'] .term-tabs {
+  align-self: flex-start;
+  max-width: 100%;
+  height: auto;
+  margin: 0 0 8px;
+  padding: 2px;
+  gap: 2px;
+  background: var(--sunken);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-md);
+}
+.term-workspace[data-look='squared'] .term-tab {
+  height: 24px;
+  min-width: 34px;
+  padding: 0 11px;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: calc(var(--r-md) - 3px);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--text-2);
+}
+.term-workspace[data-look='squared'] .term-tab:hover {
+  background: none;
+  color: var(--text);
+}
+.term-workspace[data-look='squared'] .term-tab[aria-selected='true'] {
+  background: var(--surface-3);
+  border-color: var(--border-strong);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+.term-workspace[data-look='squared'] .term-tab--new {
+  min-width: 24px;
+  width: 24px;
+  padding: 0;
+  color: var(--text-3);
+}
+.term-workspace[data-look='squared'] .term-tab--new:hover {
+  background: var(--hover);
+}
+.term-workspace[data-look='squared'] .term-tab--rename {
+  width: auto;
+  background: var(--surface-1);
+  border-color: var(--accent);
+}

@@ -650,6 +650,13 @@ export interface Settings {
       speechProviderId: string | null
       speechModelId: string | null
     }
+    /**
+     * Coding agents in the ADE's terminals may use its other terminals: open
+     * more, type into them and read them (main/features/terminals/agentTools.ts).
+     */
+    agentTerminals: boolean
+    /** How the terminals are drawn: `squared`, flat panes edge to edge in thin lines, or `rounded`, cards with title bars as before. */
+    look: 'squared' | 'rounded'
   }
   /** The popup that asks whether to star Eaon on GitHub (main/starPrompt.ts). */
   starPrompt: {

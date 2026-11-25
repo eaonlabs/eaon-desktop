@@ -8,6 +8,7 @@ import type {
   TerminalDataEvent,
   TerminalExitEvent,
   TerminalLayout,
+  TerminalPaneSpec,
   TerminalRunning,
   TerminalSpawnRequest,
   TerminalSpawnResult
@@ -44,5 +45,11 @@ export const terminalsApi = {
   /** A pane's agent changed — the user quit one CLI and started another in it. */
   onAgent: (handler: (event: TerminalAgentEvent) => void): (() => void) => subscribe('terminal:agent', handler),
   /** The layout changed from outside the window (a pane started from Eaon Remote). */
-  onLayoutChanged: (handler: (layout: TerminalLayout) => void): (() => void) => subscribe('terminal:layout-changed', handler)
+  onLayoutChanged: (handler: (layout: TerminalLayout) => void): (() => void) => subscribe('terminal:layout-changed', handler),
+  /** An agent in another pane opened a terminal (main/features/terminals/agentTools.ts). */
+  onPaneAdded: (handler: (event: { cwd: string; pane: TerminalPaneSpec }) => void): (() => void) => subscribe('terminal:pane-added', handler),
+  /** An agent closed a terminal one had opened. */
+  onPaneRemoved: (handler: (event: { cwd: string; paneId: string }) => void): (() => void) => subscribe('terminal:pane-removed', handler),
+  /** An agent in pane `by` just typed into (or opened) this pane. */
+  onTouched: (handler: (event: { paneId: string; by: string; what: 'typed' | 'opened' }) => void): (() => void) => subscribe('terminal:touched', handler)
 }

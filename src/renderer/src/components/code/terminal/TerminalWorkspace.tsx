@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type JSX } from 'react'
+import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type JSX } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { ArrowLeft, ArrowRight, ArrowRightLeft, Eraser, LockOpen, Maximize2, Minimize2, MoreHorizontal, PencilLine, Plus, RotateCcw, Search, SquareTerminal, X } from 'lucide-react'
 import claudeCodeLogo from '../../../assets/providers/claude.webp'
@@ -37,8 +37,8 @@ import { useCode } from '../codeStore'
 import { useAdeSessions } from '../sessionsStore'
 import { ageLabel, sessionTitle, type AdeConversation, type AdeSession } from '@shared/adeSessions'
 import { terminals, type PaneStatus } from './registry'
-import { useTerminals } from './terminalStore'
-import { type TerminalAgent, type TerminalAgentId, type TerminalPaneSpec } from '@shared/terminals'
+import { folderTabs, shownTab, useTerminals } from './terminalStore'
+import { FIRST_TAB, paneTab, type TerminalAgent, type TerminalAgentId, type TerminalPaneSpec } from '@shared/terminals'
 import { ThemePicker } from './ThemePicker'
 import { TerminalFind } from './TerminalFind'
 import { adePathLinks } from './pathLinks'
@@ -90,6 +90,11 @@ export function TerminalWorkspace(): JSX.Element {
   const preview = useTerminals((s) => s.preview)
   // The picker previews a theme on every pane before it is kept.
   const theme = findTheme(preview ?? look.theme)
+  // The folder's tabs (the strip over the grid): the grid shows the one picked.
+  const tab = useTerminals((s) => (cwd ? shownTab(s, cwd) : FIRST_TAB))
+  const madeTabs = useTerminals((s) => (cwd ? s.newTabs[cwd] : undefined))
+  const tabPanes = useMemo(() => panes.filter((p) => paneTab(p) === tab), [panes, tab])
+  const squared = useApp((s) => (s.settings?.ade?.look ?? 'squared') === 'squared')
 
   useEffect(() => {
     void load()
@@ -103,7 +108,7 @@ export function TerminalWorkspace(): JSX.Element {
 
   // The agent cards say which CLIs are installed: asked again each time they
   // show, so one installed since the list was read can be started.
-  const empty = Boolean(cwd && loaded && panes.length === 0)
+  const empty = Boolean(cwd && loaded && tabPanes.length === 0)
   useEffect(() => {
     if (empty) void refreshAgents().catch(() => undefined)
   }, [empty, cwd, refreshAgents])
@@ -135,9 +140,14 @@ export function TerminalWorkspace(): JSX.Element {
   }
   if (!cwd || !loaded) return <div className="term-workspace" />
 
-  if (panes.length === 0) {
+  // Only once there is a second tab (one an agent opened, or New tab in a terminal's menu).
+  const strip = folderTabs(panes, madeTabs).length > 1 ? <TerminalTabs cwd={cwd} panes={panes} shown={tab} /> : null
+
+  if (tabPanes.length === 0) {
     return (
-      <div className="term-workspace term-empty">
+      <div className="term-workspace term-workspace--empty" data-look={squared ? 'squared' : undefined}>
+        {strip}
+        <div className="term-empty">
         <ThemePicker />
         <SquareTerminal size={44} strokeWidth={1.3} className="home__icon" />
         <h1 className="home__title">{session ? sessionTitle(session) : `Terminals in ${folderName(cwd)}`}</h1>
@@ -162,22 +172,33 @@ export function TerminalWorkspace(): JSX.Element {
             </button>
           ))}
         </div>
+        </div>
       </div>
     )
   }
 
-  const shown = maximized && panes.some((p) => p.id === maximized) ? panes.filter((p) => p.id === maximized) : panes
+  const shown = maximized && tabPanes.some((p) => p.id === maximized) ? tabPanes.filter((p) => p.id === maximized) : tabPanes
 
   return (
-    <div className="term-workspace" data-themed={theme.colors ? '' : undefined} data-glass={theme.glass || undefined} style={themed}>
+    <div className="term-workspace" data-look={squared ? 'squared' : undefined} data-themed={theme.colors ? '' : undefined} data-glass={theme.glass || undefined} style={themed}>
       <ThemePicker />
-      <TerminalGrid cwd={cwd} panes={shown} agents={agents} maximized={maximized} />
+      {strip}
+      <TerminalGrid cwd={cwd} sizesFor={tab === FIRST_TAB ? cwd : `${cwd}#${tab}`} panes={shown} agents={agents} maximized={maximized} />
       <AdeDictation />
     </div>
   )
 }
 
 const EMPTY: TerminalPaneSpec[] = []
+
+/** A pane's name, wherever in the layout it is. */
+function paneName(layout: Record<string, TerminalPaneSpec[]>, paneId: string): string | null {
+  for (const panes of Object.values(layout)) {
+    const found = panes.find((p) => p.id === paneId)
+    if (found) return found.name
+  }
+  return null
+}
 const NO_CONVERSATIONS: AdeConversation[] = []
 /** How many past conversations an empty session lists; the sidebar has them all. */
 const PAST_LISTED = 5
@@ -235,25 +256,28 @@ type Axis = 'cols' | 'rows'
  */
 function TerminalGrid({
   cwd,
+  sizesFor,
   panes,
   agents,
   maximized
 }: {
   cwd: string
+  /** Whose sizes these are: the folder's first tab, or `folder#tab`. */
+  sizesFor: string
   panes: TerminalPaneSpec[]
   agents: TerminalAgent[]
   maximized: string | null
 }): JSX.Element {
   const grid = useRef<HTMLDivElement>(null)
   const shape = shapeFor(panes.length)
-  const key = `${cwd}|${shape.cols}x${shape.rows}`
-  const [state, setState] = useState<{ key: string; sizes: Sizes }>(() => ({ key, sizes: loadSizes(cwd, shape) }))
-  // A different folder or grid shape has sizes of its own.
-  const sizes = state.key === key ? state.sizes : loadSizes(cwd, shape)
+  const key = `${sizesFor}|${shape.cols}x${shape.rows}${shape.main ? 'm' : ''}`
+  const [state, setState] = useState<{ key: string; sizes: Sizes }>(() => ({ key, sizes: loadSizes(sizesFor, shape) }))
+  // A different folder, tab or grid shape has sizes of its own.
+  const sizes = state.key === key ? state.sizes : loadSizes(sizesFor, shape)
 
   const set = (next: Sizes, save: boolean): void => {
     setState({ key, sizes: next })
-    if (save) saveSizes(cwd, shape, next)
+    if (save) saveSizes(sizesFor, shape, next)
   }
 
   // A terminal being dragged puts "Swap with …" over the others until its drag
@@ -389,6 +413,109 @@ function Divider({
   )
 }
 
+/**
+ * The folder's tabs, over the grid: each tab a grid of terminals of its own,
+ * and "+" for another. Agents open tabs too (open_terminal with tab "new"). A
+ * tab not on screen shows a dot while a terminal in it is working, and lights
+ * up when an agent just used one of its terminals. Double-click renames;
+ * right-click to rename or close.
+ */
+function TerminalTabs({ cwd, panes, shown }: { cwd: string; panes: TerminalPaneSpec[]; shown: string }): JSX.Element {
+  const { made, touched, setTab, newTab, renameTab, closeTab } = useTerminals(
+    useShallow((s) => ({ made: s.newTabs[cwd], touched: s.touched, setTab: s.setTab, newTab: s.newTab, renameTab: s.renameTab, closeTab: s.closeTab }))
+  )
+  // Re-rendered when a terminal starts or stops working.
+  useSyncExternalStore(terminals.subscribe, terminals.getVersion)
+  const tabs = folderTabs(panes, made)
+  const [renaming, setRenaming] = useState<string | null>(null)
+  const [draft, setDraft] = useState('')
+  const [menu, setMenu] = useState<{ tab: string; x: number; y: number } | null>(null)
+  const inTab = (tab: string): TerminalPaneSpec[] => panes.filter((p) => paneTab(p) === tab)
+
+  const commit = (): void => {
+    if (renaming) renameTab(cwd, renaming, draft)
+    setRenaming(null)
+  }
+
+  return (
+    <div className="term-tabs" role="tablist" aria-label="Terminal tabs">
+      {tabs.map((tab) => {
+        const list = inTab(tab)
+        const working = list.some((p) => terminals.statusOf(p.id).status === 'working')
+        const lit = tab !== shown && list.some((p) => touched[p.id])
+        if (renaming === tab) {
+          return (
+            <input
+              key={tab}
+              aria-label="Tab name"
+              autoFocus
+              className="term-tab term-tab--rename"
+              value={draft}
+              size={Math.max(2, draft.length)}
+              onChange={(e) => setDraft(e.target.value)}
+              onBlur={commit}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') commit()
+                if (e.key === 'Escape') setRenaming(null)
+              }}
+            />
+          )
+        }
+        return (
+          <button
+            key={tab}
+            type="button"
+            role="tab"
+            className="term-tab"
+            aria-selected={tab === shown}
+            data-working={working || undefined}
+            data-lit={lit || undefined}
+            title={`${tab} · ${list.length === 1 ? '1 terminal' : `${list.length} terminals`}. Double-click to rename.`}
+            onClick={() => setTab(cwd, tab)}
+            onDoubleClick={() => {
+              setDraft(tab)
+              setRenaming(tab)
+            }}
+            onContextMenu={(e) => {
+              e.preventDefault()
+              setMenu({ tab, x: e.clientX, y: e.clientY })
+            }}
+          >
+            {working && <span className="term-tab__dot" aria-label="Working" role="img" />}
+            <span className="term-tab__name">{tab}</span>
+          </button>
+        )
+      })}
+      <button type="button" className="term-tab term-tab--new" aria-label="New tab" title="New tab" onClick={() => newTab(cwd)}>
+        <Plus size={13} strokeWidth={2} />
+      </button>
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          onClose={() => setMenu(null)}
+          items={[
+            {
+              icon: <PencilLine size={15} strokeWidth={1.9} />,
+              label: 'Rename tab',
+              action: () => {
+                setDraft(menu.tab)
+                setRenaming(menu.tab)
+              }
+            },
+            {
+              icon: <X size={15} strokeWidth={1.9} />,
+              label: inTab(menu.tab).length > 0 ? `Close tab and its ${inTab(menu.tab).length === 1 ? 'terminal' : `${inTab(menu.tab).length} terminals`}` : 'Close tab',
+              danger: inTab(menu.tab).length > 0,
+              action: () => closeTab(cwd, menu.tab)
+            }
+          ]}
+        />
+      )}
+    </div>
+  )
+}
+
 /** Watches one pane's status in the registry; re-renders only when some pane's status changes. */
 function usePaneStatus(paneId: string): PaneStatus {
   useSyncExternalStore(terminals.subscribe, terminals.getVersion)
@@ -418,8 +545,9 @@ const TerminalPane = memo(function TerminalPane({
   movable: boolean
 }): JSX.Element {
   const screen = useRef<HTMLDivElement>(null)
-  const { close, rename, toggleMaximized, add, swap, dragging, setDragging } = useTerminals(
+  const { close, rename, toggleMaximized, add, swap, dragging, setDragging, newTab } = useTerminals(
     useShallow((s) => ({
+      newTab: s.newTab,
       close: s.close,
       rename: s.rename,
       toggleMaximized: s.toggleMaximized,
@@ -434,6 +562,12 @@ const TerminalPane = memo(function TerminalPane({
   const [fileOver, setFileOver] = useState(false)
   const target = dragging !== null && dragging !== pane.id
   const status = usePaneStatus(pane.id)
+  // An agent in another pane just typed into this one, or opened it (main/features/terminals/agentTools.ts).
+  const touchedBy = useTerminals((s) => {
+    const t = s.touched[pane.id]
+    return t ? `${t.what}:${paneName(s.layout, t.by) ?? 'an agent'}` : null
+  })
+  const via = useTerminals((s) => (pane.openedBy ? (paneName(s.layout, pane.openedBy) ?? null) : null))
   const program = useTerminals((s) => (pane.agent === 'shell' ? s.programs[pane.id] : undefined))
   // What the header calls it: the agent, or the CLI a plain shell is running.
   const shown = program ?? agent?.label ?? ''
@@ -482,6 +616,7 @@ const TerminalPane = memo(function TerminalPane({
       data-status={status}
       data-dragging={dragging === pane.id || undefined}
       data-file-over={fileOver || undefined}
+      data-touched={touchedBy ? touchedBy.split(':')[0] : undefined}
       style={{ gridColumn, gridRow }}
       onMouseDown={() => terminals.focus(pane.id)}
     >
@@ -522,6 +657,16 @@ const TerminalPane = memo(function TerminalPane({
           </span>
         )}
         <span className="term-pane__agent">{shown}</span>
+        {via && !touchedBy && (
+          <span className="term-pane__via" title={`Opened by the agent in ${via}`}>
+            via {via}
+          </span>
+        )}
+        {touchedBy && (
+          <span className="term-pane__touched" role="status">
+            {touchedBy.startsWith('opened:') ? 'opened by' : '←'} {touchedBy.slice(touchedBy.indexOf(':') + 1)}
+          </span>
+        )}
         <span className="term-pane__spacer" />
         <button
           className="term-pane__btn"
@@ -628,6 +773,7 @@ const TerminalPane = memo(function TerminalPane({
                 setRenaming(true)
               }
             },
+            { icon: <Plus size={15} strokeWidth={1.9} />, label: 'New tab', action: () => newTab(cwd) },
             ...(prev && !maximized ? [{ icon: <ArrowLeft size={15} strokeWidth={1.9} />, label: 'Move left', action: () => swap(cwd, pane.id, prev) }] : []),
             ...(next && !maximized ? [{ icon: <ArrowRight size={15} strokeWidth={1.9} />, label: 'Move right', action: () => swap(cwd, pane.id, next) }] : []),
             // Another model takes a fresh look from where this one stopped; this pane carries on as it is.

@@ -119,9 +119,12 @@ process.stdin.on('data', (d) => fs.appendFileSync(${JSON.stringify(logs.amp)}, '
       .split('\n')
       .map((l) => JSON.parse(l))
       .find((run) => run.cwd === project).args
-    assert.equal(args.length, 1, `codex was started on one task: ${JSON.stringify(args)}`)
-    const file = /Read (\.eaon\/handoffs\/\S+\.md) first/.exec(args[0])?.[1]
-    assert.ok(file, `the task names the handoff file: ${args[0]}`)
+    // Its settings first: the ADE's other terminals as tools (main/features/terminals/agentBridge.ts).
+    assert.ok(args.some((a) => a.startsWith('mcp_servers.eaon-terminals.url=')), `codex was given the terminals: ${JSON.stringify(args)}`)
+    const task = args.filter((a, i) => a !== '-c' && args[i - 1] !== '-c')
+    assert.equal(task.length, 1, `codex was started on one task: ${JSON.stringify(args)}`)
+    const file = /Read (\.eaon\/handoffs\/\S+\.md) first/.exec(task[0])?.[1]
+    assert.ok(file, `the task names the handoff file: ${task[0]}`)
     const handoff = readFileSync(join(project, file), 'utf8')
     assert.match(handoff, /^# Handoff from Claude Code to Codex/)
     assert.match(handoff, /## Note from the user\n\nFix the rounding test first/)
