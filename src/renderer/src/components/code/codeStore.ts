@@ -30,8 +30,6 @@ interface CodeState {
 }
 
 const api = (): typeof window.api.eaonCode => window.api.eaonCode
-/** The first load, once started: what a second `init` waits for. */
-let initing: Promise<void> | null = null
 
 /**
  * The folder reopened at launch, when it has gone since (moved, deleted, a
@@ -55,17 +53,14 @@ export const useCode = create<CodeState>((set, get) => ({
   recents: [],
   toast: null,
 
-  init() {
-    // Once; a second caller waits for the first (Code's mode switch opens a folder right after).
-    initing ??= (async () => {
-      set({ initialised: true })
-      const recents = await api().recents()
-      const cwd = useApp.getState().settings?.eaonCode.lastCwd ?? recents[0] ?? null
-      set({ recents, cwd })
-      void get().refreshStatus(false)
-      if (cwd) void leaveIfGone(cwd)
-    })()
-    return initing
+  async init() {
+    if (get().initialised) return
+    set({ initialised: true })
+    const recents = await api().recents()
+    const cwd = useApp.getState().settings?.eaonCode.lastCwd ?? recents[0] ?? null
+    set({ recents, cwd })
+    void get().refreshStatus(false)
+    if (cwd) void leaveIfGone(cwd)
   },
 
   async refreshStatus(refresh = true) {

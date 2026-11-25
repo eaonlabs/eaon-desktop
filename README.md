@@ -36,8 +36,8 @@
 ## What's inside
 
 Eaon has three tabs, always at the top of the window (<kbd>⌘1</kbd> <kbd>⌘2</kbd> <kbd>⌘3</kbd>):
-Chat, Workers and Code. Settings → General → Tabs picks and orders them. Code
-is coding in a project in a chat; the legacy ADE can sit beside it.
+Chat, Workers and Code. Settings → General → Tabs picks and orders them, and
+has the legacy ADE for the people who still use it.
 
 ### Chat
 
@@ -88,25 +88,27 @@ Gemini CLI.
 
 ### Code
 
-Coding in a project, two ways, switched at the top left of Code; switching
-keeps the project.
+Coding in a project. Pick a folder and the chat works in it, listed under its
+project. The switches at the top right open a terminal under the chat, and a
+dock beside it with the files, a browser and what the agent changed. A chat in
+Code runs on any model, including Claude Agent on your own Claude plan, or on
+an installed Codex, GitHub Copilot or Gemini CLI.
 
-**Chat.** Pick a folder and the chat works in it, listed under its project.
-The switches at the top right open a terminal under the chat, and a dock
-beside it with the files, a browser and what the agent changed. A chat in Code
-runs on any model, including Claude Agent on your own Claude plan, or on an
-installed Codex, GitHub Copilot or Gemini CLI.
+### ADE (legacy)
 
-**The ADE** (legacy). Turned on in Settings → ADE, or kept for anyone who
-used it, it is Code's second mode: Chat | ADE at the top left of Code. Open
-a project folder and run coding agents side by side, each in a real terminal:
-Eaon Code, Claude Code, Codex, Gemini CLI, Cursor CLI, GitHub Copilot,
-OpenCode, Amp and more than a dozen others, or a plain shell.
+Code is where coding happens now. The ADE stays for the people who use it: an
+install that used it keeps its tab, and anyone can turn it back on in Settings
+→ General → Tabs or Settings → ADE. A new install doesn't show it.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/ade-dark.png">
-  <img src="docs/images/ade-light.png" alt="The ADE in Code: a project's launcher with Eaon Code, Claude Code, Codex, OpenCode, Cursor CLI, GitHub Copilot and more">
+  <img src="docs/images/ade-light.png" alt="The ADE: a project's launcher with Eaon Code, Claude Code, Codex, OpenCode, Cursor CLI, GitHub Copilot and more">
 </picture>
+
+The agentic development environment. Open a project folder and run coding
+agents side by side, each in a real terminal: Eaon Code, Claude Code, Codex,
+Gemini CLI, Cursor CLI, GitHub Copilot, OpenCode, Amp and more than a dozen
+others, or a plain shell.
 
 - **Agents run other agents.** An agent in a terminal can open more terminals
   (Claude Code, Codex, any CLI or a shell), give them work, wait for them,
@@ -124,8 +126,8 @@ OpenCode, Amp and more than a dozen others, or a plain shell.
 - **Review, commit and open pull requests** from the ADE, with checks and merge
   conflicts handled in place. Pull requests and Linear issues have pages of
   their own.
-- Claude Code panes start with `--dangerously-skip-permissions`, so they
-  don't stop at every prompt.
+- Claude Code panes start with `--dangerously-skip-permissions`, so the ADE
+  doesn't stop at every prompt.
 
 ### And also
 

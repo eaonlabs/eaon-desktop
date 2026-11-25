@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { AgentAppImportResult, AgentAppScan, ForeignScripts, ForeignSession } from '@shared/agentApps'
 import { useAdeSessions } from './code/sessionsStore'
+import { setTabShown } from '../state/store'
 import { useTerminals } from './code/terminal/terminalStore'
-import { useApp } from '../state/store'
 
 /**
  * Import from other agent apps (shared/agentApps.ts): what the sessions and
@@ -82,8 +82,8 @@ export function useAgentAppsImport(): AgentAppsState {
         scripts: keys.filter((k) => k.startsWith('p|')).map((k) => k.slice(2))
       })
       await useAdeSessions.getState().load()
-      // Sessions come in to the ADE, legacy or not: it's on again so they can be found.
-      if (result.sessions > 0) void useApp.getState().patchSettings({ ade: { shown: true } })
+      // Sessions come in to the ADE, legacy or not: it's a tab again so they can be found.
+      if (result.sessions > 0) setTabShown('ade', true)
       // Each session's conversation, reopened in a pane of its own: once, in a folder with no panes yet.
       if (result.panes.length) {
         const terminals = useTerminals.getState()

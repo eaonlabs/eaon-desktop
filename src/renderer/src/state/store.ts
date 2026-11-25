@@ -40,7 +40,7 @@ import { CLI_ENGINES } from '@shared/engines'
 import { environmentsOf, LOCAL_ENVIRONMENT, providerOf, type SessionPlace } from '@shared/environments'
 import { classifyTask, pickModel, routeRecord, type AdaptiveRoute } from '@shared/adaptive'
 import { lastTurnFailed } from './chatStatus'
-import { activeTab, barTab, chatSideIn, shownTabs, sideOfChat, splitsChats, TAB_KIND, type AppTab, type ChatSide, type CodeMode } from '@shared/tabs'
+import { activeTab, chatSideIn, shownTabs, sideOfChat, splitsChats, TAB_KIND, type AppTab, type ChatSide } from '@shared/tabs'
 import { chatChanges, Checkpoint } from './chatSync'
 import { editPlan, forkedChat, retryPlan, withFeedback } from './chatEdits'
 import { cleanPlanSteps, planApprovalMessage, planChanged } from '@shared/planEdit'
@@ -1868,7 +1868,7 @@ export function settleTabs(): void {
   if (!app.settings) return
   const tabs = shownTabs(app.settings.general.tabs)
   const kind = app.workspaces.find((w) => w.id === app.settings?.activeWorkspaceId)?.kind
-  if (!tabs.includes(barTab(activeTab(kind === 'work' ? 'chat' : kind, app.settings.chatSide, tabs)))) return app.setTab(tabs[0])
+  if (!tabs.includes(activeTab(kind === 'work' ? 'chat' : kind, app.settings.chatSide, tabs))) return app.setTab(tabs[0])
   const side = chatSideOf(app)
   if (!side) return
   const chat = app.activeChat()
@@ -1885,13 +1885,12 @@ export function settleTabs(): void {
 }
 
 /**
- * The top bar's tabs as set, which one is in front (Code for both its
- * modes), Code's mode while it's in front, and whether Chat and Code split
- * the chats between them. `visiting` is the one in front when it isn't one
- * of them: Code, opened from an issue, a review or Settings by someone who
- * doesn't keep it as a tab. The top bar shows it while it's there.
+ * The top bar's tabs as set, which one is in front, and whether Chat and the
+ * IDE split the chats between them. `visiting` is the one in front when it
+ * isn't one of them: the legacy ADE, opened from an issue, a review or Settings
+ * by someone who doesn't keep it as a tab. The top bar shows it while it's there.
  */
-export function useTabs(): { tabs: AppTab[]; active: AppTab; mode: CodeMode | null; split: boolean; visiting: AppTab | null } {
+export function useTabs(): { tabs: AppTab[]; active: AppTab; split: boolean; visiting: AppTab | null } {
   const { setting, kind, side } = useApp(
     useShallow((s) => ({
       setting: s.settings?.general.tabs,
@@ -1900,48 +1899,21 @@ export function useTabs(): { tabs: AppTab[]; active: AppTab; mode: CodeMode | nu
     }))
   )
   const tabs = useMemo(() => shownTabs(setting), [setting])
-  const place = activeTab(kind === 'work' ? 'chat' : kind, side, tabs)
-  const active = barTab(place)
-  return { tabs, active, mode: place === 'ide' || place === 'ade' ? place : null, split: splitsChats(tabs), visiting: tabs.includes(active) ? null : active }
+  const active = activeTab(kind === 'work' ? 'chat' : kind, side, tabs)
+  return { tabs, active, split: splitsChats(tabs), visiting: tabs.includes(active) ? null : active }
 }
 
-const CODE_MODE_KEY = 'eaon.codeMode'
-
-/** Whether Code has its legacy ADE side (Settings → ADE): off for a new install. */
-export const adeShown = (): boolean => useApp.getState().settings?.ade.shown === true
-export const useAdeShown = (): boolean => useApp((s) => s.settings?.ade.shown === true)
-
-/** The mode Code was last in: the top bar's Code (and its key) goes back to it. */
-export function lastCodeMode(): CodeMode {
-  try {
-    return localStorage.getItem(CODE_MODE_KEY) === 'ade' && adeShown() ? 'ade' : 'ide'
-  } catch {
-    return 'ide'
-  }
-}
-
-// Remembered whenever Code is in front, in either mode.
-const kindInFront = (s: AppState): Workspace['kind'] | undefined => s.workspaces.find((w) => w.id === s.settings?.activeWorkspaceId)?.kind
-useApp.subscribe((state, prev) => {
-  const kind = kindInFront(state)
-  // (The workspaces can load after the settings.)
-  if (state.settings?.activeWorkspaceId === prev.settings?.activeWorkspaceId && state.settings?.chatSide === prev.settings?.chatSide && kind === kindInFront(prev)) return
-  const mode = kind === 'code' ? 'ade' : isAgentKind(kind) && state.settings?.chatSide === 'ide' ? 'ide' : null
-  if (!mode) return
-  // Sent to the hidden ADE (an issue, a review, an import, Eaon CLI): it has work there now, so Code shows it.
-  if (mode === 'ade' && state.settings && !state.settings.ade.shown) void state.patchSettings({ ade: { shown: true } })
-  try {
-    localStorage.setItem(CODE_MODE_KEY, mode)
-  } catch {
-    /* remembered where storage allows */
-  }
-})
-
-/** A tab from the top bar, its keys or the palette: Code opens in the mode it was last in. */
-export function openTab(tab: AppTab): void {
+/**
+ * Shows a tab, after the others, or hides it; the last one shown stays. For
+ * the legacy ADE's switch in Settings → ADE, and for bringing sessions into
+ * the ADE, which shows it: they're no use in a tab that isn't there.
+ */
+export function setTabShown(tab: AppTab, on: boolean): void {
   const app = useApp.getState()
-  app.setTab(tab === 'ide' ? lastCodeMode() : tab)
-  if (app.view !== 'chat') app.setView('chat')
+  const shown = shownTabs(app.settings?.general.tabs)
+  if (on === shown.includes(tab)) return
+  const tabs = on ? [...shown, tab] : shown.filter((t) => t !== tab)
+  if (tabs.length > 0) void app.patchSettings({ general: { tabs } })
 }
 
 /** Chat or the IDE, when they split the chats and one of them is in front; null shows every chat. */

@@ -5,7 +5,7 @@ import { migrateScheduledRuns } from './features/scheduler/migrate'
 import { leaveFreeWeek } from './freeCredits'
 import { trackCodingClisByDefault } from './features/toknCli'
 import { noStepLimitByDefault } from './agent/stepLimit'
-import { foldAdeIntoCode, keepAdeForItsUsers } from './codeModes'
+import { retireUnusedAde } from './legacyAde'
 
 /**
  * Versioned changes to the shape of saved data, run once each, in order, at
@@ -80,18 +80,11 @@ export const MIGRATIONS: Migration[] = [
     run: () => noStepLimitByDefault()
   },
   {
-    // The ADE is in Code: a tab picked for it is Code's (codeModes.ts).
+    // The ADE is legacy: kept where it was used, gone where it never was (legacyAde.ts).
     version: 7,
-    name: 'ade-in-code',
-    files: ['settings.json'],
-    run: () => foldAdeIntoCode()
-  },
-  {
-    // The ADE is legacy: kept in Code for the installs that used it (codeModes.ts).
-    version: 8,
     name: 'legacy-ade',
     files: ['settings.json'],
-    run: () => keepAdeForItsUsers()
+    run: () => retireUnusedAde()
   }
 ]
 

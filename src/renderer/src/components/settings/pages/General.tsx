@@ -20,7 +20,7 @@ import { CommandRules } from './CommandRules'
 import { ProjectChecks } from './ProjectChecks'
 import { CommandSandbox } from './CommandSandbox'
 import { updateLabel, versionLabel } from '@shared/version'
-import { barTab, CODE_MODE_LABEL, shownTabs, TAB_LABEL, type AppTab } from '@shared/tabs'
+import { shownTabs, TAB_LABEL } from '@shared/tabs'
 import { TabsPicker } from '../TabsPicker'
 
 export function GeneralPage(): JSX.Element {
@@ -57,7 +57,7 @@ export function GeneralPage(): JSX.Element {
       <p className="settings__lede">How Eaon starts, how chats behave{isWork ? ', and what the agent may do on its own' : ''}.</p>
 
       <Section label="Tabs">
-        <p className="settings__section-note">Which tabs the top bar has, in order from left to right. Chat holds ordinary chats, and Code is coding in a project folder, in a chat. The ADE, Claude Code, Codex and other agents side by side in terminals, is legacy: Settings → ADE puts it in Code beside Chat.</p>
+        <p className="settings__section-note">Which tabs the top bar has, in order from left to right. Chat holds ordinary chats, and Code holds chats that code in a project folder. The ADE is legacy: it stays for as long as you use it.</p>
         <Card>
           <TabsPicker />
         </Card>
@@ -70,11 +70,10 @@ export function GeneralPage(): JSX.Element {
               value={g.launchMode ?? 'chat'}
               onChange={(value) => void patchSettings({ general: { launchMode: value as LaunchMode } })}
               options={[
-                // The tabs shown, in their order, Code in each of its modes (the legacy ADE while it's on); one opened on before it was hidden stays listed so the choice still reads.
+                // The tabs shown, in their order; one opened on before it was hidden stays listed so the choice still reads.
                 ...shownTabs(g.tabs)
-                  .flatMap((tab): AppTab[] => (tab === 'ide' && settings.ade.shown ? ['ide', 'ade'] : [tab]))
-                  .concat(g.launchMode && g.launchMode !== 'last' && !shownTabs(g.tabs).includes(barTab(g.launchMode)) ? [g.launchMode] : [])
-                  .map((tab) => ({ value: tab, label: tab === 'ide' || tab === 'ade' ? `Code: ${CODE_MODE_LABEL[tab]}` : TAB_LABEL[tab] })),
+                  .concat(g.launchMode && g.launchMode !== 'last' && !shownTabs(g.tabs).includes(g.launchMode) ? [g.launchMode] : [])
+                  .map((tab) => ({ value: tab, label: TAB_LABEL[tab] })),
                 { value: 'last', label: 'Where I left off' }
               ]}
             />
@@ -229,13 +228,13 @@ export function GeneralPage(): JSX.Element {
               Take the tour
             </button>
           </Row>
-          <Row title={`What’s new in ${WHATS_NEW_RELEASE}`} description="What has changed in Chat, Workers and Code, tab by tab">
+          <Row title={`What’s new in ${WHATS_NEW_RELEASE}`} description="What has changed in Chat, Workers and the ADE, tab by tab">
             <button type="button" className="btn btn--ghost btn--sm" onClick={() => useOnboarding.getState().startTour('whatsNew')}>
               <Sparkles size={13} strokeWidth={1.9} aria-hidden />
               Show me
             </button>
           </Row>
-          <Row title="Documentation" description="How to install Eaon, pick models, and use Chat, Workers and Code">
+          <Row title="Documentation" description="How to install Eaon, pick models, and use Chat, Workers and the ADE">
             <button type="button" className="btn btn--ghost btn--sm" onClick={() => void window.api.app.openExternal(DOCS_URL)}>
               View docs
               <ExternalLink size={13} strokeWidth={1.9} aria-hidden />

@@ -23,8 +23,7 @@ import {
   RotateCcw,
   SquarePen,
   SquareTerminal,
-  Trash2,
-  MessageSquareText
+  Trash2
 } from 'lucide-react'
 import { ContextMenu } from '../Sidebar'
 import { useCode } from './codeStore'
@@ -34,7 +33,6 @@ import { useBranchPr, useBranchPrsForAll } from './branchPrs'
 import { DoneMark, FindTool, ProjectBadge, SidebarFind, ThreadLines, ThreadSection, useHeldOrder, useNow, WorkingFor } from '../threads'
 import { ConfirmDialog, MenuItem, Popover, useDisclosure } from '../ui'
 import { useApp } from '../../state/store'
-import { switchCodeMode } from '../../lib/codeModes'
 import { matchesSearch, threadOrder } from '@shared/threadList'
 import { isAsleep } from '@shared/adeSleep'
 import { AgentMark } from './terminal/TerminalWorkspace'
@@ -154,26 +152,10 @@ function ProjectTree({ recents, activeCwd }: { recents: string[]; activeCwd: str
           {group.sessions.map((session) => (
             <SessionRow key={session.id} session={session} active={session.cwd === activeCwd} group={group} />
           ))}
-          <ProjectChats folder={group.project} />
         </div>
       ))}
       {archived.length > 0 && <ArchivedGroup sessions={archived} />}
     </div>
-  )
-}
-
-/** Under a project in Code's ADE: its chats in Code's Chat, a click away (lib/codeModes.ts). Only for a project that has some. */
-function ProjectChats({ folder }: { folder: string }): JSX.Element | null {
-  const count = useApp((s) => {
-    const ids = new Set(s.projects.filter((p) => p.folder === folder).map((p) => p.id))
-    return ids.size === 0 ? 0 : s.chats.filter((c) => c.projectId && ids.has(c.projectId) && !c.archived).length
-  })
-  if (count === 0) return null
-  return (
-    <button type="button" className="ade-agents__more ade-chats" title="This project’s chats, in Code’s Chat" onClick={() => void switchCodeMode('ide', folder)}>
-      <MessageSquareText size={12} strokeWidth={2} />
-      {count === 1 ? '1 chat' : `${count} chats`}
-    </button>
   )
 }
 

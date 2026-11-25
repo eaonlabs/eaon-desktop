@@ -175,16 +175,20 @@ if (fs.existsSync('.eaon/review-task.md')) {
         EAON_LINEAR_API: linear.url,
         CLAUDE_CONFIG_DIR: join(home, '.claude'),
         CODEX_HOME: join(home, '.codex')
-      },
-      // The ADE is legacy, off for a new install: on, as its users have it.
-      seed: { 'settings.json': { ade: { shown: true } } }
+      }
     })
     const page = app.page
     assert.equal(realpathSync(s.homeDir), home)
 
-    // The ADE's Pull requests page, in Code: the PR asked of us, and Start review.
-    await page.click('.mode-switch__option', { text: 'Code' })
-    await page.click('.code-modes__option', { text: 'ADE' })
+    // The ADE's Pull requests page: the PR asked of us, and Start review. The
+    // ADE is legacy, and a new install's tabs leave it out: turned on as its
+    // users have it.
+    await page.eval(async () => {
+      const { general } = await window.api.settings.get()
+      await window.api.settings.patch({ general: { ...general, tabs: ['chat', 'workers', 'ide', 'ade'] } })
+    })
+    await page.reload()
+    await page.click('.mode-switch__option', { text: 'ADE' })
     await page.click('.sidebar .nav-item, .sidebar .foot-bar__btn', { text: /^Pull requests$/ })
     await page.click('.gh-row__title', { text: 'Retry the login three times', timeout: 20_000 })
     await page.find('.pr-review', { text: /Agent review/ })

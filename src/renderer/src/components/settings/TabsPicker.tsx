@@ -1,7 +1,7 @@
 import type { JSX } from 'react'
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { useApp } from '../../state/store'
-import { APP_TABS, shownTabs, TAB_HINT, TAB_LABEL, type AppTab } from '@shared/tabs'
+import { APP_TABS, LEGACY_TABS, shownTabs, TAB_HINT, TAB_LABEL, type AppTab } from '@shared/tabs'
 import { effectiveBinding, formatBinding } from '@shared/keybindings'
 import { isMac } from '../../lib/platform'
 import { TAB_ICON } from '../ModeSwitch'
@@ -43,6 +43,7 @@ export function TabsPicker(): JSX.Element {
             <span className="tabs-pick__body">
               <span className="tabs-pick__name">
                 {TAB_LABEL[tab]}
+                {LEGACY_TABS.has(tab) && <span className="tabs-pick__tag">Legacy</span>}
                 {keys && <kbd className="tabs-pick__key">{keys}</kbd>}
               </span>
               <span className="tabs-pick__hint">{TAB_HINT[tab]}</span>

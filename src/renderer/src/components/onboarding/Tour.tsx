@@ -2,9 +2,9 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { createPortal } from 'react-dom'
 import { ArrowLeft, ArrowRight, X } from 'lucide-react'
 import { WHATS_NEW_RELEASE } from '@shared/whatsNew'
-import { barTab, shownTabs, type AppTab } from '@shared/tabs'
+import { shownTabs, type AppTab } from '@shared/tabs'
 import { shortcutLabel } from '../../lib/platform'
-import { adeShown, useApp } from '../../state/store'
+import { useApp } from '../../state/store'
 import { useOnboarding, type TourKind } from './onboardingStore'
 
 /**
@@ -36,9 +36,7 @@ interface Stop {
 /** Where a stop shows with the tabs as set: its own tab, or Chat for Code's (and back) when only one of them is there; none when its tab is hidden. */
 function tourTab(tab: AppTab, or?: AppTab): AppTab | null {
   const tabs = shownTabs(useApp.getState().settings?.general.tabs)
-  // Code's legacy ADE is there with Code while it's on.
-  if (tab === 'ade' && !adeShown()) return or ? tourTab(or) : null
-  if (tabs.includes(barTab(tab))) return tab
+  if (tabs.includes(tab)) return tab
   if (tab === 'ide' && tabs.includes('chat')) return 'chat'
   if (tab === 'chat' && tabs.includes('ide')) return 'ide'
   return or ? tourTab(or) : null
@@ -51,7 +49,7 @@ const TAB_FOR: Record<AppTab, string> = {
   chat: 'Chat for questions and tasks',
   workers: 'Workers for agents that keep going on their own',
   ide: 'Code for coding in a project',
-  ade: 'the ADE in Code for coding agents side by side in terminals'
+  ade: 'the ADE for coding agents in terminals'
 }
 
 /** The tabs as set, in a sentence: "A, B and C". */
@@ -108,11 +106,11 @@ const stops = (): Stop[] => [
   },
   {
     tab: 'ade',
-    // Code's Chat | ADE switch, in the ADE.
-    selector: '.main .code-modes',
+    // "Choose folder…" on the ADE's first page; with a project open, its header.
+    selector: '.main .code-home__cta, .main .code-header',
     side: 'bottom',
     title: 'The ADE',
-    body: 'Switch a project in Code to the ADE to run Claude Code, Codex and other agents side by side in real terminals. They can open and drive more terminals themselves. Review what they changed, comment on any line, and send the comments back.'
+    body: 'Open a project to run Claude Code, Codex and other agents side by side in real terminals. Review what they changed, comment on any line, and send the comments back.'
   },
   {
     tab: 'ade',
@@ -169,7 +167,7 @@ const whatsNewStops = (): Stop[] => [
     selector: '.main .panel-toggles [aria-label="Dock"], .dock',
     side: 'bottom',
     title: 'A dock beside your agents',
-    body: `The dock at the top right, beside a chat and beside a session's terminals, shows a page in the browser (${shortcutLabel('⇧⌘B')}), the files, the diff and the pull request. Design Mode sends what you point at to an agent, and in the ADE, Hand off passes a stuck agent's work to another.`
+    body: `The dock at the top right, beside a chat and beside an ADE session's terminals, shows a page in the browser (${shortcutLabel('⇧⌘B')}), the files, the diff and the pull request. Design Mode sends what you point at to an agent, and in the ADE, Hand off passes a stuck agent's work to another.`
   },
   {
     tab: 'workers',

@@ -54,10 +54,14 @@ scenario('first run: the setup signs in with Tokn, links tokn, picks dark, and t
     await s.shot(page, 'setup-look')
     await page.click('.onboarding .onboarding__btn--primary', { text: 'Continue' })
 
-    // Tabs: Chat, Workers and Code (the ADE is in Code), in the top bar's order, each with its key; one moved first, then back.
+    // Tabs: Chat, Workers and Code, in the top bar's order, each with its key, and the legacy ADE off; one moved first, then back.
     await page.find('.onboarding__title', { text: 'Pick your tabs' })
-    assert.deepEqual(await page.eval(() => [...document.querySelectorAll('.onboarding .tabs-pick__name')].map((n) => n.firstChild?.textContent)), ['Chat', 'Workers', 'Code'])
-    assert.equal(await page.eval(() => document.querySelectorAll('.onboarding .tabs-pick__row[data-off]').length), 0, 'every tab on')
+    assert.deepEqual(await page.eval(() => [...document.querySelectorAll('.onboarding .tabs-pick__name')].map((n) => n.firstChild?.textContent)), ['Chat', 'Workers', 'Code', 'ADE'])
+    assert.deepEqual(
+      await page.eval(() => [...document.querySelectorAll('.onboarding .tabs-pick__row[data-off] .tabs-pick__name')].map((n) => n.textContent)),
+      ['ADELegacy'],
+      'the ADE is off, and marked legacy'
+    )
     await page.click('.onboarding [aria-label="Move Code up"]')
     await page.waitFor(async () => JSON.stringify((await window.api.settings.get()).general.tabs) === JSON.stringify(['chat', 'ide', 'workers']), { message: 'Code moved up' })
     await s.shot(page, 'setup-tabs')
@@ -101,7 +105,7 @@ scenario('first run: the setup signs in with Tokn, links tokn, picks dark, and t
     await s.shot(page, 'setup-ready')
     await page.click('.onboarding .onboarding__btn--primary', { text: 'Show me around' })
 
-    // The tour: eight stops across the three tabs (the legacy ADE is off for a new install), then back to Chat.
+    // The tour: eight stops across the three tabs, then back to Chat.
     await page.waitFor(() => !document.querySelector('.onboarding'), { message: 'the setup to close' })
     const titles = []
     for (let stop = 1; stop <= 8; stop++) {
@@ -182,7 +186,7 @@ const WHATS_NEW_TITLES = [
   'Workers that keep going for hours',
   'Automations',
   'A worker computer, and more chat apps',
-  // 'Plan limits, up top' is in the ADE's header, and these installs never used the ADE: it's legacy, and off.
+  // 'Plan limits, up top' is the ADE's header, and these installs never used the ADE: it's legacy, and not a tab.
   'And in Settings'
 ]
 
@@ -260,9 +264,9 @@ scenario('an update from 2026.7.8: asked once which tabs to have', { timeout: 90
   await page.find('.modal__title', { text: 'Pick your tabs' })
   assert.equal(await page.eval(() => Boolean(document.querySelector('.onboarding, .tour'))), false, 'no setup or tour with it')
   const tabs = () => page.eval(() => [...document.querySelectorAll('.mode-switch__option')].map((tab) => tab.textContent?.trim()))
-  // The ADE is in Code: not a tab of its own, in the bar or the popup.
+  // It never used the ADE, which is legacy now: not in the bar, but in the popup to turn on.
   assert.deepEqual(await tabs(), ['Chat', 'Workers', 'Code'])
-  assert.equal(await page.eval(() => Boolean(document.querySelector('.modal .tabs-bar__tab[data-tab="ade"]'))), false)
+  assert.equal(await page.eval(() => document.querySelector('.modal .tabs-bar__tab[data-tab="ade"]')?.getAttribute('aria-pressed')), 'false')
   await s.shot(page, 'tabs-prompt')
 
   // Each change shows in the top bar at once, and the popup stays for the next.

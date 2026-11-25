@@ -2198,10 +2198,3 @@ body[data-reduce-motion='on'] .ade-spinner {
 .ade-session[data-state='asleep'] .ade-session__title {
   color: var(--text-2);
 }
-
-/* Under a project in the ADE: its chats in Code's Chat (CodeSidebar ProjectChats). */
-.ade-chats {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}

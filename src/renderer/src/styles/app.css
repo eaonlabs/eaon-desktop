@@ -640,65 +640,6 @@ a:hover {
 .mode-switch__option {
   position: relative;
 }
-/* Code's Chat | ADE (CodeModes.tsx), at the start of the top bar: the switch above, smaller. */
-.code-modes {
-  flex: none;
-  display: flex;
-  gap: 2px;
-  padding: 2px;
-  background: var(--sunken);
-  border: 1px solid var(--border-soft);
-  border-radius: var(--r-md);
-  -webkit-app-region: no-drag;
-}
-.code-modes__option {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 24px;
-  padding: 0 10px;
-  border: 1px solid transparent;
-  border-radius: calc(var(--r-md) - 3px);
-  color: var(--text-3);
-  font-size: var(--fs-sm);
-  font-weight: 500;
-  white-space: nowrap;
-  transition:
-    background var(--dur) var(--ease),
-    color var(--dur) var(--ease),
-    border-color var(--dur) var(--ease);
-}
-.code-modes__option:hover {
-  color: var(--text);
-}
-.code-modes__option[data-active] {
-  background: var(--surface-3);
-  border-color: var(--border-strong);
-  color: var(--text);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
-}
-.code-modes__option svg {
-  flex: none;
-}
-/* The ADE, kept for the people who use it. */
-.code-modes__tag {
-  padding: 0 5px;
-  border-radius: var(--r-xs);
-  box-shadow: 0 0 0 1px var(--border-soft);
-  color: var(--text-3);
-  font-size: var(--fs-xs);
-  line-height: 15px;
-}
-/* Narrow: the icons, each with its title. */
-@container main (max-width: 900px) {
-  .code-modes__label,
-  .code-modes__tag {
-    display: none;
-  }
-  .code-modes__option {
-    padding: 0 7px;
-  }
-}
 /* A worker has something for you: unread replies or a failed task. */
 .mode-switch__dot {
   position: absolute;

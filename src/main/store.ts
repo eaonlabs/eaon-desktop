@@ -236,7 +236,6 @@ export const defaultSettings: Settings = {
       speechProviderId: null,
       speechModelId: null
     },
-    shown: false,
     agentTerminals: true,
     look: 'squared'
   },

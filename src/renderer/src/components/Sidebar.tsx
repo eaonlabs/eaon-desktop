@@ -2,16 +2,13 @@ import { DotMatrix, Spinner, type DotState } from './Spinner'
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useShallow } from 'zustand/react/shallow'
-import { Archive, ArrowDownWideNarrow, ArrowRight, AtSign, Boxes, CandlestickChart, ChevronDown, ChevronRight, ChevronsDownUp, CircleAlert, Clock3, FolderInput, FolderOpen, FolderPlus, GitPullRequest, LibraryBig, ListFilter, ListTodo, Monitor, PanelLeft, PencilLine, Pin, PinOff, Plus, ScrollText, Settings as SettingsIcon, SquarePen, SquareTerminal, Trash2 } from 'lucide-react'
-import { useAdeShown, useApp, useChatSide, useTabs, useWorkspaceKind, vmDeletedWith, type ChatListItem } from '../state/store'
+import { Archive, ArrowDownWideNarrow, ArrowRight, AtSign, Boxes, CandlestickChart, ChevronDown, ChevronRight, ChevronsDownUp, CircleAlert, Clock3, FolderInput, FolderOpen, FolderPlus, GitPullRequest, LibraryBig, ListFilter, ListTodo, Monitor, PanelLeft, PencilLine, Pin, PinOff, Plus, ScrollText, Settings as SettingsIcon, SquarePen, Trash2 } from 'lucide-react'
+import { useApp, useChatSide, useTabs, useWorkspaceKind, vmDeletedWith, type ChatListItem } from '../state/store'
 import { DownloadsButton } from './DownloadsPanel'
 import { WindowTitle } from './WindowTitle'
 import { FadingBody } from './FadingBody'
 import { UsageRings } from './UsageRings'
 import { AdeDock, AdeFind, CodeSidebar } from './code/CodeSidebar'
-import { useAdeSessions } from './code/sessionsStore'
-import { useTerminals } from './code/terminal/terminalStore'
-import { switchCodeMode } from '../lib/codeModes'
 import { COMPUTERS_IN_SIDEBAR } from './computers/ComputersPage'
 import { WorkersNav } from './workers/WorkersSidebar'
 import { useTradingOn } from './trading/useTradingOn'
@@ -749,32 +746,6 @@ function ProjectSortButton(): JSX.Element {
   )
 }
 
-/**
- * Under a project in Code's Chat: its sessions in Code's ADE, with how
- * many terminals they have, a click away (lib/codeModes.ts). Only for a
- * project that has some, while Code is a tab and has the ADE.
- */
-function ProjectTerminals({ folder }: { folder: string }): JSX.Element | null {
-  const code = useTabs().tabs.includes('ide')
-  const ade = useAdeShown()
-  const sessions = useAdeSessions(useShallow((s) => s.sessions.filter((x) => !x.archivedAt && (x.project === folder || x.cwd === folder)).map((x) => x.cwd)))
-  const open = useTerminals((s) => sessions.reduce((n, cwd) => n + (s.layout[cwd]?.length ?? 0), 0))
-  // Read here too: they load with the ADE, which may not have been opened yet.
-  useEffect(() => {
-    if (!useAdeSessions.getState().loaded) void useAdeSessions.getState().load()
-    void useTerminals.getState().load()
-  }, [])
-  if (!code || !ade || sessions.length === 0) return null
-  return (
-    <button className="nav-item nav-item--sub nav-item--muted" title="This project in the ADE" onClick={() => void switchCodeMode('ade', folder)}>
-      <span className="nav-item__icon">
-        <SquareTerminal size={14} strokeWidth={1.9} />
-      </span>
-      <span className="nav-item__label">{open > 0 ? `ADE · ${open} ${open === 1 ? 'terminal' : 'terminals'}` : 'ADE'}</span>
-    </button>
-  )
-}
-
 function ProjectRow({ project, onEdit }: { project: Project; onEdit: () => void }): JSX.Element {
   const { view, activeChatId, runs, newChat, deleteProject } = useApp(
     useShallow((s) => ({ view: s.view, activeChatId: s.activeChatId, runs: s.runs, newChat: s.newChat, deleteProject: s.deleteProject }))
@@ -854,7 +825,6 @@ function ProjectRow({ project, onEdit }: { project: Project; onEdit: () => void 
               />
             ))
           )}
-          {project.folder && <ProjectTerminals folder={project.folder} />}
         </div>
       )}
       {menu && (

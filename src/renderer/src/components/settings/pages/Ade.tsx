@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type JSX } from 'react'
 import { Download, FolderSearch, Loader2 } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
-import { useApp } from '../../../state/store'
+import { setTabShown, useApp } from '../../../state/store'
+import { shownTabs } from '@shared/tabs'
 import { useAdeSessions } from '../../code/sessionsStore'
 import { AgentMark } from '../../code/terminal/TerminalWorkspace'
 import { Card, Row, Section, Segmented, Select, Switch } from '../../ui'
@@ -120,7 +121,7 @@ export function AdePage(): JSX.Element {
       const made = await window.api.ade.import(folders)
       setImported(made.length)
       await useAdeSessions.getState().load()
-      if (made.length > 0) void useApp.getState().patchSettings({ ade: { shown: true } })
+      if (made.length > 0) setTabShown('ade', true)
       setFound((list) => list.map((c) => (picked.has(c.cwd) ? { ...c, already: true } : c)))
       setPicked(new Set())
     } catch (e) {
@@ -143,9 +144,9 @@ export function AdePage(): JSX.Element {
   return (
     <>
       <h1 className="settings__h1">ADE</h1>
-      <p className="settings__lede">The ADE, in Code: Claude Code, Codex and other agents side by side in terminals, each session a piece of work in a project, on a branch of its own.</p>
+      <p className="settings__lede">Sessions in the ADE: a piece of work in a project, on a branch of its own, with the coding agents working on it.</p>
 
-      <LegacySection />
+      <AdeTabSection />
       <LookSection />
       <AgentTerminalsSection />
 
@@ -293,27 +294,21 @@ export function AdePage(): JSX.Element {
  * tab stays for whoever uses it, and comes back here, as in Settings →
  * General → Tabs. Everything in it stays either way.
  */
-/**
- * The ADE is legacy: Code's Chat is where coding happens now. It stays in
- * Code for whoever uses it, as its second mode, and comes back here. Its
- * sessions and terminals stay either way.
- */
-function LegacySection(): JSX.Element {
-  const shown = useApp((s) => s.settings?.ade.shown === true)
-  const patchSettings = useApp((s) => s.patchSettings)
-  const toggle = (next: boolean): void => {
-    void patchSettings({ ade: { shown: next } })
-    // Off while in it: Code goes on in Chat.
-    if (!next && useApp.getState().workspaces.find((w) => w.id === useApp.getState().settings?.activeWorkspaceId)?.kind === 'code') useApp.getState().setTab('ide')
-  }
+function AdeTabSection(): JSX.Element {
+  const tabs = useApp((s) => s.settings?.general.tabs)
+  const shown = shownTabs(tabs)
+  const on = shown.includes('ade')
+  const last = on && shown.length === 1
   return (
     <Section label="Legacy">
       <Card>
         <Row
-          title="Show the ADE in Code"
-          description="The ADE is legacy: Code’s Chat is where coding happens now. While this is on, Chat | ADE at the top left of Code switches between them. It comes on by itself when sessions come into the ADE: imported, or started for an issue or a review. Your sessions and terminals stay either way."
+          title="Show the ADE tab"
+          description="The ADE is legacy: Code is where coding happens now. Keep it as a tab for as long as you use it. Your sessions and terminals stay either way, and issues and reviews still open in it."
         >
-          <Switch label="Show the ADE in Code" checked={shown} onChange={toggle} />
+          <span title={last ? 'One tab stays' : undefined}>
+            <Switch label="Show the ADE tab" checked={on} disabled={last} onChange={(next) => setTabShown('ade', next)} />
+          </span>
         </Row>
       </Card>
     </Section>

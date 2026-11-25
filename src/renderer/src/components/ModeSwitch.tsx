@@ -1,5 +1,5 @@
 import { type JSX } from 'react'
-import { openTab, useApp, useTabs } from '../state/store'
+import { useApp, useTabs } from '../state/store'
 import { useWorkers } from './workers/workersStore'
 import { effectiveBinding, formatBinding } from '@shared/keybindings'
 import { TAB_HINT, TAB_LABEL, type AppTab } from '@shared/tabs'
@@ -8,19 +8,18 @@ import { isMac } from '../lib/platform'
 /**
  * The tabs, centred in the top bar of every screen: the ones picked in
  * Settings → General → Tabs, in that order, and after them the one in front
- * when it isn't one of those (Code, opened from an issue by someone who
- * hid it) until the window moves on.
+ * when it isn't one of those (the legacy ADE, opened from elsewhere) until
+ * the window moves on.
  *
  * A segmented control rather than a dropdown: every destination is always
  * visible and switching is one click.
  *
  * - Chat is the assistant, and an agent underneath: files, shell, browser and
  *   plugins, with the extra controls tucked behind the composer's + button.
- * - Code (id `ide`, once the IDE) is coding in a project, in two modes
- *   (CodeModes.tsx): Chat, a chat working in its folder with the code panel
- *   beside it, and the ADE (`ade`), coding agents side by side in
- *   terminals. Code opens in the mode it was last in.
+ * - Code (id `ide`, once the IDE) is coding in a project: a chat working in
+ *   its folder, the code panel beside it.
  * - Workers are the always-on agents, each with its own face and thread.
+ * - The ADE is legacy: coding agents side by side in terminals.
  */
 export const TAB_ICON: Record<AppTab, (size: number) => JSX.Element> = {
   chat: (size) => <ChatGlyph size={size} strokeWidth={2} />,
@@ -31,6 +30,8 @@ export const TAB_ICON: Record<AppTab, (size: number) => JSX.Element> = {
 
 export function ModeSwitch(): JSX.Element | null {
   const { tabs, active, visiting } = useTabs()
+  const setTab = useApp((s) => s.setTab)
+  const setView = useApp((s) => s.setView)
   const view = useApp((s) => s.view)
   const shortcuts = useApp((s) => s.settings?.shortcuts)
   // A worker waiting on the user is worth a dot on its tab from anywhere in the app.
@@ -56,9 +57,11 @@ export function ModeSwitch(): JSX.Element | null {
             data-tab={tab}
             data-visiting={tab === visiting || undefined}
             title={`${TAB_LABEL[tab]}: ${TAB_HINT[tab]}${keys ? ` (${keys})` : ''}${tab === visiting ? '. Not one of your tabs: add it in Settings → General → Tabs.' : ''}`}
-            // From a full-page view (Plugins, Models) the tab in front too lands on its home rather than leaving the page up.
             onClick={() => {
-              if (!on || view !== 'chat') openTab(tab)
+              if (!on) setTab(tab)
+              // Switching mode from a full-page view (Plugins, Models) lands on
+              // that mode's home rather than leaving the page up.
+              if (view !== 'chat') setView('chat')
             }}
           >
             {TAB_ICON[tab](15)}
