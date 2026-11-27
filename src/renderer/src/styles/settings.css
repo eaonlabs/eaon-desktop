@@ -229,15 +229,15 @@
 }
 
 .settings__h1 {
-  font-size: var(--fs-title);
-  font-weight: 400;
-  letter-spacing: -0.02em;
-  margin: 15px 0 0;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 12px 0 0;
 }
 .settings__lede {
   font-size: var(--fs-base);
   color: var(--text-2);
-  margin: 10px 0 0;
+  margin: 6px 0 0;
 }
 
 /* A page in tabs (Workers): the row under the title, a bar under the open
@@ -313,10 +313,9 @@
   margin-top: 32px;
 }
 .settings__section-label {
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  color: var(--text-2);
+  font-size: var(--fs-base);
+  font-weight: 500;
+  color: var(--text);
   margin-bottom: 10px;
   padding-left: 2px;
 }
@@ -344,18 +343,26 @@
 .row + .row {
   border-top: 1px solid var(--border);
 }
+/* A group of settings is outlined, not a filled box: the page's own ground shows through, as in the rest of Settings' quiet look. */
+.settings__inner .card {
+  background: transparent;
+}
+/* Off switches as a tint of the text, so the track shows on the page's ground (a solid one matched it). */
+.settings__inner {
+  --toggle-off: color-mix(in srgb, var(--fg) 24%, transparent);
+}
 .row__body {
   flex: 1;
   min-width: 0;
 }
 .row__title {
   font-size: var(--fs-base);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text);
 }
 .row__desc {
   font-size: var(--fs-sm);
-  color: var(--text-3);
+  color: var(--text-2);
   margin-top: 3px;
   line-height: 1.5;
   /* A short line reads faster than one across the whole card. */
