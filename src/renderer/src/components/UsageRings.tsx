@@ -128,10 +128,10 @@ function Ring({ view, placement, open, setOpen }: { view: LimitsView; placement:
               className="usage-card__more"
               onClick={() => {
                 setOpen(false)
-                setSettingsPage('usage-limits')
+                setSettingsPage('usage')
               }}
             >
-              Usage & limits
+              Usage
               <ChevronRight size={13} strokeWidth={2} />
             </button>
           </div>

@@ -90,7 +90,7 @@ const STEPS: Step[] = [
   },
   {
     name: '25d-system-monitor',
-    script: `await click(byText('System Monitor', '.nav-item'), 500);`
+    script: `await click(byText('Usage', '.nav-item'), 300); await click(byText('Machine resources', '.usage-tabs__tab'), 500);`
   },
   {
     name: '25e-connect-apps',

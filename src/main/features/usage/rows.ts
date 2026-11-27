@@ -87,6 +87,19 @@ export function costOf(counts: UsageCounts, price: ToknPrice): number {
 
 export const tokensOf = (c: UsageCounts): number => c.input + c.output + c.cacheRead + c.cacheWrite + (c.cacheWrite1h ?? 0)
 
+/** What cache reads saved at published rates: each cached token at its input price, less what it cost as a read. */
+export function cacheSavings(models: UsageModelRow[], pricing: ToknPricing): number {
+  let saved = 0
+  for (const row of models) {
+    if (row.local || row.cacheRead === 0) continue
+    const priced = priceOf(row.modelId, pricing)
+    if (!priced) continue
+    const read = priced.price.cacheRead ?? priced.price.input * CACHE_READ_MULTIPLIER
+    saved += (row.cacheRead * Math.max(0, priced.price.input - read)) / 1_000_000
+  }
+  return saved
+}
+
 /** How each provider's requests are paid for; see `Billing`. */
 export type BillingOf = (providerId: string) => Billing
 

@@ -27,7 +27,7 @@ export const SETTINGS_PAGES: SettingsPageEntry[] = [
   { id: "configuration", label: "Configuration", group: "Agents" },
   { id: "shortcuts", label: "Keyboard shortcuts", group: "Personal" },
   { id: "usage", label: "Usage", group: "Usage" },
-  { id: "usage-limits", label: "Usage & limits", group: "Usage" },
+  { id: "usage-limits", label: "Plan rings", group: "Usage" },
   { id: "accounts", label: "Accounts", group: "Personal" },
   { id: "memory", label: "Memory", group: "Personal" },
   { id: "providers", label: "Model providers", group: "Models and tools" },
@@ -52,7 +52,7 @@ export const SETTINGS_PAGES: SettingsPageEntry[] = [
   { id: "code-index", label: "Code index", group: "Models and tools" },
   { id: "local-server", label: "Local API Server", group: "Advanced" },
   { id: "remote-devices", label: "Remote devices", group: "Advanced" },
-  { id: "system", label: "System Monitor", group: "Advanced" },
+  { id: "system", label: "Machine resources", group: "Usage" },
   { id: "security", label: "Security", group: "Advanced" },
   { id: "archived", label: "Archived chats", group: "Archived" }
 ]

@@ -50,7 +50,6 @@ export function SystemMonitorPage(): JSX.Element {
   if (!info) {
     return (
       <>
-        <h1 className="settings__h1">System Monitor</h1>
         <p className="settings__lede">
           {failed ? "Couldn't read this computer's hardware stats. Eaon keeps trying every couple of seconds." : 'Reading hardware stats…'}
         </p>
@@ -60,7 +59,6 @@ export function SystemMonitorPage(): JSX.Element {
 
   return (
     <>
-      <h1 className="settings__h1">System Monitor</h1>
 
       <Section>
         <Card>

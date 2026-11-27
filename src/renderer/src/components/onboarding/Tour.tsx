@@ -202,7 +202,7 @@ const whatsNewStops = (): Stop[] => [
     selector: '.usage-rings, .usage-pill',
     side: 'bottom',
     title: 'Plan limits, up top',
-    body: 'How much is left on your Claude Code, Codex, Cursor, Copilot and other plans, and when each resets. Settings → Usage & limits has the details.'
+    body: 'How much is left on your Claude Code, Codex, Cursor, Copilot and other plans, and when each resets. Settings → Usage has the details.'
   },
   {
     tab: 'ade',

@@ -191,6 +191,9 @@
   max-width: 100%;
   margin: 0 auto;
 }
+.settings__inner--wide {
+  width: 1080px;
+}
 
 /* Opening a page: its parts rise into place a beat apart, top first. Keyed on
    the page (SettingsShell), so it plays on every switch. Only `from` is

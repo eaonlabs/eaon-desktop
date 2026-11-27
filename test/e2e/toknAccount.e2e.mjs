@@ -75,16 +75,17 @@ scenario('Account: sign in with Tokn from Settings, open the profile, see Claude
     // Eaon's own uploads; the tokn command (linked at sign-in, as tracking the CLIs is on by default) sends its own.
     const eaonSyncs = () => tokn.syncs.filter((body) => String(body.cliVersion).startsWith('eaon-desktop/'))
     const before = eaonSyncs().length
-    await pick('Sync now')
+    // Sync now is in the Tokn card's menu.
+    await page.click('.usage-tokn [aria-label="Tokn: more"]')
+    await page.click('[role="menuitem"]', { text: 'Sync now' })
     const urls = await app.openedUrls()
     assert.ok(urls.some((url) => url.endsWith('/profile/alex')), `opened: ${urls.join(', ')}`)
 
     // No Eaon profile or leaderboard: that site is gone.
     assert.equal(await page.eval(() => [...document.querySelectorAll('.settings__inner .row__title')].some((el) => /Eaon profile/.test(el.textContent ?? ''))), false)
 
-    // Claude Code's log is in the daily chart and the calendar, its response counted once though the log repeats it.
-    await page.find('.usage-chart__legend', { text: 'Claude Code' })
-    await page.find('.usage-table[aria-label="Usage by tool"] .usage-table__row', { text: /Claude Code\s*2\b/ })
+    // Claude Code's log is in the token usage and the calendar, its response counted once though the log repeats it.
+    await page.find('.usage-ov__legend li', { text: 'Claude Code' })
     const summary = await page.eval(() => window.api.usage.summary(7))
     assert.equal(summary.chart.at(-1).tools['claude-code'].requests, 2)
     assert.ok(summary.activity.activeDays >= 1, 'a day of Claude Code is an active day')
@@ -94,7 +95,7 @@ scenario('Account: sign in with Tokn from Settings, open the profile, see Claude
     await page.find('.usage-heat__foot', { text: 'Your Tokn profile' })
     assert.equal(summary.totals.requests, 3, 'Eaon’s own tiles stay Eaon’s')
     assert.equal(summary.chart.at(-1).requests, 5, 'the chart has both')
-    await page.eval(() => document.querySelector('.usage-chart__legend')?.scrollIntoView({ block: 'center' }))
+    await page.eval(() => document.querySelector('.usage-ov__legend')?.scrollIntoView({ block: 'center' }))
     await s.shot(page, 'daily-chart')
     await page.find('.usage-tile', { text: 'Longest agent' })
     await page.find('.usage-tile', { text: '3 min' })
@@ -108,7 +109,8 @@ scenario('Account: sign in with Tokn from Settings, open the profile, see Claude
       assert.deepEqual(body.agents, [{ day: today, tool: 'eaon', runs: 2, totalMs: 300_000, longestMs: 200_000 }])
     }
 
-    await pick('Sign out')
+    await page.click('.usage-tokn [aria-label="Tokn: more"]')
+    await page.click('[role="menuitem"]', { text: 'Sign out of Tokn' })
     await page.find('.settings__account [data-testid="account-entry"]', { text: 'Sign in with Tokn' })
   } finally {
     await tokn.close()
