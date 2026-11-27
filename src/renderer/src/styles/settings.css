@@ -317,7 +317,6 @@
   font-weight: 500;
   color: var(--text);
   margin-bottom: 10px;
-  padding-left: 2px;
 }
 /* A line between a section's label and its card, saying what it holds. */
 .settings__section-note {
@@ -343,13 +342,56 @@
 .row + .row {
   border-top: 1px solid var(--border);
 }
-/* A group of settings is outlined, not a filled box: the page's own ground shows through, as in the rest of Settings' quiet look. */
+/*
+ * Settings rows sit on the page itself: no box around a group and no line
+ * between rows, just room. A row's text starts at the page's edge, its
+ * control at the other. (A card that holds something other than rows, such
+ * as a preview, keeps its own outline.)
+ */
 .settings__inner .card {
   background: transparent;
+  border-color: transparent;
+  border-radius: 0;
+  overflow: visible;
 }
-/* Off switches as a tint of the text, so the track shows on the page's ground (a solid one matched it). */
+.settings__inner .card > .row {
+  padding: 12px 0;
+  min-height: 0;
+}
+.settings__inner .card > .row + .row,
+.settings__inner .app-icon-picker + .row,
+.settings__inner .tabs-pick__row + .tabs-pick__row {
+  border-top: 0;
+}
+/* What sits in a group besides rows lines up with the rows' text. */
+.settings__inner .tabs-pick__row {
+  padding-left: 0;
+  padding-right: 0;
+}
+.settings__inner .app-icon-picker {
+  justify-items: start;
+  grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+  padding: 4px 0 12px;
+}
+.settings__inner .glass-preview {
+  margin-left: 0;
+  margin-right: 0;
+}
+.settings__inner .settings__section {
+  margin-top: 30px;
+}
+/*
+ * Switches as the text's colour, not the accent: white with a dark knob by
+ * night, the reverse by day. Off is a tint of the text, so its track shows
+ * on the page's ground.
+ */
 .settings__inner {
+  --toggle-on: var(--fg);
+  --toggle-knob-on: var(--bg);
   --toggle-off: color-mix(in srgb, var(--fg) 24%, transparent);
+}
+.settings__inner .switch[data-on='true'] .switch__knob {
+  background: var(--toggle-knob-on);
 }
 .row__body {
   flex: 1;
