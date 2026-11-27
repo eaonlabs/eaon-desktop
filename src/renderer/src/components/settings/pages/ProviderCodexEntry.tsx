@@ -75,7 +75,7 @@ export function CodexEngineRow({ status, active, onClick }: { status: EngineStat
   const state = entry.state === 'ready' ? 'ready' : entry.state === 'attention' ? 'attention' : null
   return (
     <button className="provider-row" data-active={active || undefined} onClick={onClick} title={`Codex · ${entry.label}`}>
-      <BrandIcon id="codex" name="Codex" size={24} />
+      <BrandIcon id="codex" name="Codex" size={18} />
       <span className="provider-row__label">
         Codex
         <span className="provider-row__sub">{entry.label}</span>
@@ -93,7 +93,7 @@ export function CodexEngineDetail({ engine, onOpenProvider }: { engine: CodexEng
   return (
     <>
       <div className="provider-detail__header">
-        <BrandIcon id="codex" name="Codex" size={40} />
+        <BrandIcon id="codex" name="Codex" size={32} />
         <div className="provider-detail__heading">
           <span className="provider-detail__name">Codex</span>
           <span className="provider-detail__tagline">OpenAI’s coding agent, installed on this computer</span>
