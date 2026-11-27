@@ -10,6 +10,7 @@ All notable changes to Eaon are documented here. Format loosely follows
 - **Tabs in the ADE.** A project's terminals can be in more than one tab, each a grid of its own: an agent can open terminals in a new tab, and New tab is in each terminal's ⋯ menu. The tabs show over the terminals once there are two, drawn like the top bar's switch. Double-click one to rename it; right-click to close it with its terminals. A tab not on screen shows when a terminal in it is working, and lights up when an agent just used one.
 
 ### Fixed
+- **Star on GitHub stars it, right there.** With the GitHub CLI signed in on your computer, the star popup's button and Settings → General → Star Eaon star the repository for you and open nothing; the browser only opens when there's no CLI or it's signed out. Eaon now finds the GitHub CLI where its installers put it (Homebrew, /usr/local, the Windows installer, Scoop, Linux packages), not only on PATH, which an app opened from the Dock often lacks. The Pull requests page finds it the same way.
 - **Sending on Code's start page before opening a project.** Send used to do nothing, with only a tooltip saying why. Now it asks which folder to work in and sends the task there. The button under the box says Open a project, as the page and the sidebar do.
 
 ### Changed

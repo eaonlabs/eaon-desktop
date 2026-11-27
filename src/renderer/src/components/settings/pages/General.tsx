@@ -424,7 +424,7 @@ function StarRow(): JSX.Element {
   return (
     <Row
       title={starred ? 'You starred Eaon' : 'Star Eaon'}
-      description={starred ? 'Thank you. Your star helps other developers find it.' : 'Opens the repository, and stars it for you if the GitHub CLI is signed in on this computer.'}
+      description={starred ? 'Thank you. Your star helps other developers find it.' : 'Stars it for you with the GitHub CLI signed in on this computer, without opening anything. Without the CLI, opens the repository to star it there.'}
     >
       {starred ? (
         <span className="btn btn--ghost btn--sm" aria-live="polite" style={{ pointerEvents: 'none' }}>

@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import type { Settings } from '@shared/types'
 import { STAR_REPO, STAR_REPO_URL, type StarResult, type StarStatus } from '@shared/star'
-import { onPath } from './shellEnv'
+import { findGh } from './ghCli'
 
 /**
  * Asks, politely and rarely, whether to star Eaon's repository, and does it
@@ -11,8 +11,9 @@ import { onPath } from './shellEnv'
  * Starring is an act on someone's GitHub account, so it only ever happens
  * from the button that says so. Eaon has no GitHub login of its own; it uses
  * the GitHub CLI the person already signed in (the same one the Pull requests
- * page reads). Without it the repository page still opens, for them to press
- * the star there.
+ * page reads), found wherever it is installed (ghCli.ts), and stars it with
+ * that, without opening anything. Without it the repository page opens, for
+ * them to press the star there.
  */
 
 type PromptState = Settings['starPrompt']
@@ -39,7 +40,7 @@ export type Gh = (args: string[]) => Promise<{ ok: true } | { ok: false; reason:
 const exec = promisify(execFile)
 
 export const runGh: Gh = async (args) => {
-  const gh = onPath('gh')
+  const gh = findGh()
   if (!gh) return { ok: false, reason: 'no-gh' }
   try {
     // windowsHide: a console window would flash otherwise. A signed-in
@@ -65,8 +66,14 @@ export async function starStatus(gh: Gh = runGh): Promise<StarStatus> {
   return outcome.reason === 'failed' ? 'not-starred' : 'unknown'
 }
 
-/** Stars the repository for the signed-in GitHub CLI, and opens its page either way. */
+/**
+ * Stars the repository for the signed-in GitHub CLI, right there: nothing
+ * opens. Only when it can't (no CLI, signed out, GitHub said no) does the
+ * repository's page open, for the person to press the star themselves.
+ */
 export async function starRepository(openUrl: (url: string) => Promise<void>, gh: Gh = runGh): Promise<StarResult> {
-  const [outcome] = await Promise.all([gh(['api', '--method', 'PUT', `/user/starred/${STAR_REPO}`]), openUrl(STAR_REPO_URL).catch(() => undefined)])
-  return outcome.ok ? { starred: true } : { starred: false, reason: outcome.reason }
+  const outcome = await gh(['api', '--method', 'PUT', `/user/starred/${STAR_REPO}`])
+  if (outcome.ok) return { starred: true }
+  await openUrl(STAR_REPO_URL).catch(() => undefined)
+  return { starred: false, reason: outcome.reason }
 }

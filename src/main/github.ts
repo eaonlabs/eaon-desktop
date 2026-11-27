@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { homedir } from 'node:os'
 import type { PullRequestAction, PullRequestComment, PullRequestDetail, PullRequestLabel, PullRequestsResult, PullRequestSummary } from '@shared/types'
+import { findGh } from './ghCli'
 
 /**
  * Pull requests for the "Pull requests" nav item in Eaon Work, sourced from
@@ -18,8 +19,8 @@ const execFileAsync = promisify(execFile)
  * call rejects like any other gh error.
  */
 const GH_TIMEOUT_MS = 30_000
-/** The GitHub CLI: the user's own. EAON_GH_BIN swaps in a stand-in for the end-to-end tests. */
-const gh = (): string => process.env.EAON_GH_BIN || 'gh'
+/** The GitHub CLI: the user's own, wherever it is installed (ghCli.ts). EAON_GH_BIN swaps in a stand-in for the end-to-end tests. */
+const gh = (): string => findGh() ?? 'gh'
 const run = (file: string, args: string[]): Promise<{ stdout: string }> =>
   // windowsHide: every call would otherwise flash a console window on Windows.
   execFileAsync(file, args, { timeout: GH_TIMEOUT_MS, maxBuffer: 8 * 1024 * 1024, windowsHide: true })

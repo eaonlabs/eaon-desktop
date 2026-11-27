@@ -8,7 +8,7 @@ export const STAR_REPO_URL = `https://github.com/${STAR_REPO}`
 /** What the person said to the popup. Closing it, or Escape, is "later". */
 export type StarAnswer = 'star' | 'later' | 'never'
 
-/** What pressing "Star on GitHub" did. The repository page always opens. */
+/** What pressing "Star on GitHub" did. The repository page opens only when it wasn't starred. */
 export interface StarResult {
   /** The star was put on the person's GitHub account, through the GitHub CLI they are signed in with. */
   starred: boolean
