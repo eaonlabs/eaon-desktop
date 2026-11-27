@@ -5,6 +5,7 @@ import { WHATS_NEW_RELEASE } from '@shared/whatsNew'
 import { shownTabs, type AppTab } from '@shared/tabs'
 import { shortcutLabel } from '../../lib/platform'
 import { useApp } from '../../state/store'
+import { ringViews } from '../../state/limits'
 import { useOnboarding, type TourKind } from './onboardingStore'
 
 /**
@@ -27,6 +28,8 @@ interface Stop {
   or?: AppTab
   selector?: string
   text?: string
+  /** Whether it is worth a stop for this person, asked when the tour starts. */
+  shown?: () => boolean
   /** Where the card goes, if there's room. */
   side: 'top' | 'bottom' | 'left' | 'right'
   title: string
@@ -91,10 +94,10 @@ const stops = (): Stop[] => [
   {
     tab: 'workers',
     selector: '.sidebar .nav-item',
-    text: 'Automations',
+    text: 'New worker',
     side: 'right',
-    title: 'Automations',
-    body: 'Run a prompt on its own: every morning, every few minutes, or on any cron schedule. Each run lands in the sidebar as a new chat.'
+    title: 'Workers',
+    body: 'A worker is an agent that keeps going on its own. Give one a job, like a news digest every morning, and it plans its own check-ins. Automations, in this list too, run one prompt on a timer.'
   },
   {
     tab: 'ide',
@@ -115,8 +118,9 @@ const stops = (): Stop[] => [
   {
     tab: 'ade',
     or: 'chat',
-    // Rings or a bar, whichever Settings → Usage & limits shows.
+    // Rings or a bar, whichever Settings → Usage & limits shows; left out with no Claude Code or Codex to show.
     selector: '.usage-rings, .usage-pill',
+    shown: () => ringViews(useApp.getState().settings?.usageLimits?.sidebar ?? ['codex', 'claude']).length > 0,
     side: 'bottom',
     title: 'Your plan’s limits',
     body: 'How much of your Claude and Codex plans is left, and when it resets. Switch accounts from here when one runs low.'
@@ -291,7 +295,7 @@ function TourOverlay({ tour }: { tour: TourKind }): JSX.Element {
   // Only the stops in tabs that are there; Code's go to Chat when Chat has the projects too.
   const [list] = useState(() => (tour === 'whatsNew' ? whatsNewStops() : stops()).flatMap((stop) => {
     const tab = tourTab(stop.tab, stop.or)
-    return tab ? [{ ...stop, tab }] : []
+    return tab && (stop.shown?.() ?? true) ? [{ ...stop, tab }] : []
   }))
   const [index, setIndex] = useState(0)
   const [layout, setLayout] = useState<Placement | null>(null)

@@ -15,8 +15,12 @@ const CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
 const FONT_PX = 11
 const CELL_H = 15
 const FPS = 8
-/** How much brighter than nothing the brightest patch is; tuned per theme. */
-const PEAK = { dark: 0.16, light: 0.12 }
+/**
+ * How much brighter than nothing the brightest patch is; tuned per theme.
+ * Low enough to read as texture: brighter, the letters read as text and the
+ * page looks garbled.
+ */
+const PEAK = { dark: 0.075, light: 0.06 }
 
 /** Lattice values for the noise, fixed per mount. */
 function lattice(size: number): Float32Array {

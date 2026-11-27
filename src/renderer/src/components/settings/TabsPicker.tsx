@@ -12,13 +12,15 @@ import '../../styles/tabsPicker.css'
  * Which tabs the top bar has, and in what order: the ones shown first, in
  * their order, each with arrows to move it; the hidden ones after, dimmed,
  * the legacy ADE marked as such. One stays shown. Settings → General → Tabs and the first-run setup.
+ * `legacy: false` (the setup) leaves out a legacy tab that is off: someone
+ * new has nothing to keep it for.
  */
-export function TabsPicker(): JSX.Element {
+export function TabsPicker({ legacy = true }: { legacy?: boolean } = {}): JSX.Element {
   const setting = useApp((s) => s.settings?.general.tabs)
   const patchSettings = useApp((s) => s.patchSettings)
   const shortcuts = useApp((s) => s.settings?.shortcuts)
   const shown = shownTabs(setting)
-  const hidden = APP_TABS.filter((tab) => !shown.includes(tab))
+  const hidden = APP_TABS.filter((tab) => !shown.includes(tab) && (legacy || !LEGACY_TABS.has(tab)))
   const save = (tabs: AppTab[]): void => void patchSettings({ general: { tabs } })
   const move = (tab: AppTab, by: -1 | 1): void => {
     const next = [...shown]

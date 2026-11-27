@@ -105,14 +105,21 @@ async function enrichAll(rows: SearchRow[]): Promise<PullRequestSummary[]> {
   return results
 }
 
-function describeGhError(error: unknown): string {
+export function describeGhError(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error)
-  if (/ENOENT/i.test(message)) return 'GitHub CLI (gh) is not installed.'
-  if (/gh auth login|not logged into|authentication/i.test(message)) {
+  const { code, killed, stderr } = error as { code?: unknown; killed?: boolean; stderr?: unknown }
+  if (code === 'ENOENT' || /ENOENT/i.test(message)) return 'GitHub CLI (gh) is not installed.'
+  // Exit code 4 is gh's own "authentication required", whatever its wording.
+  if (code === 4 || /gh auth login|not logged into|authentication/i.test(message)) {
     return 'Not signed in to GitHub CLI. Run "gh auth login" in a terminal.'
   }
-  if ((error as { killed?: boolean }).killed) return 'GitHub didn’t answer in time. Check your connection and try again.'
-  return message.split('\n')[0]
+  if (killed) return 'GitHub didn’t answer in time. Check your connection and try again.'
+  // What gh said, not the command line execFile puts first.
+  const said = String(stderr ?? '')
+    .split('\n')
+    .map((line) => line.trim())
+    .find(Boolean)
+  return said ?? message.split('\n')[0]
 }
 
 export async function listPullRequests(): Promise<PullRequestsResult> {

@@ -103,6 +103,15 @@ function rememberProject(path: string): void {
   }
 }
 
+/** The system's folder picker, and the chat on screen into the folder chosen; whether one was. */
+export async function chooseProjectFolder(workIn: (folder: string) => void): Promise<boolean> {
+  const [folder] = await window.api.app.openFiles({ properties: ['openDirectory'] })
+  if (!folder) return false
+  rememberProject(folder)
+  workIn(folder)
+  return true
+}
+
 /**
  * "Work in a project": the folder a chat codes in, which is its project.
  * Above the message box on the start page it is a pill; in the workspace
@@ -119,14 +128,9 @@ export function ProjectPicker({ row = false }: { row?: boolean } = {}): JSX.Elem
   const cwd = project?.folder ?? null
   const anchor = useRef<HTMLButtonElement>(null)
   const menu = useDisclosure()
-  const label = project && cwd ? project.name : 'Work in a project'
-  const pickFolder = (): void => {
-    void window.api.app.openFiles({ properties: ['openDirectory'] }).then((paths) => {
-      if (!paths[0]) return
-      rememberProject(paths[0])
-      workIn(paths[0])
-    })
-  }
+  // On Code's start page it says what the page's title and sidebar say.
+  const label = project && cwd ? project.name : side === 'ide' ? 'Open a project' : 'Work in a project'
+  const pickFolder = (): void => void chooseProjectFolder(workIn)
   return (
     <>
       {row ? (

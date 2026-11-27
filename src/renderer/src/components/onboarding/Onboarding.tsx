@@ -548,8 +548,9 @@ function LookStep({ onNext }: { onNext: () => void }): JSX.Element {
 }
 
 /**
- * Which tabs the top bar has and their order: Chat, Workers and Code, and
- * the legacy ADE, each on or off. The same list as Settings → General → Tabs.
+ * Which tabs the top bar has and their order: Chat, Workers and Code, each
+ * on or off. The same list as Settings → General → Tabs, without the legacy
+ * ADE unless it is on.
  */
 function TabsStep({ onNext }: { onNext: () => void }): JSX.Element {
   return (
@@ -565,7 +566,7 @@ function TabsStep({ onNext }: { onNext: () => void }): JSX.Element {
         Keep the ones you’ll use, in the order you want them. You can change this later in Settings → General.
       </Header>
       <div className="onboarding__tabs" style={stagger(3)}>
-        <TabsPicker />
+        <TabsPicker legacy={false} />
       </div>
       <Actions>
         <Primary onClick={onNext}>Continue</Primary>

@@ -153,6 +153,16 @@ export function signedOutView(id: UsageProviderId, cli: CliAccountsState | null)
   }
 }
 
+/** The rings for `ids` as UsageRings draws them (at most two), from what has been read so far. */
+export function ringViews(ids: string[], now = Date.now()): LimitsView[] {
+  const cli = useCliAccounts.getState().state
+  const provider = useProviderUsage.getState().state
+  return ids
+    .slice(0, 2)
+    .map((id) => limitsView(id as UsageProviderId, cli, provider, now) ?? signedOutView(id as UsageProviderId, cli))
+    .filter((v): v is LimitsView => v !== null)
+}
+
 export async function refreshLimits(): Promise<void> {
   await Promise.all([useCliAccounts.getState().refresh({ all: true, force: true }), useProviderUsage.getState().refresh()])
 }

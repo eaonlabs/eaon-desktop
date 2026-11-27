@@ -36,7 +36,7 @@ export function PluginCatalog(): JSX.Element {
   const matches = (entry: McpCatalogEntry): boolean =>
     !q || entry.displayName.toLowerCase().includes(q) || entry.summary.toLowerCase().includes(q)
   const mine = MCP_CATALOG.filter((entry) => connectedIds.has(entry.id) && matches(entry))
-  // Brokers get their own group: what each lets an agent do matters more than the rest of the list.
+  // Brokers get their own group, last: what each lets an agent do matters more than the rest of the list.
   const brokers = MCP_CATALOG.filter((entry) => entry.category === 'trading' && !connectedIds.has(entry.id) && matches(entry))
   const rest = MCP_CATALOG.filter((entry) => entry.category !== 'trading' && !connectedIds.has(entry.id) && matches(entry))
 
@@ -69,12 +69,6 @@ export function PluginCatalog(): JSX.Element {
         </Section>
       )}
 
-      {brokers.length > 0 && (
-        <Section label="Brokers — let a worker trade for you">
-          <div className="plugin-list">{brokers.map(row)}</div>
-        </Section>
-      )}
-
       {!q && <AppConnections />}
 
       <Section label={mine.length > 0 || brokers.length > 0 || q ? 'Available' : undefined}>
@@ -86,6 +80,13 @@ export function PluginCatalog(): JSX.Element {
           </div>
         )}
       </Section>
+
+      {/* After the everyday ones: a first look at Plugins shouldn't open on trading. */}
+      {brokers.length > 0 && (
+        <Section label="Brokers: let a worker trade for you">
+          <div className="plugin-list">{brokers.map(row)}</div>
+        </Section>
+      )}
 
       <Section label="Custom servers">
         <div className="plugin-list">

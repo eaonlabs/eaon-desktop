@@ -54,14 +54,10 @@ scenario('first run: the setup signs in with Tokn, links tokn, picks dark, and t
     await s.shot(page, 'setup-look')
     await page.click('.onboarding .onboarding__btn--primary', { text: 'Continue' })
 
-    // Tabs: Chat, Workers and Code, in the top bar's order, each with its key, and the legacy ADE off; one moved first, then back.
+    // Tabs: Chat, Workers and Code, in the top bar's order, each with its key; the legacy ADE, off, isn't offered to someone new. One moved first, then back.
     await page.find('.onboarding__title', { text: 'Pick your tabs' })
-    assert.deepEqual(await page.eval(() => [...document.querySelectorAll('.onboarding .tabs-pick__name')].map((n) => n.firstChild?.textContent)), ['Chat', 'Workers', 'Code', 'ADE'])
-    assert.deepEqual(
-      await page.eval(() => [...document.querySelectorAll('.onboarding .tabs-pick__row[data-off] .tabs-pick__name')].map((n) => n.textContent)),
-      ['ADELegacy'],
-      'the ADE is off, and marked legacy'
-    )
+    assert.deepEqual(await page.eval(() => [...document.querySelectorAll('.onboarding .tabs-pick__name')].map((n) => n.firstChild?.textContent)), ['Chat', 'Workers', 'Code'])
+    assert.equal(await page.eval(() => document.querySelectorAll('.onboarding .tabs-pick__row[data-off]').length), 0, 'nothing off to show')
     await page.click('.onboarding [aria-label="Move Code up"]')
     await page.waitFor(async () => JSON.stringify((await window.api.settings.get()).general.tabs) === JSON.stringify(['chat', 'ide', 'workers']), { message: 'Code moved up' })
     await s.shot(page, 'setup-tabs')
@@ -105,12 +101,16 @@ scenario('first run: the setup signs in with Tokn, links tokn, picks dark, and t
     await s.shot(page, 'setup-ready')
     await page.click('.onboarding .onboarding__btn--primary', { text: 'Show me around' })
 
-    // The tour: eight stops across the three tabs, then back to Chat.
+    // The tour: seven or eight stops across the three tabs, then back to Chat. The plan's limits are a
+    // stop only where Claude Code or Codex is on the computer (a developer's Mac, not CI).
     await page.waitFor(() => !document.querySelector('.onboarding'), { message: 'the setup to close' })
+    const count = await page.waitFor(() => /^1 of (\d+)$/.exec(document.querySelector('.tour__count')?.textContent ?? '')?.[1], { message: 'the first stop' })
+    const total = Number(count)
+    assert.ok(total === 7 || total === 8, `${total} stops`)
     const titles = []
-    for (let stop = 1; stop <= 8; stop++) {
+    for (let stop = 1; stop <= total; stop++) {
       // textContent: the count is drawn in capitals ("1 OF 7").
-      await page.waitFor((stop) => document.querySelector('.tour__count')?.textContent === `${stop} of 8`, { args: [stop], message: `stop ${stop}` })
+      await page.waitFor((stop, total) => document.querySelector('.tour__count')?.textContent === `${stop} of ${total}`, { args: [stop, total], message: `stop ${stop}` })
       // Placed for this stop and done gliding there (the tab it's in may take a moment to draw what it points at).
       await page.waitFor(() => {
         const card = document.querySelector('.tour__card[data-settled]')
@@ -123,7 +123,7 @@ scenario('first run: the setup signs in with Tokn, links tokn, picks dark, and t
       if (stop === 1 || stop >= 5) await s.shot(page, `tour-${stop}`)
       await page.click('.tour__card .btn--primary')
     }
-    assert.deepEqual(titles, ['Your tabs', 'Ask, or hand over a task', 'Pick a model', 'Your chats', 'Automations', 'Code', 'Your plan’s limits', 'Settings'])
+    assert.deepEqual(titles, ['Your tabs', 'Ask, or hand over a task', 'Pick a model', 'Your chats', 'Workers', 'Code', ...(total === 8 ? ['Your plan’s limits'] : []), 'Settings'])
     await page.waitFor(() => !document.querySelector('.tour'), { message: 'the tour to close' })
     // A fresh install starts on this release, so its what's new never shows on top of the tour.
     assert.deepEqual({ ...(await onboarding(page)), finishedAt: null }, { setup: 'done', tour: 'done', finishedAt: null, whatsNew: '2026.7', fresh: true, tabsAsked: true })

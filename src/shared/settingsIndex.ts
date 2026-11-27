@@ -248,7 +248,7 @@ export const SETTINGS_ROWS: SettingsRowEntry[] = [
   { page: "connect-apps", title: "Couldn't read your apps' settings", description: "", section: "" },
   { page: "connect-apps", title: "Keep Eaon running in the background", description: "Connected apps reach your models through Eaon, so it has to be open. With this on, it starts at login without a window and keeps running when you close it.", section: "Eaon's gateway" },
   { page: "connect-apps", title: "Eaon’s tools in Claude Code", description: "", section: "Your Claude plan" },
-  { page: "code-index", title: "Project folder", description: "No project open — open a chat in a project, or pick one with Work in a project in Chat.", section: "Status" },
+  { page: "code-index", title: "Project folder", description: "No project open. Open one in Code, or pick one with Work in a project under the message box.", section: "Status" },
   { page: "code-index", title: "Index", description: "Working… Indexing failed. files · chunks · Not built yet.", section: "Status" },
   { page: "code-index", title: "Index automatically", description: "Refresh the index when a project folder is opened. Only changed files are re-processed.", section: "Status" },
   { page: "code-index", title: "Embedding model", description: "Used to turn code into vectors so search understands intent. Chunks of changed files are sent to this provider; nothing else leaves your machine.", section: "Semantic search" },

@@ -58,7 +58,7 @@ export function CodeIndexPage(): JSX.Element {
     <>
       <h1 className="settings__h1">Code index</h1>
       <p className="settings__lede">
-        Eaon indexes the folder Chat works in so it can search code by meaning, not just by keyword. The index is
+        Eaon indexes the project a chat codes in so it can search code by meaning, not just by keyword. The index is
         built and stored entirely on this machine.
       </p>
 
@@ -66,7 +66,7 @@ export function CodeIndexPage(): JSX.Element {
         <Card>
           <Row
             title="Project folder"
-            description={cwd ?? 'No project open — open a chat in a project, or pick one with Work in a project in Chat.'}
+            description={cwd ?? 'No project open. Open one in Code, or pick one with Work in a project under the message box.'}
           />
           <Row
             title="Index"
