@@ -8,7 +8,7 @@ import { isMac } from '../lib/platform'
 /**
  * The tabs, centred in the top bar of every screen: the ones picked in
  * Settings → General → Tabs, in that order, and after them the one in front
- * when it isn't one of those (the legacy ADE, opened from elsewhere) until
+ * when it isn't one of those (the ADE, opened from elsewhere) until
  * the window moves on.
  *
  * A segmented control rather than a dropdown: every destination is always
@@ -16,14 +16,12 @@ import { isMac } from '../lib/platform'
  *
  * - Chat is the assistant, and an agent underneath: files, shell, browser and
  *   plugins, with the extra controls tucked behind the composer's + button.
- * - Code (id `ide`, once the IDE) is coding in a project: a chat working in
- *   its folder, the code panel beside it.
+ *   A chat in a project folder codes there, the code panel beside it.
  * - Workers are the always-on agents, each with its own face and thread.
- * - The ADE is legacy: coding agents side by side in terminals.
+ * - The ADE: coding agents side by side in terminals.
  */
 export const TAB_ICON: Record<AppTab, (size: number) => JSX.Element> = {
   chat: (size) => <ChatGlyph size={size} strokeWidth={2} />,
-  ide: (size) => <IdeGlyph size={size} strokeWidth={2} />,
   workers: (size) => <WorkersGlyph size={size} strokeWidth={2} />,
   ade: (size) => <AdeGlyph size={size} strokeWidth={2} />
 }
@@ -76,7 +74,7 @@ export function ModeSwitch(): JSX.Element | null {
 
 /*
  * The tabs' marks, one family on lucide's 24-unit grid: a line outline and,
- * in all but the IDE's, a small filled mark inside it, as the worker's eyes.
+ * a small filled mark inside it, as the worker's eyes.
  */
 type GlyphProps = { size: number; strokeWidth: number }
 const GLYPH = { fill: 'none', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const
@@ -89,17 +87,6 @@ export function ChatGlyph({ size, strokeWidth }: GlyphProps): JSX.Element {
       <circle cx="8.2" cy="10.5" r="1.3" fill="currentColor" stroke="none" />
       <circle cx="12" cy="10.5" r="1.3" fill="currentColor" stroke="none" />
       <circle cx="15.8" cy="10.5" r="1.3" fill="currentColor" stroke="none" />
-    </svg>
-  )
-}
-
-/** Code (the IDE): code in a window. */
-export function IdeGlyph({ size, strokeWidth }: GlyphProps): JSX.Element {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" strokeWidth={strokeWidth} {...GLYPH}>
-      <rect x="3" y="4" width="18" height="16" rx="4" />
-      <path d="m10 9.5-2.5 2.5 2.5 2.5" />
-      <path d="m14 9.5 2.5 2.5-2.5 2.5" />
     </svg>
   )
 }

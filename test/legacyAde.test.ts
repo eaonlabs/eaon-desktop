@@ -1,12 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { store } from '../src/main/store'
-import { retireUnusedAde, usesAde } from '../src/main/legacyAde'
+import { keepAdeForItsUsers, usesAde } from '../src/main/legacyAde'
 import { shownTabs } from '../src/shared/tabs'
 
 /**
- * The ADE is legacy: an install that never used it loses its tab, and one
- * that did keeps it exactly as it was, whether its tabs were picked or not.
+ * The ADE is an option a new install starts without: an install that used it
+ * keeps it, one that never did doesn't get it, and tabs picked by hand are
+ * never touched.
  */
 
 const tabs = (): unknown => store.getSettings().general.tabs
@@ -23,37 +24,29 @@ function install({ picked, sessions = 0, panes = 0, launch }: { picked?: string[
   store.setJson('ade-terminals.json', panes ? { '/p': Array.from({ length: panes }, (_, i) => ({ id: `t${i}`, agent: 'shell' })) } : {})
 }
 
-test('a new install has Chat, Workers and Code, and no ADE', () => {
+test('a new install has Chat and Workers, and no ADE', () => {
   install({})
   assert.equal(usesAde(), false)
-  retireUnusedAde()
+  keepAdeForItsUsers()
   assert.equal(tabs(), undefined, 'still never picked')
-  assert.deepEqual(shownTabs(tabs() as never), ['chat', 'workers', 'ide'])
+  assert.deepEqual(shownTabs(tabs() as never), ['chat', 'workers'])
 })
 
-test('an install that never used the ADE loses its tab, and keeps the rest as picked', () => {
+test('tabs picked by hand stay as picked, the ADE used or not', () => {
   install({ picked: ['ide', 'chat', 'ade', 'workers'] })
-  retireUnusedAde()
-  assert.deepEqual(tabs(), ['ide', 'chat', 'workers'])
-  install({ picked: ['ade'] })
-  retireUnusedAde()
-  assert.equal(tabs(), undefined, 'only the ADE left: a new install’s tabs, never an empty bar')
-  install({ picked: ['chat', 'workers'] })
-  retireUnusedAde()
-  assert.deepEqual(tabs(), ['chat', 'workers'], 'no ADE to take away')
+  keepAdeForItsUsers()
+  assert.deepEqual(tabs(), ['ide', 'chat', 'ade', 'workers'], 'the ADE is an option: never taken away')
+  assert.deepEqual(shownTabs(tabs() as never), ['chat', 'ade', 'workers'], 'Code reads as Chat')
+  install({ picked: ['chat', 'workers'], sessions: 1 })
+  keepAdeForItsUsers()
+  assert.deepEqual(tabs(), ['chat', 'workers'], 'hidden already: not brought back')
 })
 
-test('an install that used the ADE keeps it, its tabs picked or not', () => {
+test('an install that used the ADE, its tabs never picked, keeps it', () => {
   install({ sessions: 2 })
   assert.equal(usesAde(), true)
-  retireUnusedAde()
-  assert.deepEqual(tabs(), ['chat', 'workers', 'ide', 'ade'], 'never picked meant all four: written down as all four')
-  install({ picked: ['ade', 'chat'], sessions: 1 })
-  retireUnusedAde()
-  assert.deepEqual(tabs(), ['ade', 'chat'], 'picked tabs stay as picked')
-  install({ picked: ['chat', 'ide'], sessions: 1 })
-  retireUnusedAde()
-  assert.deepEqual(tabs(), ['chat', 'ide'], 'hidden already: not brought back')
+  keepAdeForItsUsers()
+  assert.deepEqual(tabs(), ['chat', 'workers', 'ade'], 'never picked meant every tab: written down as every tab')
 })
 
 test('terminals, opening on the ADE, or being in it count as using it', () => {
@@ -70,11 +63,11 @@ test('terminals, opening on the ADE, or being in it count as using it', () => {
 
 test('running it again changes nothing', () => {
   install({ picked: ['chat', 'ade'] })
-  retireUnusedAde()
-  retireUnusedAde()
-  assert.deepEqual(tabs(), ['chat'])
+  keepAdeForItsUsers()
+  keepAdeForItsUsers()
+  assert.deepEqual(tabs(), ['chat', 'ade'])
   install({ sessions: 1 })
-  retireUnusedAde()
-  retireUnusedAde()
-  assert.deepEqual(tabs(), ['chat', 'workers', 'ide', 'ade'])
+  keepAdeForItsUsers()
+  keepAdeForItsUsers()
+  assert.deepEqual(tabs(), ['chat', 'workers', 'ade'])
 })

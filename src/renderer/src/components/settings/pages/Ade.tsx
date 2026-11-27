@@ -290,9 +290,8 @@ export function AdePage(): JSX.Element {
  * puts it (or every other one) to sleep by hand.
  */
 /**
- * The ADE is legacy (shared/tabs.ts): Code is where coding happens now. Its
- * tab stays for whoever uses it, and comes back here, as in Settings →
- * General → Tabs. Everything in it stays either way.
+ * The ADE's tab, an option like the others (shared/tabs.ts): on or off here,
+ * as in Settings → General → Tabs. Everything in it stays either way.
  */
 function AdeTabSection(): JSX.Element {
   const tabs = useApp((s) => s.settings?.general.tabs)
@@ -300,11 +299,11 @@ function AdeTabSection(): JSX.Element {
   const on = shown.includes('ade')
   const last = on && shown.length === 1
   return (
-    <Section label="Legacy">
+    <Section label="Tab">
       <Card>
         <Row
           title="Show the ADE tab"
-          description="The ADE is legacy: Code is where coding happens now. Keep it as a tab for as long as you use it. Your sessions and terminals stay either way, and issues and reviews still open in it."
+          description="The ADE as a tab in the top bar. Your sessions and terminals stay either way, and issues and reviews still open in it."
         >
           <span title={last ? 'One tab stays' : undefined}>
             <Switch label="Show the ADE tab" checked={on} disabled={last} onChange={(next) => setTabShown('ade', next)} />

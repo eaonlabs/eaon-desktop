@@ -66,7 +66,7 @@ export function CodeIndexPage(): JSX.Element {
         <Card>
           <Row
             title="Project folder"
-            description={cwd ?? 'No project open. Open one in Code, or pick one with Work in a project under the message box.'}
+            description={cwd ?? 'No project open. Open one under Projects in Chat, or pick one with Work in a project under the message box.'}
           />
           <Row
             title="Index"

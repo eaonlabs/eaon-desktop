@@ -271,7 +271,7 @@ export async function waitForReply(page, { text, streaming, error, timeout = 20_
 }
 
 /**
- * The legacy ADE in front, as its users have it: its tab on (a new install
+ * The ADE in front, as its users have it: its tab on (a new install
  * leaves it out, shared/tabs.ts) and the window reloaded into it. `patch`
  * is more settings to save with it.
  * @param {import('./harness.mjs').Page} page
@@ -283,7 +283,7 @@ export async function openAde(page, patch = {}) {
   await page.eval(
     async (id, extra) => {
       const { general } = await window.api.settings.get()
-      await window.api.settings.patch({ ...extra, activeWorkspaceId: id, general: { ...general, tabs: ['chat', 'workers', 'ide', 'ade'] } })
+      await window.api.settings.patch({ ...extra, activeWorkspaceId: id, general: { ...general, tabs: ['chat', 'workers', 'ade'] } })
     },
     ade.id,
     patch

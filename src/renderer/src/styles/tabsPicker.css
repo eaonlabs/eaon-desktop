@@ -56,15 +56,6 @@
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
-/* The ADE, kept for the people who use it. */
-.tabs-pick__tag {
-  padding: 1px 6px;
-  border-radius: var(--r-xs);
-  box-shadow: 0 0 0 1px var(--border-soft);
-  color: var(--text-3);
-  font-size: var(--fs-xs);
-  font-weight: 500;
-}
 .tabs-pick__hint {
   font-size: var(--fs-sm);
   line-height: 1.45;

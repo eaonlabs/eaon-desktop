@@ -7,7 +7,7 @@ import type { ProviderHealth, ProviderIssue } from './providers'
 import type { EngineId, ModelSource } from './engines'
 import type { AgentPermission, AgentPermissionChoice } from './agentPermissions'
 import type { CloudEnvironment, SessionPlace } from './environments'
-import type { AppTab, ChatSide } from './tabs'
+import type { AppTab } from './tabs'
 
 /**
  * Wire format a provider speaks. `openai-responses` is OpenAI's Responses API
@@ -762,8 +762,6 @@ export interface Settings {
   disabledPlugins: string[]
   disabledSkills: string[]
   activeWorkspaceId: string
-  /** Which of the chat workspace's tabs is in front, Chat or the IDE (shared/tabs.ts). Unset is Chat. */
-  chatSide?: ChatSide
   selectedModelId: string | null
   /**
    * Which provider serves the selected model. The id alone is ambiguous once a

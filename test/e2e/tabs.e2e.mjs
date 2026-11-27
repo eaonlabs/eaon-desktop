@@ -1,12 +1,12 @@
 /**
- * Chat and Code as tabs: Code only ever has the chats in a project,
- * whether Chat is a tab beside it or not. Plain chats in Code would make
- * it a second Chat.
+ * One Chat tab for every chat: the ones in a project folder under Projects,
+ * and the ones in none under Chats, below them. Code, once a tab of its own
+ * for the project chats, is part of Chat; a saved Code tab reads as Chat.
  */
 import assert from 'node:assert/strict'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { openSettings, scenario } from './fixtures.mjs'
+import { scenario } from './fixtures.mjs'
 
 /** @param {string} id @param {string | null} projectId @param {string} title @param {number} at */
 const chat = (id, projectId, title, at) => ({
@@ -37,7 +37,7 @@ const sidebar = (page) =>
     }
   })
 
-scenario('Code lists only project chats, with Chat beside it or not', { timeout: 120_000 }, async (s) => {
+scenario('Chat lists projects over Chats; a saved Code tab is Chat', { timeout: 120_000 }, async (s) => {
   // Started clean here rather than by the launch, which would clear the lists written below.
   rmSync(s.profileDir, { recursive: true, force: true })
   rmSync(s.homeDir, { recursive: true, force: true })
@@ -49,51 +49,32 @@ scenario('Code lists only project chats, with Chat beside it or not', { timeout:
   mkdirSync(store, { recursive: true })
   writeFileSync(join(store, 'projects.json'), JSON.stringify([{ id: 'p-shop', workspaceId: 'work', name: 'shop-app', instructions: '', createdAt: now - 60_000, folder }]))
   writeFileSync(join(store, 'chats.json'), JSON.stringify([chat('c-plain', null, 'A plain question', now - 30_000), chat('c-code', 'p-shop', 'Fix the checkout', now - 20_000)]))
+  // Tabs picked when Code had its own, Code in front.
   const app = await s.launch({
     fresh: false,
-    seed: { 'settings.json': { activeWorkspaceId: 'work', chatSide: 'chat', general: { tabs: ['chat', 'ide', 'workers'] } } }
+    seed: { 'settings.json': { activeWorkspaceId: 'work', chatSide: 'ide', general: { tabs: ['chat', 'ide', 'workers'] } } }
   })
   const page = app.page
   await page.find('.mode-switch__option[data-tab="chat"][data-active]')
+  assert.deepEqual(await page.eval(() => [...document.querySelectorAll('.mode-switch__option')].map((tab) => tab.getAttribute('data-tab'))), ['chat', 'workers'], 'Code is part of Chat')
 
-  // Chat beside Code: each has its own.
-  await page.waitFor(() => document.querySelector('.sidebar')?.textContent?.includes('A plain question'), { message: 'Chat lists the plain chat' })
-  let seen = await sidebar(page)
-  assert.equal(seen.project, false, 'Chat has no projects')
-  await page.click('.sidebar [role="button"]', { text: /A plain question/ })
-  await page.click('.mode-switch__option[data-tab="ide"]')
-  await page.find('.mode-switch__option[data-tab="ide"][data-active]')
-  seen = await sidebar(page)
-  assert.equal(seen.plain, false, 'Code has no plain chats')
-  assert.equal(seen.project, true, 'Code lists its project')
-  assert.equal(seen.heads.includes('Chats'), false, 'no Chats heading in Code')
+  // Every chat in the one sidebar: Projects first, Chats under them.
+  await page.waitFor(() => document.querySelector('.sidebar')?.textContent?.includes('A plain question'), { message: 'the plain chat listed' })
+  const seen = await sidebar(page)
+  assert.equal(seen.project, true, 'the project listed')
+  assert.equal(seen.models, true, 'Chat keeps Models, the Library and Plugins')
+  assert.ok(seen.heads.indexOf('Projects') >= 0 && seen.heads.indexOf('Projects') < seen.heads.indexOf('Chats'), `Projects over Chats: ${seen.heads.join(' / ')}`)
+  await page.waitFor(() => document.querySelector('.sidebar')?.textContent?.includes('Fix the checkout'), { message: 'the project chat under its project' })
 
-  // Chat hidden, with its plain chat open: Code still has none, and moves off it.
-  await page.click('.mode-switch__option[data-tab="chat"]')
-  await page.click('.sidebar [role="button"]', { text: /A plain question/ })
+  // A project chat codes, a plain one doesn't: both open in the same tab.
+  await page.click('.sidebar [role="button"]', { text: /Fix the checkout/ })
+  await page.find('.main .panel-toggles')
+  await page.waitFor(() => Boolean(document.querySelector('.main .panel-toggles [aria-label*="erminal"]')), { message: 'the coding switches in a project chat' })
+  // The box's glide into the first chat opened takes the page's clicks while it runs.
+  await page.waitFor(() => !document.activeViewTransition, { message: 'the glide over' })
+  await page.click('#sidebar-chats [role="button"]', { text: /A plain question/ })
   await page.waitFor(() => document.querySelector('.sidebar [aria-current="page"]')?.textContent?.includes('A plain question'), { message: 'the plain chat open' })
-  await openSettings(page, 'General')
-  await page.click('.settings [role="switch"][aria-label="Show Chat"]')
-  await page.waitFor(async () => (await window.api.settings.get()).general.tabs?.join() === 'ide,workers', { message: 'Chat hidden' })
-  await page.click('.settings__back')
-  await page.find('.mode-switch__option[data-tab="ide"][data-active]')
-  seen = await sidebar(page)
-  assert.equal(seen.plain, false, 'Code alone still has no plain chats')
-  assert.equal(seen.project, true)
-  assert.equal(seen.heads.includes('Chats'), false)
-  assert.equal(seen.models, true, 'Models, the Library and Plugins come to Code when Chat is not a tab')
-  assert.equal(await page.eval(() => document.querySelector('.main')?.textContent?.includes('A plain question') ?? false), false, 'the plain chat closed')
-  assert.equal(await page.eval(() => Boolean(document.querySelector('.temp-toggle'))), false, 'no temporary chats in Code')
-  await s.shot(page, 'ide-alone')
-
-  // Chat alone has every chat again, as before Code had a tab.
-  await openSettings(page, 'General')
-  await page.click('.settings [role="switch"][aria-label="Show Chat"]')
-  await page.click('.settings [role="switch"][aria-label="Show Code"]')
-  await page.waitFor(async () => (await window.api.settings.get()).general.tabs?.join() === 'workers,chat', { message: 'only Chat and Workers' })
-  await page.click('.settings__back')
-  await page.click('.mode-switch__option[data-tab="chat"]')
-  seen = await sidebar(page)
-  assert.equal(seen.plain, true)
-  assert.equal(seen.project, true, 'Chat without Code has the projects too')
+  await page.waitFor(() => !document.querySelector('.main .panel-toggles [aria-label*="erminal"]'), { message: 'none in a plain chat' })
+  await page.find('.mode-switch__option[data-tab="chat"][data-active]')
+  await s.shot(page, 'one-chat')
 })

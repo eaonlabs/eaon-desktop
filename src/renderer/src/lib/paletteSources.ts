@@ -30,8 +30,7 @@ function goToTab(tab: AppTab): void {
 }
 
 const TAB_KEYWORDS: Record<AppTab, string> = {
-  chat: 'conversation assistant',
-  ide: 'code project editor coding',
+  chat: 'conversation assistant code project coding',
   workers: 'background agents automations',
   ade: 'terminals coding agents sessions'
 }
@@ -45,11 +44,11 @@ function placesSource(): PaletteAction[] {
   ]
   // The tabs shown, in their order, each with its key by place.
   const tabs = shownTabs(s.settings?.general.tabs)
-  const on = activeTab(kind === 'work' ? 'chat' : kind, s.settings?.chatSide, tabs)
+  const on = activeTab(kind === 'work' ? 'chat' : kind)
   tabs.forEach((tab, place) => {
     out.push({
       id: `go:${tab}`,
-      title: tab === 'ide' || tab === 'ade' ? `Go to the ${TAB_LABEL[tab]}` : `Go to ${TAB_LABEL[tab]}`,
+      title: tab === 'ade' ? `Go to the ${TAB_LABEL[tab]}` : `Go to ${TAB_LABEL[tab]}`,
       group: 'Go to',
       keywords: TAB_KEYWORDS[tab],
       shortcut: `tab-${place + 1}`,

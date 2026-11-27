@@ -1,40 +1,32 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { activeTab, APP_TABS, chatSideIn, DEFAULT_TABS, LEGACY_TABS, shownTabs, sideOfChat, splitsChats, TAB_LABEL, tabsPromptDue } from '../src/shared/tabs'
+import { activeTab, APP_TABS, DEFAULT_TABS, shownTabs, TAB_LABEL, tabsPromptDue } from '../src/shared/tabs'
 
 /**
  * The top bar's tabs, as Settings → General → Tabs sets them: which are
- * there and in what order, and how Chat and the IDE share the chats.
+ * there and in what order. Chat holds every chat, in a project or not.
  */
 
-test('the tabs shown are the setting cleaned up, or a new install’s: Chat, Workers and Code, without the legacy ADE', () => {
-  assert.deepEqual(shownTabs(undefined), ['chat', 'workers', 'ide'])
+test('the tabs shown are the setting cleaned up, or a new install’s: Chat and Workers', () => {
+  assert.deepEqual(shownTabs(undefined), ['chat', 'workers'])
   assert.deepEqual(shownTabs([]), [...DEFAULT_TABS], 'none left is a new install’s tabs, never an empty bar')
-  assert.equal(TAB_LABEL.ide, 'Code', 'the IDE is called Code; its id stays, so saved tabs keep working')
-  assert.ok(LEGACY_TABS.has('ade') && APP_TABS.includes('ade'), 'the ADE is still a tab to pick')
-  assert.deepEqual(shownTabs(['ide', 'chat']), ['ide', 'chat'], 'in the order picked')
+  assert.ok(APP_TABS.includes('ade') && !DEFAULT_TABS.includes('ade'), 'the ADE is a tab to pick, off to start with')
+  assert.equal(TAB_LABEL.ade, 'ADE')
+  assert.deepEqual(shownTabs(['ade', 'chat']), ['ade', 'chat'], 'in the order picked')
   assert.deepEqual(shownTabs(['ade', 'ade', 'code', 7, null, 'workers']), ['ade', 'workers'], 'unknown and repeated tabs dropped')
 })
 
-test('Chat and the IDE split the chats only when both are tabs', () => {
-  assert.equal(splitsChats(['chat', 'ide']), true)
-  assert.equal(splitsChats(['chat', 'workers']), false)
-  assert.equal(splitsChats(['ide', 'ade']), false)
-  assert.equal(sideOfChat({ projectId: 'p1' }), 'ide', 'a chat in a project is the IDE’s')
-  assert.equal(sideOfChat({ projectId: null }), 'chat')
-  assert.equal(sideOfChat({}), 'chat')
+test('Code, once its own tab, is part of Chat: a saved Code reads as Chat', () => {
+  assert.deepEqual(shownTabs(['ide', 'workers']), ['chat', 'workers'])
+  assert.deepEqual(shownTabs(['chat', 'workers', 'ide', 'ade']), ['chat', 'workers', 'ade'], 'with Chat there too, one Chat')
+  assert.deepEqual(shownTabs(['ide', 'ade', 'chat']), ['chat', 'ade'], 'where Code was')
 })
 
-test('the tab in front follows the workspace, and the side for the chat workspace', () => {
-  const all = shownTabs(undefined)
-  assert.equal(activeTab('workers', 'ide', all), 'workers')
-  assert.equal(activeTab('code', null, all), 'ade')
-  assert.equal(activeTab('chat', 'ide', all), 'ide')
-  assert.equal(activeTab('chat', 'chat', all), 'chat')
-  assert.equal(activeTab('chat', undefined, all), 'chat', 'unset is Chat')
-  // One of the two alone has every chat, whichever side was last in front.
-  assert.equal(activeTab('chat', 'chat', ['ide', 'ade']), 'ide')
-  assert.equal(activeTab('chat', 'ide', ['chat', 'workers']), 'chat')
+test('the tab in front follows the workspace', () => {
+  assert.equal(activeTab('workers'), 'workers')
+  assert.equal(activeTab('code'), 'ade')
+  assert.equal(activeTab('chat'), 'chat')
+  assert.equal(activeTab(undefined), 'chat')
 })
 
 test('an install set up before the IDE tab is asked its tabs once, after the setup and what’s new', () => {
@@ -47,17 +39,4 @@ test('an install set up before the IDE tab is asked its tabs once, after the set
   assert.equal(tabsPromptDue({ onboarding: { ...updated.onboarding, setup: 'pending' } }), false, 'the setup has its own Tabs step')
   assert.equal(tabsPromptDue({ onboarding: { ...updated.onboarding, whatsNew: null } }), false, 'after the what’s-new tour')
   assert.equal(tabsPromptDue(null), false, 'settings not loaded')
-})
-
-test('the IDE lists only chats in a project, with Chat beside it or not; Chat without the IDE lists every chat', () => {
-  const all = [...APP_TABS]
-  assert.equal(chatSideIn('ide', all), 'ide')
-  assert.equal(chatSideIn('chat', all), 'chat')
-  assert.equal(chatSideIn(undefined, all), 'chat', 'unset is Chat')
-  // The IDE alone is still the IDE: no plain chats in it.
-  assert.equal(chatSideIn('chat', ['ide', 'ade']), 'ide')
-  assert.equal(chatSideIn(null, ['workers', 'ide']), 'ide')
-  // Chat alone has every chat, as before the IDE had a tab.
-  assert.equal(chatSideIn('ide', ['chat', 'workers']), null)
-  assert.equal(chatSideIn('chat', ['chat']), null)
 })

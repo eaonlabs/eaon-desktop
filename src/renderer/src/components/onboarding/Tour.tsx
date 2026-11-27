@@ -36,12 +36,10 @@ interface Stop {
   body: string
 }
 
-/** Where a stop shows with the tabs as set: its own tab, or Chat for Code's (and back) when only one of them is there; none when its tab is hidden. */
+/** Where a stop shows with the tabs as set: its own tab, or `or` when that one is hidden; none when both are. */
 function tourTab(tab: AppTab, or?: AppTab): AppTab | null {
   const tabs = shownTabs(useApp.getState().settings?.general.tabs)
   if (tabs.includes(tab)) return tab
-  if (tab === 'ide' && tabs.includes('chat')) return 'chat'
-  if (tab === 'chat' && tabs.includes('ide')) return 'ide'
   return or ? tourTab(or) : null
 }
 
@@ -49,9 +47,8 @@ const mod = (): string => (window.api.platform === 'darwin' ? '⌘' : 'Ctrl+')
 
 /** What each tab is for, as the first stop says it. */
 const TAB_FOR: Record<AppTab, string> = {
-  chat: 'Chat for questions and tasks',
+  chat: 'Chat for questions, tasks and coding in a project',
   workers: 'Workers for agents that keep going on their own',
-  ide: 'Code for coding in a project',
   ade: 'the ADE for coding agents in terminals'
 }
 
@@ -100,12 +97,12 @@ const stops = (): Stop[] => [
     body: 'A worker is an agent that keeps going on its own. Give one a job, like a news digest every morning, and it plans its own check-ins. Automations, in this list too, run one prompt on a timer.'
   },
   {
-    tab: 'ide',
-    // The project under the box on Code's start page; in a chat, its card.
+    tab: 'chat',
+    // The project under the box on the start page; in a chat, its card.
     selector: '.main .composer-pill--project, .main .ws-card',
     side: 'top',
-    title: 'Code',
-    body: 'Pick a project folder and the chat codes in it. The switches at the top right open a terminal under the chat, and a dock beside it with the files, a browser and what the agent changed.'
+    title: 'Code in a project',
+    body: 'Pick a project folder and the chat codes in it, listed under Projects; a chat in no folder is under Chats. The switches at the top right open a terminal under the chat, and a dock beside it with the files, a browser and what the agent changed.'
   },
   {
     tab: 'ade',
@@ -159,15 +156,15 @@ const whatsNewStops = (): Stop[] => [
     body: 'Choose here how much Eaon may do without asking. Approvals now show just above the box, and you can paste a screenshot straight in.'
   },
   {
-    tab: 'ide',
+    tab: 'chat',
     selector: '.main .composer-pill--project, .main .ws-card',
     side: 'top',
     title: 'Work in a project',
-    body: 'Pick a folder and the chat becomes a coding session in that project, listed under Projects. The switches at the top right open a terminal under the chat, and a dock beside it with the files, a browser and what the agent changed.'
+    body: 'Pick a folder and the chat becomes a coding session in that project, listed under Projects, over your other chats. The switches at the top right open a terminal under the chat, and a dock beside it with the files, a browser and what the agent changed.'
   },
   {
-    // In the IDE, where its switch is always at the top right: the ADE's shows only with a project open.
-    tab: 'ide',
+    // In Chat, where its switch is always at the top right: the ADE's shows only with a project open.
+    tab: 'chat',
     selector: '.main .panel-toggles [aria-label="Dock"], .dock',
     side: 'bottom',
     title: 'A dock beside your agents',
@@ -292,7 +289,7 @@ export function Tour(): JSX.Element | null {
 
 function TourOverlay({ tour }: { tour: TourKind }): JSX.Element {
   const endTour = useOnboarding((s) => s.endTour)
-  // Only the stops in tabs that are there; Code's go to Chat when Chat has the projects too.
+  // Only the stops in tabs that are there.
   const [list] = useState(() => (tour === 'whatsNew' ? whatsNewStops() : stops()).flatMap((stop) => {
     const tab = tourTab(stop.tab, stop.or)
     return tab && (stop.shown?.() ?? true) ? [{ ...stop, tab }] : []

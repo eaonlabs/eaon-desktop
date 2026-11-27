@@ -529,10 +529,9 @@ export const store = {
     const settings = this.getSettings()
     const mode = settings.general.launchMode
     if (!mode || mode === 'last') return
-    const target = this.getWorkspaces().find((w) => w.kind === TAB_KIND[mode])
-    // Chat and the IDE are one workspace; which of them is in front is its side.
-    const side = mode === 'chat' || mode === 'ide' ? mode : settings.chatSide
-    if (target && (target.id !== settings.activeWorkspaceId || side !== settings.chatSide)) this.saveSettings({ ...settings, activeWorkspaceId: target.id, chatSide: side })
+    // Code (`ide`) is part of Chat now.
+    const target = this.getWorkspaces().find((w) => w.kind === TAB_KIND[mode === 'ide' ? 'chat' : mode])
+    if (target && target.id !== settings.activeWorkspaceId) this.saveSettings({ ...settings, activeWorkspaceId: target.id })
   },
 
   getProjects(): Project[] {

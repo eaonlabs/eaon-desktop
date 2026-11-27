@@ -50,6 +50,8 @@ export function GeneralPage(): JSX.Element {
 
   if (!settings) return <></>
   const g = settings.general
+  // Code (`ide`), once a tab of its own, opens in Chat.
+  const launchTab = g.launchMode === 'last' ? null : g.launchMode === 'ide' || !g.launchMode ? 'chat' : g.launchMode
 
   return (
     <>
@@ -57,7 +59,7 @@ export function GeneralPage(): JSX.Element {
       <p className="settings__lede">How Eaon starts, how chats behave{isWork ? ', and what the agent may do on its own' : ''}.</p>
 
       <Section label="Tabs">
-        <p className="settings__section-note">Which tabs the top bar has, in order from left to right. Chat holds ordinary chats, and Code holds chats that code in a project folder. The ADE is legacy: it stays for as long as you use it.</p>
+        <p className="settings__section-note">Which tabs the top bar has, in order from left to right. Chat holds every chat: the ones coding in a project folder under Projects, the rest under Chats. The ADE runs coding agents side by side in terminals.</p>
         <Card>
           <TabsPicker />
         </Card>
@@ -67,12 +69,12 @@ export function GeneralPage(): JSX.Element {
         <Card>
           <Row title="Open on launch" description="The tab Eaon opens in">
             <Select
-              value={g.launchMode ?? 'chat'}
+              value={launchTab ?? 'last'}
               onChange={(value) => void patchSettings({ general: { launchMode: value as LaunchMode } })}
               options={[
                 // The tabs shown, in their order; one opened on before it was hidden stays listed so the choice still reads.
                 ...shownTabs(g.tabs)
-                  .concat(g.launchMode && g.launchMode !== 'last' && !shownTabs(g.tabs).includes(g.launchMode) ? [g.launchMode] : [])
+                  .concat(launchTab && !shownTabs(g.tabs).includes(launchTab) ? [launchTab] : [])
                   .map((tab) => ({ value: tab, label: TAB_LABEL[tab] })),
                 { value: 'last', label: 'Where I left off' }
               ]}

@@ -29,7 +29,7 @@ import {
   X,
   Zap
 } from 'lucide-react'
-import { codeFolder, runIn, useApp, useChatSide, useCoding, useIsWork } from '../state/store'
+import { codeFolder, runIn, useApp, useCoding, useIsWork } from '../state/store'
 import { MenuItem, MenuSearch, MenuSeparator, Popover, useDisclosure } from './ui'
 import { mcpCatalogEntry } from '@shared/mcpCatalog'
 import { PluginLogo } from './plugins/PluginLogo'
@@ -57,7 +57,7 @@ import { ENGINE_MARK, ProviderMark } from './composer/ProviderMark'
 import { ElsewhereAsk } from './agent/ElsewhereAsk'
 import { joinTranscript, useDictation } from './composer/useDictation'
 import { VoiceBar } from './composer/VoiceBar'
-import { chooseProjectFolder, PermissionPicker, ProjectPicker } from './composer/ComposerBits'
+import { PermissionPicker, ProjectPicker } from './composer/ComposerBits'
 import { EnvironmentPicker } from './environments/EnvironmentPicker'
 import { BranchPicker } from './chatCode/BranchPicker'
 import { useChatCode, watchChatCode } from './chatCode/chatCodeStore'
@@ -166,11 +166,6 @@ export const Composer = memo(function Composer({ variant = 'home' }: { variant?:
   const isAgent = useIsWork()
   // Follow-up "changes" are a coding chat's; an ordinary chat just carries on.
   const coding = useCoding()
-  // Chat or the IDE, when each has its own chats: Chat's box has no project to pick, and the IDE's starts in one.
-  const side = useChatSide()
-  const needsProject = variant === 'home' && side === 'ide' && !coding
-  // Sent before a project was picked: goes once the folder is chosen.
-  const [sendInProject, setSendInProject] = useState(false)
   // A conversation outside a project: its tray has no project or branch to show.
   const compact = variant === 'chat' && !(coding && isAgent)
   // Dictation: what is said lands at the end of the message, ready to edit, never sent by itself.
@@ -327,11 +322,6 @@ export const Composer = memo(function Composer({ variant = 'home' }: { variant?:
       setConnecting(true)
       return
     }
-    if (needsProject) {
-      // Code works in a folder: sending before one is picked asks for it, then sends.
-      if (text.trim() || attachments.length > 0) void chooseProjectFolder(workIn).then((chosen) => chosen && setSendInProject(true))
-      return
-    }
     if (noModel || (!text.trim() && attachments.length === 0)) return
     const options = { attachments, goal: isAgent && goalArmed, until: isAgent && goalArmed ? goalEndAt(goalUntil) : null }
     if (editing && rewindToo && cwd) {
@@ -354,15 +344,6 @@ export const Composer = memo(function Composer({ variant = 'home' }: { variant?:
     else void send(sent, options)
     clearBox()
   }
-
-  // The folder asked for by sending is in place: the message goes now.
-  useEffect(() => {
-    if (!sendInProject || needsProject) return
-    setSendInProject(false)
-    submit()
-    // Once, when the project arrives; submit reads the box as it is then.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sendInProject, needsProject])
 
   /**
    * "/btw …" is a side question: answered in a card, never sent into the chat
@@ -808,13 +789,11 @@ export const Composer = memo(function Composer({ variant = 'home' }: { variant?:
       onClick={submit}
       aria-label={streaming ? 'Stop' : 'Send'}
       title={
-        !streaming && needsProject
-          ? 'Choose a project folder, then send: Code works in a folder'
-          : !streaming && needsConnect
-            ? 'Connect a model to send this'
-            : !streaming && noModel
-              ? 'Pick a model that can be used — see above'
-              : undefined
+        !streaming && needsConnect
+          ? 'Connect a model to send this'
+          : !streaming && noModel
+            ? 'Pick a model that can be used — see above'
+            : undefined
       }
     >
       {streaming ? (
@@ -956,7 +935,7 @@ export const Composer = memo(function Composer({ variant = 'home' }: { variant?:
 
       {/* Tucked under the box on a project's start page: its folder, and the branch. Once the
           chat has begun the strip goes; the header names the project. */}
-      {variant === 'home' && isAgent && side !== 'chat' && (
+      {variant === 'home' && isAgent && (
         <div className="composer__tray">
           <EnvironmentPicker />
           <ProjectPicker />

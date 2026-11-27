@@ -82,7 +82,7 @@ export function useAgentAppsImport(): AgentAppsState {
         scripts: keys.filter((k) => k.startsWith('p|')).map((k) => k.slice(2))
       })
       await useAdeSessions.getState().load()
-      // Sessions come in to the ADE, legacy or not: it's a tab again so they can be found.
+      // Sessions come in to the ADE: it's a tab again, if it was off, so they can be found.
       if (result.sessions > 0) setTabShown('ade', true)
       // Each session's conversation, reopened in a pane of its own: once, in a folder with no panes yet.
       if (result.panes.length) {

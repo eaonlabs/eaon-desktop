@@ -1,7 +1,7 @@
 import type { JSX } from 'react'
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { useApp } from '../../state/store'
-import { APP_TABS, LEGACY_TABS, shownTabs, TAB_HINT, TAB_LABEL, type AppTab } from '@shared/tabs'
+import { APP_TABS, shownTabs, TAB_HINT, TAB_LABEL, type AppTab } from '@shared/tabs'
 import { effectiveBinding, formatBinding } from '@shared/keybindings'
 import { isMac } from '../../lib/platform'
 import { TAB_ICON } from '../ModeSwitch'
@@ -10,17 +10,15 @@ import '../../styles/tabsPicker.css'
 
 /**
  * Which tabs the top bar has, and in what order: the ones shown first, in
- * their order, each with arrows to move it; the hidden ones after, dimmed,
- * the legacy ADE marked as such. One stays shown. Settings → General → Tabs and the first-run setup.
- * `legacy: false` (the setup) leaves out a legacy tab that is off: someone
- * new has nothing to keep it for.
+ * their order, each with arrows to move it; the hidden ones after, dimmed.
+ * One stays shown. Settings → General → Tabs and the first-run setup.
  */
-export function TabsPicker({ legacy = true }: { legacy?: boolean } = {}): JSX.Element {
+export function TabsPicker(): JSX.Element {
   const setting = useApp((s) => s.settings?.general.tabs)
   const patchSettings = useApp((s) => s.patchSettings)
   const shortcuts = useApp((s) => s.settings?.shortcuts)
   const shown = shownTabs(setting)
-  const hidden = APP_TABS.filter((tab) => !shown.includes(tab) && (legacy || !LEGACY_TABS.has(tab)))
+  const hidden = APP_TABS.filter((tab) => !shown.includes(tab))
   const save = (tabs: AppTab[]): void => void patchSettings({ general: { tabs } })
   const move = (tab: AppTab, by: -1 | 1): void => {
     const next = [...shown]
@@ -45,7 +43,6 @@ export function TabsPicker({ legacy = true }: { legacy?: boolean } = {}): JSX.El
             <span className="tabs-pick__body">
               <span className="tabs-pick__name">
                 {TAB_LABEL[tab]}
-                {LEGACY_TABS.has(tab) && <span className="tabs-pick__tag">Legacy</span>}
                 {keys && <kbd className="tabs-pick__key">{keys}</kbd>}
               </span>
               <span className="tabs-pick__hint">{TAB_HINT[tab]}</span>
