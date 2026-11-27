@@ -63,7 +63,7 @@ scenario('two windows on one chat: the reply streams in both, settings and appro
   const mode = await a.eval(async () => (await window.api.settings.get()).appearance.mode)
   const target = mode === 'light' ? 'Dark' : 'Light'
   await openSettings(a, 'Appearance')
-  await a.click('.theme-card', { text: target })
+  await a.click('.settings__inner .segment__item', { text: target })
   await b.waitFor((before) => getComputedStyle(document.body).backgroundColor !== before, { args: [before], message: `window B to switch to ${target}` })
   const bMode = await b.eval(() => document.documentElement.dataset.theme ?? document.documentElement.className ?? '')
   s.t.diagnostic(`theme ${mode} → ${target}; B's background ${before} → ${await b.eval(() => getComputedStyle(document.body).backgroundColor)} (${bMode})`)

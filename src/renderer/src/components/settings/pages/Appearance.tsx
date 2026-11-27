@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useApp } from '../../../state/store'
-import { Card, Row, Section, Segmented, Select, Slider, Switch } from '../../ui'
-import { Folder, Search } from 'lucide-react'
+import { Card, Popover, Row, Section, Segmented, Select, Slider, Switch, useDisclosure } from '../../ui'
+import { Check, ChevronDown, Folder, Search } from 'lucide-react'
 import { isVideoWallpaper, type AppIcon, type EffortStyle, type Glass, type Settings, type ThemeMode } from '@shared/types'
 import { GLASS_CLEAR_BLUR, GLASS_DEFAULT } from '@shared/glass'
 import { THEMES, releaseAde, themePatch, type Palette, type Theme } from '../../../lib/themes'
@@ -66,54 +66,25 @@ export function AppearancePage(): JSX.Element {
     <>
       <h1 className="settings__h1">Appearance</h1>
 
+      <p className="settings__lede">Light or dark, the app’s colours, the window, and the text.</p>
+
       <Section label="Theme">
-        <div className="theme-grid">
-          {(['system', 'light', 'dark'] as ThemeMode[]).map((mode) => (
-            <button
-              key={mode}
-              className="theme-card"
-              data-active={a.mode === mode}
-              onClick={() => void patchSettings({ appearance: { mode }, ...releaseAde(settings) })}
-            >
-              <span className="theme-card__preview">
-                {mode === 'system' ? (
-                  <>
-                    <ThemeHalf tone="light" />
-                    <ThemeHalf tone="dark" />
-                  </>
-                ) : (
-                  <ThemeHalf tone={mode} />
-                )}
-              </span>
-              <span className="theme-card__label">
-                {mode === 'system' ? 'System' : mode === 'light' ? 'Light' : 'Dark'}
-              </span>
-            </button>
-          ))}
-        </div>
-
-        <DiffPreview />
-      </Section>
-
-      <Section label="Color theme">
-        {GROUPS.map((group) => (
-          <div key={group.id} className="theme-group">
-            <div className="theme-group__label">{group.label}</div>
-            <div className="theme-swatch-grid">
-              {THEMES.filter((theme) => theme.group === group.id).map((theme) => (
-                <button
-                  key={theme.name}
-                  className="theme-swatch"
-                  data-active={a.light.preset === theme.name || undefined}
-                  onClick={() => void patchSettings(themePatch(theme, settings))}
-                >
-                  <ThemeSwatch palette={theme[tone]} tone={tone} />
-                  <span className="theme-swatch__name">{theme.name}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        ))}
+        <Card>
+          <Row title="Appearance" description="Light, dark, or whichever your system is using">
+            <Segmented
+              value={a.mode}
+              options={[
+                { value: 'system', label: 'System' },
+                { value: 'light', label: 'Light' },
+                { value: 'dark', label: 'Dark' }
+              ]}
+              onChange={(mode: ThemeMode) => void patchSettings({ appearance: { mode }, ...releaseAde(settings) })}
+            />
+          </Row>
+          <Row title="Colour theme" description="The app’s colours, in light and dark alike">
+            <ThemePicker current={a.light.preset} tone={tone} onPick={(theme) => void patchSettings(themePatch(theme, settings))} />
+          </Row>
+        </Card>
       </Section>
 
       <SeeThroughSection />
@@ -249,66 +220,49 @@ function FontSizeInput({ value, onChange }: { value: number; onChange: (size: nu
   )
 }
 
-function ThemeHalf({ tone }: { tone: 'light' | 'dark' }): JSX.Element {
-  const bg = tone === 'light' ? '#f2f2f3' : '#3a3a3c'
-  const bar = tone === 'light' ? '#d9d9dc' : '#5a5a5e'
-  const panel = tone === 'light' ? '#ffffff' : '#2a2a2c'
+/**
+ * The colour theme as a dropdown: the one in use, by name with its miniature,
+ * and on a click every theme in a list, neutral ones first, each painted in
+ * the light or dark it would show now.
+ */
+function ThemePicker({ current, tone, onPick }: { current: string | undefined; tone: 'light' | 'dark'; onPick: (theme: Theme) => void }): JSX.Element {
+  const anchor = useRef<HTMLButtonElement>(null)
+  const menu = useDisclosure()
+  const active = THEMES.find((theme) => theme.name === current) ?? THEMES[0]
   return (
-    <span className="theme-card__half" style={{ background: bg }}>
-      <span className="theme-card__bar" style={{ background: bar, width: '62%', alignSelf: 'center' }} />
-      <span className="theme-card__bar" style={{ background: bar, width: '44%', alignSelf: 'center' }} />
-      <span className="theme-card__panel" style={{ background: panel }}>
-        <span className="theme-card__bar" style={{ background: bar, width: '70%' }} />
-        <span className="theme-card__bar" style={{ background: bar, width: '90%' }} />
-        <span className="theme-card__bar" style={{ background: bar, width: '55%' }} />
-      </span>
-    </span>
-  )
-}
-
-function DiffPreview(): JSX.Element {
-  const head = (
     <>
-      <span className="tok-key">const</span> <span className="tok-name">themePreview</span>
-      <span className="tok-punc">: </span>
-      <span className="tok-name">ThemeConfig</span> <span className="tok-punc">= {'{'}</span>
+      <button ref={anchor} type="button" className="theme-pick" data-open={menu.open || undefined} onClick={menu.toggle} aria-haspopup="listbox">
+        <ThemeSwatch palette={active[tone]} tone={tone} />
+        <span className="theme-pick__name">{active.name}</span>
+        <ChevronDown size={14} strokeWidth={2} />
+      </button>
+      <Popover anchor={anchor} open={menu.open} onClose={menu.close} placement="bottom-end" width={320} className="theme-pick__menu">
+        <div role="listbox" aria-label="Colour theme">
+          {GROUPS.map((group) => (
+            <div key={group.id} className="theme-pick__group">
+              <div className="theme-pick__label">{group.label}</div>
+              {THEMES.filter((theme) => theme.group === group.id).map((theme) => (
+                <button
+                  key={theme.name}
+                  type="button"
+                  role="option"
+                  aria-selected={theme.name === active.name}
+                  className="theme-pick__option"
+                  onClick={() => {
+                    onPick(theme)
+                    menu.close()
+                  }}
+                >
+                  <ThemeSwatch palette={theme[tone]} tone={tone} />
+                  <span className="theme-pick__name">{theme.name}</span>
+                  {theme.name === active.name && <Check size={14} strokeWidth={2.2} />}
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
+      </Popover>
     </>
-  )
-
-  const side = (surface: string, accent: string, contrast: string, mark: 'del' | 'add'): JSX.Element => {
-    const field = (key: string, value: JSX.Element): JSX.Element => (
-      <>
-        {'  '}
-        <span className="tok-key">{key}</span>
-        <span className="tok-punc">: </span>
-        {value}
-        <span className="tok-punc">,</span>
-      </>
-    )
-    const rows: { mark: 'del' | 'add' | null; content: JSX.Element }[] = [
-      { mark: null, content: head },
-      { mark, content: field('surface', <span className="tok-str">&quot;{surface}&quot;</span>) },
-      { mark, content: field('accent', <span className="tok-str">&quot;{accent}&quot;</span>) },
-      { mark, content: field('contrast', <span className="tok-num">{contrast}</span>) },
-      { mark: null, content: <span className="tok-punc">{'};'}</span> }
-    ]
-    return (
-      <div className="diff-preview__side">
-        {rows.map((row, index) => (
-          <div key={index} className="diff-preview__line" data-mark={row.mark ?? undefined}>
-            <span className="diff-preview__num">{index + 1}</span>
-            <span>{row.content}</span>
-          </div>
-        ))}
-      </div>
-    )
-  }
-
-  return (
-    <div className="diff-preview">
-      {side('sidebar', '#2563eb', '42', 'del')}
-      {side('sidebar-elevated', '#0ea5e9', '68', 'add')}
-    </div>
   )
 }
 
