@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type JSX } from 'react'
+import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react'
 import { Check, CircleCheck, Copy, EyeOff, Eye, MoreHorizontal, Plus, RefreshCw, RotateCw } from 'lucide-react'
 import { accountName, CLAUDE_LIMITS_NOTE, usageKey, type CliAccount, type CliTool, type UsageWindow } from '@shared/cliAccounts'
 import { usageProvider } from '@shared/providerUsage'
@@ -112,7 +112,7 @@ export function UsagePlans(): JSX.Element {
           <div key={tool} className="usage-plan-group">
             <div className="usage-plan-group__head">
               <span className="usage-plan-group__name">
-                <ProviderMark providerId={mark} size={17} />
+                <ProviderMark providerId={mark} size={15} />
                 {title}
               </span>
               <AddAccount tool={tool} />
@@ -137,7 +137,7 @@ export function UsagePlans(): JSX.Element {
         <div key={view.id} className="usage-plan-group">
           <div className="usage-plan-group__head">
             <span className="usage-plan-group__name">
-              <ProviderMark providerId={view.mark} size={17} />
+              <ProviderMark providerId={view.mark} size={15} />
               {view.name}
             </span>
           </div>
@@ -311,7 +311,7 @@ function ProviderCard({ view, name, now }: { view: LimitsView; name: (text: stri
           Not signed in. Run <Command text={signIn} /> in a terminal.
         </p>
       ) : (
-        <p className="usage-plan__note">{view.note ?? (view.status === 'loading' ? 'Reading…' : 'No limits reported for this plan.')}</p>
+        <p className="usage-plan__note">{withCommands(view.note ?? (view.status === 'loading' ? 'Reading…' : 'No limits reported for this plan.'))}</p>
       )}
       {view.lines.length > 0 && (
         <div className="usage-plan__foot">
@@ -342,7 +342,7 @@ function LimitRow({ window: w, now }: { window: UsageWindow; now: number }): JSX
       <span className="usage-limit__reset" title={w.resetsAt ? new Date(w.resetsAt).toLocaleString() : w.span}>
         {reset ? (
           <>
-            <RotateCw size={12} strokeWidth={2} />
+            <RotateCw size={11} strokeWidth={2} />
             {reset}
           </>
         ) : (
@@ -351,6 +351,12 @@ function LimitRow({ window: w, now }: { window: UsageWindow; now: number }): JSX
       </span>
     </div>
   )
+}
+
+/** A provider's note with each `command` in it drawn as one to copy. */
+function withCommands(note: string): ReactNode {
+  const parts = note.split(/`([^`]+)`/)
+  return parts.length === 1 ? note : parts.map((part, i) => (i % 2 ? <Command key={i} text={part} /> : part))
 }
 
 /** A command to run, with a button that copies it. */
