@@ -303,7 +303,7 @@ function AdeTabSection(): JSX.Element {
       <Card>
         <Row
           title="Show the ADE tab"
-          description="The ADE as a tab in the top bar. Your sessions and terminals stay either way, and issues and reviews still open in it."
+          description="The ADE as one of the tabs at the top of the sidebar. Your sessions and terminals stay either way, and issues and reviews still open in it."
         >
           <span title={last ? 'One tab stays' : undefined}>
             <Switch label="Show the ADE tab" checked={on} disabled={last} onChange={(next) => setTabShown('ade', next)} />
@@ -314,14 +314,16 @@ function AdeTabSection(): JSX.Element {
   )
 }
 
-/** How the terminals are drawn: squared (the default) or as rounded cards. */
+/** How the terminals are drawn: squared (the default) or as rounded cards; and whether closing a busy one asks first. */
 function LookSection(): JSX.Element {
-  const look = useApp((s) => s.settings?.ade.look ?? 'squared')
+  const look = useApp((s) => s.settings?.ade.look ?? 'rounded')
+  const confirmClose = useApp((s) => s.settings?.ade.confirmClose ?? true)
+  const agentRow = useApp((s) => s.settings?.ade.agentRow ?? false)
   const patchSettings = useApp((s) => s.patchSettings)
   return (
     <Section label="Look">
       <Card>
-        <Row title="Terminals" description="Squared: square terminals in a thin line, the one you’re typing in outlined in your accent colour. Rounded: rounded cards with a title bar, as before.">
+        <Row title="Terminals" description="Squared: one panel of flat terminals split by thin lines, with your agents in a row above them. Rounded: rounded cards with a title bar, as before.">
           <Segmented
             value={look}
             options={[
@@ -330,6 +332,18 @@ function LookSection(): JSX.Element {
             ]}
             onChange={(next) => void patchSettings({ ade: { look: next } })}
           />
+        </Row>
+        <Row
+          title="Row of agents"
+          description="Your installed coding agents in a row over the terminals, each opened with one click. Off, New terminal in the top bar opens them instead."
+        >
+          <Switch label="Row of agents" checked={agentRow} onChange={(next) => void patchSettings({ ade: { agentRow: next } })} />
+        </Row>
+        <Row
+          title="Ask before closing a busy terminal"
+          description="When an agent or another program is still running in a terminal, closing it asks first, since closing ends it. A shell at its prompt closes straight away."
+        >
+          <Switch label="Ask before closing a busy terminal" checked={confirmClose} onChange={(next) => void patchSettings({ ade: { confirmClose: next } })} />
         </Row>
       </Card>
     </Section>

@@ -480,8 +480,14 @@ export interface Settings {
     launchAtLogin: boolean
     /** Which mode the app opens in: a fixed one, or wherever it was left. */
     launchMode: LaunchMode
-    /** The top bar's tabs, in order (shared/tabs.ts). Unset is every tab. */
+    /** The tabs, in order (shared/tabs.ts). Unset is every tab. */
     tabs?: AppTab[]
+    /**
+     * Where the tabs are: `sidebar`, a row of icons under the window controls,
+     * or `top`, the named switch in the middle of the top bar, as it was
+     * before the sidebar row. Unset is the sidebar.
+     */
+    tabsPlace?: 'sidebar' | 'top'
   }
   appearance: {
     mode: ThemeMode
@@ -657,6 +663,14 @@ export interface Settings {
     agentTerminals: boolean
     /** How the terminals are drawn: `squared`, flat panes edge to edge in thin lines, or `rounded`, cards with title bars as before. */
     look: 'squared' | 'rounded'
+    /**
+     * Ask before closing a terminal with something still running in it (an
+     * agent or another program), which closing ends. The ask's own
+     * "Don't ask again" turns it off (code/terminal/CloseTerminal.tsx).
+     */
+    confirmClose: boolean
+    /** The row of installed agents over the terminals (code/terminal/AgentLauncher.tsx); off, New terminal in the top bar opens them. */
+    agentRow: boolean
   }
   /** The popup that asks whether to star Eaon on GitHub (main/starPrompt.ts). */
   starPrompt: {

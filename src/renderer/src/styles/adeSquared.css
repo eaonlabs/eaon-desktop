@@ -1,21 +1,144 @@
 /*
- * The ADE's terminals drawn squared (Settings → ADE → Look), the default:
- * square terminals in a thin line, the one with the keyboard outlined in the
- * accent, a quiet title row, and the tabs over them drawn as the top bar's
- * switch is. Everything around the terminals (the sidebar, the window, the
- * type) is the app's own; only the terminals change.
+ * The ADE drawn squared (Settings → ADE → Look), the default: one flat
+ * surface in the terminals' colour from the row of agents down, the
+ * terminals on it without boxes, split by hairlines that can be dragged, and
+ * a quiet title row on each. Everything around them (the sidebar, the top
+ * bar, the type) is the app's own.
  */
 
-.term-workspace[data-look='squared'] {
-  --ade-line: var(--border);
-  --ade-focus: color-mix(in srgb, var(--accent) 75%, transparent);
+.code-stage {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+/* A floating panel like the sidebar's, opposite it: the same rounded corners,
+   hairline edge and light along the top, the same gutter all round. Butted
+   flush against the window's own colour it read as a slab with a seam down
+   its left and a mismatched band over it. */
+.code-stage[data-look='squared'] {
+  margin: 0 var(--sidebar-gap) var(--sidebar-gap) 0;
+  background: var(--term-bg);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-panel);
+  box-shadow: var(--edge-light);
+  overflow: hidden;
+  transition: background var(--dur) var(--ease);
+}
+/* With the sidebar hidden there's no gutter of its to the left. */
+.sidebar[data-open='false'] ~ .main .code-stage[data-look='squared'] {
+  margin-left: var(--sidebar-gap);
+}
+/* Windows draws its sidebar flush and square; the terminals follow it. */
+body[data-platform='win32'] .code-stage[data-look='squared'] {
+  border-width: 1px 0 0;
+  box-shadow: none;
+}
+/* A theme with colours of its own: the row of agents reads in them as the
+   terminals' title rows do (terminal.css, .term-workspace[data-themed]). */
+.code-stage[data-look='squared'][data-themed] .ade-launcher {
+  --text: var(--term-fg);
+  --text-2: color-mix(in srgb, var(--term-fg), var(--term-bg) 30%);
+  --text-3: color-mix(in srgb, var(--term-fg), var(--term-bg) 50%);
+  --border-soft: color-mix(in srgb, var(--term-fg) 11%, transparent);
+  --hover: color-mix(in srgb, var(--term-fg) 7%, transparent);
+  --hover-strong: color-mix(in srgb, var(--term-fg) 10%, transparent);
+}
+/* Glass: the whole stage is one frosted sheet over the wallpaper, rather
+   than each terminal its own with the bare page between them. */
+.code-stage[data-look='squared'][data-glass] {
+  background: color-mix(in srgb, var(--term-bg) 46%, transparent);
+  -webkit-backdrop-filter: blur(calc(24px * var(--glass-blur-k))) saturate(150%) var(--glass-ground,);
+  backdrop-filter: blur(calc(24px * var(--glass-blur-k))) saturate(150%) var(--glass-ground,);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .code-stage[data-look='squared'][data-glass] {
+    background: var(--term-bg);
+  }
+}
+
+/* ------------------------------------------------------------ row of agents */
+
+.ade-launcher {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 42px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--border-soft);
+}
+.ade-launcher__gear {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  color: var(--text-3);
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.ade-launcher__gear:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.ade-launcher__row {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ade-launcher__row::-webkit-scrollbar {
+  display: none;
+}
+/* More agents past an edge: that edge fades out. */
+.ade-launcher__row[data-more-right] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+}
+.ade-launcher__row[data-more-left] {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent);
+}
+.ade-launcher__row[data-more-left][data-more-right] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
+}
+.ade-launcher__agent {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 10px 0 8px;
+  border-radius: 7px;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.ade-launcher__agent:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.ade-launcher__agent:active {
+  background: var(--hover-strong);
 }
 
 /* ----------------------------------------------------------------- terminals */
 
+.term-workspace[data-look='squared'] {
+  padding: 0;
+}
 .term-workspace[data-look='squared'] .term-pane {
-  border-radius: 3px;
-  box-shadow: 0 0 0 1px var(--ade-line);
+  border-radius: 0;
+  box-shadow: none;
+  /* The stage under them is the terminals' colour (or glass): one surface. */
+  background: transparent;
   animation: term-sq-in 160ms var(--ease) backwards;
 }
 @keyframes term-sq-in {
@@ -23,100 +146,218 @@
     opacity: 0;
   }
 }
-.term-workspace[data-look='squared'] .term-pane:focus-within {
-  box-shadow: 0 0 0 1px var(--ade-focus);
+.term-workspace[data-look='squared'] .term-pane:focus-within,
+.term-workspace[data-look='squared'][data-glass] .term-pane,
+.term-workspace[data-look='squared'][data-glass] .term-pane:focus-within {
+  box-shadow: none;
 }
-.term-workspace[data-look='squared'] .term-pane[data-touched] {
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, var(--ade-line));
+.term-workspace[data-look='squared'][data-glass] .term-pane {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.term-workspace[data-look='squared'][data-glass] .term-pane__head {
+  background: none;
+}
+/* An agent in another terminal just used this one. */
+.term-workspace[data-look='squared'] .term-pane[data-touched] .term-pane__head {
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--accent) 55%, transparent);
 }
 
-/* The title row: no bar under it, the terminal right below. */
+/* The hairline between terminals, in the middle of the divider's grab area
+   (in a theme's own colours when it has them). */
+.term-workspace[data-look='squared'][data-themed] .term-divider {
+  --border-soft: color-mix(in srgb, var(--term-fg) 11%, transparent);
+  --border-strong: color-mix(in srgb, var(--term-fg) 24%, transparent);
+}
+.term-workspace[data-look='squared'] .term-divider::after {
+  border-radius: 0;
+  background: var(--border-soft);
+}
+.term-workspace[data-look='squared'] .term-divider[data-axis='cols']::after {
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 0.5px);
+  width: 1px;
+}
+.term-workspace[data-look='squared'] .term-divider[data-axis='rows']::after {
+  left: 0;
+  right: 0;
+  top: calc(50% - 0.5px);
+  height: 1px;
+}
+.term-workspace[data-look='squared'] .term-divider:hover::after {
+  background: var(--border-strong);
+}
+.term-workspace[data-look='squared'] .term-divider[data-active='true']::after,
+.term-workspace[data-look='squared'] .term-divider:focus-visible::after {
+  background: var(--accent);
+}
+
+/* The title row: what runs in it, its name and the menu under both, a dot
+   while it works, then split and close. No bar under it. */
 .term-workspace[data-look='squared'] .term-pane__head {
-  height: 26px;
-  padding: 0 4px 0 10px;
-  gap: 6px;
+  height: 36px;
+  padding: 0 6px 0 12px;
+  gap: 4px;
   border-bottom: 0;
+  font-size: var(--fs-sm);
+}
+.term-pane__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 26px;
+  margin-left: 2px;
+  padding: 0 6px;
+  border-radius: 6px;
+  color: var(--text-2);
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.term-pane__title:hover,
+.term-pane__title[data-open] {
+  background: var(--hover);
+  color: var(--text);
+}
+.term-pane__title .term-pane__agent {
+  flex: none;
+  color: inherit;
+  font-weight: 500;
+}
+.term-pane__title .term-pane__name {
+  font-weight: 400;
+  color: var(--text-3);
+}
+.term-pane__chevron {
+  flex: none;
+  color: var(--text-3);
+}
+/* The terminal with the keyboard reads a step brighter. */
+.term-pane:focus-within .term-pane__title {
+  color: var(--text);
 }
 .term-workspace[data-look='squared'] .term-pane__dot {
   width: 6px;
   height: 6px;
-}
-.term-workspace[data-look='squared'] .term-pane:focus-within .term-pane__dot {
-  background: var(--accent);
+  margin-left: 2px;
+  background: transparent;
 }
 .term-workspace[data-look='squared'] .term-pane[data-status='working'] .term-pane__dot {
-  background: #34c759;
+  background: #f5a623;
 }
-.term-workspace[data-look='squared'] .term-pane__name {
-  font-weight: 500;
-  color: var(--text-2);
+.term-workspace[data-look='squared'] .term-pane[data-status='starting'] .term-pane__dot {
+  background: var(--text-4);
 }
-.term-workspace[data-look='squared'] .term-pane:focus-within .term-pane__name {
-  color: var(--text);
+.term-workspace[data-look='squared'] .term-pane[data-status='exited'] .term-pane__dot {
+  background: var(--danger);
 }
-/* The buttons on the title row: only while the pointer is over the terminal. */
 .term-workspace[data-look='squared'] .term-pane__btn {
-  width: 22px;
-  height: 22px;
-  opacity: 0;
-}
-.term-workspace[data-look='squared'] .term-pane:hover .term-pane__btn,
-.term-workspace[data-look='squared'] .term-pane__btn:focus-visible {
-  opacity: 1;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  opacity: 0.8;
 }
 .term-workspace[data-look='squared'] .term-pane__screen {
-  padding-top: 2px;
+  padding: 4px 4px 4px 14px;
 }
 .term-workspace[data-look='squared'] .term-pane__drop {
-  border-radius: inherit;
+  border-radius: 0;
 }
 
 /* ---------------------------------------------------------------------- tabs */
 
-/* As the top bar's Chat / Workers / Code / ADE switch: a sunken tray, the tab on screen raised in it. */
-.term-workspace[data-look='squared'] .term-tabs {
-  align-self: flex-start;
-  max-width: 100%;
+/* In the top bar: each tab a pill, the one on screen filled. They share the
+   room the bar's left side has, as a browser's tabs do: each shrinks from
+   160px to 72px, then the row scrolls sideways under a fade at the edge it
+   goes on past, New tab staying put after it. With the tabs switch in the
+   top bar's middle too, the left side is half the bar, and before this the
+   last tabs ran under the switch. */
+.code-header .term-tabs {
+  flex: 1 1 auto;
+  min-width: 0;
   height: auto;
-  margin: 0 0 8px;
-  padding: 2px;
-  gap: 2px;
-  background: var(--sunken);
-  border: 1px solid var(--border-soft);
-  border-radius: var(--r-md);
+  margin: 0;
+  gap: 4px;
+  overflow: visible;
+  -webkit-app-region: no-drag;
 }
-.term-workspace[data-look='squared'] .term-tab {
-  height: 24px;
-  min-width: 34px;
-  padding: 0 11px;
-  justify-content: center;
-  border: 1px solid transparent;
-  border-radius: calc(var(--r-md) - 3px);
+.code-header .term-tabs__list {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.code-header .term-tabs__list::-webkit-scrollbar {
+  display: none;
+}
+.code-header .term-tabs__list[data-more-right] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+}
+.code-header .term-tabs__list[data-more-left] {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent);
+}
+.code-header .term-tabs__list[data-more-left][data-more-right] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+}
+/* A width, not a flex basis: the row sizes itself from its tabs' widths, and
+   a basis alone left it at their 72px floor however much room there was. */
+.code-header .term-tab {
+  display: flex;
+  align-items: center;
+  flex: 0 1 auto;
+  width: 160px;
+  gap: 8px;
+  height: 28px;
+  min-width: 72px;
+  max-width: 200px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-2);
   font-size: var(--fs-sm);
   font-weight: 500;
-  color: var(--text-2);
 }
-.term-workspace[data-look='squared'] .term-tab:hover {
-  background: none;
+.code-header .term-tab:hover {
+  background: var(--hover);
   color: var(--text);
 }
-.term-workspace[data-look='squared'] .term-tab[aria-selected='true'] {
+.code-header .term-tab[aria-selected='true'] {
   background: var(--surface-3);
-  border-color: var(--border-strong);
   color: var(--text);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
 }
-.term-workspace[data-look='squared'] .term-tab--new {
-  min-width: 24px;
-  width: 24px;
+.code-header .term-tab__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.code-header .term-tab__dot {
+  flex: none;
+  margin-left: auto;
+  background: #f5a623;
+}
+.code-header .term-tab--new {
+  flex: none;
+  min-width: 28px;
+  width: 28px;
   padding: 0;
+  justify-content: center;
   color: var(--text-3);
 }
-.term-workspace[data-look='squared'] .term-tab--new:hover {
-  background: var(--hover);
-}
-.term-workspace[data-look='squared'] .term-tab--rename {
-  width: auto;
+/* Being renamed: the room to type in, however tight the row. */
+.code-header .term-tab--rename {
+  flex: none;
+  min-width: 120px;
   background: var(--surface-1);
-  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--text);
+  outline: none;
 }

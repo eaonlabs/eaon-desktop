@@ -58,6 +58,7 @@ export const SETTINGS_PAGES: SettingsPageEntry[] = [
 ]
 
 export const SETTINGS_ROWS: SettingsRowEntry[] = [
+  { page: "general", title: "Where the tabs go", description: "Sidebar: a row of icons at the top of the sidebar, named when you point at one. Top bar: the switch in the middle of the top bar, with each tab’s name, as before.", section: "Tabs" },
   { page: "general", title: "Open on launch", description: "The tab Eaon opens in", section: "Startup" },
   { page: "general", title: "Launch at login", description: "Start Eaon in the background when you log in, so scheduled tasks run", section: "Startup" },
   { page: "general", title: "Prevent sleep while running", description: "Keep the computer awake while the assistant works on a task", section: "Startup" },
@@ -185,8 +186,10 @@ export const SETTINGS_ROWS: SettingsRowEntry[] = [
   { page: "ade", title: "Bring your sessions over", description: "Your sessions and their chats from Conductor, Orca, Paradev, Claude Squad, T3 Code, Synara and Crystal, picked up where you left off. Nothing in those apps changes.", section: "From other apps" },
   { page: "ade", title: "Bring back ADE sessions", description: "Finds the Claude Code and Codex conversations that ran in the ADE’s own terminals and adds a session for each folder they ran in. Sessions you removed, and conversations from anywhere else, are left out. Nothing in Claude Code or Codex changes.", section: "Import sessions" },
   { page: "ade", title: "Worktrees", description: "A new session in a git project gets a branch of its own, checked out in its own folder , so agents in different sessions never edit the same files. Your project folder isn’t touched.", section: "New sessions" },
-  { page: "ade", title: "Show the ADE tab", description: "The ADE as a tab in the top bar. Your sessions and terminals stay either way, and issues and reviews still open in it.", section: "Tab" },
-  { page: "ade", title: "Terminals", description: "Squared: square terminals in a thin line, the one you’re typing in outlined in your accent colour. Rounded: rounded cards with a title bar, as before.", section: "Look" },
+  { page: "ade", title: "Show the ADE tab", description: "The ADE as one of the tabs at the top of the sidebar. Your sessions and terminals stay either way, and issues and reviews still open in it.", section: "Tab" },
+  { page: "ade", title: "Terminals", description: "Squared: one panel of flat terminals split by thin lines, with your agents in a row above them. Rounded: rounded cards with a title bar, as before.", section: "Look" },
+  { page: "ade", title: "Row of agents", description: "Your installed coding agents in a row over the terminals, each opened with one click. Off, New terminal in the top bar opens them instead.", section: "Look" },
+  { page: "ade", title: "Ask before closing a busy terminal", description: "When an agent or another program is still running in a terminal, closing it asks first, since closing ends it. A shell at its prompt closes straight away.", section: "Look" },
   { page: "ade", title: "Agents can use the terminals", description: "A coding agent in a terminal can open more terminals (Claude Code, Codex, any CLI or a shell), type into them, read what they show, wait for them and close the ones agents opened. Claude Code and Codex get these as tools; every terminal also has the eaon-term command. Applies to terminals opened from now on.", section: "Agents" },
   { page: "ade", title: "Sleep idle sessions", description: "A session you leave keeps its terminals and agents running. Asleep, they close and give their memory back; open the session and they start again, Claude Code and Codex on the same conversations. Never the session that’s open, one with an agent working, or one running a local server.", section: "Memory" },
   { page: "ade", title: "By hand", description: "Right-click a session in the ADE’s sidebar: Sleep session, or Sleep other sessions. Asleep sessions show a moon.", section: "Memory" },

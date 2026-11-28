@@ -101,7 +101,7 @@ process.stdin.on('data', (d) => fs.appendFileSync(${JSON.stringify(logs.amp)}, '
     })
 
     // Hand off, from the pane's menu.
-    await page.click('.term-pane__btn[aria-label="Pane options"]')
+    await page.click('.term-pane__title')
     await page.click('.menu button, .menu [role="menuitem"]', { text: /Hand off to another agent/ })
     await page.find('.handoff__current', { text: /Claude Code/ })
     await page.find('.handoff__agent[data-selected]', { text: /^Codex/ })
@@ -137,7 +137,7 @@ process.stdin.on('data', (d) => fs.appendFileSync(${JSON.stringify(logs.amp)}, '
     await s.shot(page, 'handed-off-to-codex')
 
     // Amp takes no task on its command line: it starts bare, and the same line is typed in once it is up.
-    await page.click('.term-pane__btn[aria-label="Pane options"]')
+    await page.click('.term-pane__title')
     await page.click('.menu button, .menu [role="menuitem"]', { text: /Hand off to another agent/ })
     await page.click('.handoff__agent', { text: /^Amp/ })
     await page.click('.modal button.btn--primary, [role="dialog"] button.btn--primary', { text: /Hand off to Amp/ })

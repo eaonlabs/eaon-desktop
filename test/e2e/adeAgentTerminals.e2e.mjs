@@ -19,9 +19,9 @@ scenario('an agent in one terminal opens another, talks to it, reads it and clos
   mkdirSync(project, { recursive: true })
   const page = app.page
   await openAde(page, { eaonCode: { lastCwd: project } })
-  await page.find('.term-workspace[data-look="squared"] .term-pane .xterm')
-  // One tab: no tab strip.
-  assert.equal(await page.eval(() => document.querySelector('.term-tabs')), null)
+  await page.find('.term-workspace .term-pane .xterm')
+  // One tab, in the top bar.
+  assert.deepEqual(await page.eval(() => [...document.querySelectorAll('.code-header .term-tab:not(.term-tab--new)')].map((t) => t.textContent)), ['Tab 1'])
 
   const type = (text) => page.eval((t) => window.api.terminals.write('pane-ana', t), text)
   const out = (name) => join(s.homeDir, name)
@@ -72,7 +72,7 @@ scenario('an agent in one terminal opens another, talks to it, reads it and clos
   await type(`eaon-term close Ana 2> "$HOME/refused.txt"; eaon-term close Helper > "$HOME/closed.json"\r`)
   await until(out('closed.json'), 'Helper')
   assert.match(readFileSync(out('refused.txt'), 'utf8'), /That’s this terminal/)
-  await page.waitFor(() => !document.querySelector('.term-tabs'), { message: 'the helper’s tab gone with it, and one tab needs no strip' })
+  await page.waitFor(() => document.querySelectorAll('.term-tab:not(.term-tab--new)').length === 1, { message: 'the helper’s tab gone with it' })
   const after = await page.eval(() => window.api.terminals.layout())
   assert.deepEqual(Object.values(after).flat().map((p) => p.name), ['Ana'])
   await s.shot(page, 'helper-closed')
@@ -87,17 +87,18 @@ scenario('tabs: a new one from a terminal’s menu, a terminal opened in it, ren
   await page.find('.term-pane .xterm')
 
   // New tab in the terminal's menu makes tab 2, empty: the agents to start in it. The strip shows now there are two.
-  await page.click('.term-pane__btn[aria-label="Pane options"]')
+  await page.click('.term-pane__title')
   await page.click('[role="menuitem"]', { text: 'New tab' })
   await page.find('.term-tab[aria-selected="true"]', { text: '2' })
-  await page.click('.term-agent-card', { text: 'Shell' })
+  await page.click('.code-header .header-btn', { text: /New terminal/ })
+  await page.click('.menu [role="menuitem"], .menu button', { text: /^Shell/ })
   await page.find('.term-pane .xterm')
   const panes = async () => Object.values(await page.eval(() => window.api.terminals.layout())).flat()
   await page.waitFor(async () => (await window.api.terminals.layout())[Object.keys(await window.api.terminals.layout())[0]]?.length === 2, { message: 'the new terminal saved' })
   assert.deepEqual((await panes()).map((p) => p.tab ?? '1'), ['1', '2'])
 
   // Renamed: its terminals move with it.
-  await page.eval(() => [...document.querySelectorAll('.term-tab')].find((t) => t.textContent === '2')?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })))
+  await page.eval(() => [...document.querySelectorAll('.term-tab')].find((t) => t.textContent === 'Tab 2')?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })))
   await page.fill('.term-tab--rename', 'review')
   await page.press('Enter')
   await page.find('.term-tab[aria-selected="true"]', { text: 'review' })

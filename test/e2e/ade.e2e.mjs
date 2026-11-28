@@ -390,7 +390,7 @@ scenario('ADE sessions: import from Claude Code and Codex, a new session on its 
     { args: [worktree], message: 'the swapped order to be saved' }
   )
   // The same from a terminal's menu: Andy moves right, back where he was.
-  const options = await centre(page, '.term-pane__btn[aria-label="Pane options"]', 'Andy')
+  const options = await centre(page, '.term-pane__title', 'Andy')
   await page.mouse(options.x, options.y)
   await page.click('[role="menuitem"]', { text: /^Move right$/ })
   await page.waitFor(

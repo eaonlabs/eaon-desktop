@@ -745,7 +745,12 @@ export function createTerminals(options: TerminalsOptions = {}): Feature & { tic
       ipcMain.handle('terminal:spawn', (_e, req: TerminalSpawnRequest) => spawnPane(req))
       // Another agent takes over a pane's work: its conversation written into the project for it to read.
       ipcMain.handle('terminal:handoff', (_e, req: HandoffRequest) => handOff(req))
-      ipcMain.handle('terminal:running', () => watch?.snapshot() ?? {})
+      // `fresh`: read the process table now rather than answer from the last tick (up to
+      // 25 s old with the window in the background): closing a terminal asks only if it's busy.
+      ipcMain.handle('terminal:running', async (_e, fresh?: boolean) => {
+        if (fresh) await watch?.tick()
+        return watch?.snapshot() ?? {}
+      })
       // The conversation each pane is in, as far as the watch has seen: the ADE's
       // sidebar lists a folder's past conversations without the ones open in a pane.
       ipcMain.handle('terminal:conversations', (_e, paneIds: unknown) =>

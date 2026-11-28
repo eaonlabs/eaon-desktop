@@ -3,10 +3,13 @@ import { useShallow } from 'zustand/react/shallow'
 import { Folder, FolderOpen, X } from 'lucide-react'
 import { CodeHeader, folderName } from './CodeHeader'
 import { useCode } from './codeStore'
-import { TerminalWorkspace } from './terminal/TerminalWorkspace'
+import { TerminalWorkspace, useAdeTheme } from './terminal/TerminalWorkspace'
+import { AgentLauncher } from './terminal/AgentLauncher'
+import { CloseTerminalDialog } from './terminal/CloseTerminal'
 import { ReviewPanel, useReview } from './ReviewPanel'
 import { useAdeDock } from '../ide/adeDock'
 import { useAdeKeys } from './useAdeKeys'
+import { useApp } from '../../state/store'
 
 /**
  * The ADE: a grid of real terminals in one project folder, each running a
@@ -15,6 +18,8 @@ import { useAdeKeys } from './useAdeKeys'
 export function CodeView(): JSX.Element {
   const { cwd, initialised } = useCode(useShallow((s) => ({ cwd: s.cwd, initialised: s.initialised })))
   const reviewing = useReview((s) => s.open)
+  const squared = useApp((s) => (s.settings?.ade?.look ?? 'rounded') === 'squared')
+  const { theme, themed } = useAdeTheme()
   useAdeKeys()
 
   useEffect(() => {
@@ -41,7 +46,17 @@ export function CodeView(): JSX.Element {
       <CodeHeader />
       {cwd ? (
         <div className="code-body">
-          <TerminalWorkspace />
+          {/* The agents' row over the terminals only, so review beside them starts at the top. */}
+          <div
+            className="code-stage"
+            data-look={squared ? 'squared' : undefined}
+            data-themed={theme.colors ? '' : undefined}
+            data-glass={theme.glass || undefined}
+            style={themed}
+          >
+            <AgentLauncher />
+            <TerminalWorkspace />
+          </div>
           {/* Keyed by folder: one session's diff, drafts and half-written PR never show in another's. */}
           {reviewing && <ReviewPanel key={cwd} cwd={cwd} />}
         </div>
@@ -51,6 +66,7 @@ export function CodeView(): JSX.Element {
         <div className="code-fill" />
       )}
       <Toast />
+      <CloseTerminalDialog />
     </>
   )
 }
