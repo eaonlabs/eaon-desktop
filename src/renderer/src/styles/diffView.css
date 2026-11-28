@@ -837,10 +837,13 @@ button.dv__fold-label:hover {
 
 /* ------------------------------------- a reply's "3 changed files" card */
 
+/* A card in the reply's own column: a faint fill and a hairline edge, round
+   enough to sit with the message pills above it. */
 .cfiles {
-  margin-top: 16px;
-  border-radius: 10px;
+  margin-top: 18px;
+  border-radius: 16px;
   background: color-mix(in srgb, var(--fg) 4%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 9%, transparent);
   white-space: normal;
 }
 [data-theme='light'] .cfiles {
@@ -850,16 +853,16 @@ button.dv__fold-label:hover {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 38px;
-  padding: 6px 8px 6px 12px;
+  min-height: 50px;
+  padding: 8px 10px 8px 16px;
 }
 .cfiles__title {
   color: var(--text);
-  font-size: var(--fs-xs);
+  font-size: var(--fs-base);
   font-weight: 500;
 }
 .cfiles__total {
-  font-size: var(--fs-xs);
+  font-size: var(--fs-base);
   font-weight: 500;
 }
 .cfiles__tools {

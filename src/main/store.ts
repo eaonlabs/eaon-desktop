@@ -156,7 +156,11 @@ export const defaultSettings: Settings = {
     fontSize: 14,
     fontSmoothing: true,
     appIcon: 'default',
-    seeThrough: { enabled: false, tint: 55, texture: true, source: 'desktop', custom: null },
+    // On from the start: the desktop's own picture (an Eaon wallpaper where it
+    // can't be read, as on Linux) as it is, softened behind text and under
+    // frosted panels, so the app sits on something of the person's rather than
+    // a flat grey page.
+    seeThrough: { enabled: true, tint: 40, texture: false, style: 'photo', source: 'desktop', custom: null },
     glass: { ...GLASS_DEFAULT }
   },
   configuration: {
@@ -237,7 +241,9 @@ export const defaultSettings: Settings = {
       speechModelId: null
     },
     agentTerminals: true,
-    look: 'squared'
+    look: 'rounded',
+    confirmClose: true,
+    agentRow: false
   },
   starPrompt: {
     status: 'pending',

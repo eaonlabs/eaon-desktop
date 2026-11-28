@@ -28,7 +28,8 @@
   --titlebar-h: 36px;
   --nav-row-h: 28px;
   --composer-w: 552px;
-  --composer-chat-w: 640px;
+  /* The conversation's column: wide enough for --fs-read at a comfortable line length. */
+  --composer-chat-w: 700px;
 
   --r-xs: 6px;
   --r-sm: 8px;
@@ -52,6 +53,9 @@
   --fs-title: 28px;
   --fs-h1: 30px;
   --fs-h2: calc(var(--fs-base) + 1px);
+  /* What you read and write in a conversation: two steps over the interface
+     around it, so the words are the page and the chrome stays quiet. */
+  --fs-read: calc(var(--fs-base) + 2px);
 
   --ease: cubic-bezier(0.32, 0.72, 0, 1);
   --dur: 160ms;

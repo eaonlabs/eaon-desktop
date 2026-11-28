@@ -61,6 +61,8 @@ export const ToolRun = memo(function ToolRun({ parts }: { parts: ChatToolPart[] 
         {!running && summary.failed > 0 && <span className="wl-row__failed">{summary.failed} failed</span>}
         {/* Stopped by you or refused by the run's rules: not a failure, and not red. */}
         {!running && summary.skipped > 0 && <span className="wl-row__failed" data-skipped>{summary.skipped} skipped</span>}
+        {/* All of it went through: a quiet tick says so, as nothing else on the line does. */}
+        {!running && summary.failed === 0 && summary.skipped === 0 && <Check size={14} strokeWidth={2.2} className="wl-row__done" aria-label="Done" />}
         <ChevronRight size={14} strokeWidth={2} className="wl-row__chev" aria-hidden />
       </button>
       {open && (

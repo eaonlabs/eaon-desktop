@@ -59,14 +59,14 @@ scenario('two windows on one chat: the reply streams in both, settings and appro
   assert.equal(await b.eval(() => document.querySelectorAll('[data-streaming], .loading-state').length), 0, 'B still shows the finished reply as streaming')
 
   // A settings change in A reaches B without a reload.
-  const before = await b.eval(() => getComputedStyle(document.body).backgroundColor)
+  // Read off the theme B is drawn in: with See-through on (the default) the page's own background is clear in both.
+  const before = await b.eval(() => document.documentElement.dataset.theme ?? '')
   const mode = await a.eval(async () => (await window.api.settings.get()).appearance.mode)
   const target = mode === 'light' ? 'Dark' : 'Light'
   await openSettings(a, 'Appearance')
   await a.click('.settings__inner .segment__item', { text: target })
-  await b.waitFor((before) => getComputedStyle(document.body).backgroundColor !== before, { args: [before], message: `window B to switch to ${target}` })
-  const bMode = await b.eval(() => document.documentElement.dataset.theme ?? document.documentElement.className ?? '')
-  s.t.diagnostic(`theme ${mode} → ${target}; B's background ${before} → ${await b.eval(() => getComputedStyle(document.body).backgroundColor)} (${bMode})`)
+  await b.waitFor((target) => document.documentElement.dataset.theme === target.toLowerCase(), { args: [target], message: `window B to switch to ${target}` })
+  s.t.diagnostic(`theme ${mode} → ${target}; B's theme ${before} → ${await b.eval(() => document.documentElement.dataset.theme ?? '')}`)
   await s.shot(b, 'window-b-after-theme-change')
   await a.click('.settings__back')
 
