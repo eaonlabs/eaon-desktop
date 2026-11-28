@@ -1122,3 +1122,38 @@
   background: var(--sunken);
   box-shadow: inset 0 0 0 1px var(--border-soft);
 }
+
+/* With See-through: the page is one frosted acrylic pane, floating like the
+   Settings list beside it and lined up with its top. The heavy blur and the
+   tint of what floats leave only the picture's colours under the text. One
+   pane, one backdrop layer: the list and the detail inside it stay clear. */
+body[data-see-through='on'] .providers-shell {
+  position: relative;
+  /* Stretched by its row rather than 100% of it, so pulled up into the bar it still ends at the gutter. */
+  height: auto;
+  margin: calc(-1 * var(--titlebar-h)) var(--sidebar-gap) var(--sidebar-gap) 0;
+  border-radius: var(--r-panel);
+  overflow: hidden;
+  background: var(--glass-float);
+  -webkit-backdrop-filter: var(--glass-blur-float);
+  backdrop-filter: var(--glass-blur-float);
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim),
+    0 0 0 0.5px var(--glass-edge),
+    var(--glass-drop);
+}
+/* The window still drags by the pane's top edge, as it did by the bar it covers. */
+body[data-see-through='on'] .providers-shell::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 14px;
+  z-index: 1;
+  -webkit-app-region: drag;
+}
+body[data-see-through='on'] .providers-shell .providers-list__top {
+  padding-top: 18px;
+}
+body[data-see-through='on'] .providers-shell .providers-list {
+  border-right-color: var(--glass-edge);
+}
