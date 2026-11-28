@@ -35,7 +35,7 @@
 
 ## What's inside
 
-Eaon's tabs sit at the top of the window (<kbd>⌘1</kbd> <kbd>⌘2</kbd> <kbd>⌘3</kbd>):
+Eaon's tabs sit at the top of the sidebar (<kbd>⌘1</kbd> <kbd>⌘2</kbd> <kbd>⌘3</kbd>):
 Chat and Workers, and the ADE if you want it. Settings → General → Tabs picks
 and orders them.
 

@@ -517,22 +517,29 @@ a:hover {
 }
 
 /* ---------------- Top bar ----------------
-   Every screen's top row: left content · the mode switch · right content. The
-   side columns are equal, so the switch sits at the centre of the window's
-   content area whatever each side holds; when space runs out the sides
-   shrink (titles ellipsise) and the switch keeps its place. Specific enough to
+   Every screen's top row: left content, then the screen's actions on the
+   right. The tabs are not in it (they're the sidebar's first row), so its
+   middle belongs to the screen. The actions get what they need up to half
+   the row; past that they clip (titles ellipsise first). Specific enough to
    beat `.chat-header` / `.page__bar`, which stay for padding and dragging. */
 .chat-header.topbar,
 .page__bar.topbar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) fit-content(50%);
   column-gap: 12px;
 }
+/* The tabs kept in the top bar: equal sides, so the switch is dead centre. */
+.chat-header.topbar[data-tabs],
+.page__bar.topbar[data-tabs] {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+/* The last column either way, even when the switch has nothing to show. */
+.topbar__side--right {
+  grid-column: -2 / -1;
+}
 /* Same inset on both sides, on both kinds of row and with the sidebar open
-   or closed, so the switch sits at the true centre and does not shift
-   between screens. The window controls' room is kept inside the side they
-   are on instead: as row padding, the traffic lights' 92px against 12px on
-   the right pushed the switch 40px right of centre with the sidebar closed. */
+   or closed. The window controls' room is kept inside the side they are on
+   instead, so the row's own padding never changes. */
 .chat-header.topbar,
 .page__bar.topbar,
 .chat-header.topbar[data-collapsed],
@@ -553,15 +560,14 @@ a:hover {
   align-items: center;
   gap: 6px;
   min-width: 0;
-  /* A side never paints over the switch: what does not fit is clipped (menus
+  /* A side never paints over the other: what does not fit is clipped (menus
      are portalled, so they are not). The 2px inset keeps focus rings whole. */
   overflow: hidden;
   padding: 2px;
   margin: -2px;
 }
 /* `safe`: when the actions are wider than their column they overflow to the
-   right, off the edge, instead of leftwards under the switch — which is how
-   the ADE's context meter ended up drawn over "Workers". */
+   right, off the edge, instead of leftwards over the title. */
 .topbar__side--right {
   justify-content: safe flex-end;
   /* Windows' caption buttons, drawn over the page at the top right. */
@@ -572,41 +578,142 @@ a:hover {
   min-width: 0;
   flex: 0 1 auto;
 }
-/* A narrow content area (a split screen, a zoomed-in window): equal side
-   columns left a long chat's title one letter wide beside the collapsed
-   sidebar's buttons. Here the switch gives up dead-centre and the left side
-   takes whatever is left, so the title keeps its room (and its tooltip). */
+/* A narrow content area (a split screen, a zoomed-in window): the actions
+   take what they need and the title gets whatever is left. */
 @container main (max-width: 640px) {
   .chat-header.topbar,
   .page__bar.topbar {
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     column-gap: 8px;
+  }
+  /* With the switch, it gives up dead centre and the title takes what's left. */
+  .chat-header.topbar[data-tabs],
+  .page__bar.topbar[data-tabs] {
+    grid-template-columns: minmax(0, 1fr) auto auto;
   }
 }
 .topbar .collapsed-nav {
   margin-right: 2px;
 }
 
-/* Chat ⇄ Workers ⇄ ADE, centred in the top bar.
-   Sits in a sunken track so the raised option reads as the selected one without
-   needing an accent fill, which would fight the accent already spent on primary
-   actions. The header is a drag region, so the buttons opt back out of it or
-   they would move the window instead of switching mode. */
+/* The tabs (ModeSwitch.tsx): icons, each named in its tooltip. In the
+   sidebar they're a row of their own under the window controls, the tab in
+   front underlined by one bar that slides along to it (--at of --n). With
+   the sidebar hidden they sit among the top bar's buttons and the tab in
+   front is lit like a pressed one. The rows they're in are drag regions, so
+   they opt back out or a click would move the window. */
 .mode-switch {
+  position: relative;
   flex: none;
-  justify-self: center;
   display: flex;
   gap: 2px;
+  -webkit-app-region: no-drag;
+}
+.mode-switch__thumb {
+  display: none;
+}
+.mode-switch__option {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  color: var(--text-3);
+  transition:
+    background var(--dur) var(--ease),
+    color var(--dur) var(--ease);
+}
+.mode-switch__option:hover {
+  color: var(--text-2);
+}
+.mode-switch__option[data-active] {
+  background: var(--hover);
+  color: var(--text);
+}
+.mode-switch__option svg {
+  flex: none;
+}
+/* Its name, for screen readers (and what the tooltip says). */
+.mode-switch__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* A worker has something for you: unread replies or a failed task. */
+.mode-switch__dot {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--bg);
+}
+
+/* In the sidebar: the full width, on a hairline. */
+.sidebar .mode-switch {
+  gap: 0;
+  margin: 0 12px 6px;
+  border-bottom: 1px solid var(--border-soft);
+}
+.sidebar .mode-switch__option {
+  flex: 1;
+  width: auto;
+  height: 34px;
+  border-radius: 0;
+}
+.sidebar .mode-switch__option[data-active] {
+  background: none;
+}
+.sidebar .mode-switch__thumb {
+  display: block;
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: calc(100% / var(--n));
+  height: 2px;
+  border-radius: 1px;
+  background: var(--text);
+  transform: translateX(calc(var(--at) * 100%));
+  transition: transform 260ms var(--ease);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar .mode-switch__thumb {
+    transition: none;
+  }
+}
+.sidebar .mode-switch__dot {
+  top: 7px;
+  right: calc(50% - 13px);
+  box-shadow: none;
+}
+.collapsed-nav .mode-switch {
+  margin-left: 6px;
+}
+
+/* In the top bar's middle, named, as before the sidebar row (Settings →
+   General → Tabs → Top bar). A sunken track with the tab in front raised in
+   it, without an accent fill, which would fight the accent already spent on
+   primary actions. */
+.mode-switch[data-place='top'] {
+  justify-self: center;
   padding: 3px;
   background: var(--sunken);
   border: 1px solid var(--border-soft);
   border-radius: var(--r-lg);
-  -webkit-app-region: no-drag;
 }
-.mode-switch__option {
+.mode-switch[data-place='top'] .mode-switch__option {
   display: flex;
-  align-items: center;
   gap: 7px;
+  width: auto;
   height: 28px;
   padding: 0 14px;
   border: 1px solid transparent;
@@ -615,41 +722,48 @@ a:hover {
   font-size: var(--fs-base);
   font-weight: 500;
   white-space: nowrap;
-  transition:
-    background var(--dur) var(--ease),
-    color var(--dur) var(--ease),
-    border-color var(--dur) var(--ease);
 }
-.mode-switch__option:hover {
+.mode-switch[data-place='top'] .mode-switch__option:hover {
+  background: none;
   color: var(--text);
 }
-.mode-switch__option[data-active] {
+.mode-switch[data-place='top'] .mode-switch__option[data-active] {
   background: var(--surface-3);
   border-color: var(--border-strong);
   color: var(--text);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
 }
-.mode-switch__option svg {
-  flex: none;
+.mode-switch[data-place='top'] .mode-switch__option svg {
   color: var(--text-3);
   transition: color var(--dur) var(--ease);
 }
-.mode-switch__option[data-active] svg {
+.mode-switch[data-place='top'] .mode-switch__option[data-active] svg {
   color: var(--text);
 }
-.mode-switch__option {
-  position: relative;
+.mode-switch[data-place='top'] .mode-switch__label {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
 }
-/* A worker has something for you: unread replies or a failed task. */
-.mode-switch__dot {
-  position: absolute;
+.mode-switch[data-place='top'] .mode-switch__dot {
   top: 5px;
   right: 6px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent);
   box-shadow: 0 0 0 2px var(--sunken);
+}
+/* Little room: icons only (each still named in its tooltip). */
+@container main (max-width: 700px) {
+  .mode-switch[data-place='top'] .mode-switch__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .mode-switch[data-place='top'] .mode-switch__option {
+    padding: 0 11px;
+  }
 }
 /*
  * A worker's page has the most header actions of any (Activity, Browser,
@@ -667,12 +781,6 @@ a:hover {
   }
 }
 @container main (max-width: 700px) {
-  .mode-switch__label {
-    display: none;
-  }
-  .mode-switch__option {
-    padding: 0 11px;
-  }
   /* A side panel leaves the header little room: its buttons keep their icon (and title). */
   .chat-header__actions .header-btn > span {
     display: none;

@@ -1,4 +1,4 @@
-import { type JSX } from 'react'
+import { type CSSProperties, type JSX } from 'react'
 import { useApp, useTabs } from '../state/store'
 import { useWorkers } from './workers/workersStore'
 import { effectiveBinding, formatBinding } from '@shared/keybindings'
@@ -6,10 +6,13 @@ import { TAB_HINT, TAB_LABEL, type AppTab } from '@shared/tabs'
 import { isMac } from '../lib/platform'
 
 /**
- * The tabs, centred in the top bar of every screen: the ones picked in
- * Settings → General → Tabs, in that order, and after them the one in front
- * when it isn't one of those (the ADE, opened from elsewhere) until
- * the window moves on.
+ * The tabs: the sidebar's first row, under the window controls, or among the
+ * top bar's buttons once the sidebar is hidden. The ones picked in Settings →
+ * General → Tabs, in that order, and after them the one in front when it
+ * isn't one of those (the ADE, opened from elsewhere) until the window moves
+ * on. Icons, each named in its tooltip (with its shortcut) and, for screen
+ * readers, in the button; the top bar's middle, where the named tabs were,
+ * is the screen's.
  *
  * A segmented control rather than a dropdown: every destination is always
  * visible and switching is one click.
@@ -26,7 +29,17 @@ export const TAB_ICON: Record<AppTab, (size: number) => JSX.Element> = {
   ade: (size) => <AdeGlyph size={size} strokeWidth={2} />
 }
 
-export function ModeSwitch(): JSX.Element | null {
+/** Where the tabs are drawn (Settings → General → Tabs): the sidebar's row, or the top bar's named switch. */
+export function useTabsPlace(): 'sidebar' | 'top' {
+  return useApp((s) => s.settings?.general.tabsPlace ?? 'sidebar')
+}
+
+/**
+ * `place`: the sidebar's row of icons, the same icons among the top bar's
+ * buttons while the sidebar is hidden, or the named switch centred in the
+ * top bar (the look from before the sidebar row, for those who keep it).
+ */
+export function ModeSwitch({ place }: { place: 'sidebar' | 'collapsed' | 'top' }): JSX.Element | null {
   const { tabs, active, visiting } = useTabs()
   const setTab = useApp((s) => s.setTab)
   const setView = useApp((s) => s.setView)
@@ -38,9 +51,12 @@ export function ModeSwitch(): JSX.Element | null {
   const row = visiting ? [...tabs, visiting] : tabs
   // One tab is nowhere to switch to.
   if (row.length < 2) return null
+  // The underline slides to the tab in front.
+  const at = row.indexOf(active)
 
   return (
-    <div className="mode-switch" role="tablist" aria-label="Mode">
+    <div className="mode-switch" data-place={place} role="tablist" aria-label="Tabs" style={{ '--at': at, '--n': row.length } as CSSProperties}>
+      {at >= 0 && <span className="mode-switch__thumb" aria-hidden="true" />}
       {row.map((tab, place) => {
         const on = tab === active
         // ⌘1–⌘4 by place (lib/keys.ts), unless changed in Settings → Keyboard shortcuts; none for a tab only visited.

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useApp, useIsWork } from '../../../state/store'
-import { Card, ErrorDetails, Fold, Modal, Row, Section, Select, Switch } from '../../ui'
+import { Card, ErrorDetails, Fold, Modal, Row, Section, Segmented, Select, Switch } from '../../ui'
 import { LinkAccounts } from '../../LinkAccounts'
 import { Compass, ExternalLink, Github, Sparkles, Star } from 'lucide-react'
 import type { LaunchMode } from '@shared/types'
@@ -59,8 +59,18 @@ export function GeneralPage(): JSX.Element {
       <p className="settings__lede">How Eaon starts, how chats behave{isWork ? ', and what the agent may do on its own' : ''}.</p>
 
       <Section label="Tabs">
-        <p className="settings__section-note">Which tabs the top bar has, in order from left to right. Chat holds every chat: the ones coding in a project folder under Projects, the rest under Chats. The ADE runs coding agents side by side in terminals.</p>
+        <p className="settings__section-note">Which tabs there are, in order from left to right. Chat holds every chat: the ones coding in a project folder under Projects, the rest under Chats. The ADE runs coding agents side by side in terminals.</p>
         <Card>
+          <Row title="Where the tabs go" description="Sidebar: a row of icons at the top of the sidebar, named when you point at one. Top bar: the switch in the middle of the top bar, with each tab’s name, as before.">
+            <Segmented
+              value={g.tabsPlace ?? 'sidebar'}
+              options={[
+                { value: 'sidebar', label: 'Sidebar' },
+                { value: 'top', label: 'Top bar' }
+              ]}
+              onChange={(next) => void patchSettings({ general: { tabsPlace: next } })}
+            />
+          </Row>
           <TabsPicker />
         </Card>
       </Section>

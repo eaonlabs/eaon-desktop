@@ -1,18 +1,20 @@
 import type { ReactNode } from 'react'
 import { useApp } from '../state/store'
 import { CollapsedNav } from './CollapsedNav'
-import { ModeSwitch } from './ModeSwitch'
+import { ModeSwitch, useTabsPlace } from './ModeSwitch'
 
 /**
- * The top row of every screen: whatever the screen puts on the left, the
- * Chat / Workers / ADE switch dead centre, and the screen's actions on the
- * right.
+ * The top row of every screen: whatever the screen puts on the left and the
+ * screen's actions on the right. The tabs are the sidebar's first row (or in
+ * CollapsedNav here once it's hidden), so the row's middle is the screen's;
+ * unless they're kept in the top bar (Settings → General → Tabs), where the
+ * named switch sits dead centre as it used to.
  *
- * A three-column grid (1fr · auto · 1fr) rather than an absolutely centred
- * switch: the side columns are always equal, so the switch stays centred in
- * the window, and when space runs out a long chat title ellipsises instead of
- * sliding underneath it. `variant` keeps each screen's existing row class —
- * `.chat-header` or `.page__bar` — for its padding and drag region.
+ * A grid: two columns (1fr · up to half), or with the switch three
+ * (1fr · auto · 1fr) so the switch stays centred in the window. When space
+ * runs out a long chat title ellipsises instead of sliding under the rest.
+ * `variant` keeps each screen's existing row class — `.chat-header` or
+ * `.page__bar` — for its padding and drag region.
  */
 export function TopBar({
   left,
@@ -26,13 +28,14 @@ export function TopBar({
   className?: string
 }): JSX.Element {
   const sidebarOpen = useApp((s) => s.sidebarOpen)
+  const tabsPlace = useTabsPlace()
   return (
-    <div className={`${variant} topbar ${className ?? ''}`} data-collapsed={!sidebarOpen || undefined}>
+    <div className={`${variant} topbar ${className ?? ''}`} data-collapsed={!sidebarOpen || undefined} data-tabs={tabsPlace === 'top' || undefined}>
       <div className="topbar__side topbar__side--left">
         {!sidebarOpen && <CollapsedNav />}
         {left}
       </div>
-      <ModeSwitch />
+      {tabsPlace === 'top' && <ModeSwitch place="top" />}
       <div className="topbar__side topbar__side--right">{right}</div>
     </div>
   )

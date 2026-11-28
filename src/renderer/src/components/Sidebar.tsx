@@ -6,6 +6,7 @@ import { Archive, ArrowDownWideNarrow, ArrowRight, AtSign, Boxes, CandlestickCha
 import { useApp, useWorkspaceKind, vmDeletedWith, type ChatListItem } from '../state/store'
 import { DownloadsButton } from './DownloadsPanel'
 import { WindowTitle } from './WindowTitle'
+import { ModeSwitch, useTabsPlace } from './ModeSwitch'
 import { FadingBody } from './FadingBody'
 import { UsageRings } from './UsageRings'
 import { AdeDock, AdeFind, CodeSidebar } from './code/CodeSidebar'
@@ -31,6 +32,7 @@ export function Sidebar(): JSX.Element {
   const canGoForward = useApp((s) => s.canGoForward())
 
   const kind = useWorkspaceKind()
+  const tabsPlace = useTabsPlace()
   // Inert, not only aria-hidden: a hidden sidebar's buttons were still reached
   // by Tab, invisibly. (React 18 has no `inert` prop, so it is set directly.)
   const content = useRef<HTMLDivElement>(null)
@@ -57,6 +59,11 @@ export function Sidebar(): JSX.Element {
           </button>
         )}
       </div>
+
+      {/* The tabs, a row of their own under the window controls (unless they're
+          kept in the top bar). Only while the sidebar is open: once it's
+          hidden they're in CollapsedNav. */}
+      {sidebarOpen && tabsPlace === 'sidebar' && <ModeSwitch place="sidebar" />}
 
       {/* Each tab's places stay put; its list scrolls under them and fades at its edges.
           Chat's and the ADE's other places are icons along the foot. */}
