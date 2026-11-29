@@ -35,7 +35,9 @@
 
 ## What's inside
 
-Eaon has three tabs, always at the top of the window (<kbd>⌘1</kbd> <kbd>⌘2</kbd> <kbd>⌘3</kbd>).
+Eaon's tabs sit at the top of the sidebar (<kbd>⌘1</kbd> <kbd>⌘2</kbd> <kbd>⌘3</kbd>):
+Chat and Workers, and the ADE if you want it. Settings → General → Tabs picks
+and orders them.
 
 ### Chat
 
@@ -84,7 +86,20 @@ Workers run on Eaon's own agent with any model, including Claude Agent on your
 own Claude plan, or on an installed Codex, Claude Code, GitHub Copilot or
 Gemini CLI.
 
+### Coding in a project
+
+Coding happens in Chat. Pick a folder and the chat works in it, listed under
+Projects in the sidebar; a chat in no folder is an ordinary one, under Chats.
+In a project, the switches at the top right open a terminal under the chat,
+and a dock beside it with the files, a browser and what the agent changed. A
+coding chat runs on any model, including Claude Agent on your own Claude plan,
+or on an installed Codex, GitHub Copilot or Gemini CLI.
+
 ### ADE
+
+Coding agents side by side in terminals. It's a tab you can add in Settings →
+General → Tabs or Settings → ADE; a new install starts without it, and an
+install that used it keeps it.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/ade-dark.png">
@@ -96,6 +111,15 @@ agents side by side, each in a real terminal: Eaon Code, Claude Code, Codex,
 Gemini CLI, Cursor CLI, GitHub Copilot, OpenCode, Amp and more than a dozen
 others, or a plain shell.
 
+- **Agents run other agents.** An agent in a terminal can open more terminals
+  (Claude Code, Codex, any CLI or a shell), give them work, wait for them,
+  read what they show and close them when done. Claude Code and Codex get this
+  as MCP tools (`eaon-terminals`); every terminal also has the `eaon-term`
+  command. Settings → ADE turns it off.
+- **Tabs**, each a grid of terminals of its own. Agents can open terminals in a
+  new tab, so your own stay where they are.
+- **Squared or rounded.** Terminals are square in a thin line by default, the
+  one you're typing in outlined; Settings → ADE has the rounded cards.
 - **Sessions on their own branches.** New session makes a git worktree, so
   agents don't trip over each other.
 - **Hand off** a stuck task to a different agent. Eaon writes what was asked,

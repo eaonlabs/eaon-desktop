@@ -5,18 +5,16 @@
  * and a session over SSH starts from the New session dialog.
  */
 import assert from 'node:assert/strict'
-import { scenario } from './fixtures.mjs'
+import { openAde, scenario } from './fixtures.mjs'
 
 
 scenario('ADE sidebar: only what coding needs; the rest is in Chat, SSH is in New session', { timeout: 90_000 }, async (s) => {
   const app = await s.launch({})
   const page = app.page
   const workspaces = await page.eval(() => window.api.workspaces.get())
-  const ade = workspaces.find((w) => w.kind === 'code')
   const chat = workspaces.find((w) => w.kind === 'chat')
 
-  await page.eval((id) => window.api.settings.patch({ activeWorkspaceId: id }), ade.id)
-  await page.reload()
+  const ade = await openAde(page)
   await page.find('.sidebar .side-find__tool[aria-label="New session"]')
   const adeItems = await page.eval(() => [...document.querySelectorAll('.sidebar .nav-item, .sidebar .foot-bar__btn')].map((n) => n.textContent?.trim()).filter((t) => ['New session', 'Session over SSH', 'Pull requests', 'Issues', 'Usage', 'Trading', 'Models', 'Plugins', 'Settings'].includes(t)))
   assert.deepEqual(adeItems, ['Settings', 'Pull requests', 'Issues'])

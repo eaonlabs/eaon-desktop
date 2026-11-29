@@ -103,7 +103,7 @@ export function SpeechToTextDetail({ onOpenProvider }: { onOpenProvider: (id: st
   return (
     <>
       <div className="provider-detail__header">
-        <SpeechMark size={40} />
+        <SpeechMark size={32} />
         <div className="provider-detail__heading">
           <span className="provider-detail__name">Speech to text</span>
           <span className="provider-detail__tagline">The model that turns dictation into text in Chat, Workers and the ADE</span>

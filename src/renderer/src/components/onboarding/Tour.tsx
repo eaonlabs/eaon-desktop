@@ -5,6 +5,7 @@ import { WHATS_NEW_RELEASE } from '@shared/whatsNew'
 import { shownTabs, type AppTab } from '@shared/tabs'
 import { shortcutLabel } from '../../lib/platform'
 import { useApp } from '../../state/store'
+import { ringViews } from '../../state/limits'
 import { useOnboarding, type TourKind } from './onboardingStore'
 
 /**
@@ -23,24 +24,39 @@ import { useOnboarding, type TourKind } from './onboardingStore'
 interface Stop {
   /** The tab the stop is in. */
   tab: AppTab
+  /** Where it shows when its tab is hidden, for what is in that one too (the plan's limits, Settings). */
+  or?: AppTab
   selector?: string
   text?: string
+  /** Whether it is worth a stop for this person, asked when the tour starts. */
+  shown?: () => boolean
   /** Where the card goes, if there's room. */
   side: 'top' | 'bottom' | 'left' | 'right'
   title: string
   body: string
 }
 
-/** Where a stop shows with the tabs as set: its own tab, or Chat for the IDE's (and back) when only one of them is there; none when its tab is hidden. */
-function tourTab(tab: AppTab): AppTab | null {
+/** Where a stop shows with the tabs as set: its own tab, or `or` when that one is hidden; none when both are. */
+function tourTab(tab: AppTab, or?: AppTab): AppTab | null {
   const tabs = shownTabs(useApp.getState().settings?.general.tabs)
   if (tabs.includes(tab)) return tab
-  if (tab === 'ide' && tabs.includes('chat')) return 'chat'
-  if (tab === 'chat' && tabs.includes('ide')) return 'ide'
-  return null
+  return or ? tourTab(or) : null
 }
 
 const mod = (): string => (window.api.platform === 'darwin' ? '⌘' : 'Ctrl+')
+
+/** What each tab is for, as the first stop says it. */
+const TAB_FOR: Record<AppTab, string> = {
+  chat: 'Chat for questions, tasks and coding in a project',
+  workers: 'Workers for agents that keep going on their own',
+  ade: 'the ADE for coding agents in terminals'
+}
+
+/** The tabs as set, in a sentence: "A, B and C". */
+function tabsSaid(): string {
+  const parts = shownTabs(useApp.getState().settings?.general.tabs).map((tab) => TAB_FOR[tab])
+  return parts.length < 2 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`
+}
 
 const stops = (): Stop[] => [
   {
@@ -48,7 +64,7 @@ const stops = (): Stop[] => [
     selector: '.mode-switch',
     side: 'bottom',
     title: 'Your tabs',
-    body: `Chat for questions and tasks, Workers for agents that keep going on their own, the IDE for coding in a project, and the ADE for coding agents in terminals. ${mod()}1, ${mod()}2 and so on switch between them, and Settings → General picks which you have.`
+    body: `${tabsSaid().replace(/^./, (c) => c.toUpperCase())}. ${mod()}1, ${mod()}2 and so on switch between them, and Settings → General picks which you have.`
   },
   {
     tab: 'chat',
@@ -75,10 +91,18 @@ const stops = (): Stop[] => [
   {
     tab: 'workers',
     selector: '.sidebar .nav-item',
-    text: 'Automations',
+    text: 'New worker',
     side: 'right',
-    title: 'Automations',
-    body: 'Run a prompt on its own: every morning, every few minutes, or on any cron schedule. Each run lands in the sidebar as a new chat.'
+    title: 'Workers',
+    body: 'A worker is an agent that keeps going on its own. Give one a job, like a news digest every morning, and it plans its own check-ins. Automations, in this list too, run one prompt on a timer.'
+  },
+  {
+    tab: 'chat',
+    // The project under the box on the start page; in a chat, its card.
+    selector: '.main .composer-pill--project, .main .ws-card',
+    side: 'top',
+    title: 'Code in a project',
+    body: 'Pick a project folder and the chat codes in it, listed under Projects; a chat in no folder is under Chats. The switches at the top right open a terminal under the chat, and a dock beside it with the files, a browser and what the agent changed.'
   },
   {
     tab: 'ade',
@@ -90,14 +114,17 @@ const stops = (): Stop[] => [
   },
   {
     tab: 'ade',
-    // Rings or a bar, whichever Settings → Usage & limits shows.
+    or: 'chat',
+    // Rings or a bar, whichever Settings → Usage & limits shows; left out with no Claude Code or Codex to show.
     selector: '.usage-rings, .usage-pill',
+    shown: () => ringViews(useApp.getState().settings?.usageLimits?.sidebar ?? ['codex', 'claude']).length > 0,
     side: 'bottom',
     title: 'Your plan’s limits',
     body: 'How much of your Claude and Codex plans is left, and when it resets. Switch accounts from here when one runs low.'
   },
   {
     tab: 'ade',
+    or: 'chat',
     selector: '.sidebar .nav-item, .sidebar .foot-bar__btn',
     text: 'Settings',
     side: 'right',
@@ -129,15 +156,15 @@ const whatsNewStops = (): Stop[] => [
     body: 'Choose here how much Eaon may do without asking. Approvals now show just above the box, and you can paste a screenshot straight in.'
   },
   {
-    tab: 'ide',
+    tab: 'chat',
     selector: '.main .composer-pill--project, .main .ws-card',
     side: 'top',
     title: 'Work in a project',
-    body: 'Pick a folder and the chat becomes a coding session in that project, listed under Projects. The switches at the top right open a terminal under the chat, and a dock beside it with the files, a browser and what the agent changed.'
+    body: 'Pick a folder and the chat becomes a coding session in that project, listed under Projects, over your other chats. The switches at the top right open a terminal under the chat, and a dock beside it with the files, a browser and what the agent changed.'
   },
   {
-    // In the IDE, where its switch is always at the top right: the ADE's shows only with a project open.
-    tab: 'ide',
+    // In Chat, where its switch is always at the top right: the ADE's shows only with a project open.
+    tab: 'chat',
     selector: '.main .panel-toggles [aria-label="Dock"], .dock',
     side: 'bottom',
     title: 'A dock beside your agents',
@@ -172,10 +199,11 @@ const whatsNewStops = (): Stop[] => [
     selector: '.usage-rings, .usage-pill',
     side: 'bottom',
     title: 'Plan limits, up top',
-    body: 'How much is left on your Claude Code, Codex, Cursor, Copilot and other plans, and when each resets. Settings → Usage & limits has the details.'
+    body: 'How much is left on your Claude Code, Codex, Cursor, Copilot and other plans, and when each resets. Settings → Usage has the details.'
   },
   {
     tab: 'ade',
+    or: 'chat',
     selector: '.sidebar .nav-item, .sidebar .foot-bar__btn',
     text: 'Settings',
     side: 'right',
@@ -261,10 +289,10 @@ export function Tour(): JSX.Element | null {
 
 function TourOverlay({ tour }: { tour: TourKind }): JSX.Element {
   const endTour = useOnboarding((s) => s.endTour)
-  // Only the stops in tabs that are there; the IDE's go to Chat when Chat has the projects too.
+  // Only the stops in tabs that are there.
   const [list] = useState(() => (tour === 'whatsNew' ? whatsNewStops() : stops()).flatMap((stop) => {
-    const tab = tourTab(stop.tab)
-    return tab ? [{ ...stop, tab }] : []
+    const tab = tourTab(stop.tab, stop.or)
+    return tab && (stop.shown?.() ?? true) ? [{ ...stop, tab }] : []
   }))
   const [index, setIndex] = useState(0)
   const [layout, setLayout] = useState<Placement | null>(null)

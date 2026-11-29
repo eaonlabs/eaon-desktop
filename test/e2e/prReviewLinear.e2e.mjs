@@ -21,8 +21,14 @@ const KEY = 'lin_api_e2etestkeye2etestkey00'
 const PR_URL = 'https://github.com/acme/widget/pull/7'
 
 /** The JSON lines a stand-in logged, once there are at least `count` (or what there is after 30 s). */
-/** Claude Code's arguments after the status line Eaon starts it with (cliAccounts/usageReport.ts), which comes first. Windows panes get none. */
+/**
+ * Claude Code's arguments after what Eaon starts it with, which comes first: the ADE's other
+ * terminals as tools (terminals/agentBridge.ts), then the status line (cliAccounts/usageReport.ts).
+ * Windows panes get no status line.
+ */
 function afterUsageReport(args) {
+  assert.match(args[0] ?? '', /^--mcp-config=.*[\\/]ade[\\/]mcp[\\/]pane-[^\\/]+\.json$/, `Claude Code is started with the terminals: ${JSON.stringify(args)}`)
+  args = args.slice(1)
   if (process.platform === 'win32') return args
   assert.equal(args[0], '--settings', `Claude Code is started with the usage report: ${JSON.stringify(args)}`)
   assert.match(args[1], /claude-usage[\\/]settings\.json$/)
@@ -174,7 +180,13 @@ if (fs.existsSync('.eaon/review-task.md')) {
     const page = app.page
     assert.equal(realpathSync(s.homeDir), home)
 
-    // The ADE's Pull requests page: the PR asked of us, and Start review.
+    // The ADE's Pull requests page: the PR asked of us, and Start review. The
+    // ADE is a tab a new install starts without: turned on as its users have it.
+    await page.eval(async () => {
+      const { general } = await window.api.settings.get()
+      await window.api.settings.patch({ general: { ...general, tabs: ['chat', 'workers', 'ade'] } })
+    })
+    await page.reload()
     await page.click('.mode-switch__option', { text: 'ADE' })
     await page.click('.sidebar .nav-item, .sidebar .foot-bar__btn', { text: /^Pull requests$/ })
     await page.click('.gh-row__title', { text: 'Retry the login three times', timeout: 20_000 })

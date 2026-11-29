@@ -19,6 +19,7 @@ import { cliLogs, flushCliLogs, importCursorCsv, onCliLogsChange } from './cliLo
 import {
   activity,
   agentStats,
+  cacheSavings,
   calendar,
   costOf,
   dailyTotals,
@@ -353,6 +354,7 @@ function summary(range: UsageSpan): UsageSummary {
   const cli = cliLogs()
   const everything = withCliDays(days, cli.days, cli.found.includes('codex'), cli.found.includes('claude-code'))
   const byDay = dailyTotals(everything, pricing.models, billingOf, true)
+  const all = summarize(everything, range, pricing.models, billingOf)
   // Signed in, the calendar, the streaks and the all-time tiles are the
   // profile's, so they match toknhq.com: every computer and tool, priced by
   // Tokn. This computer's own counts stand in until it has been read.
@@ -376,7 +378,12 @@ function summary(range: UsageSpan): UsageSummary {
     calendar: calendar(activityDays),
     activity: activity(activityDays, range),
     activityFrom: fromTokn ? { source: 'tokn', at: fromTokn.at } : { source: 'local' },
-    agents: agentStats(agentRunDays(), range)
+    agents: agentStats(agentRunDays(), range),
+    overview: {
+      models: all.models,
+      totals: { costUsd: all.totals.costUsd, planUsd: all.totals.planUsd, tokens: all.totals.tokens, requests: all.totals.requests },
+      cacheSavingsUsd: cacheSavings(all.models, pricing.models)
+    }
   }
 }
 

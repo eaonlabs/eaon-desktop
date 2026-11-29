@@ -65,7 +65,8 @@ const SETTINGS_ENUMS: Record<string, readonly string[]> = {
   'agentProviders.permissions': values<AgentPermission>({ own: true, ask: true, edits: true, auto: true, full: true }),
   'computerUse.quality': values<Settings['computerUse']['quality']>({ balanced: true, sharp: true }),
   'onboarding.setup': values<Settings['onboarding']['setup']>({ pending: true, done: true, skipped: true }),
-  'onboarding.tour': values<Settings['onboarding']['tour']>({ pending: true, done: true, skipped: true })
+  'onboarding.tour': values<Settings['onboarding']['tour']>({ pending: true, done: true, skipped: true }),
+  'ade.look': values<Settings['ade']['look']>({ squared: true, rounded: true })
 }
 
 /**

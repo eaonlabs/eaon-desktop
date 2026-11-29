@@ -29,14 +29,13 @@ test('it never asks again once they have starred it or said no thanks', () => {
   assert.equal(shouldAsk(base({ status: 'declined' }), NOW), false)
 })
 
-test('Star on GitHub opens the repository and stars it through the signed-in GitHub CLI', async () => {
+test('Star on GitHub stars it through the signed-in GitHub CLI, and opens nothing', async () => {
   const calls: string[][] = []
   const opened: string[] = []
   const gh: Gh = async (args) => (calls.push(args), { ok: true })
   const result = await starRepository(async (url) => void opened.push(url), gh)
   assert.deepEqual(result, { starred: true })
-  assert.deepEqual(opened, ['https://github.com/eaonlabs/eaon-desktop'])
-  assert.equal(STAR_REPO_URL, opened[0])
+  assert.deepEqual(opened, [], 'no browser')
   assert.deepEqual(calls, [['api', '--method', 'PUT', `/user/starred/${STAR_REPO}`]], 'one request, to star this repository and nothing else')
 })
 
@@ -45,15 +44,15 @@ test('without the GitHub CLI, or signed out, the page still opens and the person
     const opened: string[] = []
     const result = await starRepository(async (url) => void opened.push(url), async () => ({ ok: false, reason }))
     assert.deepEqual(result, { starred: false, reason })
-    assert.equal(opened.length, 1, `the page opens (${reason})`)
+    assert.deepEqual(opened, [STAR_REPO_URL], `the page opens (${reason})`)
   }
 })
 
-test('a page that cannot be opened does not stop the star, or throw', async () => {
+test('a page that cannot be opened does not throw', async () => {
   const result = await starRepository(async () => {
     throw new Error('no browser')
-  }, async () => ({ ok: true }))
-  assert.deepEqual(result, { starred: true })
+  }, async () => ({ ok: false, reason: 'no-gh' }))
+  assert.deepEqual(result, { starred: false, reason: 'no-gh' })
 })
 
 test('someone who already starred it is recognised, and a 404 means not yet', async () => {

@@ -1,14 +1,20 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react'
-import { Download, ExternalLink, Loader2, RefreshCw } from 'lucide-react'
-import { monthRange, tokenSplit, type UsageBudget, type UsageBudgetState, type UsageDay, type UsageModelRow, type UsageProjectRow, type UsageSource, type UsageSourceRow, type UsageSpan, type UsageSummary, type UsageToolRow } from '@shared/usage'
+import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
+import { Download, ExternalLink, Loader2, LogOut, MoreHorizontal, RefreshCw } from 'lucide-react'
+import { monthRange, type UsageBudget, type UsageBudgetState, type UsageSpan, type UsageSummary } from '@shared/usage'
 import { useApp } from '../../../state/store'
-import { Card, Row, Section, Segmented, Select, Switch } from '../../ui'
+import { Card, MenuItem, Popover, Row, Section, Segmented, Select, Switch, useDisclosure } from '../../ui'
 import { notify } from '../../Notice'
 import { ProviderMark } from '../../composer/ProviderMark'
 import { UsageActivity } from './UsageActivity'
-import { listOf, projectLabel, TOOL_LABEL, TOOL_ORDER, toolMark, toolSplit } from './usageTools'
+import { money, tokens } from './usageTools'
+import { UsageOverview } from './UsageOverview'
+import { UsagePlans } from './UsagePlans'
+import { UsageTabs } from './UsageTabs'
+import { UsageLimitsPage } from './UsageLimits'
+import { SystemMonitorPage } from './SystemMonitor'
 import { ToknMark } from '../../account/ToknAccount'
 import { ToknCommand } from './ToknCommand'
+import '../../../styles/usagePage.css'
 
 /**
  * Settings → Usage: what Eaon's own model requests cost, day by day and model
@@ -17,12 +23,6 @@ import { ToknCommand } from './ToknCommand'
  * sign in with Tokn.
  */
 
-const RANGES: { value: string; label: string }[] = [
-  { value: '7', label: '7 days' },
-  { value: '30', label: '30 days' },
-  { value: '90', label: '90 days' },
-  { value: 'custom', label: 'Custom' }
-]
 const RANGE_KEY = 'eaon.usage.range'
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 
@@ -39,20 +39,6 @@ function savedSpan(): UsageSpan {
   } catch {
     return 30
   }
-}
-
-export const money = (usd: number): string => {
-  if (usd === 0) return '$0'
-  if (usd < 0.01) return '<$0.01'
-  if (usd >= 10_000) return `$${(usd / 1000).toFixed(1)}k`
-  return `$${usd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-}
-
-export const tokens = (n: number): string => {
-  if (n >= 1e9) return `${(n / 1e9).toFixed(1)}B`
-  if (n >= 1e6) return `${(n / 1e6).toFixed(1)}M`
-  if (n >= 1e3) return `${(n / 1e3).toFixed(1)}k`
-  return String(n)
 }
 
 const dayLabel = (day: string, long = false): string =>
@@ -103,7 +89,34 @@ function useUsage(span: UsageSpan): { summary: UsageSummary | null; error: strin
   return { summary, error, retry: load }
 }
 
+/**
+ * Settings → Usage and the pages under it: Machine resources (System
+ * Monitor's page) is its second tab, and the plan rings' options open from
+ * its gear.
+ */
 export function UsagePage(): JSX.Element {
+  const page = useApp((s) => s.settingsPage)
+  if (page === 'system') {
+    return (
+      <div className="usage-page">
+        <UsageTabs current="system" />
+        <div className="usage-narrow">
+          <SystemMonitorPage />
+        </div>
+      </div>
+    )
+  }
+  if (page === 'usage-limits') {
+    return (
+      <div className="usage-narrow">
+        <UsageLimitsPage />
+      </div>
+    )
+  }
+  return <TokenUsage />
+}
+
+function TokenUsage(): JSX.Element {
   const [span, setSpan] = useState<UsageSpan>(savedSpan)
   const { summary, error, retry } = useUsage(span)
 
@@ -122,12 +135,10 @@ export function UsagePage(): JSX.Element {
   }
 
   return (
-    <>
-      <h1 className="settings__h1">Usage</h1>
-      <p className="settings__lede">
-        What your AI use in Eaon costs, model by model and day by day, tracked with Tokn. Sign in with your Tokn account to see
-        it here and on your Tokn profile.
-      </p>
+    <div className="usage-page">
+      <UsageTabs current="usage" />
+      {summary?.account && <ToknCard summary={summary} />}
+      <UsagePlans />
       {!summary && error ? (
         <Card>
           <Row title="Couldn’t load your usage" description={error}>
@@ -136,9 +147,75 @@ export function UsagePage(): JSX.Element {
             </button>
           </Row>
         </Card>
-      ) : !summary ? null : summary.account ? <SignedIn summary={summary} span={span} onRange={pickRange} onSpan={setRange} /> : <SignedOut summary={summary} />}
+      ) : !summary ? null : summary.account ? (
+        <SignedIn summary={summary} span={span} onRange={pickRange} onSpan={setRange} />
+      ) : (
+        <SignedOut summary={summary} />
+      )}
       {summary && <ToknCommand signedIn={Boolean(summary.account)} />}
-    </>
+    </div>
+  )
+}
+
+/**
+ * Signed in: the Tokn profile this computer publishes to, its place on the
+ * board, and the sync, in one line, with the profile a click away.
+ */
+function ToknCard({ summary }: { summary: UsageSummary }): JSX.Element {
+  const account = summary.account!
+  const { sync } = summary
+  const syncing = sync.state === 'syncing'
+  const anchor = useRef<HTMLButtonElement>(null)
+  const menu = useDisclosure()
+  return (
+    <div className="usage-tokn">
+      <ToknMark size={30} />
+      <div className="usage-tokn__body">
+        <div className="usage-tokn__title">
+          {sync.rank ? (
+            <>
+              <strong>#{sync.rank.toLocaleString()}</strong> on the Tokn board
+            </>
+          ) : (
+            <>
+              <strong>@{account.handle}</strong> on Tokn
+            </>
+          )}
+        </div>
+        <div className="usage-tokn__sub">
+          {tokens(summary.overview.totals.tokens)} tokens in the last {summary.range} days. Publishing as <b>@{account.handle}</b>
+          {' · '}
+          {sync.state === 'error' ? `couldn’t sync: ${sync.error}` : syncing ? 'syncing…' : `synced ${ago(sync.at)}`}
+        </div>
+      </div>
+      <button className="btn" onClick={() => void window.api.usage.openProfile('profile')}>
+        View on Tokn <ExternalLink size={12} strokeWidth={2} />
+      </button>
+      <button ref={anchor} type="button" className="icon-btn" aria-label="Tokn: more" data-open={menu.open || undefined} onClick={menu.toggle}>
+        <MoreHorizontal size={15} strokeWidth={2} />
+      </button>
+      <Popover anchor={anchor} open={menu.open} onClose={menu.close} placement="bottom-end" width={200}>
+        <div className="menu" role="menu">
+          <MenuItem
+            icon={syncing ? <Loader2 size={15} className="spinner" /> : <RefreshCw size={15} strokeWidth={1.9} />}
+            title="Sync now"
+            disabled={syncing}
+            onClick={() => {
+              menu.close()
+              void window.api.usage.sync()
+            }}
+          />
+          <MenuItem
+            icon={<LogOut size={15} strokeWidth={1.9} />}
+            title="Sign out of Tokn"
+            onClick={() => {
+              menu.close()
+              void window.api.usage.signOut()
+            }}
+          />
+        </div>
+      </Popover>
+    </div>
   )
 }
 
@@ -277,60 +354,13 @@ function SignedIn({
   onRange: (value: string) => void
   onSpan: (span: UsageSpan) => void
 }): JSX.Element {
-  const account = summary.account!
-  const range = summary.range
   const custom = summary.span.custom
-  const label = custom ? `${dayLabel(summary.span.from)} – ${dayLabel(summary.span.to)}` : `${range} days`
-  const { sync } = summary
-  const syncing = sync.state === 'syncing'
-  const tracksClis = useApp((s) => s.settings?.toknCli.sync ?? false)
+  const label = custom ? `${dayLabel(summary.span.from)} – ${dayLabel(summary.span.to)}` : `${summary.range} days`
 
   return (
     <>
-      <Section>
-        <Card>
-          <Row
-            title={
-              <span className="usage-account">
-                <ToknMark size={18} /> @{account.handle}
-              </span>
-            }
-            description={
-              tracksClis
-                ? 'Eaon adds its own use to your Tokn profile a few minutes after you use it, and the tokn command adds what the coding CLIs use.'
-                : 'Eaon adds your daily totals to your Tokn profile a few minutes after you use it.'
-            }
-          >
-            <div className="usage-account__actions">
-              <button className="btn" onClick={() => void window.api.usage.openProfile('profile')}>
-                View on Tokn <ExternalLink size={12} strokeWidth={2} />
-              </button>
-              <button className="btn btn--ghost" onClick={() => void window.api.usage.signOut()}>
-                Sign out
-              </button>
-            </div>
-          </Row>
-          <Row
-            title={sync.state === 'error' ? 'Couldn’t sync' : syncing ? 'Syncing…' : `Synced ${ago(sync.at)}`}
-            description={
-              sync.state === 'error'
-                ? sync.error
-                : sync.at
-                  ? [
-                      sync.rank ? `#${sync.rank} on the Tokn board.` : null,
-                      sync.rejected ? `${sync.rejected} ${sync.rejected === 1 ? 'day' : 'days'} of a model Tokn has no price for yet were left out.` : null
-                    ]
-                      .filter(Boolean)
-                      .join(' ') || 'Everything counted is on your profile.'
-                  : 'Your first sync starts in a moment.'
-            }
-          >
-            <button className="btn" disabled={syncing} onClick={() => void window.api.usage.sync()}>
-              {syncing ? <Loader2 size={13} className="spinner" /> : <RefreshCw size={13} strokeWidth={2} />} Sync now
-            </button>
-          </Row>
-        </Card>
-      </Section>
+      <UsageOverview summary={summary} span={span} onRange={onRange} extra={<ExportCsv span={span} />} />
+      {typeof span !== 'number' && <CustomRange span={span} onChange={onSpan} />}
 
       <Section label="Activity">
         <UsageActivity
@@ -338,7 +368,7 @@ function SignedIn({
           activity={summary.activity}
           agents={summary.agents}
           priced={summary.priced}
-          range={range}
+          range={summary.range}
           rangeText={custom ? label : undefined}
           money={money}
           tokens={tokens}
@@ -346,177 +376,18 @@ function SignedIn({
         />
       </Section>
 
-      <div className="usage-toolbar">
-        <Segmented value={typeof span === 'number' ? String(span) : 'custom'} options={RANGES} onChange={onRange} />
-        <ExportCsv span={span} />
-      </div>
-      {typeof span !== 'number' && <CustomRange span={span} onChange={onSpan} />}
-
-      <div className="usage-tiles">
-        <Tile
-          label={`Est. spend · ${label}`}
-          value={money(summary.totals.costUsd)}
-          sub={summary.totals.planUsd > 0 ? `Plus ≈ ${money(summary.totals.planUsd)} covered by plans` : 'Pay-per-token, at API rates'}
-        />
-        <Tile
-          label="Today"
-          value={money(summary.today.costUsd)}
-          sub={summary.today.planUsd > 0 ? `Plus ≈ ${money(summary.today.planUsd)} covered by plans` : undefined}
-        />
-        <Tile label="Tokens" value={tokens(summary.totals.tokens)} />
-        <Tile label="Requests" value={summary.totals.requests.toLocaleString()} />
-      </div>
-
       <BudgetSection />
 
-      <Section label="Daily use">
-        <DailyChart days={summary.chart} reading={summary.cliLogs.reading} />
-      </Section>
-
-      {summary.tools.some((row) => row.tool !== 'eaon') && (
-        <Section label="By tool">
-          <ToolTable tools={summary.tools} />
-        </Section>
-      )}
-
-      {summary.totals.tokens > 0 && (
-        <Section label="Token split">
-          <TokenSplitBar models={summary.models} />
-        </Section>
-      )}
-
-      <Section label="By model">
-        <ModelTable models={summary.models} />
-      </Section>
-
-      {summary.sources.some((row) => row.source !== 'chat') && (
-        <Section label="By what it was for">
-          <SourceTable sources={summary.sources} />
-        </Section>
-      )}
-
-      {summary.projects.some((row) => row.kind !== 'unattributed') && (
-        <Section label="By project">
-          <ProjectTable projects={summary.projects} />
-        </Section>
-      )}
-
       <p className="usage-footnote">
-        Spend is estimated at Tokn’s published API rates{summary.priced ? '' : ' (loading)'} for providers that bill per token;
-        credits and free tiers aren’t reflected, so a real bill can differ. Use through a subscription (ChatGPT, Copilot, coding
-        plans) isn’t charged per token, so it shows as ≈ what it would cost at those rates, never as spend.
+        Costs are at Tokn’s published API rates{summary.priced ? '' : ' (loading)'}. Cost to you is what keys billed by the token spent;
+        use through a plan (Claude, ChatGPT, Copilot, coding plans) is covered by the plan and counts at what it would cost at those
+        rates. Claude Code, Codex and the other coding CLIs are read from their own logs on this computer. Only Eaon’s own use is
+        uploaded to Tokn; the tokn command counts the CLIs there itself.
         {summary.totals.unpricedRequests > 0 &&
           ` ${summary.totals.unpricedRequests.toLocaleString()} ${summary.totals.unpricedRequests === 1 ? 'request was' : 'requests were'} to models Tokn has no price for yet.`}
-        {summary.totals.unreportedRequests > 0 &&
-          ` ${summary.totals.unreportedRequests.toLocaleString()} ${summary.totals.unreportedRequests === 1 ? 'request' : 'requests'} came back without token counts from the provider, so ${summary.totals.unreportedRequests === 1 ? 'its' : 'their'} cost isn’t included.`}
       </p>
-      {summary.cliLogs.found.length > 0 && (
-        <p className="usage-footnote">
-          {listOf(summary.cliLogs.found.map((tool) => TOOL_LABEL[tool]))} {summary.cliLogs.found.length === 1 ? 'is' : 'are'} read from{' '}
-          {summary.cliLogs.found.length === 1 ? 'its' : 'their'} own records on this computer for the daily chart
-          {summary.activityFrom.source === 'tokn' ? '' : ', the activity calendar and your streaks'}, as ≈ what the use would cost at API
-          rates. The spend and token tiles, the models and what Eaon uploads stay Eaon’s own: the tokn command counts these tools on
-          your Tokn profile itself{summary.activityFrom.source === 'tokn' ? ', and the activity calendar and streaks above are that profile’s' : ''}.
-        </p>
-      )}
       <CursorImportNote imported={summary.cliLogs.cursorImported} />
     </>
-  )
-}
-
-function Tile({ label, value, sub }: { label: string; value: string; sub?: string }): JSX.Element {
-  return (
-    <div className="usage-tile">
-      <div className="usage-tile__label">{label}</div>
-      <div className="usage-tile__value">{value}</div>
-      {sub && (
-        <div className="usage-tile__sub" title={sub}>
-          {sub}
-        </div>
-      )}
-    </div>
-  )
-}
-
-const dayTotal = (day: UsageDay): number => day.costUsd + (day.planUsd ?? 0)
-
-/**
- * One bar a day: what the day's use stands for in dollars (spend, plus plan
- * use at API rates), stacked by tool when Claude Code or Codex were used
- * too, with the day's split, tokens and requests on hover.
- */
-function DailyChart({ days, reading }: { days: UsageDay[]; reading: boolean }): JSX.Element {
-  const [hover, setHover] = useState<number | null>(null)
-  const max = Math.max(...days.map(dayTotal), 0)
-  const shown = hover !== null ? days[hover] : null
-  const busiest = days.reduce<UsageDay | null>((best, d) => (!best || dayTotal(d) > dayTotal(best) ? d : best), null)
-  const tools = TOOL_ORDER.filter((tool) => days.some((d) => (d.tools?.[tool]?.usd ?? 0) > 0))
-  const stacked = tools.length > 1 || (tools.length === 1 && tools[0] !== 'eaon')
-  const ticks = useMemo(() => {
-    if (days.length === 0) return []
-    const at = [0, Math.floor((days.length - 1) / 2), days.length - 1]
-    return [...new Set(at)].map((i) => ({ i, label: dayLabel(days[i].day) }))
-  }, [days])
-
-  if (max === 0)
-    return (
-      <div className="usage-chart usage-chart--empty">
-        {reading ? 'Reading Claude Code’s and Codex’s logs…' : 'No spend or plan use in this range yet.'}
-      </div>
-    )
-
-  const split = shown && toolSplit(shown, money, tokens)
-  return (
-    <div className="usage-chart" onPointerLeave={() => setHover(null)}>
-      <div className="usage-chart__readout" aria-live="polite" title={split || undefined}>
-        {shown ? (
-          <>
-            <strong>{money(dayTotal(shown))}</strong>
-            {dayLabel(shown.day, true)} · {split ?? `${tokens(shown.tokens)} tokens`} · {shown.requests.toLocaleString()}{' '}
-            {shown.requests === 1 ? 'request' : 'requests'}
-          </>
-        ) : (
-          <>
-            <strong>{money(busiest ? dayTotal(busiest) : 0)}</strong>
-            busiest day{(busiest?.planUsd ?? 0) > 0 ? ' · plan use counted at API rates' : ''}
-          </>
-        )}
-      </div>
-      <div className="usage-chart__plot" role="img" aria-label={`Daily use over ${days.length} days, up to ${money(max)} a day`}>
-        {days.map((day, i) => {
-          const total = dayTotal(day)
-          const height = total > 0 ? Math.max(2, (total / max) * 100) : 0
-          return (
-            <div key={day.day} className="usage-chart__slot" data-hover={hover === i || undefined} onPointerEnter={() => setHover(i)}>
-              <div className="usage-chart__bar" data-stacked={stacked || undefined} style={{ height: `${height}%` }}>
-                {stacked &&
-                  tools.map((tool) => {
-                    const usd = day.tools?.[tool]?.usd ?? 0
-                    return usd > 0 ? <div key={tool} className="usage-chart__seg" data-tool={tool} style={{ height: `${(usd / total) * 100}%` }} /> : null
-                  })}
-              </div>
-            </div>
-          )
-        })}
-      </div>
-      <div className="usage-chart__axis">
-        {ticks.map((tick) => (
-          <span key={tick.i} style={{ left: `${((tick.i + 0.5) / days.length) * 100}%` }}>
-            {tick.label}
-          </span>
-        ))}
-      </div>
-      {stacked && (
-        <div className="usage-chart__legend">
-          {tools.map((tool) => (
-            <span key={tool}>
-              <i data-tool={tool} />
-              {TOOL_LABEL[tool]}
-            </span>
-          ))}
-        </div>
-      )}
-    </div>
   )
 }
 
@@ -558,207 +429,6 @@ function CursorImportNote({ imported }: { imported: number }): JSX.Element {
         {busy ? 'Importing…' : imported > 0 ? 'Import a newer export…' : 'Import CSV…'}
       </button>
     </p>
-  )
-}
-
-/** The range by tool: Eaon itself, and the coding CLIs from their own records. */
-function ToolTable({ tools: rows }: { tools: UsageToolRow[] }): JSX.Element {
-  return (
-    <div className="usage-table" role="table" aria-label="Usage by tool">
-      <div className="usage-table__row usage-table__row--head" role="row">
-        <span role="columnheader">Tool</span>
-        <span role="columnheader">Requests</span>
-        <span role="columnheader">Tokens</span>
-        <span role="columnheader">Cost</span>
-      </div>
-      {rows.map((row) => (
-        <div key={row.tool} className="usage-table__row" role="row">
-          <span role="cell" className="usage-table__model">
-            <i className="usage-tool-dot" data-tool={row.tool} aria-hidden="true" />
-            <ProviderMark providerId={toolMark(row.tool)} name={TOOL_LABEL[row.tool]} size={14} />
-            <span className="usage-table__name">{TOOL_LABEL[row.tool]}</span>
-          </span>
-          <span role="cell">{row.requests.toLocaleString()}</span>
-          <span role="cell">{tokens(row.tokens)}</span>
-          <span
-            role="cell"
-            className="usage-table__cost"
-            title={row.planUsd > 0 ? `≈ ${money(row.planUsd)} at API rates, covered by a plan or not billed per token` : undefined}
-          >
-            {row.costUsd > 0 || row.planUsd === 0 ? money(row.costUsd) : null}
-            {row.planUsd > 0 && <span className="usage-table__via">{row.costUsd > 0 ? ' + ' : ''}≈ {money(row.planUsd)}</span>}
-          </span>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-const SOURCE_LABEL: Record<UsageSource, string> = {
-  chat: 'Chats',
-  schedule: 'Scheduled tasks',
-  worker: 'Workers',
-  trading: 'Trading',
-  gateway: 'Other apps through Eaon'
-}
-
-/** The range split by what the requests were for: chats, scheduled tasks, workers, trading. */
-function SourceTable({ sources }: { sources: UsageSourceRow[] }): JSX.Element {
-  const [own, other] = [sources.filter((row) => row.source !== 'gateway'), sources.filter((row) => row.source === 'gateway')]
-  return (
-    <>
-      <SourceRows rows={own} />
-      {other.length > 0 && (
-        <>
-          <SourceRows rows={other} muted />
-          <p className="usage-footnote">
-            Requests the Local API Server and Connect apps make on other apps’ behalf use your keys, so they are shown here, but
-            they aren’t in the totals above and aren’t uploaded to Tokn: Tokn counts them as those apps’ own use.
-          </p>
-        </>
-      )}
-    </>
-  )
-}
-
-function SourceRows({ rows: sources, muted = false }: { rows: UsageSourceRow[]; muted?: boolean }): JSX.Element | null {
-  if (sources.length === 0) return null
-  return (
-    <div className="usage-table" role="table" aria-label={muted ? 'Usage by other apps' : 'Usage by what it was for'} style={muted ? { marginTop: 10 } : undefined}>
-      {!muted && (
-        <div className="usage-table__row usage-table__row--head" role="row">
-          <span role="columnheader">Used by</span>
-          <span role="columnheader">Requests</span>
-          <span role="columnheader">Tokens</span>
-          <span role="columnheader">Cost</span>
-        </div>
-      )}
-      {sources.map((row) => (
-        <div key={row.source} className="usage-table__row" role="row">
-          <span role="cell" className="usage-table__name">
-            {SOURCE_LABEL[row.source] ?? row.source}
-          </span>
-          <span role="cell">{row.requests.toLocaleString()}</span>
-          <span role="cell">{tokens(row.tokens)}</span>
-          <span
-            role="cell"
-            className="usage-table__cost"
-            title={row.planUsd > 0 ? `Plus ≈ ${money(row.planUsd)} covered by plans, at API rates` : undefined}
-          >
-            {money(row.costUsd)}
-            {row.planUsd > 0 && <span className="usage-table__via"> + ≈ {money(row.planUsd)}</span>}
-          </span>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-/** A model's cost cell: what was billed, what a plan covered, or why there is no figure. */
-function costText(model: UsageModelRow): string {
-  if (model.billing === 'local') return 'Free · local'
-  if (model.unreported && model.unreported >= model.requests) return 'Not reported'
-  if (model.costUsd === null) return 'No price'
-  return model.billing === 'plan' ? `≈ ${money(model.costUsd)} · plan` : money(model.costUsd)
-}
-
-function costTitle(model: UsageModelRow): string | undefined {
-  const unreported = model.unreported ? ` ${model.unreported} of its requests came back without token counts and aren’t priced.` : ''
-  if (model.billing === 'plan') return `Covered by your plan. This is what it would cost at API rates, not a charge.${unreported}`
-  if (model.billing === 'local') return 'Runs on this computer: free, and never uploaded.'
-  if (model.costUsd === null) return 'Tokn has no price for this model yet.'
-  return unreported ? `Estimated at API rates.${unreported}` : 'Estimated at Tokn’s API rates.'
-}
-
-function ModelTable({ models }: { models: UsageModelRow[] }): JSX.Element {
-  const providers = useApp((s) => s.providers)
-  const nameOf = (id: string): string => providers.find((p) => p.id === id)?.name ?? (id.startsWith('codex') ? 'Codex' : id)
-  if (models.length === 0) return <div className="usage-chart usage-chart--empty">No requests in this range yet.</div>
-  return (
-    <div className="usage-table" role="table" aria-label="Usage by model">
-      <div className="usage-table__row usage-table__row--head" role="row">
-        <span role="columnheader">Model</span>
-        <span role="columnheader">Requests</span>
-        <span role="columnheader">Tokens</span>
-        <span role="columnheader">Cost</span>
-      </div>
-      {models.map((model) => (
-        <div key={`${model.providerId} ${model.modelId}`} className="usage-table__row" role="row">
-          <span role="cell" className="usage-table__model">
-            <ProviderMark providerId={model.providerId} name={nameOf(model.providerId)} size={14} />
-            <span className="usage-table__name" title={model.modelId}>
-              {model.modelId}
-            </span>
-            <span className="usage-table__via">{nameOf(model.providerId)}</span>
-          </span>
-          <span role="cell">{model.requests.toLocaleString()}</span>
-          <span role="cell" title={splitText(model)}>
-            {tokens(model.input + model.output + model.cacheRead + model.cacheWrite)}
-          </span>
-          <span
-            role="cell"
-            className="usage-table__cost"
-            data-muted={model.costUsd === null || model.billing !== 'api' || undefined}
-            title={costTitle(model)}
-          >
-            {costText(model)}
-          </span>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-/** "Input 1.2M · Output 300k · Cache read 10M · Cache write 500k", leaving out what is zero. */
-function splitText(counts: Pick<UsageModelRow, 'input' | 'output' | 'cacheRead' | 'cacheWrite' | 'cacheWrite1h'>): string {
-  const split = tokenSplit([counts])
-  return [
-    ['Input', split.input],
-    ['Output', split.output],
-    ['Cache read', split.cacheRead],
-    ['Cache write', split.cacheWrite]
-  ]
-    .filter(([, n]) => (n as number) > 0)
-    .map(([name, n]) => `${name} ${tokens(n as number)}`)
-    .join(' · ')
-}
-
-const SPLIT_PARTS: { key: 'input' | 'output' | 'cacheRead' | 'cacheWrite'; label: string }[] = [
-  { key: 'input', label: 'Input' },
-  { key: 'output', label: 'Output' },
-  { key: 'cacheRead', label: 'Cache read' },
-  { key: 'cacheWrite', label: 'Cache write' }
-]
-
-/**
- * The range's tokens as uncached input, output, cache reads and cache writes,
- * with how much of the prompt came from the cache. From the counts the
- * ledger already keeps for the models above, so it adds up to the Tokens tile.
- */
-function TokenSplitBar({ models }: { models: UsageModelRow[] }): JSX.Element {
-  const split = useMemo(() => tokenSplit(models), [models])
-  return (
-    <div className="usage-split">
-      <div className="usage-split__bar" role="img" aria-label={`Tokens: ${SPLIT_PARTS.map((part) => `${part.label} ${tokens(split[part.key])}`).join(', ')}`}>
-        {SPLIT_PARTS.map((part) =>
-          split[part.key] > 0 ? <div key={part.key} className="usage-split__seg" data-part={part.key} style={{ flexGrow: split[part.key] }} /> : null
-        )}
-      </div>
-      <div className="usage-split__legend">
-        {SPLIT_PARTS.map((part) => (
-          <span key={part.key} title={`${split[part.key].toLocaleString()} tokens`}>
-            <i data-part={part.key} />
-            {part.label} <strong>{tokens(split[part.key])}</strong>
-            {split.total > 0 && <em>{Math.round((split[part.key] / split.total) * 100)}%</em>}
-          </span>
-        ))}
-      </div>
-      <p className="usage-footnote">
-        {split.cacheHitRate === null
-          ? 'No prompts in this range.'
-          : `${Math.round(split.cacheHitRate * 100)}% of prompt tokens were cache reads (cache reads out of uncached input, cache reads and cache writes). A model that doesn’t report its cache shows none.`}
-      </p>
-    </div>
   )
 }
 
@@ -833,45 +503,6 @@ function CustomRange({ span, onChange }: { span: { from: string; to: string }; o
 }
 
 /** The range split by project folder. Eaon began noting folders in this version; see the footnote. */
-function ProjectTable({ projects }: { projects: UsageProjectRow[] }): JSX.Element {
-  return (
-    <>
-      <div className="usage-table" role="table" aria-label="Usage by project">
-        <div className="usage-table__row usage-table__row--head" role="row">
-          <span role="columnheader">Project</span>
-          <span role="columnheader">Requests</span>
-          <span role="columnheader">Tokens</span>
-          <span role="columnheader">Cost</span>
-        </div>
-        {projects.map((row) => {
-          const { name, title } = projectLabel(row)
-          return (
-            <div key={`${row.kind} ${row.path}`} className="usage-table__row" role="row">
-              <span role="cell" className="usage-table__name" title={title} data-muted={row.kind !== 'folder' || undefined}>
-                {name}
-              </span>
-              <span role="cell">{row.requests.toLocaleString()}</span>
-              <span role="cell">{tokens(row.tokens)}</span>
-              <span
-                role="cell"
-                className="usage-table__cost"
-                title={row.planUsd > 0 ? `Plus ≈ ${money(row.planUsd)} covered by plans, at API rates` : undefined}
-              >
-                {money(row.costUsd)}
-                {row.planUsd > 0 && <span className="usage-table__via"> + ≈ {money(row.planUsd)}</span>}
-              </span>
-            </div>
-          )
-        })}
-      </div>
-      <p className="usage-footnote">
-        A project is the folder a chat or task worked in. Eaon began noting it in this version, so older requests, and ones made
-        outside a chat or a task (a chat’s title), show as Unattributed. Claude Code’s and Codex’s own logs aren’t split by project here.
-      </p>
-    </>
-  )
-}
-
 const UNIT_DEFAULT: Record<UsageBudget['unit'], number> = { usd: 50, tokens: 10_000_000 }
 const WARN_OPTIONS = [50, 70, 80, 90, 95].map((n) => ({ value: String(n), label: `${n}%` }))
 

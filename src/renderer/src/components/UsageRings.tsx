@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type JSX } from 'react'
 import { ChevronRight, RefreshCw } from 'lucide-react'
-import type { ProviderWindow, UsageProviderId } from '@shared/providerUsage'
+import type { ProviderWindow } from '@shared/providerUsage'
 import { useApp } from '../state/store'
-import { ensureLimits, limitsView, refreshLimits, signedOutView, useLimitsSources, type LimitsView } from '../state/limits'
+import { ensureLimits, refreshLimits, ringViews, useLimitsSources, type LimitsView } from '../state/limits'
 import { LimitsCard, windowName } from './LimitsCard'
 import { Popover, type Placement } from './ui'
 import { ProviderMark } from './composer/ProviderMark'
@@ -32,7 +32,8 @@ function pick(windows: ProviderWindow[], mode: 'both' | '5h' | 'weekly'): { oute
 
 /** `placement`: where a ring's card opens, below the ADE header's rings or above the sidebar's. */
 export function UsageRings({ placement = 'bottom-end' }: { placement?: Placement }): JSX.Element | null {
-  const { cli, provider } = useLimitsSources()
+  // Drawn again whenever either source is read.
+  useLimitsSources()
   const chosen = useApp((s) => s.settings?.usageLimits?.sidebar ?? ['codex', 'claude'])
   // One card at a time: opening one ring's card closes the other's.
   const [opened, setOpened] = useState<string | null>(null)
@@ -43,11 +44,7 @@ export function UsageRings({ placement = 'bottom-end' }: { placement?: Placement
     return () => clearInterval(id)
   }, [])
 
-  const now = Date.now()
-  const views = chosen
-    .slice(0, 2)
-    .map((id) => limitsView(id as UsageProviderId, cli, provider, now) ?? signedOutView(id as UsageProviderId, cli))
-    .filter((v): v is LimitsView => v !== null)
+  const views = ringViews(chosen)
   if (views.length === 0) return null
   return (
     <div className="usage-rings" role="group" aria-label="Plan usage">
@@ -131,10 +128,10 @@ function Ring({ view, placement, open, setOpen }: { view: LimitsView; placement:
               className="usage-card__more"
               onClick={() => {
                 setOpen(false)
-                setSettingsPage('usage-limits')
+                setSettingsPage('usage')
               }}
             >
-              Usage & limits
+              Usage
               <ChevronRight size={13} strokeWidth={2} />
             </button>
           </div>

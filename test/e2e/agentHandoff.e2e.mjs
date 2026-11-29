@@ -11,7 +11,7 @@ import { execFileSync } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
-import { scenario } from './fixtures.mjs'
+import { openAde, scenario } from './fixtures.mjs'
 
 const SESSION = '3f1c2a9e-5b7d-4e21-9a0c-6d8e2f4b1a37'
 
@@ -88,9 +88,7 @@ process.stdin.on('data', (d) => fs.appendFileSync(${JSON.stringify(logs.amp)}, '
     git('add', '.')
     git('commit', '-q', '-m', 'first')
     const settings = await page.eval(() => window.api.settings.get())
-    const ade = (await page.eval(() => window.api.workspaces.get())).find((w) => w.kind === 'code')
-    await page.eval((id, cwd, eaonCode) => window.api.settings.patch({ activeWorkspaceId: id, eaonCode: { ...eaonCode, lastCwd: cwd } }), ade.id, project, settings.eaonCode)
-    await page.reload()
+    await openAde(page, { eaonCode: { ...settings.eaonCode, lastCwd: project } })
 
     // Claude Code works on the task.
     await page.click('.code-header .header-btn', { text: /New terminal/ })
@@ -103,7 +101,7 @@ process.stdin.on('data', (d) => fs.appendFileSync(${JSON.stringify(logs.amp)}, '
     })
 
     // Hand off, from the pane's menu.
-    await page.click('.term-pane__btn[aria-label="Pane options"]')
+    await page.click('.term-pane__title')
     await page.click('.menu button, .menu [role="menuitem"]', { text: /Hand off to another agent/ })
     await page.find('.handoff__current', { text: /Claude Code/ })
     await page.find('.handoff__agent[data-selected]', { text: /^Codex/ })
@@ -121,9 +119,12 @@ process.stdin.on('data', (d) => fs.appendFileSync(${JSON.stringify(logs.amp)}, '
       .split('\n')
       .map((l) => JSON.parse(l))
       .find((run) => run.cwd === project).args
-    assert.equal(args.length, 1, `codex was started on one task: ${JSON.stringify(args)}`)
-    const file = /Read (\.eaon\/handoffs\/\S+\.md) first/.exec(args[0])?.[1]
-    assert.ok(file, `the task names the handoff file: ${args[0]}`)
+    // Its settings first: the ADE's other terminals as tools (main/features/terminals/agentBridge.ts).
+    assert.ok(args.some((a) => a.startsWith('mcp_servers.eaon-terminals.url=')), `codex was given the terminals: ${JSON.stringify(args)}`)
+    const task = args.filter((a, i) => a !== '-c' && args[i - 1] !== '-c')
+    assert.equal(task.length, 1, `codex was started on one task: ${JSON.stringify(args)}`)
+    const file = /Read (\.eaon\/handoffs\/\S+\.md) first/.exec(task[0])?.[1]
+    assert.ok(file, `the task names the handoff file: ${task[0]}`)
     const handoff = readFileSync(join(project, file), 'utf8')
     assert.match(handoff, /^# Handoff from Claude Code to Codex/)
     assert.match(handoff, /## Note from the user\n\nFix the rounding test first/)
@@ -136,7 +137,7 @@ process.stdin.on('data', (d) => fs.appendFileSync(${JSON.stringify(logs.amp)}, '
     await s.shot(page, 'handed-off-to-codex')
 
     // Amp takes no task on its command line: it starts bare, and the same line is typed in once it is up.
-    await page.click('.term-pane__btn[aria-label="Pane options"]')
+    await page.click('.term-pane__title')
     await page.click('.menu button, .menu [role="menuitem"]', { text: /Hand off to another agent/ })
     await page.click('.handoff__agent', { text: /^Amp/ })
     await page.click('.modal button.btn--primary, [role="dialog"] button.btn--primary', { text: /Hand off to Amp/ })

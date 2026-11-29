@@ -11,7 +11,7 @@
 /* ---------- Markdown ---------- */
 
 .md__p {
-  margin: 0 0 12px;
+  margin: 0 0 14px;
 }
 .md__p:last-child {
   margin-bottom: 0;
@@ -46,8 +46,9 @@
   margin: 6px 0;
   padding-left: 2px;
 }
+/* The accent on the bullets: the one touch of colour in a reply's own words. */
 .md__list li::marker {
-  color: var(--text-3);
+  color: var(--accent);
 }
 /* A list inside an item sits tight under it rather than a paragraph's gap below. */
 .md__list li > .md__list {

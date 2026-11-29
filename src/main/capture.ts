@@ -90,13 +90,13 @@ const STEPS: Step[] = [
   },
   {
     name: '25d-system-monitor',
-    script: `await click(byText('System Monitor', '.nav-item'), 500);`
+    script: `await click(byText('Usage', '.nav-item'), 300); await click(byText('Machine resources', '.usage-tabs__tab'), 500);`
   },
   {
     name: '25e-connect-apps',
     script: `await click(byText('Connect apps', '.nav-item'), 600);`
   },
-  { name: '26-light-theme', script: `await reset(); await click(byText('Appearance', '.nav-item'), 320); await click(byText('Light', '.theme-card'), 420);` },
+  { name: '26-light-theme', script: `await reset(); await click(byText('Appearance', '.nav-item'), 320); await click(byText('Light', '.settings__inner .segment__item'), 420);` },
   {
     name: '27-workspace-menu',
     script: `await reset(); await click(byText('Back to app', '.settings__back'));
@@ -150,7 +150,7 @@ const STEPS: Step[] = [
       const back = byText('Back to app', '.settings__back'); if (back) await click(back, 300);
       await click(byText('Settings', '.footer-item') || byText('Settings', '.nav-item'), 350);
       await click(byText('Appearance', '.nav-item'), 320);
-      await click(byText('Light', '.theme-card'), 450);
+      await click(byText('Light', '.settings__inner .segment__item'), 450);
       await click(byText('Local API Server', '.nav-item'), 450);
       const cs = getComputedStyle(document.documentElement);
       const btn = document.querySelector('.btn--provider');
@@ -167,7 +167,7 @@ const STEPS: Step[] = [
     script: `await reset();
       await click(byText('Settings', '.footer-item') || byText('Settings', '.nav-item'), 350);
       await click(byText('Appearance', '.nav-item'), 320);
-      await click(byText('Dark', '.theme-card'), 450);
+      await click(byText('Dark', '.settings__inner .segment__item'), 450);
       await click(byText('Back to app', '.settings__back'), 350);
       await click(all('.chip--model')[0]);
       const row = all('.menu__item').find(el => el.textContent.trim().startsWith('Model'));

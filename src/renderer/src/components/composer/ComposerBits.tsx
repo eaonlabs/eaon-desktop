@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type JSX } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { ChevronDown, CircleAlert, Folder, FolderOpen, FolderPlus, Hand, Lock, LockOpen, ShieldCheck, X } from 'lucide-react'
 import type { WorkspaceEntry } from '@shared/workspaceFiles'
-import { codeProject, useApp, useChatSide } from '../../state/store'
+import { codeProject, useApp } from '../../state/store'
 import { fileName } from '../../lib/files'
 import { MenuItem, MenuSearch, MenuSeparator, Popover, useDisclosure } from '../ui'
 
@@ -103,6 +103,15 @@ function rememberProject(path: string): void {
   }
 }
 
+/** The system's folder picker, and the chat on screen into the folder chosen; whether one was. */
+export async function chooseProjectFolder(workIn: (folder: string) => void): Promise<boolean> {
+  const [folder] = await window.api.app.openFiles({ properties: ['openDirectory'] })
+  if (!folder) return false
+  rememberProject(folder)
+  workIn(folder)
+  return true
+}
+
 /**
  * "Work in a project": the folder a chat codes in, which is its project.
  * Above the message box on the start page it is a pill; in the workspace
@@ -114,19 +123,11 @@ function rememberProject(path: string): void {
  */
 export function ProjectPicker({ row = false }: { row?: boolean } = {}): JSX.Element {
   const { project, inChat, workIn } = useApp(useShallow((s) => ({ project: codeProject(s), inChat: s.activeChatId !== null, workIn: s.workIn })))
-  // In the IDE (beside Chat) a chat leaves its project for the Chat tab, and a new one always starts in one.
-  const side = useChatSide()
   const cwd = project?.folder ?? null
   const anchor = useRef<HTMLButtonElement>(null)
   const menu = useDisclosure()
   const label = project && cwd ? project.name : 'Work in a project'
-  const pickFolder = (): void => {
-    void window.api.app.openFiles({ properties: ['openDirectory'] }).then((paths) => {
-      if (!paths[0]) return
-      rememberProject(paths[0])
-      workIn(paths[0])
-    })
-  }
+  const pickFolder = (): void => void chooseProjectFolder(workIn)
   return (
     <>
       {row ? (
@@ -148,7 +149,7 @@ export function ProjectPicker({ row = false }: { row?: boolean } = {}): JSX.Elem
         placement={row ? 'bottom-end' : 'top-start'}
         current={cwd}
         onChoose={workIn}
-        none={cwd ? (inChat ? (side === 'ide' ? 'Move this chat to Chat' : 'Move this chat to Chats') : side === 'ide' ? undefined : 'Start an ordinary chat') : undefined}
+        none={cwd ? (inChat ? 'Move this chat to Chats' : 'Start an ordinary chat') : undefined}
       />
     </>
   )

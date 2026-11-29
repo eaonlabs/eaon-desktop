@@ -276,6 +276,21 @@ export interface UsageSummary {
   agents: UsageAgents
   /** The range by project folder, busiest first; see `UsageProjectRow`. Only Eaon's own requests. */
   projects: UsageProjectRow[]
+  /** The range across Eaon and the coding CLIs together, for the page's overview. */
+  overview: UsageOverview
+}
+
+/**
+ * Eaon's requests and the coding CLIs' logs together, priced alike: the
+ * models (a CLI's have `cli:<tool>` as their provider), the totals, and what
+ * cache reads saved. `days`, `models` and `totals` above stay Eaon's alone,
+ * because only they are uploaded.
+ */
+export interface UsageOverview {
+  models: UsageModelRow[]
+  totals: { costUsd: number; planUsd: number; tokens: number; requests: number }
+  /** At API rates: every cached token's input price less its cache-read price. */
+  cacheSavingsUsd: number
 }
 
 /**

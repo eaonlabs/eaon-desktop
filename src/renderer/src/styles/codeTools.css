@@ -801,12 +801,16 @@
   z-index: 5;
   width: var(--ws-w);
   padding: 4px;
-  border: 1px solid var(--border);
+  /* A quiet panel beside the conversation, not a menu dropped over it: a
+     hairline and a faint fill, the drop shadow only a breath. */
+  border: 1px solid var(--border-soft);
   border-radius: 20px;
-  background: color-mix(in srgb, var(--surface-2), transparent 6%);
+  background: color-mix(in srgb, var(--surface-1), transparent 12%);
   -webkit-backdrop-filter: var(--frost);
   backdrop-filter: var(--frost);
-  box-shadow: 0 10px 30px color-mix(in srgb, var(--shadow-ink) 18%, transparent);
+  box-shadow:
+    var(--edge-light),
+    0 14px 40px -26px color-mix(in srgb, var(--shadow-ink) 60%, transparent);
   animation: ws-card-in 220ms var(--ease) both;
 }
 [data-theme='light'] .ws-card {

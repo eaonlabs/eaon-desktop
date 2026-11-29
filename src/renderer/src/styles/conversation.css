@@ -1095,6 +1095,10 @@ button.wl-row:not([data-static]):hover,
   margin-right: 6px;
   color: var(--text-4);
 }
+.wl-row__done {
+  flex: none;
+  color: color-mix(in srgb, var(--diff-add-fg), var(--text-3) 35%);
+}
 .wl-row__chev {
   flex: none;
   color: var(--text-4);

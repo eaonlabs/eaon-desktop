@@ -19,6 +19,8 @@ export const MIN_ROW_PX = 96
 export interface Shape {
   cols: number
   rows: number
+  /** Three terminals: the first tall on the left, the other two stacked beside it. */
+  main?: boolean
 }
 
 export interface Sizes {
@@ -28,6 +30,8 @@ export interface Sizes {
 }
 
 export function shapeFor(count: number): Shape {
+  // An agent with the two it works with: it keeps the full height.
+  if (count === 3) return { cols: 2, rows: 2, main: true }
   const cols = gridColumns(count)
   return { cols, rows: Math.max(1, Math.ceil(count / cols)) }
 }
@@ -49,6 +53,7 @@ export function template(weights: number[]): string {
 
 /** Where the pane at `index` goes, on grid lines: the last pane of a short last row stretches to the end. */
 export function placement(index: number, count: number, shape: Shape): { gridColumn: string; gridRow: string } {
+  if (shape.main) return index === 0 ? { gridColumn: '1 / 2', gridRow: '1 / -1' } : { gridColumn: '3 / 4', gridRow: index === 1 ? '1 / 2' : '3 / 4' }
   const row = Math.floor(index / shape.cols)
   const col = index % shape.cols
   const last = index === count - 1
@@ -63,6 +68,7 @@ export function placement(index: number, count: number, shape: Shape): { gridCol
  * no terminal on its right: there it stops above that row.
  */
 export function columnDividers(count: number, shape: Shape): { index: number; gridColumn: string; gridRow: string }[] {
+  if (shape.main) return [{ index: 0, gridColumn: '2 / 3', gridRow: '1 / -1' }]
   const lastRowCount = count - (shape.rows - 1) * shape.cols
   const out: { index: number; gridColumn: string; gridRow: string }[] = []
   for (let k = 0; k < shape.cols - 1; k++) {
@@ -74,6 +80,8 @@ export function columnDividers(count: number, shape: Shape): { index: number; gr
 }
 
 export function rowDividers(shape: Shape): { index: number; gridColumn: string; gridRow: string }[] {
+  // Only between the two stacked on the right.
+  if (shape.main) return [{ index: 0, gridColumn: '3 / -1', gridRow: '2 / 3' }]
   return Array.from({ length: shape.rows - 1 }, (_, k) => ({ index: k, gridColumn: '1 / -1', gridRow: `${2 * k + 2} / ${2 * k + 3}` }))
 }
 
@@ -117,7 +125,7 @@ export function swapped<T extends { id: string }>(panes: T[], a: string, b: stri
 const KEY = 'eaon.ade.gridSizes'
 
 /** Sizes are remembered per folder and grid shape: three terminals' columns say nothing about four's. */
-const keyFor = (cwd: string, shape: Shape): string => `${cwd}|${shape.cols}x${shape.rows}`
+const keyFor = (cwd: string, shape: Shape): string => `${cwd}|${shape.cols}x${shape.rows}${shape.main ? 'm' : ''}`
 
 function readAll(): Record<string, Sizes> {
   try {

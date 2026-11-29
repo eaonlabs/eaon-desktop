@@ -109,6 +109,30 @@ export interface TerminalPaneSpec {
    * Forgotten once the shell has started, as `prompt` is.
    */
   script?: string
+  /**
+   * The tab of its folder the pane is in, by the tab's name: the strip over
+   * the grid ("1", "review", "+"). None is the first tab, "1", so every
+   * layout saved before tabs is one tab.
+   */
+  tab?: string
+  /** The pane whose agent opened this one (terminals/agentTools.ts); agents may close only panes an agent opened. */
+  openedBy?: string
+}
+
+/** The tab a pane is in: its own, or the first. */
+export const paneTab = (pane: Pick<TerminalPaneSpec, 'tab'>): string => pane.tab || FIRST_TAB
+export const FIRST_TAB = '1'
+
+/** A folder's tabs, in the order their terminals were opened; a folder with none has the first. */
+export function tabsOf(panes: readonly Pick<TerminalPaneSpec, 'tab'>[]): string[] {
+  const tabs: string[] = []
+  for (const pane of panes) if (!tabs.includes(paneTab(pane))) tabs.push(paneTab(pane))
+  return tabs.length > 0 ? tabs : [FIRST_TAB]
+}
+
+/** The next free tab name: the lowest number no tab has. */
+export function nextTabName(tabs: readonly string[]): string {
+  for (let n = 1; ; n++) if (!tabs.includes(String(n))) return String(n)
 }
 
 /** Every folder's panes, keyed by folder path. */

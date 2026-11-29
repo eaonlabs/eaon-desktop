@@ -213,7 +213,7 @@ body[data-see-through='on'] :is(.settings__lede, .settings__section-label, .cred
 
 /* Controls that sit straight on the picture, with no panel behind them:
    frosted, so the picture goes soft under them. */
-body[data-see-through='on'] :is(.mode-switch, .thread-jump, .review__summary, .review__tools, .usage-pill) {
+body[data-see-through='on'] :is(.mode-switch[data-place='top'], .thread-jump, .review__summary, .review__tools, .usage-pill) {
   background: var(--glass-strong);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
@@ -236,7 +236,7 @@ body[data-see-through='on'] .btn:not(.btn--primary, .btn--accent, .btn--ghost, .
 body[data-see-through='on'] .switch:not([data-on='true']) {
   box-shadow: inset 0 0 0 0.5px var(--border);
 }
-body[data-see-through='on'] .mode-switch__option[data-active] {
+body[data-see-through='on'] :is(.collapsed-nav, .mode-switch[data-place='top']) .mode-switch__option[data-active] {
   background: color-mix(in srgb, var(--fg) 14%, transparent);
   box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--fg) 14%, transparent);
 }
@@ -275,9 +275,9 @@ body[data-see-through='on'] .elsewhere-float .elsewhere-ask {
    left these containers nearly clear.) */
 body[data-see-through='on']
   :is(
-    .plugin-list, .skills__list, .card, .worker-card, .worker-memory, .worker-trading, .worker-fact,
+    .plugin-list, .skills__list, .card, .cfiles, .worker-card, .worker-memory, .worker-trading, .worker-fact,
     .tasks, .tr-panel, .tr-strip, .ca-feature, .ca-app, .plan-card, .code-stats, .code-queue, .code-checks,
-    .code-failure, .code-dialog__option, .mlib-card, .mlib-banner, .model-card, .provider-detail__section,
+    .code-failure, .code-dialog__option, .mlib-card, .mlib-banner, .model-card,
     .provider-signin, .usage-hero, .usage-tile, .usage-chart, .usage-heat, .usage-table, .usage-split, .la-row, .la__note,
     .template-card, .term-agent-card, .imggen__tile, .ch-app, .purchase__receipt,
     .browser__banner, .team-hint, .bx-status, .credits-hero, .credits-project, .model-notice
@@ -335,7 +335,6 @@ body[data-see-through='on'] .ide {
 }
 body[data-see-through='on'] .code-block,
 body[data-see-through='on'] .step-card__box,
-body[data-see-through='on'] .cfiles,
 body[data-see-through='on'] .tool__panel > div {
   background: var(--glass-code);
   -webkit-backdrop-filter: var(--glass-blur);
@@ -466,7 +465,7 @@ body[data-see-through='on'] .ask-card {
    a shadow; what sits in the page (cards, code) doesn't. */
 body[data-see-through='on']
   :is(
-    .sidebar__panel, .settings__nav-panel, .composer, .queued, .elsewhere-ask, .mode-switch, .thread-jump,
+    .sidebar__panel, .settings__nav-panel, .composer, .queued, .elsewhere-ask, .mode-switch[data-place='top'], .thread-jump,
     .menu, .modal, .approval, .usage-card, .update-toast, .peek, .star-card, .usage-pill,
     .composer__above .composer-pill, .code-search, .html-preview
   ) {
@@ -483,14 +482,14 @@ body[data-see-through='on'] .composer:focus-within {
     var(--glass-drop);
 }
 /* Small controls in a bar: the rim and hairline without a shadow to float them off it. */
-body[data-see-through='on'] :is(.mode-switch, .usage-pill, .composer__above .composer-pill, .thread-jump) {
+body[data-see-through='on'] :is(.mode-switch[data-place='top'], .usage-pill, .composer__above .composer-pill, .thread-jump) {
   box-shadow:
     inset 0 1px 0 var(--glass-rim),
     0 0 0 0.5px var(--glass-edge);
 }
 body[data-see-through='on']
   :is(
-    .code-block, .cfiles, .step-card__box, .card, .plugin-list, .skills__list, .worker-card, .model-card, .provider-detail__section,
+    .code-block, .cfiles, .step-card__box, .card, .plugin-list, .skills__list, .worker-card, .model-card,
     .usage-hero, .usage-tile, .usage-chart, .usage-table, .template-card, .credits-hero, .model-notice, .mlib-card, .plan-card
   ) {
   border-color: transparent;

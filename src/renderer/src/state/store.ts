@@ -40,7 +40,7 @@ import { CLI_ENGINES } from '@shared/engines'
 import { environmentsOf, LOCAL_ENVIRONMENT, providerOf, type SessionPlace } from '@shared/environments'
 import { classifyTask, pickModel, routeRecord, type AdaptiveRoute } from '@shared/adaptive'
 import { lastTurnFailed } from './chatStatus'
-import { activeTab, chatSideIn, shownTabs, sideOfChat, splitsChats, TAB_KIND, type AppTab, type ChatSide } from '@shared/tabs'
+import { activeTab, shownTabs, TAB_KIND, type AppTab } from '@shared/tabs'
 import { chatChanges, Checkpoint } from './chatSync'
 import { editPlan, forkedChat, retryPlan, withFeedback } from './chatEdits'
 import { cleanPlanSteps, planApprovalMessage, planChanged } from '@shared/planEdit'
@@ -322,11 +322,8 @@ let listenersBound = false
 /** Identity caches for the derived selectors below — see `availableModels`. */
 let modelsCache: { providers: Provider[]; models: ModelInfo[] } | null = null
 let selectionCache: { providers: Provider[]; settings: Settings | null; selection: ResolvedSelection } | null = null
-/** The chat each tab had open when it was last left, by workspace id, and for the chat workspace by side too. */
+/** The chat each tab had open when it was last left, by workspace id. */
 const lastChatByWorkspace = new Map<string, string>()
-const tabKey = (workspaceId: string, side: ChatSide | null): string => (side ? `${workspaceId}:${side}` : workspaceId)
-/** The project the IDE was last in, for its start page when it comes back. */
-let lastIdeProject: string | null = null
 
 let chatsCache: { chats: Chat[]; workspaceId: string | undefined; visible: Chat[] } | null = null
 
@@ -989,7 +986,7 @@ export const useApp = create<AppState>((set, get) => ({
       window.api.workspaces.onChanged((workspaces) => set({ workspaces }))
       window.api.settings.onChanged((next) =>
         set((state) => ({
-          settings: { ...next, activeWorkspaceId: state.settings?.activeWorkspaceId ?? next.activeWorkspaceId, chatSide: state.settings ? state.settings.chatSide : next.chatSide }
+          settings: { ...next, activeWorkspaceId: state.settings?.activeWorkspaceId ?? next.activeWorkspaceId }
         }))
       )
 
@@ -1056,12 +1053,10 @@ export const useApp = create<AppState>((set, get) => ({
 
   async patchSettings(patch) {
     const next = await window.api.settings.patch(patch as Partial<Settings>)
-    // Main's activeWorkspaceId (and chatSide) is whichever window switched tabs
-    // last; this window keeps showing its own tab unless this patch is the switch.
-    const mine = get().settings
-    const own = mine?.activeWorkspaceId
-    const tab = 'activeWorkspaceId' in patch || !own ? next : { ...next, activeWorkspaceId: own }
-    set({ settings: 'chatSide' in patch || !mine ? tab : { ...tab, chatSide: mine.chatSide } })
+    // Main's activeWorkspaceId is whichever window switched tabs last; this
+    // window keeps showing its own tab unless this patch is the switch.
+    const own = get().settings?.activeWorkspaceId
+    set({ settings: 'activeWorkspaceId' in patch || !own ? next : { ...next, activeWorkspaceId: own } })
   },
 
   setView: (view) => {
@@ -1119,26 +1114,17 @@ export const useApp = create<AppState>((set, get) => ({
 
   newChat: (projectId = null) => {
     const current = { view: get().view, activeChatId: get().activeChatId }
-    // A chat in a project is the IDE's; a new chat in the IDE is in the project it was on.
-    const side = chatSideOf(get())
-    if (projectId && side === 'chat') showSide('ide')
-    const project = projectId ?? (side === 'ide' ? ideProject(get()) : null)
     set((s) => ({
       navPast: [...s.navPast, current],
       navFuture: [],
       activeChatId: null,
       view: 'chat',
-      pendingProjectId: project,
+      pendingProjectId: projectId,
       pendingTemporary: false
     }))
   },
 
   startTemporaryChat: () => {
-    // Temporary chats have no project: they're Chat's, and the IDE alone has nowhere for one.
-    if (chatSideOf(get()) === 'ide') {
-      if (!shownTabs(get().settings?.general.tabs).includes('chat')) return
-      showSide('chat')
-    }
     get().newChat()
     set({ pendingTemporary: true })
   },
@@ -1148,10 +1134,6 @@ export const useApp = create<AppState>((set, get) => ({
 
   openChat: (id) => {
     const current = { view: get().view, activeChatId: get().activeChatId }
-    // From search, a notification or a link: the chat opens in its own tab.
-    const chat = get().chats.find((c) => c.id === id)
-    const side = chatSideOf(get())
-    if (chat && side && sideOfChat(chat) !== side) showSide(sideOfChat(chat))
     set((s) => ({
       navPast: [...s.navPast, current],
       navFuture: [],
@@ -1233,9 +1215,6 @@ export const useApp = create<AppState>((set, get) => ({
   moveChat: (id, projectId) => {
     set((s) => ({ chats: s.chats.map((c) => (c.id === id && !c.temporary ? { ...c, projectId } : c)) }))
     persistChats()
-    // The open chat moved into a project or out of one: it goes to its new tab, and the window with it.
-    const side = chatSideOf(get())
-    if (id === get().activeChatId && side && side !== sideOfChat({ projectId })) showSide(sideOfChat({ projectId }))
   },
 
   async send(text, options = {}) {
@@ -1657,9 +1636,7 @@ export const useApp = create<AppState>((set, get) => ({
 
   setWorkspace(id) {
     const kind = get().workspaces.find((w) => w.id === id)?.kind
-    const tabs = shownTabs(get().settings?.general.tabs)
-    const tab: AppTab = kind === 'workers' ? 'workers' : kind === 'code' ? 'ade' : activeTab('chat', get().settings?.chatSide, tabs)
-    get().setTab(tab)
+    get().setTab(activeTab(kind === 'work' ? 'chat' : kind))
   },
 
   setTab(tab) {
@@ -1667,22 +1644,16 @@ export const useApp = create<AppState>((set, get) => ({
     const settings = state.settings
     const target = state.workspaces.find((w) => w.kind === TAB_KIND[tab]) ?? (TAB_KIND[tab] === 'chat' ? state.workspaces.find((w) => w.kind === 'work') : undefined)
     if (!settings || !target) return
-    const leavingSide = chatSideOf(state)
-    const side: ChatSide | null = TAB_KIND[tab] === 'chat' ? chatSideIn(tab as ChatSide, shownTabs(settings.general.tabs)) : null
-    if (settings.activeWorkspaceId === target.id && leavingSide === side) return
+    if (settings.activeWorkspaceId === target.id) return
     // Each tab keeps the chat that was open when it was left, so coming back
     // from the ADE lands there rather than on a fresh chat.
-    const leaving = tabKey(settings.activeWorkspaceId, leavingSide)
-    if (state.activeChatId) lastChatByWorkspace.set(leaving, state.activeChatId)
-    else lastChatByWorkspace.delete(leaving)
-    const back = lastChatByWorkspace.get(tabKey(target.id, side))
-    const kept = back && state.chats.some((c) => c.id === back && c.workspaceId === target.id && !c.archived && (!side || sideOfChat(c) === side)) ? back : null
+    if (state.activeChatId) lastChatByWorkspace.set(settings.activeWorkspaceId, state.activeChatId)
+    else lastChatByWorkspace.delete(settings.activeWorkspaceId)
+    const back = lastChatByWorkspace.get(target.id)
+    const kept = back && state.chats.some((c) => c.id === back && c.workspaceId === target.id && !c.archived) ? back : null
     // Shown at once, then saved: what the tab opens on below lands in the same frame.
-    const patch = { activeWorkspaceId: target.id, ...(tab === 'chat' || tab === 'ide' ? { chatSide: tab } : {}) }
-    set({ settings: { ...settings, ...patch } })
-    void state.patchSettings(patch)
-    // The IDE's start page is in a project: the one it was last in. Chat's is in none.
-    set({ activeChatId: kept, ...(kept ? {} : side === 'ide' ? { pendingProjectId: state.pendingProjectId ?? ideProject(state), pendingTemporary: false } : side === 'chat' ? { pendingProjectId: null } : {}) })
+    set({ settings: { ...settings, activeWorkspaceId: target.id }, activeChatId: kept })
+    void state.patchSettings({ activeWorkspaceId: target.id })
   },
 
   selectModel(modelId, providerId) {
@@ -1815,90 +1786,45 @@ export const useApp = create<AppState>((set, get) => ({
   }
 }))
 
-/**
- * Which of Chat and the IDE is in front, or null when another tab is, or
- * when Chat is with no IDE tab and so has every chat (shared/tabs.ts).
- */
-export function chatSideOf(s: Pick<AppState, 'settings' | 'workspaces'>): ChatSide | null {
-  const settings = s.settings
-  if (!settings) return null
-  if (!isAgentKind(s.workspaces.find((w) => w.id === settings.activeWorkspaceId)?.kind)) return null
-  return chatSideIn(settings.chatSide, shownTabs(settings.general?.tabs))
-}
-
-/** Brings Chat or the IDE to the front at once, then saves it: a chat opened in its tab shows there in the same frame. */
-function showSide(side: ChatSide): void {
-  const app = useApp.getState()
-  if (!app.settings) return
-  useApp.setState({ settings: { ...app.settings, chatSide: side } })
-  void app.patchSettings({ chatSide: side })
-}
-
-/** The project the IDE's start page is in: the one it was in last, else the one most recently worked in, else the newest. */
-function ideProject(s: Pick<AppState, 'projects' | 'chats' | 'workspaces'>): string | null {
-  const workspace = agentWorkspace(s.workspaces)?.id
-  const projects = s.projects.filter((p) => p.workspaceId === workspace && p.folder)
-  if (lastIdeProject && projects.some((p) => p.id === lastIdeProject)) return lastIdeProject
-  const ids = new Set(projects.map((p) => p.id))
-  let best: string | null = null
-  let at = -Infinity
-  for (const chat of s.chats) {
-    if (chat.projectId && !chat.archived && ids.has(chat.projectId) && chat.updatedAt > at) {
-      best = chat.projectId
-      at = chat.updatedAt
-    }
-  }
-  return best ?? [...projects].sort((a, b) => b.createdAt - a.createdAt)[0]?.id ?? null
-}
-
-// The IDE comes back to the project it was in.
-useApp.subscribe((state, prev) => {
-  if (state.activeChatId === prev.activeChatId && state.pendingProjectId === prev.pendingProjectId) return
-  const id = state.activeChatId ? state.chats.find((c) => c.id === state.activeChatId)?.projectId : state.pendingProjectId
-  if (id) lastIdeProject = id
-})
-
-/**
- * At launch and whenever the tabs change: the window moves off a tab that
- * isn't shown any more, and Chat or the IDE in front holds what it should,
- * the open chat moving to its own tab and the IDE's start page in a project.
- */
+/** At launch and whenever the tabs change: the window moves off a tab that isn't shown any more. */
 export function settleTabs(): void {
   const app = useApp.getState()
   if (!app.settings) return
   const tabs = shownTabs(app.settings.general.tabs)
   const kind = app.workspaces.find((w) => w.id === app.settings?.activeWorkspaceId)?.kind
-  if (!tabs.includes(activeTab(kind === 'work' ? 'chat' : kind, app.settings.chatSide, tabs))) return app.setTab(tabs[0])
-  const side = chatSideOf(app)
-  if (!side) return
-  const chat = app.activeChat()
-  if (chat) {
-    if (sideOfChat(chat) === side) return
-    // A chat outside a project, open as Chat was hidden: the IDE alone goes back to its start page in a project.
-    if (tabs.includes(sideOfChat(chat))) showSide(sideOfChat(chat))
-    else useApp.setState({ activeChatId: null, pendingProjectId: ideProject(app), pendingTemporary: false })
-  } else if (side === 'ide') {
-    useApp.setState({ pendingProjectId: app.pendingProjectId ?? ideProject(app), pendingTemporary: false })
-  } else if (app.pendingProjectId) {
-    useApp.setState({ pendingProjectId: null })
-  }
+  if (!tabs.includes(activeTab(kind === 'work' ? 'chat' : kind))) app.setTab(tabs[0])
 }
 
-/** The top bar's tabs as set, which one is in front, and whether Chat and the IDE split the chats between them. */
-export function useTabs(): { tabs: AppTab[]; active: AppTab; split: boolean } {
-  const { setting, kind, side } = useApp(
+/**
+ * The top bar's tabs as set, and which one is in front. `visiting` is the one
+ * in front when it isn't one of them: the ADE, opened from an issue, a review
+ * or Settings by someone who doesn't keep it as a tab. The top bar shows it
+ * while it's there.
+ */
+export function useTabs(): { tabs: AppTab[]; active: AppTab; visiting: AppTab | null } {
+  const { setting, kind } = useApp(
     useShallow((s) => ({
       setting: s.settings?.general.tabs,
-      kind: s.workspaces.find((w) => w.id === s.settings?.activeWorkspaceId)?.kind,
-      side: s.settings?.chatSide
+      kind: s.workspaces.find((w) => w.id === s.settings?.activeWorkspaceId)?.kind
     }))
   )
   const tabs = useMemo(() => shownTabs(setting), [setting])
-  return { tabs, active: activeTab(kind === 'work' ? 'chat' : kind, side, tabs), split: splitsChats(tabs) }
+  const active = activeTab(kind === 'work' ? 'chat' : kind)
+  return { tabs, active, visiting: tabs.includes(active) ? null : active }
 }
 
-/** Chat or the IDE, when they split the chats and one of them is in front; null shows every chat. */
-export const useChatSide = (): ChatSide | null => useApp((s) => chatSideOf(s))
+/**
+ * Shows a tab, after the others, or hides it; the last one shown stays. For
+ * the ADE's switch in Settings → ADE, and for bringing sessions into
+ * the ADE, which shows it: they're no use in a tab that isn't there.
+ */
+export function setTabShown(tab: AppTab, on: boolean): void {
+  const app = useApp.getState()
+  const shown = shownTabs(app.settings?.general.tabs)
+  if (on === shown.includes(tab)) return
+  const tabs = on ? [...shown, tab] : shown.filter((t) => t !== tab)
+  if (tabs.length > 0) void app.patchSettings({ general: { tabs } })
+}
 
 /**
  * Opens a chat in whichever tab it belongs to (added for scheduled tasks). The

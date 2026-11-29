@@ -5,7 +5,8 @@ import { useCode } from './codeStore'
 import { orderedGroups, openNewSession, useAdeSessions } from './sessionsStore'
 import { listedSessions } from './CodeSidebar'
 import { terminals } from './terminal/registry'
-import { useTerminals } from './terminal/terminalStore'
+import { shownTab, useTerminals } from './terminal/terminalStore'
+import { paneTab } from '@shared/terminals'
 import { onboardingShowing } from '../onboarding/onboardingStore'
 import { notify } from '../Notice'
 import { isMac } from '../../lib/platform'
@@ -32,7 +33,8 @@ export function useAdeKeys(): void {
 
       const cwd = useCode.getState().cwd
       const terminalsNow = useTerminals.getState()
-      const panes = cwd ? (terminalsNow.layout[cwd] ?? []) : []
+      // The terminals of the tab on screen.
+      const panes = cwd ? (terminalsNow.layout[cwd] ?? []).filter((p) => paneTab(p) === shownTab(terminalsNow, cwd)) : []
 
       switch (action.do) {
         case 'pane': {

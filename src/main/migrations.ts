@@ -5,6 +5,7 @@ import { migrateScheduledRuns } from './features/scheduler/migrate'
 import { leaveFreeWeek } from './freeCredits'
 import { trackCodingClisByDefault } from './features/toknCli'
 import { noStepLimitByDefault } from './agent/stepLimit'
+import { keepAdeForItsUsers } from './legacyAde'
 
 /**
  * Versioned changes to the shape of saved data, run once each, in order, at
@@ -77,6 +78,13 @@ export const MIGRATIONS: Migration[] = [
     name: 'no-step-limit',
     files: ['settings.json'],
     run: () => noStepLimitByDefault()
+  },
+  {
+    // The ADE is optional now: kept as a tab where it was used (legacyAde.ts).
+    version: 7,
+    name: 'legacy-ade',
+    files: ['settings.json'],
+    run: () => keepAdeForItsUsers()
   }
 ]
 

@@ -1441,6 +1441,17 @@ body[data-reduce-motion='on'] .ade-spinner {
   margin-top: 3px;
 }
 
+/* Closing a terminal with something running in it (code/terminal/CloseTerminal.tsx):
+   the close is a solid, muted red, white on it. */
+.close-ask__go,
+.close-ask__go:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 58%, #000);
+  color: #fff;
+}
+.close-ask__go:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 68%, #000);
+}
+
 /* ------------------------------------------------------------------ Settings → ADE: import */
 
 .ade-import {

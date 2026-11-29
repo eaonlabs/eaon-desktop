@@ -34,7 +34,7 @@ export const BINDABLE: readonly BindableShortcut[] = [
   { id: 'new-chat', label: 'New chat', section: 'app', default: '⌘N', scope: 'menu' },
   { id: 'new-window', label: 'New window', section: 'app', default: '⌥⌘N', scope: 'menu' },
   { id: 'archive-chat', label: 'Archive the open chat', section: 'app', default: '⇧⌘A', scope: 'menu' },
-  // By place in the top bar, whichever tabs are there and in whatever order (shared/tabs.ts).
+  // By place in the row of tabs, whichever tabs are there and in whatever order (shared/tabs.ts).
   { id: 'tab-1', label: 'Go to the first tab', section: 'app', default: '⌘1', scope: 'window' },
   { id: 'tab-2', label: 'Go to the second tab', section: 'app', default: '⌘2', scope: 'window' },
   { id: 'tab-3', label: 'Go to the third tab', section: 'app', default: '⌘3', scope: 'window' },

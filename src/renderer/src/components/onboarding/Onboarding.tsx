@@ -8,6 +8,7 @@ import { providerReadiness } from '@shared/modelSelection'
 import type { Provider, ThemeMode } from '@shared/types'
 import type { ToknAccount } from '@shared/usage'
 import { WHATS_NEW_RELEASE } from '@shared/whatsNew'
+import { shownTabs, TAB_LABEL } from '@shared/tabs'
 import { useApp } from '../../state/store'
 import { ToknMark, useToknAccount } from '../account/ToknAccount'
 import { LinkAccounts } from '../LinkAccounts'
@@ -300,7 +301,7 @@ function Welcome({ updated, onNext }: { updated: boolean; onNext: () => void }):
       <ul className="onboarding__places" style={stagger(3)} aria-label="What’s in Eaon">
         <li>Chat</li>
         <li>Workers</li>
-        <li>ADE</li>
+        <li>Code</li>
       </ul>
       <Actions>
         <Primary onClick={onNext}>Get started</Primary>
@@ -547,8 +548,8 @@ function LookStep({ onNext }: { onNext: () => void }): JSX.Element {
 }
 
 /**
- * Which tabs the top bar has and their order: Chat, Workers, the IDE and the
- * ADE, each on or off. The same list as Settings → General → Tabs.
+ * Which tabs the top bar has and their order: Chat, Workers and the ADE, each
+ * on or off. The same list as Settings → General → Tabs.
  */
 function TabsStep({ onNext }: { onNext: () => void }): JSX.Element {
   return (
@@ -719,10 +720,12 @@ function AccountRow({ account, arrives }: { account: ToknAccount; arrives: boole
 
 function Ready({ updated, onTour, onStart }: { updated: boolean; onTour: () => void; onStart: () => void }): JSX.Element {
   const mod = window.api.platform === 'darwin' ? '⌘' : 'Ctrl'
+  // The tabs as picked a step ago, each on its place's key.
+  const tabs = useApp((s) => s.settings?.general.tabs)
   const keys = [
-    { keys: [mod, '1'], text: 'Chat' },
-    { keys: [mod, '2'], text: 'Workers' },
-    { keys: [mod, '3'], text: 'ADE' },
+    ...shownTabs(tabs)
+      .slice(0, 4)
+      .map((tab, place) => ({ keys: [mod, String(place + 1)], text: TAB_LABEL[tab] })),
     { keys: [mod, ','], text: 'Settings' }
   ]
   return (

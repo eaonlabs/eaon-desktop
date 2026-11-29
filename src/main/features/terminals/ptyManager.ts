@@ -416,7 +416,11 @@ export class PtyManager {
       session.pendingCommand = null
       session.typedAt = Date.now()
       try {
-        session.proc.write(`${line}\r`)
+        // Cleared first, so the agent starts on a clean screen rather than under
+        // the shell's greeting and its own long launch line. Not in a local
+        // Windows shell, where cmd has no `clear`.
+        const clear = session.remote || process.platform !== 'win32' ? 'clear; ' : ''
+        session.proc.write(`${clear}${line}\r`)
       } catch {
         /* exited before it could be driven */
       }

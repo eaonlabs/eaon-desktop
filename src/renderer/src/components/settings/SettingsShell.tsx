@@ -131,7 +131,7 @@ const NAV: NavEntry[] = [
   { id: 'configuration', label: 'Configuration', icon: <ShieldCheck size={size} strokeWidth={stroke} />, group: 'Agents' },
   { id: 'shortcuts', label: 'Keyboard shortcuts', icon: <SquarePlus size={size} strokeWidth={stroke} />, group: 'Personal' },
   { id: 'usage', label: 'Usage', icon: <BarChart3 size={size} strokeWidth={stroke} />, group: 'Usage' },
-  { id: 'usage-limits', label: 'Usage & limits', icon: <Gauge size={size} strokeWidth={stroke} />, group: 'Usage' },
+  { id: 'usage-limits', label: 'Plan rings', icon: <Gauge size={size} strokeWidth={stroke} />, group: 'Usage', parent: 'usage' },
   { id: 'accounts', label: 'Accounts', icon: <Users size={size} strokeWidth={stroke} />, group: 'Personal' },
   { id: 'memory', label: 'Memory', icon: <Brain size={size} strokeWidth={stroke} />, group: 'Personal' },
 
@@ -155,7 +155,7 @@ const NAV: NavEntry[] = [
 
   { id: 'local-server', label: 'Local API Server', icon: <Server size={size} strokeWidth={stroke} />, group: 'Advanced' },
   { id: 'remote-devices', label: 'Remote devices', icon: <Smartphone size={size} strokeWidth={stroke} />, group: 'Advanced' },
-  { id: 'system', label: 'System Monitor', icon: <Activity size={size} strokeWidth={stroke} />, group: 'Advanced' },
+  { id: 'system', label: 'Machine resources', icon: <Activity size={size} strokeWidth={stroke} />, group: 'Usage', parent: 'usage' },
   { id: 'security', label: 'Security', icon: <Lock size={size} strokeWidth={stroke} />, group: 'Advanced' },
 
   { id: 'archived', label: 'Archived chats', icon: <Archive size={size} strokeWidth={stroke} />, group: 'Archived' }
@@ -165,6 +165,9 @@ const NAV: NavEntry[] = [
     concept — Browser drives `BrowserPanel` (Eaon Work only, see App.tsx) and
     Code index powers `codebase_search` over that folder. */
 const WORK_ONLY_PAGES = new Set(['browser', 'code-index'])
+
+/** Pages laid out in columns (a chart beside its legend, tables side by side): a wider column than the rest. */
+const WIDE_PAGES = new Set(['usage'])
 
 /** Pages for surfaces an organization's policy can turn off; hidden when it does. */
 const POLICY_PAGES: Record<string, PolicyFeature> = {
@@ -358,7 +361,7 @@ export function SettingsShell(): JSX.Element {
           </div>
         ) : (
           <div ref={scroll} className="settings__scroll scroll">
-            <div key={page} className="settings__inner settings__page">
+            <div key={page} className={`settings__inner settings__page${WIDE_PAGES.has(page) ? ' settings__inner--wide' : ''}`}>
               <PageBoundary page={page}>
                 <Page blocked={blocked} />
               </PageBoundary>

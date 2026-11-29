@@ -17,9 +17,9 @@ const WAIT_FOR_STAR_MS = 90_000
  * The very first time it comes after half a minute, as a welcome ("Welcome to
  * Eaon" on a fresh install). Main decides whether it may ask at all
  * (main/starPrompt.ts): never once the person's GitHub account has starred
- * the repository or they went to it from here, and rarely otherwise. Open
- * GitHub stars it through the GitHub CLI when that is signed in, and opens
- * the repository either way.
+ * the repository or they went to it from here, and rarely otherwise. With
+ * the GitHub CLI signed in on this computer the button stars it right there,
+ * and nothing opens; without it, the button opens the repository instead.
  */
 export function StarPrompt(): JSX.Element | null {
   const [card, setCard] = useState<'none' | 'first' | 'later'>('none')
@@ -117,7 +117,20 @@ export function StarCard({ intro = false, onClosed }: { intro?: boolean; onClose
   useCornerClear(true)
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<StarResult | null>(null)
+  // Whether the GitHub CLI here can star it (it answers "not yet"); until it says, the button offers GitHub.
+  const [canStar, setCanStar] = useState(false)
   const closing = useRef<number | null>(null)
+
+  useEffect(() => {
+    let live = true
+    void window.api.star
+      .status()
+      .then((status) => live && setCanStar(status === 'not-starred'))
+      .catch(() => undefined)
+    return () => {
+      live = false
+    }
+  }, [])
 
   useEffect(
     () => () => {
@@ -188,8 +201,8 @@ export function StarCard({ intro = false, onClosed }: { intro?: boolean; onClose
       {!result && (
         <div className="star-card__actions">
           <button type="button" className="star-card__btn star-card__btn--github" disabled={busy} onClick={openGitHub}>
-            <ExternalLink size={14} strokeWidth={2} />
-            {busy ? 'Opening…' : 'Open GitHub'}
+            {canStar ? <Star size={14} strokeWidth={2} /> : <ExternalLink size={14} strokeWidth={2} />}
+            {busy ? (canStar ? 'Starring…' : 'Opening…') : canStar ? 'Star on GitHub' : 'Open GitHub'}
           </button>
           <button type="button" className="star-card__btn" disabled={busy} onClick={later}>
             Later

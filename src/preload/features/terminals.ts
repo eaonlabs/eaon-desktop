@@ -8,6 +8,7 @@ import type {
   TerminalDataEvent,
   TerminalExitEvent,
   TerminalLayout,
+  TerminalPaneSpec,
   TerminalRunning,
   TerminalSpawnRequest,
   TerminalSpawnResult
@@ -33,8 +34,8 @@ export const terminalsApi = {
   saveLayout: (layout: TerminalLayout): Promise<void> => ipcRenderer.invoke('terminal:save-layout', layout),
   onData: (handler: (event: TerminalDataEvent) => void): (() => void) => subscribe('terminal:data', handler),
   onExit: (handler: (event: TerminalExitEvent) => void): (() => void) => subscribe('terminal:exit', handler),
-  /** What each live pane is running right now, as last read off the process table. */
-  running: (): Promise<Record<string, TerminalRunning>> => ipcRenderer.invoke('terminal:running'),
+  /** What each live pane is running, as last read off the process table; `fresh` reads it now. */
+  running: (fresh?: boolean): Promise<Record<string, TerminalRunning>> => ipcRenderer.invoke('terminal:running', fresh === true),
   /** The conversation each pane is in, where its agent has one the watch has seen. */
   conversations: (paneIds: string[]): Promise<Record<string, string | null>> => ipcRenderer.invoke('terminal:conversations', paneIds),
   /** Panes running Codex, with the account each started on (Settings → Accounts' "move" offer). */
@@ -44,5 +45,11 @@ export const terminalsApi = {
   /** A pane's agent changed — the user quit one CLI and started another in it. */
   onAgent: (handler: (event: TerminalAgentEvent) => void): (() => void) => subscribe('terminal:agent', handler),
   /** The layout changed from outside the window (a pane started from Eaon Remote). */
-  onLayoutChanged: (handler: (layout: TerminalLayout) => void): (() => void) => subscribe('terminal:layout-changed', handler)
+  onLayoutChanged: (handler: (layout: TerminalLayout) => void): (() => void) => subscribe('terminal:layout-changed', handler),
+  /** An agent in another pane opened a terminal (main/features/terminals/agentTools.ts). */
+  onPaneAdded: (handler: (event: { cwd: string; pane: TerminalPaneSpec }) => void): (() => void) => subscribe('terminal:pane-added', handler),
+  /** An agent closed a terminal one had opened. */
+  onPaneRemoved: (handler: (event: { cwd: string; paneId: string }) => void): (() => void) => subscribe('terminal:pane-removed', handler),
+  /** An agent in pane `by` just typed into (or opened) this pane. */
+  onTouched: (handler: (event: { paneId: string; by: string; what: 'typed' | 'opened' }) => void): (() => void) => subscribe('terminal:touched', handler)
 }

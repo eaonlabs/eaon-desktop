@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { scenario } from './fixtures.mjs'
+import { openAde, scenario } from './fixtures.mjs'
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -18,9 +18,7 @@ scenario('ADE terminal: mouse reporting a crashed CLI left on is switched off, n
   const folder = join(s.homeDir, 'project')
   mkdirSync(folder, { recursive: true })
   const settings = await page.eval(() => window.api.settings.get())
-  const ade = (await page.eval(() => window.api.workspaces.get())).find((w) => w.kind === 'code')
-  await page.eval((id, cwd, eaonCode) => window.api.settings.patch({ activeWorkspaceId: id, eaonCode: { ...eaonCode, lastCwd: cwd } }), ade.id, folder, settings.eaonCode)
-  await page.reload()
+  await openAde(page, { eaonCode: { ...settings.eaonCode, lastCwd: folder } })
   await page.click('.code-header .header-btn', { text: /New terminal/ })
   await page.click('.menu [role="menuitem"], .menu button', { text: /^Shell/ })
   await page.find('.term-pane')

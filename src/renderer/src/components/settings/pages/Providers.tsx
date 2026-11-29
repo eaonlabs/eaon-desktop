@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   Brain,
+  ChevronDown,
   Copy,
   ExternalLink,
   Eye,
@@ -24,7 +25,7 @@ import { useProviderLogos } from '../../../state/providerLogos'
 import { PROVIDER_LOGO_DOCS_URL } from '@shared/providerLogos'
 import { RedeemCode } from '../../RedeemCode'
 import { CLIPBOARD_FAILED, copyText } from '../../../lib/clipboard'
-import { Modal, SearchField, Switch } from '../../ui'
+import { Modal, SearchField, Segmented, Switch } from '../../ui'
 import type { ModelInfo, Provider } from '@shared/types'
 import { checkKeyShape, customProviderId, type ModelEdit, type ModelEditFields, type ModelsRefresh, type ProviderAuthStatus, type ProviderMeta } from '@shared/providers'
 import { ago, describeSource, hasCredentials, LOCAL_MODEL_PROVIDER, modelCapabilities, providerReadiness, STAGE_LABEL, modelStage, OUTSIDE_PLAN_NOTE } from '@shared/modelSelection'
@@ -207,17 +208,21 @@ export function ProvidersPage(): JSX.Element {
   return (
     <div className="providers-shell">
       <nav className="providers-list">
+        {/* The filter, then adding one and linking accounts as rows of the list: no title over it, the nav says where this is. */}
         <div className="providers-list__top">
-          <div className="providers-list__header">
-            <span className="providers-list__title">Model providers</span>
-            <button className="icon-btn" onClick={() => setLinking(true)} aria-label="Link accounts" title="Link accounts">
-              <Link2 size={16} strokeWidth={2.1} />
-            </button>
-            <button className="icon-btn" onClick={() => setAddingCustom(true)} aria-label="Add custom provider">
-              <Plus size={17} strokeWidth={2.1} />
-            </button>
-          </div>
-          <SearchField value={query} onChange={setQuery} placeholder="Search providers" variant="sm" />
+          <SearchField value={query} onChange={setQuery} placeholder="Filter providers…" variant="sm" />
+          <button className="provider-row provider-row--action" onClick={() => setAddingCustom(true)}>
+            <span className="provider-row__glyph" aria-hidden="true">
+              <Plus size={15} strokeWidth={1.9} />
+            </span>
+            <span className="provider-row__label">Add provider</span>
+          </button>
+          <button className="provider-row provider-row--action" onClick={() => setLinking(true)}>
+            <span className="provider-row__glyph" aria-hidden="true">
+              <Link2 size={15} strokeWidth={1.9} />
+            </span>
+            <span className="provider-row__label">Link accounts</span>
+          </button>
         </div>
 
         <div className="providers-list__scroll scroll">
@@ -227,7 +232,7 @@ export function ProvidersPage(): JSX.Element {
               <div className="providers-list__group">Eaon</div>
               {offeringEvent && (
                 <button className="provider-row" data-active={showingEvent || undefined} onClick={() => setSelectedId(EVENT_ROW)}>
-                  <BrandIcon id={FREE_PROVIDER_ID} name="Eaon Event" size={24} />
+                  <BrandIcon id={FREE_PROVIDER_ID} name="Eaon Event" size={ROW_LOGO} />
                   <span className="provider-row__label">Eaon Event</span>
                 </button>
               )}
@@ -246,7 +251,7 @@ export function ProvidersPage(): JSX.Element {
             <div>
               <div className="providers-list__group">Voice</div>
               <button className="provider-row" data-active={showingSpeech || undefined} onClick={() => setSelectedId(SPEECH)}>
-                <SpeechMark size={24} />
+                <SpeechMark size={ROW_LOGO} />
                 <span className="provider-row__label">Speech to text</span>
               </button>
             </div>
@@ -273,6 +278,7 @@ export function ProvidersPage(): JSX.Element {
       </nav>
 
       <div className="providers-detail scroll">
+        <div className="providers-detail__inner">
         {showingEvent ? (
           <EventCodeDetail onRedeemed={() => setSelectedId(FREE_PROVIDER_ID)} />
         ) : showingCodex ? (
@@ -288,6 +294,7 @@ export function ProvidersPage(): JSX.Element {
             justAdded={selected.id === added}
           />
         )}
+        </div>
       </div>
 
       <AddCustomProviderModal
@@ -304,6 +311,10 @@ export function ProvidersPage(): JSX.Element {
   )
 }
 
+/** A logo's size in the list, and in a provider's heading. */
+export const ROW_LOGO = 18
+export const HEAD_LOGO = 32
+
 /** The list's row for Eaon Event while there is no code. */
 const EVENT_ROW = 'eaon-free:code'
 
@@ -313,7 +324,7 @@ function EventCodeDetail({ onRedeemed }: { onRedeemed: () => void }): JSX.Elemen
   return (
     <>
       <div className="provider-detail__header">
-        <BrandIcon id={FREE_PROVIDER_ID} name="Eaon Event" size={40} />
+        <BrandIcon id={FREE_PROVIDER_ID} name="Eaon Event" size={HEAD_LOGO} />
         <div className="provider-detail__heading">
           <span className="provider-detail__name">Eaon Event</span>
           <span className="provider-detail__tagline">Models from Eaon for an event, with the event’s code</span>
@@ -405,7 +416,7 @@ function ProviderRow({
       onClick={onClick}
       title={readiness.state === 'attention' ? `Needs attention — ${readiness.reason}` : notRunning ? (readiness.reason ?? undefined) : undefined}
     >
-      <BrandIcon id={provider.id} name={provider.name} size={24} />
+      <BrandIcon id={provider.id} name={provider.name} size={ROW_LOGO} />
       <span className="provider-row__label">{provider.name}</span>
       {notRunning && <span className="provider-row__sub">Not running</span>}
       {state && <span className="provider-row__badge" data-state={state} aria-label={state === 'attention' ? 'Needs attention' : state === 'ready' ? 'Ready' : 'Signing in'} />}
@@ -433,7 +444,7 @@ function ProviderDetail({
   return (
     <>
       <div className="provider-detail__header">
-        <BrandIcon id={provider.id} name={provider.name} size={40} />
+        <BrandIcon id={provider.id} name={provider.name} size={HEAD_LOGO} />
         <div className="provider-detail__heading">
           <span className="provider-detail__name">{provider.name}</span>
           {provider.description && <span className="provider-detail__tagline">{provider.description}</span>}
@@ -466,6 +477,7 @@ function ProviderDetail({
 
       <LogoSection provider={provider} />
       <ModelsSection provider={provider} listNow={justAdded} />
+      {!provider.builtIn && <DeleteProviderRow provider={provider} />}
     </>
   )
 }
@@ -558,7 +570,7 @@ function LogoSection({ provider }: { provider: Provider }): JSX.Element {
               {busy === 'look' ? 'Looking…' : 'Look again'}
             </button>
           )}
-          <button className="btn btn--provider" disabled={busy !== null} onClick={() => void choose()}>
+          <button className="btn" disabled={busy !== null} onClick={() => void choose()}>
             {record?.user ? 'Change…' : 'Choose image…'}
           </button>
         </div>
@@ -1133,7 +1145,7 @@ function KeySection({
       <p className="provider-detail__section-desc">
         {provider.auth === 'none'
           ? 'Optional. A server on this computer or your network is used without a key; enter one here if it asks for it.'
-          : 'Enter your API key. You can add extra keys in Advanced, and Eaon will try the next one automatically if a key fails.'}
+          : 'Enter your API key. Add fallback keys below and Eaon tries the next one when a key fails.'}
       </p>
       {meta.noSignInReason && (
         <div className="provider-no-signin">
@@ -1196,15 +1208,32 @@ function KeySection({
         </div>
       </div>
 
-      <div className="provider-detail__advanced-row">
-        <button className="pill-btn" onClick={() => setShowAdvanced((v) => !v)}>
-          Advanced
+      <div className="provider-actions">
+        <button className="btn btn--provider" disabled={busy || !key.trim()} onClick={() => void saveKey()}>
+          {busy ? 'Saving…' : 'Save'}
         </button>
-        <span className="provider-detail__hint">
-          {fallbacks.length > 0
-            ? `${fallbacks.length} fallback key${fallbacks.length === 1 ? '' : 's'} configured`
-            : 'Optional fallback keys are configured in Advanced.'}
-        </span>
+        {meta.keyFlow && !meta.accountSignIn && !provider.hasKey && !auth?.needsClientId && (
+          <button className="btn" disabled={minting} onClick={() => void mintKey()}>
+            {minting ? <Loader2 size={13} strokeWidth={2} className="spinner" /> : null}
+            {minting ? 'Waiting for your browser…' : (meta.signInLabel ?? 'Sign in')}
+          </button>
+        )}
+        {minting && (
+          <button className="btn btn--provider-ghost" onClick={() => void window.api.providerAuth.cancel(provider.id)}>
+            Cancel
+          </button>
+        )}
+        {provider.hasKey && (
+          <button className="btn btn--provider-ghost" onClick={() => void window.api.keys.clear(provider.id).then(() => refreshProviders())}>
+            Remove key
+          </button>
+        )}
+        <span className="model-row__spacer" />
+        {/* Fallback keys, tried in turn when a key fails, folded away until wanted. */}
+        <button className="provider-fold" aria-expanded={showAdvanced} onClick={() => setShowAdvanced((v) => !v)}>
+          {fallbacks.length > 0 ? `Fallback keys (${fallbacks.length})` : 'Fallback keys'}
+          <ChevronDown size={14} strokeWidth={2} className="provider-fold__chev" />
+        </button>
       </div>
 
       {showAdvanced && (
@@ -1259,27 +1288,6 @@ function KeySection({
         </div>
       )}
 
-      <div className="provider-actions">
-        <button className="btn btn--provider" disabled={busy || !key.trim()} onClick={() => void saveKey()}>
-          {busy ? 'Saving…' : 'Save'}
-        </button>
-        {meta.keyFlow && !meta.accountSignIn && !provider.hasKey && !auth?.needsClientId && (
-          <button className="btn" disabled={minting} onClick={() => void mintKey()}>
-            {minting ? <Loader2 size={13} strokeWidth={2} className="spinner" /> : null}
-            {minting ? 'Waiting for your browser…' : (meta.signInLabel ?? 'Sign in')}
-          </button>
-        )}
-        {minting && (
-          <button className="btn btn--provider-ghost" onClick={() => void window.api.providerAuth.cancel(provider.id)}>
-            Cancel
-          </button>
-        )}
-        {provider.hasKey && (
-          <button className="btn btn--provider-ghost" onClick={() => void window.api.keys.clear(provider.id).then(() => refreshProviders())}>
-            Remove key
-          </button>
-        )}
-      </div>
 
       {meta.keyFlow && !meta.accountSignIn && !provider.hasKey && auth?.needsClientId && auth.clientSetup && (
         <div className="provider-client-setup--inline">
@@ -1686,17 +1694,10 @@ function CustomConnectionSection({ provider }: { provider: Provider }): JSX.Elem
   const [name, setName] = useState(provider.name)
   const [format, setFormat] = useState(provider.kind)
   const [baseUrl, setBaseUrl] = useState(provider.baseUrl)
-  const [confirming, setConfirming] = useState(false)
   const [saved, setSaved] = useState(false)
   // Why the last save was refused (a Base URL pointing at Eaon's own service), until the fields change.
   const [error, setError] = useState<string | null>(null)
   const dirty = name.trim() !== provider.name || format !== provider.kind || baseUrl.trim() !== provider.baseUrl
-
-  useEffect(() => {
-    if (!confirming) return
-    const timer = setTimeout(() => setConfirming(false), 4000)
-    return () => clearTimeout(timer)
-  }, [confirming])
 
   const pickFormat = (next: Provider['kind']): void => {
     setFormat(next)
@@ -1714,22 +1715,13 @@ function CustomConnectionSection({ provider }: { provider: Provider }): JSX.Elem
     setSaved(true)
     setTimeout(() => setSaved(false), 1800)
   }
-  const remove = async (): Promise<void> => {
-    if (!confirming) {
-      setConfirming(true)
-      return
-    }
-    await window.api.providers.remove(provider.id)
-    await refreshProviders()
-  }
-
   return (
     <div className="provider-detail__section">
       <div className="provider-detail__section-title">Connection</div>
       <div className="field-label">Name</div>
       <input aria-label="Name"
         className="input"
-        style={{ marginBottom: 14 }}
+        style={{ marginBottom: 20 }}
         value={name}
         spellCheck={false}
         onChange={(e) => {
@@ -1738,15 +1730,13 @@ function CustomConnectionSection({ provider }: { provider: Provider }): JSX.Elem
         }}
       />
       <div className="field-label">API format</div>
-      <div className="radio-row" style={{ marginBottom: 14 }}>
-        <RadioOption label="OpenAI chat" checked={format === 'openai-compatible'} onSelect={() => pickFormat('openai-compatible')} />
-        <RadioOption label="OpenAI Responses" checked={format === 'openai-responses'} onSelect={() => pickFormat('openai-responses')} />
-        <RadioOption label="Anthropic" checked={format === 'anthropic'} onSelect={() => pickFormat('anthropic')} />
+      <div className="provider-format">
+        <Segmented value={format} options={API_FORMATS} onChange={pickFormat} />
       </div>
       <div className="field-label">Base URL</div>
       <input aria-label="Base URL"
         className="input"
-        style={{ marginBottom: error ? 6 : 14 }}
+        style={{ marginBottom: error ? 6 : 20 }}
         value={baseUrl}
         placeholder="https://your-endpoint/v1"
         spellCheck={false}
@@ -1758,7 +1748,7 @@ function CustomConnectionSection({ provider }: { provider: Provider }): JSX.Elem
         }}
       />
       {error && (
-        <p className="field-error" id={`${provider.id}-connection-error`} role="alert" style={{ marginBottom: 14 }}>
+        <p className="field-error" id={`${provider.id}-connection-error`} role="alert" style={{ marginBottom: 20 }}>
           {error}
         </p>
       )}
@@ -1766,12 +1756,45 @@ function CustomConnectionSection({ provider }: { provider: Provider }): JSX.Elem
         <button className="btn btn--provider" disabled={!dirty || !baseUrl.trim() || error !== null} onClick={() => void save()}>
           {saved ? 'Saved' : 'Save'}
         </button>
-        <span className="model-row__spacer" />
-        <button className="btn btn--danger" onClick={() => void remove()}>
-          <Trash2 size={14} strokeWidth={1.9} />
-          {confirming ? 'Click again to delete' : 'Delete provider'}
-        </button>
       </div>
+    </div>
+  )
+}
+
+/** The ways a custom provider can be spoken to, for its Connection's switch. */
+const API_FORMATS: { value: Provider['kind']; label: string }[] = [
+  { value: 'openai-compatible', label: 'OpenAI chat' },
+  { value: 'openai-responses', label: 'OpenAI Responses' },
+  { value: 'anthropic', label: 'Anthropic' }
+]
+
+/** A custom provider's last row: what deleting it does, and the button, asking once more before it goes. */
+function DeleteProviderRow({ provider }: { provider: Provider }): JSX.Element {
+  const refreshProviders = useApp((s) => s.refreshProviders)
+  const [confirming, setConfirming] = useState(false)
+  useEffect(() => {
+    if (!confirming) return
+    const timer = setTimeout(() => setConfirming(false), 4000)
+    return () => clearTimeout(timer)
+  }, [confirming])
+  const remove = async (): Promise<void> => {
+    if (!confirming) {
+      setConfirming(true)
+      return
+    }
+    await window.api.providers.remove(provider.id)
+    await refreshProviders()
+  }
+  return (
+    <div className="provider-detail__row provider-detail__row--end">
+      <div className="provider-detail__row-text">
+        <div className="provider-detail__row-title">Delete provider</div>
+        <div className="provider-detail__row-desc">Removes {provider.name}, its key and its models from this computer.</div>
+      </div>
+      <button className="btn btn--danger" onClick={() => void remove()}>
+        <Trash2 size={14} strokeWidth={1.9} />
+        {confirming ? 'Click again to delete' : 'Delete'}
+      </button>
     </div>
   )
 }

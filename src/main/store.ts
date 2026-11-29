@@ -156,7 +156,11 @@ export const defaultSettings: Settings = {
     fontSize: 14,
     fontSmoothing: true,
     appIcon: 'default',
-    seeThrough: { enabled: false, tint: 55, texture: true, source: 'desktop', custom: null },
+    // On from the start: the desktop's own picture (an Eaon wallpaper where it
+    // can't be read, as on Linux) as it is, softened behind text and under
+    // frosted panels, so the app sits on something of the person's rather than
+    // a flat grey page.
+    seeThrough: { enabled: true, tint: 40, texture: false, style: 'photo', source: 'desktop', custom: null },
     glass: { ...GLASS_DEFAULT }
   },
   configuration: {
@@ -235,7 +239,11 @@ export const defaultSettings: Settings = {
       key: 'AltRight',
       speechProviderId: null,
       speechModelId: null
-    }
+    },
+    agentTerminals: true,
+    look: 'rounded',
+    confirmClose: true,
+    agentRow: false
   },
   starPrompt: {
     status: 'pending',
@@ -527,10 +535,9 @@ export const store = {
     const settings = this.getSettings()
     const mode = settings.general.launchMode
     if (!mode || mode === 'last') return
-    const target = this.getWorkspaces().find((w) => w.kind === TAB_KIND[mode])
-    // Chat and the IDE are one workspace; which of them is in front is its side.
-    const side = mode === 'chat' || mode === 'ide' ? mode : settings.chatSide
-    if (target && (target.id !== settings.activeWorkspaceId || side !== settings.chatSide)) this.saveSettings({ ...settings, activeWorkspaceId: target.id, chatSide: side })
+    // Code (`ide`) is part of Chat now.
+    const target = this.getWorkspaces().find((w) => w.kind === TAB_KIND[mode === 'ide' ? 'chat' : mode])
+    if (target && target.id !== settings.activeWorkspaceId) this.saveSettings({ ...settings, activeWorkspaceId: target.id })
   },
 
   getProjects(): Project[] {

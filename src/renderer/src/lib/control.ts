@@ -10,7 +10,8 @@ import type { AppTab } from '@shared/tabs'
  * function the matching click would, so the app behaves as if it were clicked.
  */
 
-const TABS: Record<string, AppTab> = { chat: 'chat', ide: 'ide', workers: 'workers', ade: 'ade' }
+// Code (once the IDE) is part of Chat now; `code` and `ide` still work for what asked for them before.
+const TABS: Record<string, AppTab> = { chat: 'chat', code: 'chat', ide: 'chat', workers: 'workers', ade: 'ade' }
 
 function goToTab(tab: AppTab): void {
   useApp.getState().setTab(tab)

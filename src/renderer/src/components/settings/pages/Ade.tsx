@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState, type JSX } from 'react'
 import { Download, FolderSearch, Loader2 } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
-import { useApp } from '../../../state/store'
+import { setTabShown, useApp } from '../../../state/store'
+import { shownTabs } from '@shared/tabs'
 import { useAdeSessions } from '../../code/sessionsStore'
 import { AgentMark } from '../../code/terminal/TerminalWorkspace'
-import { Card, Row, Section, Select, Switch } from '../../ui'
+import { Card, Row, Section, Segmented, Select, Switch } from '../../ui'
 import { useLocalSpeech } from '../../../lib/localSpeech'
 import { LOCAL_SPEECH_ID, LOCAL_SPEECH_MODELS, SPEECH_PROVIDERS, localSpeechModel } from '@shared/speech'
 import { useTerminals } from '../../code/terminal/terminalStore'
@@ -120,6 +121,7 @@ export function AdePage(): JSX.Element {
       const made = await window.api.ade.import(folders)
       setImported(made.length)
       await useAdeSessions.getState().load()
+      if (made.length > 0) setTabShown('ade', true)
       setFound((list) => list.map((c) => (picked.has(c.cwd) ? { ...c, already: true } : c)))
       setPicked(new Set())
     } catch (e) {
@@ -143,6 +145,10 @@ export function AdePage(): JSX.Element {
     <>
       <h1 className="settings__h1">ADE</h1>
       <p className="settings__lede">Sessions in the ADE: a piece of work in a project, on a branch of its own, with the coding agents working on it.</p>
+
+      <AdeTabSection />
+      <LookSection />
+      <AgentTerminalsSection />
 
       <Section label="Import sessions">
         <Card>
@@ -283,6 +289,85 @@ export function AdePage(): JSX.Element {
  * when Eaon puts one to sleep on its own. A session's menu in the sidebar
  * puts it (or every other one) to sleep by hand.
  */
+/**
+ * The ADE's tab, an option like the others (shared/tabs.ts): on or off here,
+ * as in Settings → General → Tabs. Everything in it stays either way.
+ */
+function AdeTabSection(): JSX.Element {
+  const tabs = useApp((s) => s.settings?.general.tabs)
+  const shown = shownTabs(tabs)
+  const on = shown.includes('ade')
+  const last = on && shown.length === 1
+  return (
+    <Section label="Tab">
+      <Card>
+        <Row
+          title="Show the ADE tab"
+          description="The ADE as one of the tabs at the top of the sidebar. Your sessions and terminals stay either way, and issues and reviews still open in it."
+        >
+          <span title={last ? 'One tab stays' : undefined}>
+            <Switch label="Show the ADE tab" checked={on} disabled={last} onChange={(next) => setTabShown('ade', next)} />
+          </span>
+        </Row>
+      </Card>
+    </Section>
+  )
+}
+
+/** How the terminals are drawn: squared (the default) or as rounded cards; and whether closing a busy one asks first. */
+function LookSection(): JSX.Element {
+  const look = useApp((s) => s.settings?.ade.look ?? 'rounded')
+  const confirmClose = useApp((s) => s.settings?.ade.confirmClose ?? true)
+  const agentRow = useApp((s) => s.settings?.ade.agentRow ?? false)
+  const patchSettings = useApp((s) => s.patchSettings)
+  return (
+    <Section label="Look">
+      <Card>
+        <Row title="Terminals" description="Squared: one panel of flat terminals split by thin lines, with your agents in a row above them. Rounded: rounded cards with a title bar, as before.">
+          <Segmented
+            value={look}
+            options={[
+              { value: 'squared', label: 'Squared' },
+              { value: 'rounded', label: 'Rounded' }
+            ]}
+            onChange={(next) => void patchSettings({ ade: { look: next } })}
+          />
+        </Row>
+        <Row
+          title="Row of agents"
+          description="Your installed coding agents in a row over the terminals, each opened with one click. Off, New terminal in the top bar opens them instead."
+        >
+          <Switch label="Row of agents" checked={agentRow} onChange={(next) => void patchSettings({ ade: { agentRow: next } })} />
+        </Row>
+        <Row
+          title="Ask before closing a busy terminal"
+          description="When an agent or another program is still running in a terminal, closing it asks first, since closing ends it. A shell at its prompt closes straight away."
+        >
+          <Switch label="Ask before closing a busy terminal" checked={confirmClose} onChange={(next) => void patchSettings({ ade: { confirmClose: next } })} />
+        </Row>
+      </Card>
+    </Section>
+  )
+}
+
+/** Coding agents in the terminals may use the other terminals (main/features/terminals/agentTools.ts). */
+function AgentTerminalsSection(): JSX.Element {
+  const on = useApp((s) => s.settings?.ade.agentTerminals ?? true)
+  const patchSettings = useApp((s) => s.patchSettings)
+  return (
+    <Section label="Agents">
+      <Card>
+        <Row
+          title="Agents can use the terminals"
+          description="A coding agent in a terminal can open more terminals (Claude Code, Codex, any CLI or a shell), type into them, read what they show, wait for them and close the ones agents opened. Claude Code and Codex get these as tools; every terminal also has the eaon-term command. Applies to terminals opened from now on."
+        >
+          <Switch label="Agents can use the terminals" checked={on} onChange={(next) => void patchSettings({ ade: { agentTerminals: next } })} />
+        </Row>
+      </Card>
+    </Section>
+  )
+}
+
 function SleepSection(): JSX.Element {
   const minutes = useApp((s) => s.settings?.ade.autoSleepMinutes ?? 0)
   const patchSettings = useApp((s) => s.patchSettings)

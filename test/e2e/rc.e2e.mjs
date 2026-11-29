@@ -11,7 +11,7 @@ import { mkdirSync, realpathSync, writeFileSync, existsSync, readdirSync, readFi
 import { join, resolve } from 'node:path'
 import http from 'node:http'
 import WebSocket from 'ws'
-import { scenario } from './fixtures.mjs'
+import { openAde, scenario } from './fixtures.mjs'
 
 const PORT = 8799
 const SITE = `http://localhost:${PORT}`
@@ -129,9 +129,7 @@ scenario('Eaon Remote: link with the website, then sessions, a live terminal and
     writeFileSync(join(repo, 'a.txt'), 'one\ntwo\n')
 
     const settings = await page.eval(() => window.api.settings.get())
-    const ade = (await page.eval(() => window.api.workspaces.get())).find((w) => w.kind === 'code')
-    await page.eval((id, folder, eaonCode) => window.api.settings.patch({ activeWorkspaceId: id, eaonCode: { ...eaonCode, lastCwd: folder } }), ade.id, repo, settings.eaonCode)
-    await page.reload()
+    await openAde(page, { eaonCode: { ...settings.eaonCode, lastCwd: repo } })
     await page.click('.code-header .header-btn', { text: /New terminal/ })
     await page.click('.menu [role="menuitem"], .menu button', { text: /^Shell/ })
     await page.find('.term-pane')

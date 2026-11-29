@@ -7,7 +7,7 @@ import type { ProviderHealth, ProviderIssue } from './providers'
 import type { EngineId, ModelSource } from './engines'
 import type { AgentPermission, AgentPermissionChoice } from './agentPermissions'
 import type { CloudEnvironment, SessionPlace } from './environments'
-import type { AppTab, ChatSide } from './tabs'
+import type { AppTab } from './tabs'
 
 /**
  * Wire format a provider speaks. `openai-responses` is OpenAI's Responses API
@@ -480,8 +480,14 @@ export interface Settings {
     launchAtLogin: boolean
     /** Which mode the app opens in: a fixed one, or wherever it was left. */
     launchMode: LaunchMode
-    /** The top bar's tabs, in order (shared/tabs.ts). Unset is every tab. */
+    /** The tabs, in order (shared/tabs.ts). Unset is every tab. */
     tabs?: AppTab[]
+    /**
+     * Where the tabs are: `sidebar`, a row of icons under the window controls,
+     * or `top`, the named switch in the middle of the top bar, as it was
+     * before the sidebar row. Unset is the sidebar.
+     */
+    tabsPlace?: 'sidebar' | 'top'
   }
   appearance: {
     mode: ThemeMode
@@ -650,6 +656,21 @@ export interface Settings {
       speechProviderId: string | null
       speechModelId: string | null
     }
+    /**
+     * Coding agents in the ADE's terminals may use its other terminals: open
+     * more, type into them and read them (main/features/terminals/agentTools.ts).
+     */
+    agentTerminals: boolean
+    /** How the terminals are drawn: `squared`, flat panes edge to edge in thin lines, or `rounded`, cards with title bars as before. */
+    look: 'squared' | 'rounded'
+    /**
+     * Ask before closing a terminal with something still running in it (an
+     * agent or another program), which closing ends. The ask's own
+     * "Don't ask again" turns it off (code/terminal/CloseTerminal.tsx).
+     */
+    confirmClose: boolean
+    /** The row of installed agents over the terminals (code/terminal/AgentLauncher.tsx); off, New terminal in the top bar opens them. */
+    agentRow: boolean
   }
   /** The popup that asks whether to star Eaon on GitHub (main/starPrompt.ts). */
   starPrompt: {
@@ -755,8 +776,6 @@ export interface Settings {
   disabledPlugins: string[]
   disabledSkills: string[]
   activeWorkspaceId: string
-  /** Which of the chat workspace's tabs is in front, Chat or the IDE (shared/tabs.ts). Unset is Chat. */
-  chatSide?: ChatSide
   selectedModelId: string | null
   /**
    * Which provider serves the selected model. The id alone is ambiguous once a

@@ -32,6 +32,8 @@ import { taskFromTerminalTitle } from '@shared/adeSessions'
 import { randomUUID } from 'node:crypto'
 import { gitSummary, handoffDocument, handoffFileName, handoffPrompt, transcriptTurns, writeHandoff } from './terminals/handoff'
 import type { GuestLaunch } from './terminals/guestSandbox'
+import { AgentBridge } from './terminals/agentBridge'
+import { createAgentTools, type AgentTool } from './terminals/agentTools'
 
 /**
  * The ADE's terminal view: real shells in the project folder, each optionally
@@ -298,6 +300,8 @@ export interface TerminalsOptions {
   agents?: () => TerminalAgent[]
   /** How long a pane counts as still starting after its command is typed. */
   settleMs?: number
+  /** Where `eaon-term` and the panes' MCP files go (default: userData/ade). */
+  bridgeDir?: string
 }
 
 /**
@@ -461,14 +465,44 @@ export function createTerminals(options: TerminalsOptions = {}): Feature & { tic
 
   let send: (channel: string, payload: unknown) => void = () => undefined
 
+  /**
+   * The ADE's other terminals, for the agents in them (terminals/agentTools.ts):
+   * a server of their own on this computer, started with the first pane that
+   * gets it, while Settings → ADE lets agents use the terminals.
+   */
+  let bridge: AgentBridge | null = null
+  const agentTerminals = (): AgentBridge | null => {
+    if (store.getSettings().ade?.agentTerminals === false) return null
+    bridge ??= new AgentBridge({
+      dir: options.bridgeDir ?? path.join(app.getPath('userData'), 'ade'),
+      tools: () => agentTools,
+      execPath: process.execPath,
+      enabled: () => store.getSettings().ade?.agentTerminals !== false
+    })
+    return bridge
+  }
+
+  /** A grid pane's environment: its agent's, and the way to the other terminals with its own key. */
+  const paneEnv = async (paneId: string, agent: TerminalAgentId | undefined): Promise<Record<string, string>> => {
+    const env = await agentEnv(agent)
+    const tools = await agentTerminals()?.paneEnv(paneId, env.PATH ?? process.env.PATH ?? '')
+    return tools ? { ...env, ...tools } : env
+  }
+
   /** A local shell started (not reattached) with `env`: its Codex account is noted. */
-  const startLocal = (req: TerminalSpawnRequest, env: Record<string, string>, plan: RestorePlan | null = null): TerminalSpawnResult => {
+  const startLocal = (req: TerminalSpawnRequest, env: Record<string, string>, plan: RestorePlan | null = null, inGrid = true): TerminalSpawnResult => {
+    const kind = paneShellKind()
     // Claude Code's plan limits reach the usage meter after each reply (withUsageReport).
     if (runsClaude(req.command) || runsClaude(plan?.command)) {
       const settings = usageReportSettings()
-      const kind = paneShellKind()
       if (req.command) req = { ...req, command: withUsageReport(req.command, settings, kind) }
       if (plan) plan = { ...plan, command: withUsageReport(plan.command, settings, kind) }
+    }
+    // Claude Code and Codex start with the other terminals as MCP tools.
+    if (inGrid && env.EAON_TERM_KEY && bridge) {
+      const tools = bridge
+      if (req.command) req = { ...req, command: tools.withTools(req.command, req.paneId, kind) }
+      if (plan) plan = { ...plan, command: tools.withTools(plan.command, req.paneId, kind) }
     }
     const result = manager.spawn(req, env, plan)
     if (result.ok && !result.reattached) codexHomes.set(req.paneId, env.CODEX_HOME ?? null)
@@ -518,14 +552,14 @@ export function createTerminals(options: TerminalsOptions = {}): Feature & { tic
       }
       // A pane outside the grid (the Trading tab's Claude Code) starts as asked, never restored.
       const outside = outsidePaneEnv(req.paneId)
-      if (outside) return startLocal(req, { ...(await agentEnv(req.agent)), ...outside })
+      if (outside) return startLocal(req, { ...(await agentEnv(req.agent)), ...outside }, null, false)
       // A pane with a live shell reattaches to it; only a pane's first
       // start in a run is its restore.
       if (!manager.has(req.paneId) && !restored.has(req.paneId)) {
         restored.add(req.paneId)
         const restore = await planRestore(req).catch(() => null)
         if (restore) {
-          const result = startLocal(req, await agentEnv(restore.agent), restore.plan)
+          const result = startLocal(req, await paneEnv(req.paneId, restore.agent), restore.plan)
           if (result.ok && restore.agent !== (req.agent ?? 'shell')) send('terminal:agent', { paneId: req.paneId, agent: restore.agent })
           watch?.expect(req.paneId, restore.agent)
           return result
@@ -535,7 +569,7 @@ export function createTerminals(options: TerminalsOptions = {}): Feature & { tic
       // The task is given once: a Restart later starts the agent plain.
       const first = !prompted.has(req.paneId)
       prompted.add(req.paneId)
-      return startLocal(first ? promptLine(resumeLine(req)) : resumeLine(req), await agentEnv(req.agent))
+      return startLocal(first ? promptLine(resumeLine(req)) : resumeLine(req), await paneEnv(req.paneId, req.agent))
   }
 
   /* --------------------------------------------- Eaon Remote (features/rc) */
@@ -576,9 +610,31 @@ export function createTerminals(options: TerminalsOptions = {}): Feature & { tic
     }
     return null
   }
-  const launchFor = async (cwd: string, pane: TerminalPaneSpec, size = { cols: 120, rows: 32 }): Promise<TerminalSpawnResult> => {
+  const launchFor = async (cwd: string, pane: TerminalPaneSpec, size = { cols: 120, rows: 32 }, command?: string): Promise<TerminalSpawnResult> => {
     const agent = (await listAgents()).find((a) => a.id === pane.agent)
-    return spawnPane({ paneId: pane.id, cwd, cols: size.cols, rows: size.rows, command: agent?.command ?? null, agent: pane.agent, ...(pane.resume ? { resume: pane.resume } : {}) })
+    return spawnPane({
+      paneId: pane.id,
+      cwd,
+      cols: size.cols,
+      rows: size.rows,
+      command: command ?? agent?.command ?? null,
+      agent: pane.agent,
+      ...(pane.resume ? { resume: pane.resume } : {}),
+      ...(pane.prompt ? { prompt: pane.prompt } : {})
+    })
+  }
+
+  /** A pane put into a folder's layout by main; the window adds it to its own (and saves), so neither loses the other's change. */
+  const addToLayout = (cwd: string, pane: TerminalPaneSpec): void => {
+    const layout = readLayout()
+    store.setJson(LAYOUT_FILE, { ...layout, [cwd]: [...(layout[cwd] ?? []), pane] })
+    send('terminal:pane-added', { cwd, pane })
+  }
+
+  const removeFromLayout = (cwd: string, paneId: string): void => {
+    const layout = readLayout()
+    store.setJson(LAYOUT_FILE, { ...layout, [cwd]: (layout[cwd] ?? []).filter((p) => p.id !== paneId) })
+    send('terminal:pane-removed', { cwd, paneId })
   }
 
   const control: TerminalsControl = {
@@ -629,6 +685,37 @@ export function createTerminals(options: TerminalsOptions = {}): Feature & { tic
     }
   }
 
+  /** The agents' side of the terminals (terminals/agentTools.ts). */
+  const agentTools: AgentTool[] = createAgentTools({
+    layout: readLayout,
+    agents: () => listAgents(),
+    status: (paneId) => control.status(paneId),
+    task: (paneId) => control.task(paneId),
+    running: (paneId) => manager.has(paneId),
+    start: (paneId) => control.startPane(paneId),
+    write: (paneId, data) => control.write(paneId, data),
+    snapshot: (paneId) => {
+      const size = manager.sizeOf(paneId)
+      return { data: manager.historyOf(paneId), cols: size?.cols ?? 120, rows: size?.rows ?? 32 }
+    },
+    async open(cwd, pane, command) {
+      addToLayout(cwd, pane)
+      // Its task (or a shell's command) is given on this first start.
+      const result = await launchFor(cwd, pane, manager.sizeOf(pane.openedBy ?? '') ?? undefined, command)
+      if (!result.ok) {
+        removeFromLayout(cwd, pane.id)
+        throw new Error(result.error ?? 'The terminal didn’t start.')
+      }
+    },
+    close(cwd, paneId) {
+      removeFromLayout(cwd, paneId)
+      manager.kill(paneId)
+      codexHomes.delete(paneId)
+      bridge?.forget(paneId)
+    },
+    touched: (paneId, by, what) => send('terminal:touched', { paneId, by, what })
+  })
+
   return {
     id: 'terminals',
     control,
@@ -658,7 +745,12 @@ export function createTerminals(options: TerminalsOptions = {}): Feature & { tic
       ipcMain.handle('terminal:spawn', (_e, req: TerminalSpawnRequest) => spawnPane(req))
       // Another agent takes over a pane's work: its conversation written into the project for it to read.
       ipcMain.handle('terminal:handoff', (_e, req: HandoffRequest) => handOff(req))
-      ipcMain.handle('terminal:running', () => watch?.snapshot() ?? {})
+      // `fresh`: read the process table now rather than answer from the last tick (up to
+      // 25 s old with the window in the background): closing a terminal asks only if it's busy.
+      ipcMain.handle('terminal:running', async (_e, fresh?: boolean) => {
+        if (fresh) await watch?.tick()
+        return watch?.snapshot() ?? {}
+      })
       // The conversation each pane is in, as far as the watch has seen: the ADE's
       // sidebar lists a folder's past conversations without the ones open in a pane.
       ipcMain.handle('terminal:conversations', (_e, paneIds: unknown) =>
@@ -689,6 +781,7 @@ export function createTerminals(options: TerminalsOptions = {}): Feature & { tic
       ipcMain.on('terminal:kill', (_e, paneId: string) => {
         manager.kill(paneId)
         codexHomes.delete(paneId)
+        bridge?.forget(paneId)
         // Closed (or restarted) on purpose: its tmux session there goes too, and what ran in it.
         const host = remotePanes.get(paneId)
         if (host) {
@@ -700,6 +793,7 @@ export function createTerminals(options: TerminalsOptions = {}): Feature & { tic
     shutdown: async () => {
       await rememberPanes().catch(() => undefined)
       await manager.shutdown()
+      await bridge?.close()
     }
   }
 }

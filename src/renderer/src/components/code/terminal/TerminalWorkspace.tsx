@@ -1,6 +1,6 @@
-import { memo, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type JSX } from 'react'
+import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type JSX } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { ArrowLeft, ArrowRight, ArrowRightLeft, Eraser, LockOpen, Maximize2, Minimize2, MoreHorizontal, PencilLine, Plus, RotateCcw, Search, SquareTerminal, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ArrowRightLeft, ChevronDown, Columns2, Eraser, LockOpen, Maximize2, Minimize2, PencilLine, Plus, RotateCcw, Search, SquareTerminal, X } from 'lucide-react'
 import claudeCodeLogo from '../../../assets/providers/claude.webp'
 import codexLogo from '../../../assets/providers/codex.svg'
 import antigravityLogo from '../../../assets/providers/antigravity.png'
@@ -31,22 +31,21 @@ import ollamaLogo from '../../../assets/providers/ollama.png'
 import { useApp } from '../../../state/store'
 import { HandoffDialog } from './HandoffDialog'
 import { ContextMenu } from '../../Sidebar'
-import { MenuItem, MenuSeparator, Popover, useDisclosure } from '../../ui'
 import { folderName } from '../CodeHeader'
 import { useCode } from '../codeStore'
 import { useAdeSessions } from '../sessionsStore'
 import { ageLabel, sessionTitle, type AdeConversation, type AdeSession } from '@shared/adeSessions'
 import { terminals, type PaneStatus } from './registry'
-import { useTerminals } from './terminalStore'
-import { type TerminalAgent, type TerminalAgentId, type TerminalPaneSpec } from '@shared/terminals'
+import { folderTabs, shownTab, useTerminals } from './terminalStore'
+import { FIRST_TAB, paneTab, type TerminalAgent, type TerminalAgentId, type TerminalPaneSpec } from '@shared/terminals'
 import { ThemePicker } from './ThemePicker'
+import { closeTerminals } from './CloseTerminal'
 import { TerminalFind } from './TerminalFind'
 import { adePathLinks } from './pathLinks'
 import { AdeDictation } from './AdeDictation'
 import { shellQuote } from './input'
 import { isRemote } from '@shared/adeRemote'
 import { findTheme } from './themes'
-import { arrangeAgents } from '../../../lib/agentPrefs'
 import {
   DIVIDER_PX,
   MIN_COLUMN_PX,
@@ -84,12 +83,14 @@ export function TerminalWorkspace(): JSX.Element {
     }))
   )
   const appearance = useApp((s) => s.settings?.appearance)
-  const agentPrefs = useApp((s) => s.settings?.agentProviders)
   const session = useAdeSessions((s) => (cwd ? (s.sessions.find((x) => x.cwd === cwd) ?? null) : null))
   const look = useApp(useShallow((s) => ({ theme: s.settings?.ade?.theme ?? 'eaon', scenes: s.settings?.ade?.scenes ?? true })))
-  const preview = useTerminals((s) => s.preview)
-  // The picker previews a theme on every pane before it is kept.
-  const theme = findTheme(preview ?? look.theme)
+  const { theme, themed } = useAdeTheme()
+  const agentRow = useApp((s) => s.settings?.ade.agentRow ?? false)
+  // The folder's tabs (the strip over the grid): the grid shows the one picked.
+  const tab = useTerminals((s) => (cwd ? shownTab(s, cwd) : FIRST_TAB))
+  const tabPanes = useMemo(() => panes.filter((p) => paneTab(p) === tab), [panes, tab])
+  const squared = useApp((s) => (s.settings?.ade?.look ?? 'rounded') === 'squared')
 
   useEffect(() => {
     void load()
@@ -101,9 +102,9 @@ export function TerminalWorkspace(): JSX.Element {
     return () => terminals.setPathLinks(null)
   }, [])
 
-  // The agent cards say which CLIs are installed: asked again each time they
-  // show, so one installed since the list was read can be started.
-  const empty = Boolean(cwd && loaded && panes.length === 0)
+  // The row of agents shows the CLIs installed: asked again whenever a tab
+  // empties, so one installed since the list was read can be started.
+  const empty = Boolean(cwd && loaded && tabPanes.length === 0)
   useEffect(() => {
     if (empty) void refreshAgents().catch(() => undefined)
   }, [empty, cwd, refreshAgents])
@@ -114,11 +115,6 @@ export function TerminalWorkspace(): JSX.Element {
     const id = requestAnimationFrame(() => terminals.setLook({ theme, scenes: look.scenes }))
     return () => cancelAnimationFrame(id)
   }, [appearance, theme, look.scenes])
-
-  /** A theme of its own paints the panes too: their background and the text on their headers. */
-  const themed: CSSProperties | undefined = theme.colors
-    ? { ['--term-bg' as string]: theme.colors.background, ['--term-fg' as string]: theme.colors.foreground }
-    : undefined
 
   if (cwd && !loaded && loadError) {
     // Loading the saved layout failed; an empty workspace here gave no way to retry.
@@ -135,49 +131,59 @@ export function TerminalWorkspace(): JSX.Element {
   }
   if (!cwd || !loaded) return <div className="term-workspace" />
 
-  if (panes.length === 0) {
+  if (tabPanes.length === 0) {
     return (
-      <div className="term-workspace term-empty">
+      <div className="term-workspace term-workspace--empty" data-look={squared ? 'squared' : undefined}>
+        <div className="term-empty">
         <ThemePicker />
         <SquareTerminal size={44} strokeWidth={1.3} className="home__icon" />
         <h1 className="home__title">{session ? sessionTitle(session) : `Terminals in ${folderName(cwd)}`}</h1>
         <p className="term-empty__text">
           {session?.worktree && session.branch
-            ? `On ${session.branch}, in a folder of its own. Start agents here side by side; they keep running when you switch to another session.`
-            : 'Run coding agents side by side, each in its own terminal in this folder. They keep running when you switch to another session.'}
+            ? `On ${session.branch}, in a folder of its own. ${agentRow ? 'Pick an agent above' : 'Open one with New terminal'} to start it here; agents keep running when you switch to another session.`
+            : `${agentRow ? 'Pick an agent above' : 'Open one with New terminal'} to start it in this folder. Each runs in its own terminal, side by side, and keeps running when you switch to another session.`}
         </p>
         {session && <PastConversations session={session} />}
-        <div className="term-empty__agents">
-          {arrangeAgents(agents, agentPrefs).filter(offered).map((agent) => (
-            <button
-              key={agent.id}
-              className="term-agent-card"
-              disabled={!agent.installed}
-              title={agent.installed ? `Open ${agent.label}` : `Not installed — ${agent.installHint ?? ''}`}
-              onClick={() => add(cwd, agent.id)}
-            >
-              <AgentMark agent={agent.id} size={22} />
-              <span className="term-agent-card__label">{agent.label}</span>
-              {!agent.installed && <span className="term-agent-card__hint">Not installed</span>}
-            </button>
-          ))}
         </div>
       </div>
     )
   }
 
-  const shown = maximized && panes.some((p) => p.id === maximized) ? panes.filter((p) => p.id === maximized) : panes
+  const shown = maximized && tabPanes.some((p) => p.id === maximized) ? tabPanes.filter((p) => p.id === maximized) : tabPanes
 
   return (
-    <div className="term-workspace" data-themed={theme.colors ? '' : undefined} data-glass={theme.glass || undefined} style={themed}>
+    <div className="term-workspace" data-look={squared ? 'squared' : undefined} data-themed={theme.colors ? '' : undefined} data-glass={theme.glass || undefined} style={themed}>
       <ThemePicker />
-      <TerminalGrid cwd={cwd} panes={shown} agents={agents} maximized={maximized} />
+      <TerminalGrid cwd={cwd} sizesFor={tab === FIRST_TAB ? cwd : `${cwd}#${tab}`} panes={shown} agents={agents} maximized={maximized} />
       <AdeDictation />
     </div>
   )
 }
 
 const EMPTY: TerminalPaneSpec[] = []
+
+/**
+ * The ADE's terminal theme (the picker's preview while one is open) and, for
+ * a theme with colours of its own, its background and text as --term-bg and
+ * --term-fg: set on the whole ADE under the top bar (CodeView), so the row of
+ * agents and the lines between terminals are the terminals' colour too.
+ */
+export function useAdeTheme(): { theme: ReturnType<typeof findTheme>; themed: CSSProperties | undefined } {
+  const id = useApp((s) => s.settings?.ade?.theme ?? 'eaon')
+  const preview = useTerminals((s) => s.preview)
+  const theme = findTheme(preview ?? id)
+  const themed = theme.colors ? { ['--term-bg' as string]: theme.colors.background, ['--term-fg' as string]: theme.colors.foreground } : undefined
+  return { theme, themed }
+}
+
+/** A pane's name, wherever in the layout it is. */
+function paneName(layout: Record<string, TerminalPaneSpec[]>, paneId: string): string | null {
+  for (const panes of Object.values(layout)) {
+    const found = panes.find((p) => p.id === paneId)
+    if (found) return found.name
+  }
+  return null
+}
 const NO_CONVERSATIONS: AdeConversation[] = []
 /** How many past conversations an empty session lists; the sidebar has them all. */
 const PAST_LISTED = 5
@@ -219,7 +225,6 @@ function PastConversations({ session }: { session: AdeSession }): JSX.Element | 
         ))}
       </div>
       {conversations.length > PAST_LISTED && <p className="term-past__more">The newest {PAST_LISTED} of {conversations.length}</p>}
-      <h2 className="term-past__heading term-past__heading--start">Or start an agent</h2>
     </section>
   )
 }
@@ -235,25 +240,28 @@ type Axis = 'cols' | 'rows'
  */
 function TerminalGrid({
   cwd,
+  sizesFor,
   panes,
   agents,
   maximized
 }: {
   cwd: string
+  /** Whose sizes these are: the folder's first tab, or `folder#tab`. */
+  sizesFor: string
   panes: TerminalPaneSpec[]
   agents: TerminalAgent[]
   maximized: string | null
 }): JSX.Element {
   const grid = useRef<HTMLDivElement>(null)
   const shape = shapeFor(panes.length)
-  const key = `${cwd}|${shape.cols}x${shape.rows}`
-  const [state, setState] = useState<{ key: string; sizes: Sizes }>(() => ({ key, sizes: loadSizes(cwd, shape) }))
-  // A different folder or grid shape has sizes of its own.
-  const sizes = state.key === key ? state.sizes : loadSizes(cwd, shape)
+  const key = `${sizesFor}|${shape.cols}x${shape.rows}${shape.main ? 'm' : ''}`
+  const [state, setState] = useState<{ key: string; sizes: Sizes }>(() => ({ key, sizes: loadSizes(sizesFor, shape) }))
+  // A different folder, tab or grid shape has sizes of its own.
+  const sizes = state.key === key ? state.sizes : loadSizes(sizesFor, shape)
 
   const set = (next: Sizes, save: boolean): void => {
     setState({ key, sizes: next })
-    if (save) saveSizes(cwd, shape, next)
+    if (save) saveSizes(sizesFor, shape, next)
   }
 
   // A terminal being dragged puts "Swap with …" over the others until its drag
@@ -389,6 +397,158 @@ function Divider({
   )
 }
 
+/**
+ * The folder's tabs, over the grid: each tab a grid of terminals of its own,
+ * and "+" for another. Agents open tabs too (open_terminal with tab "new"). A
+ * tab not on screen shows a dot while a terminal in it is working, and lights
+ * up when an agent just used one of its terminals. Double-click renames;
+ * right-click to rename or close.
+ */
+/** The ADE's tabs, in its top bar: the folder's tabs and New tab. */
+export function AdeTabs(): JSX.Element | null {
+  const cwd = useCode((s) => s.cwd)
+  const panes = useTerminals((s) => (cwd ? (s.layout[cwd] ?? EMPTY) : EMPTY))
+  const shown = useTerminals((s) => (cwd ? shownTab(s, cwd) : FIRST_TAB))
+  if (!cwd) return null
+  return <TerminalTabs cwd={cwd} panes={panes} shown={shown} />
+}
+
+/** What a tab is called on screen: a numbered one as "Tab 2". */
+const tabLabel = (tab: string): string => (/^\d+$/.test(tab) ? `Tab ${tab}` : tab)
+
+function TerminalTabs({ cwd, panes, shown }: { cwd: string; panes: TerminalPaneSpec[]; shown: string }): JSX.Element {
+  const { made, touched, setTab, newTab, renameTab } = useTerminals(
+    useShallow((s) => ({ made: s.newTabs[cwd], touched: s.touched, setTab: s.setTab, newTab: s.newTab, renameTab: s.renameTab }))
+  )
+  // Re-rendered when a terminal starts or stops working.
+  useSyncExternalStore(terminals.subscribe, terminals.getVersion)
+  const tabs = folderTabs(panes, made)
+  const [renaming, setRenaming] = useState<string | null>(null)
+  const [draft, setDraft] = useState('')
+  const [menu, setMenu] = useState<{ tab: string; x: number; y: number } | null>(null)
+  const inTab = (tab: string): TerminalPaneSpec[] => panes.filter((p) => paneTab(p) === tab)
+
+  const commit = (): void => {
+    if (renaming) renameTab(cwd, renaming, draft)
+    setRenaming(null)
+  }
+
+  // More tabs than fit: they shrink, then scroll sideways under a fade at the
+  // edge they go on past (New tab stays put after them), and the one on
+  // screen is always scrolled into view.
+  const strip = useRef<HTMLDivElement>(null)
+  const [more, setMore] = useState<{ left: boolean; right: boolean }>({ left: false, right: false })
+  useEffect(() => {
+    const el = strip.current
+    if (!el) return
+    const measure = (): void => {
+      const left = el.scrollLeft > 1
+      const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
+      setMore((m) => (m.left === left && m.right === right ? m : { left, right }))
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    el.addEventListener('scroll', measure, { passive: true })
+    return () => {
+      observer.disconnect()
+      el.removeEventListener('scroll', measure)
+    }
+  }, [tabs.length])
+  useEffect(() => {
+    strip.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [shown, tabs.length])
+
+  return (
+    <div className="term-tabs" role="tablist" aria-label="Terminal tabs">
+      <div
+        ref={strip}
+        className="term-tabs__list"
+        data-more-left={more.left || undefined}
+        data-more-right={more.right || undefined}
+        // A mouse's wheel turns up and down: on this row it moves the tabs sideways.
+        onWheel={(e) => {
+          if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY
+        }}
+      >
+      {tabs.map((tab) => {
+        const list = inTab(tab)
+        const working = list.some((p) => terminals.statusOf(p.id).status === 'working')
+        const lit = tab !== shown && list.some((p) => touched[p.id])
+        if (renaming === tab) {
+          return (
+            <input
+              key={tab}
+              aria-label="Tab name"
+              autoFocus
+              className="term-tab term-tab--rename"
+              value={draft}
+              size={Math.max(2, draft.length)}
+              onChange={(e) => setDraft(e.target.value)}
+              onBlur={commit}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') commit()
+                if (e.key === 'Escape') setRenaming(null)
+              }}
+            />
+          )
+        }
+        return (
+          <button
+            key={tab}
+            type="button"
+            role="tab"
+            className="term-tab"
+            aria-selected={tab === shown}
+            data-working={working || undefined}
+            data-lit={lit || undefined}
+            title={`${tabLabel(tab)} · ${list.length === 1 ? '1 terminal' : `${list.length} terminals`}. Double-click to rename.`}
+            onClick={() => setTab(cwd, tab)}
+            onDoubleClick={() => {
+              setDraft(tab)
+              setRenaming(tab)
+            }}
+            onContextMenu={(e) => {
+              e.preventDefault()
+              setMenu({ tab, x: e.clientX, y: e.clientY })
+            }}
+          >
+            <span className="term-tab__name">{tabLabel(tab)}</span>
+            {working && <span className="term-tab__dot" aria-label="Working" role="img" />}
+          </button>
+        )
+      })}
+      </div>
+      <button type="button" className="term-tab term-tab--new" aria-label="New tab" title="New tab" onClick={() => newTab(cwd)}>
+        <Plus size={13} strokeWidth={2} />
+      </button>
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          onClose={() => setMenu(null)}
+          items={[
+            {
+              icon: <PencilLine size={15} strokeWidth={1.9} />,
+              label: 'Rename tab',
+              action: () => {
+                setDraft(menu.tab)
+                setRenaming(menu.tab)
+              }
+            },
+            {
+              icon: <X size={15} strokeWidth={1.9} />,
+              label: inTab(menu.tab).length > 0 ? `Close tab and its ${inTab(menu.tab).length === 1 ? 'terminal' : `${inTab(menu.tab).length} terminals`}` : 'Close tab',
+              danger: inTab(menu.tab).length > 0,
+              action: () => void closeTerminals(cwd, inTab(menu.tab).map((p) => p.id), menu.tab)
+            }
+          ]}
+        />
+      )}
+    </div>
+  )
+}
+
 /** Watches one pane's status in the registry; re-renders only when some pane's status changes. */
 function usePaneStatus(paneId: string): PaneStatus {
   useSyncExternalStore(terminals.subscribe, terminals.getVersion)
@@ -418,9 +578,9 @@ const TerminalPane = memo(function TerminalPane({
   movable: boolean
 }): JSX.Element {
   const screen = useRef<HTMLDivElement>(null)
-  const { close, rename, toggleMaximized, add, swap, dragging, setDragging } = useTerminals(
+  const { rename, toggleMaximized, add, swap, dragging, setDragging, newTab } = useTerminals(
     useShallow((s) => ({
-      close: s.close,
+      newTab: s.newTab,
       rename: s.rename,
       toggleMaximized: s.toggleMaximized,
       add: s.add,
@@ -434,6 +594,12 @@ const TerminalPane = memo(function TerminalPane({
   const [fileOver, setFileOver] = useState(false)
   const target = dragging !== null && dragging !== pane.id
   const status = usePaneStatus(pane.id)
+  // An agent in another pane just typed into this one, or opened it (main/features/terminals/agentTools.ts).
+  const touchedBy = useTerminals((s) => {
+    const t = s.touched[pane.id]
+    return t ? `${t.what}:${paneName(s.layout, t.by) ?? 'an agent'}` : null
+  })
+  const via = useTerminals((s) => (pane.openedBy ? (paneName(s.layout, pane.openedBy) ?? null) : null))
   const program = useTerminals((s) => (pane.agent === 'shell' ? s.programs[pane.id] : undefined))
   // What the header calls it: the agent, or the CLI a plain shell is running.
   const shown = program ?? agent?.label ?? ''
@@ -482,6 +648,7 @@ const TerminalPane = memo(function TerminalPane({
       data-status={status}
       data-dragging={dragging === pane.id || undefined}
       data-file-over={fileOver || undefined}
+      data-touched={touchedBy ? touchedBy.split(':')[0] : undefined}
       style={{ gridColumn, gridRow }}
       onMouseDown={() => terminals.focus(pane.id)}
     >
@@ -497,7 +664,6 @@ const TerminalPane = memo(function TerminalPane({
         }}
         onDragEnd={() => setDragging(null)}
       >
-        <span className="term-pane__dot" role="img" aria-label={STATUS_LABEL[status]} title={STATUS_LABEL[status]} />
         <AgentMark agent={pane.agent} program={program} size={14} />
         {renaming ? (
           <input aria-label="Terminal name"
@@ -517,31 +683,41 @@ const TerminalPane = memo(function TerminalPane({
             onDoubleClick={(e) => e.stopPropagation()}
           />
         ) : (
-          <span className="term-pane__name" title={`${pane.name} · ${shown}`}>
-            {pane.name}
+          // What runs in it, then its own name (the one other agents call it by); the menu under both.
+          <button
+            type="button"
+            className="term-pane__title"
+            aria-label={`${pane.name}, ${shown || 'Terminal'}: options`}
+            title={`${shown || 'Terminal'} · ${pane.name}`}
+            data-open={menu !== null || undefined}
+            onClick={(e) => {
+              const rect = e.currentTarget.getBoundingClientRect()
+              setMenu({ x: rect.left, y: rect.bottom + 4 })
+            }}
+            onDoubleClick={(e) => e.stopPropagation()}
+          >
+            <span className="term-pane__agent">{shown || 'Terminal'}</span>
+            <span className="term-pane__name">{pane.name}</span>
+            <ChevronDown size={12} strokeWidth={2} className="term-pane__chevron" />
+          </button>
+        )}
+        <span className="term-pane__dot" role="img" aria-label={STATUS_LABEL[status]} title={STATUS_LABEL[status]} />
+        {via && !touchedBy && (
+          <span className="term-pane__via" title={`Opened by the agent in ${via}`}>
+            via {via}
           </span>
         )}
-        <span className="term-pane__agent">{shown}</span>
+        {touchedBy && (
+          <span className="term-pane__touched" role="status">
+            {touchedBy.startsWith('opened:') ? 'opened by' : '←'} {touchedBy.slice(touchedBy.indexOf(':') + 1)}
+          </span>
+        )}
         <span className="term-pane__spacer" />
-        <button
-          className="term-pane__btn"
-          aria-label="Pane options"
-          title="Options"
-          onClick={(e) => {
-            const rect = e.currentTarget.getBoundingClientRect()
-            setMenu({ x: rect.left, y: rect.bottom + 2 })
-          }}
-        >
-          <MoreHorizontal size={14} strokeWidth={2} />
+        <button className="term-pane__btn" aria-label="New terminal like this one" title={`Split: another ${agent?.label ?? 'terminal'} beside it`} onClick={() => add(cwd, pane.agent)}>
+          <Columns2 size={14} strokeWidth={1.9} />
         </button>
-        <button className="term-pane__btn" aria-label={maximized ? 'Restore' : 'Maximise'} title={maximized ? 'Back to the grid' : 'Fill the view'} onClick={() => toggleMaximized(pane.id)}>
-          {maximized ? <Minimize2 size={13} strokeWidth={2} /> : <Maximize2 size={13} strokeWidth={2} />}
-        </button>
-        <button className="term-pane__btn" aria-label="New terminal like this one" title={`Another ${agent?.label ?? 'terminal'}`} onClick={() => add(cwd, pane.agent)}>
-          <Plus size={14} strokeWidth={2} />
-        </button>
-        <button className="term-pane__btn term-pane__btn--close" aria-label={`Close ${pane.name}`} title="Close — ends what is running in it" onClick={() => close(cwd, pane.id)}>
-          <X size={14} strokeWidth={2} />
+        <button className="term-pane__btn term-pane__btn--close" aria-label={`Close ${pane.name}`} title="Close — ends what is running in it" onClick={() => void closeTerminals(cwd, [pane.id])}>
+          <X size={14} strokeWidth={1.9} />
         </button>
       </header>
       <div
@@ -613,6 +789,11 @@ const TerminalPane = memo(function TerminalPane({
           onClose={() => setMenu(null)}
           items={[
             {
+              icon: maximized ? <Minimize2 size={15} strokeWidth={1.9} /> : <Maximize2 size={15} strokeWidth={1.9} />,
+              label: maximized ? 'Back to the grid' : 'Fill the view',
+              action: () => toggleMaximized(pane.id)
+            },
+            {
               icon: <Search size={15} strokeWidth={1.9} />,
               label: 'Find in output…',
               action: () => {
@@ -628,6 +809,7 @@ const TerminalPane = memo(function TerminalPane({
                 setRenaming(true)
               }
             },
+            { icon: <Plus size={15} strokeWidth={1.9} />, label: 'New tab', action: () => newTab(cwd) },
             ...(prev && !maximized ? [{ icon: <ArrowLeft size={15} strokeWidth={1.9} />, label: 'Move left', action: () => swap(cwd, pane.id, prev) }] : []),
             ...(next && !maximized ? [{ icon: <ArrowRight size={15} strokeWidth={1.9} />, label: 'Move right', action: () => swap(cwd, pane.id, next) }] : []),
             // Another model takes a fresh look from where this one stopped; this pane carries on as it is.
@@ -636,7 +818,7 @@ const TerminalPane = memo(function TerminalPane({
               : []),
             { icon: <RotateCcw size={15} strokeWidth={1.9} />, label: 'Restart', action: () => terminals.restart(pane.id, launch) },
             { icon: <Eraser size={15} strokeWidth={1.9} />, label: 'Clear', action: () => terminals.clear(pane.id) },
-            { icon: <X size={15} strokeWidth={1.9} />, label: 'Close', danger: true, action: () => close(cwd, pane.id) }
+            { icon: <X size={15} strokeWidth={1.9} />, label: 'Close', danger: true, action: () => void closeTerminals(cwd, [pane.id]) }
           ]}
         />
       )}
@@ -719,64 +901,3 @@ const PROGRAM_LOGOS: Record<string, string> = {
   ollama: ollamaLogo
 }
 
-/** Offered to start: the ADE's own agents always (greyed when missing), the other CLIs once installed. */
-const offered = (agent: TerminalAgent): boolean => agent.installed || !agent.other
-
-/** "New terminal" in the ADE's top bar: pick what runs in it. */
-export function NewTerminalButton(): JSX.Element | null {
-  const cwd = useCode((s) => s.cwd)
-  const { agents, add, load, refreshAgents } = useTerminals(
-    useShallow((s) => ({ agents: s.agents, add: s.add, load: s.load, refreshAgents: s.refreshAgents }))
-  )
-  const agentPrefs = useApp((s) => s.settings?.agentProviders)
-  const anchor = useRef<HTMLButtonElement>(null)
-  const menu = useDisclosure()
-  useEffect(() => {
-    void load()
-  }, [load])
-  if (!cwd) return null
-  const arranged = arrangeAgents(agents, agentPrefs)
-  const installed = arranged.filter((a) => a.installed)
-  const missing = arranged.filter((a) => !a.installed && offered(a))
-  return (
-    <>
-      <button
-        ref={anchor}
-        className="header-btn"
-        aria-label="New terminal"
-        title="New terminal"
-        data-open={menu.open || undefined}
-        onClick={() => {
-          void refreshAgents()
-          menu.toggle()
-        }}
-      >
-        <Plus size={14} strokeWidth={2} />
-        <span>New terminal</span>
-      </button>
-      <Popover anchor={anchor} open={menu.open} onClose={menu.close} placement="bottom-end" width={260}>
-        <div className="menu__label">Open in {folderName(cwd)}</div>
-        {installed.map((agent) => (
-          <MenuItem
-            key={agent.id}
-            icon={<AgentMark agent={agent.id} size={16} />}
-            title={agent.label}
-            onClick={() => {
-              add(cwd, agent.id)
-              menu.close()
-            }}
-          />
-        ))}
-        {missing.length > 0 && (
-          <>
-            <MenuSeparator />
-            <div className="menu__label">Not installed</div>
-            {missing.map((agent) => (
-              <MenuItem key={agent.id} icon={<AgentMark agent={agent.id} size={16} />} title={agent.label} description={agent.installHint} disabled />
-            ))}
-          </>
-        )}
-      </Popover>
-    </>
-  )
-}

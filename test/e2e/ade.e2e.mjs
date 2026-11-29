@@ -300,7 +300,7 @@ scenario('ADE sessions: import from Claude Code and Codex, a new session on its 
   )
   assert.equal(readFileSync(out, 'utf8').trim(), shot)
 
-  // Three terminals in the session: two above, one stretched below.
+  // Three terminals in the session: the first the whole height on the left, two stacked on the right.
   for (let n = 0; n < 2; n++) {
     await page.click('.code-header .header-btn', { text: /New terminal/ })
     await page.click('[role="menuitem"]', { text: /^Shell$/ })
@@ -314,24 +314,26 @@ scenario('ADE sessions: import from Claude Code and Codex, a new session on its 
     ['Cynthia', 'Andy', 'Sarah']
   )
   const [left, right, below] = shown
-  assert.ok(Math.abs(left.w - right.w) <= 2, 'the two above start even')
-  assert.ok(below.w > left.w + right.w, 'the one below spans both columns')
+  assert.ok(Math.abs(left.w - right.w) <= 2, 'the two columns start even')
+  assert.ok(left.h > right.h + below.h, 'the first runs the whole height')
+  assert.ok(Math.abs(right.x - below.x) <= 1 && below.y > right.y, 'the other two stacked on the right')
 
-  // Drag the column divider 200px right: the left terminal grows by what the right one loses.
+  // Drag the column divider 200px right: the left terminal grows by what the right ones lose.
   const col = await centre(page, '.term-divider[data-axis="cols"]')
-  assert.ok(col, 'a column divider between the two above')
+  assert.ok(col, 'a column divider between the two columns')
   await mouseDrag(page, col, { x: col.x + 200, y: col.y })
   shown = await grid(page)
   s.t.diagnostic(`after dragging the column divider: ${JSON.stringify(shown)}`)
   assert.ok(Math.abs(shown[0].w - (left.w + 200)) <= 3, `left ${left.w} → ${shown[0].w}`)
   assert.ok(Math.abs(shown[1].w - (right.w - 200)) <= 3, `right ${right.w} → ${shown[1].w}`)
-  assert.equal(shown[2].w, below.w, 'the one below still spans the whole width')
-  // And the row divider 80px up: the top row gives the bottom one its height.
+  assert.equal(shown[2].w, shown[1].w, 'the two on the right stay as wide as each other')
+  // And the row divider 80px up: the top right gives the one below it its height; the left keeps its own.
   const row = await centre(page, '.term-divider[data-axis="rows"]')
   await mouseDrag(page, row, { x: row.x, y: row.y - 80 })
   const rows = await grid(page)
-  assert.ok(Math.abs(rows[0].h - (left.h - 80)) <= 3, `top ${left.h} → ${rows[0].h}`)
-  assert.ok(Math.abs(rows[2].h - (below.h + 80)) <= 3, `bottom ${below.h} → ${rows[2].h}`)
+  assert.ok(Math.abs(rows[1].h - (right.h - 80)) <= 3, `top right ${right.h} → ${rows[1].h}`)
+  assert.ok(Math.abs(rows[2].h - (below.h + 80)) <= 3, `bottom right ${below.h} → ${rows[2].h}`)
+  assert.equal(rows[0].h, left.h, 'the left one keeps the whole height')
   // Remembered for this folder.
   const remembered = await page.eval(() => localStorage.getItem('eaon.ade.gridSizes'))
   assert.match(remembered ?? '', /ci-checks-detail-link\|2x2/)
@@ -388,7 +390,7 @@ scenario('ADE sessions: import from Claude Code and Codex, a new session on its 
     { args: [worktree], message: 'the swapped order to be saved' }
   )
   // The same from a terminal's menu: Andy moves right, back where he was.
-  const options = await centre(page, '.term-pane__btn[aria-label="Pane options"]', 'Andy')
+  const options = await centre(page, '.term-pane__title', 'Andy')
   await page.mouse(options.x, options.y)
   await page.click('[role="menuitem"]', { text: /^Move right$/ })
   await page.waitFor(

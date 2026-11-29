@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { useApp } from '../../../state/store'
 import { useCode } from '../codeStore'
-import { PANE_NAMES, type TerminalAgent, type TerminalAgentId, type TerminalLayout, type TerminalPaneSpec, type TerminalRunning } from '@shared/terminals'
+import { FIRST_TAB, PANE_NAMES, nextTabName, paneTab, tabsOf, type TerminalAgent, type TerminalAgentId, type TerminalLayout, type TerminalPaneSpec, type TerminalRunning } from '@shared/terminals'
 import type { Settings } from '@shared/types'
 import { terminals } from './registry'
 import { swapped } from './gridLayout'
@@ -58,6 +58,48 @@ interface TerminalsState {
   setPreview: (themeId: string | null) => void
   /** Saves a theme (and whether scenes are drawn) for every pane. */
   saveLook: (look: { theme?: string; scenes?: boolean; blur?: boolean; blurAmount?: number }) => void
+  /** The tab shown in each folder (the strip over the grid); a folder not here shows its first. */
+  tabs: Record<string, string>
+  /** Tabs made with "+" that have no terminals yet: gone once left empty. */
+  newTabs: Record<string, string[]>
+  /** Panes another pane's agent just typed into or opened, and which pane that was: marked for a moment. */
+  touched: Record<string, { by: string; what: 'typed' | 'opened'; at: number }>
+  setTab: (cwd: string, tab: string) => void
+  newTab: (cwd: string) => string
+  renameTab: (cwd: string, from: string, to: string) => void
+  /** Closes every terminal in the tab, and the tab. */
+  closeTab: (cwd: string, tab: string) => void
+}
+
+/** A folder's tabs: the ones its terminals are in, then the new ones still empty. */
+export function folderTabs(panes: readonly TerminalPaneSpec[], made: readonly string[] = []): string[] {
+  const tabs = tabsOf(panes)
+  for (const tab of made) if (!tabs.includes(tab)) tabs.push(tab)
+  return tabs
+}
+
+/** The tab a folder shows: the one picked, while it still exists, else its first. */
+export function shownTab(state: Pick<TerminalsState, 'layout' | 'tabs' | 'newTabs'>, cwd: string): string {
+  const tabs = folderTabs(state.layout[cwd] ?? [], state.newTabs[cwd])
+  const picked = state.tabs[cwd]
+  return picked && tabs.includes(picked) ? picked : tabs[0]
+}
+
+const TABS_KEY = 'eaon.ade.tabs'
+function savedTabs(): Record<string, string> {
+  try {
+    const value = JSON.parse(localStorage.getItem(TABS_KEY) ?? '{}') as unknown
+    return value && typeof value === 'object' ? (value as Record<string, string>) : {}
+  } catch {
+    return {}
+  }
+}
+function saveTabs(tabs: Record<string, string>): void {
+  try {
+    localStorage.setItem(TABS_KEY, JSON.stringify(tabs))
+  } catch {
+    /* the tab shown is remembered where storage allows */
+  }
 }
 
 const uid = (): string => `pane-${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36)}`
@@ -89,6 +131,9 @@ export const useTerminals = create<TerminalsState>((set, get) => ({
   pickerOpen: false,
   preview: null,
   pickerFrom: null,
+  tabs: savedTabs(),
+  newTabs: {},
+  touched: {},
 
   load() {
     if (get().loaded) return Promise.resolve()
@@ -112,11 +157,49 @@ export const useTerminals = create<TerminalsState>((set, get) => ({
     // The first name no pane in this folder is using, so "Sarah" means one pane.
     const taken = new Set(panes.map((p) => p.name))
     const name = PANE_NAMES.find((n) => !taken.has(n)) ?? `Terminal ${panes.length + 1}`
-    const pane: TerminalPaneSpec = { id: uid(), name, agent, ...(resume ? { resume } : {}), ...(prompt ? { prompt } : {}) }
+    // Into the tab on screen.
+    const tab = shownTab(get(), cwd)
+    const pane: TerminalPaneSpec = { id: uid(), name, agent, ...(tab !== FIRST_TAB ? { tab } : {}), ...(resume ? { resume } : {}), ...(prompt ? { prompt } : {}) }
     const layout = { ...get().layout, [cwd]: [...panes, pane] }
     set({ layout, maximized: null })
     persist(layout)
     return pane
+  },
+
+  setTab(cwd, tab) {
+    const tabs = { ...get().tabs, [cwd]: tab }
+    // A new tab left without a terminal goes.
+    const newTabs = { ...get().newTabs, [cwd]: (get().newTabs[cwd] ?? []).filter((t) => t === tab) }
+    set({ tabs, newTabs, maximized: null })
+    saveTabs(tabs)
+  },
+
+  newTab(cwd) {
+    const tab = nextTabName(folderTabs(get().layout[cwd] ?? [], get().newTabs[cwd]))
+    set((s) => ({ newTabs: { ...s.newTabs, [cwd]: [...(s.newTabs[cwd] ?? []), tab] } }))
+    get().setTab(cwd, tab)
+    return tab
+  },
+
+  renameTab(cwd, from, to) {
+    const name = to.trim().slice(0, 40)
+    const tabs = folderTabs(get().layout[cwd] ?? [], get().newTabs[cwd])
+    if (!name || name === from || tabs.includes(name)) return
+    // The first tab is whichever panes have no tab of their own; renamed, they all get one.
+    const panes = (get().layout[cwd] ?? []).map((p) => (paneTab(p) === from ? { ...p, tab: name } : p))
+    const layout = { ...get().layout, [cwd]: panes }
+    set((s) => ({ layout, newTabs: { ...s.newTabs, [cwd]: (s.newTabs[cwd] ?? []).map((t) => (t === from ? name : t)) } }))
+    persist(layout)
+    if (get().tabs[cwd] === from || (get().tabs[cwd] === undefined && from === FIRST_TAB)) get().setTab(cwd, name)
+  },
+
+  closeTab(cwd, tab) {
+    const panes = get().layout[cwd] ?? []
+    for (const pane of panes) if (paneTab(pane) === tab) terminals.dispose(pane.id)
+    const layout = { ...get().layout, [cwd]: panes.filter((p) => paneTab(p) !== tab) }
+    set((s) => ({ layout, newTabs: { ...s.newTabs, [cwd]: (s.newTabs[cwd] ?? []).filter((t) => t !== tab) } }))
+    persist(layout)
+    if (get().tabs[cwd] === tab) get().setTab(cwd, shownTab(get(), cwd))
   },
 
   close(cwd, paneId) {
@@ -258,6 +341,42 @@ async function loadLayout(): Promise<void> {
       window.api.terminals.onAgent(({ paneId, agent, program }) => get().setAgent(paneId, agent, program))
       // A pane started from Eaon Remote: main saved the layout; take it, so it shows and isn't saved over.
       window.api.terminals.onLayoutChanged((layout) => set({ layout }))
+      // An agent in a pane opened or closed one (main/features/terminals/agentTools.ts): into this
+      // window's layout, which is saved again, so a save of the window's on its way doesn't drop it.
+      window.api.terminals.onPaneAdded(({ cwd, pane }) => {
+        const panes = get().layout[cwd] ?? []
+        if (panes.some((p) => p.id === pane.id)) return
+        const layout = { ...get().layout, [cwd]: [...panes, pane] }
+        set({ layout })
+        persist(layout)
+      })
+      window.api.terminals.onPaneRemoved(({ cwd, paneId }) => {
+        terminals.dispose(paneId)
+        const layout = { ...get().layout, [cwd]: (get().layout[cwd] ?? []).filter((p) => p.id !== paneId) }
+        set((s) => ({ layout, maximized: s.maximized === paneId ? null : s.maximized }))
+        persist(layout)
+      })
+      window.api.terminals.onTouched(({ paneId, by, what }) => {
+        const at = Date.now()
+        set((s) => ({ touched: { ...s.touched, [paneId]: { by, what, at } } }))
+        setTimeout(() => {
+          if (get().touched[paneId]?.at !== at) return
+          const touched = { ...get().touched }
+          delete touched[paneId]
+          set({ touched })
+        }, 4000)
+      })
+      // A pane focused from elsewhere (the sidebar, a notification) in a tab not on screen: that tab.
+      terminals.setRevealer((paneId) => {
+        for (const [cwd, panes] of Object.entries(get().layout)) {
+          const pane = panes.find((p) => p.id === paneId)
+          if (!pane) continue
+          if (shownTab(get(), cwd) === paneTab(pane)) return false
+          get().setTab(cwd, paneTab(pane))
+          return true
+        }
+        return false
+      })
       // A shell running a full-screen program keeps a typed `/theme` (registry.ts).
       terminals.setAgentLookup((paneId) => {
         for (const panes of Object.values(get().layout)) {

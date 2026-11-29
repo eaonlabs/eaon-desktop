@@ -34,10 +34,46 @@ export const TOOL_ORDER: UsageTool[] = [
   'kimi-cli'
 ]
 
+/** Each tool's colour in the chart and the legend: the tool's own where it has one. */
+export const TOOL_COLOR: Record<UsageTool, string> = {
+  eaon: '#9b87f5',
+  'claude-code': '#d97757',
+  'claude-desktop': '#e8a87c',
+  codex: '#4c9ffe',
+  cursor: '#a1a1aa',
+  'gemini-cli': '#34a853',
+  grok: '#e4e4e7',
+  'qwen-code': '#7c6cf2',
+  'copilot-cli': '#a371f7',
+  opencode: '#f0b429',
+  amp: '#f97316',
+  droid: '#ec4899',
+  'kimi-cli': '#22d3ee'
+}
+
+/** The tool a model row's use came from: a CLI's rows have `cli:<tool>` as their provider. */
+export function toolOfProvider(providerId: string): UsageTool {
+  const tool = providerId.startsWith('cli:') ? (providerId.slice(4) as UsageTool) : null
+  return tool && tool in TOOL_LABEL ? tool : 'eaon'
+}
+
+export const money = (usd: number): string => {
+  if (usd === 0) return '$0'
+  if (usd < 0.01) return '<$0.01'
+  if (usd >= 10_000) return `$${(usd / 1000).toFixed(1)}k`
+  if (usd >= 100) return `$${Math.round(usd).toLocaleString()}`
+  return `$${usd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+}
+
+export const tokens = (n: number): string => {
+  if (n >= 1e9) return `${(n / 1e9).toFixed(1)}B`
+  if (n >= 1e6) return `${(n / 1e6).toFixed(1)}M`
+  if (n >= 1e3) return `${(n / 1e3).toFixed(1)}K`
+  return String(Math.round(n))
+}
+
 /** The logo a tool goes by (ProviderMark's ids). */
 export const toolMark = (tool: UsageTool): string => (tool === 'eaon' ? 'eaon' : `cli:${tool}`)
-
-export const listOf = (names: string[]): string => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`)
 
 /** A day's split by tool, as the readouts show it: "Eaon $1.20 · Claude Code ≈ $40". */
 export function toolSplit(day: UsageDay, money: (usd: number) => string, tokens: (n: number) => string): string | null {
