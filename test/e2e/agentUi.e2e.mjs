@@ -37,18 +37,32 @@ scenario('a reply that finishes while the window is in the background is on the 
   // Any time away counts here (the default is five minutes).
   await page.eval(() => sessionStorage.setItem('eaon.awayAfterMs', '0'))
 
+  // Two chats left running: one finishes, one fails, both while the window is in the background.
   fake.route(() => reply.hold('Reading the repository. '))
   await sendMessage(page, 'Summarize the repo')
   const held = await fake.nextHeld()
+  // The box's glide into the chat takes the page's clicks while it runs.
+  await page.waitFor(() => !document.activeViewTransition, { message: 'the glide over' })
+  await page.click('.sidebar .nav-item', { text: 'New chat' })
+  await page.find('.home__title')
+  // A 400 isn't retried: the reply fails at once.
+  fake.route(() => reply.status(400, 'The request was too large for this model'))
   await page.eval(() => window.dispatchEvent(new Event('blur')))
+  await sendMessage(page, 'Draft the changelog')
+  await page.waitFor(() => !document.querySelector('[data-streaming], .thinking-pill'), { timeout: 30_000, message: 'the second reply to fail' })
   held.finish('Three packages, one app and a CLI.')
-  await waitForReply(page, { text: 'one app and a CLI', streaming: false })
+  await page.waitFor(() => !document.querySelector('.running-now'), { timeout: 20_000, message: 'both replies over' })
   await page.eval(() => window.dispatchEvent(new Event('focus')))
 
   await page.find('.away-card', { text: 'While you were away' })
   await page.find('.away-card .away-row[data-state="done"]', { text: 'Summarize the repo' })
-  assert.match(await page.eval(() => document.querySelector('.away-card .away-row__detail')?.textContent ?? ''), /Three packages/)
-  assert.match(await page.eval(() => document.querySelector('.away-card__counts')?.textContent ?? ''), /1 done/)
+  await page.find('.away-card .away-row[data-state="failed"]', { text: 'Draft the changelog' })
+  assert.match(await page.eval(() => document.querySelector('.away-card .away-row[data-state="done"] .away-row__detail')?.textContent ?? ''), /Three packages/)
+  assert.match(await page.eval(() => document.querySelector('.away-card__counts')?.textContent ?? ''), /1 failed.*1 done/)
+  // When it happened: a curve with a dot for each, failed in its colour.
+  assert.equal(await page.eval(() => document.querySelectorAll('.away-curve__dot').length), 2)
+  await page.find('.away-curve__dot[data-state="failed"]')
+  await page.find('.away-card .away-row[data-state="failed"] .btn', { text: 'Retry' })
   await s.shot(page, 'away-card')
 
   // Open takes the window to the chat; the row stays, quieter, until dismissed.
@@ -116,4 +130,58 @@ scenario('? opens the shortcuts sheet, which finds a shortcut; two notices stack
   await page.click('.notice-stack .notice-toast[data-depth="0"] [aria-label="Dismiss"]')
   await page.find('.notice-stack .notice-toast[data-depth="0"]', { text: 'Nothing saved for later' })
   assert.equal(await page.eval(() => document.querySelector('.notice-stack')?.getAttribute('data-count')), '1', 'the one behind came forward')
+})
+
+scenario('the This chat panel, Tool activity, the week of automations and the workers Inbox show real data', { timeout: 120_000 }, async (s) => {
+  const fake = await s.fake()
+  const app = await s.launch()
+  const page = app.page
+  await useFakeModel(page, fake)
+  const pause = () => new Promise((resolve) => setTimeout(resolve, 600))
+
+  // A reply that reads a file before answering, with its tokens counted.
+  fake.route((req) =>
+    req.toolResultsSinceUser === 0
+      ? reply.tool('list_files', { path: '.' }, 'Looking around first. ')
+      : reply.text('There are two folders here.', { usage: { input: 1800, output: 240 } })
+  )
+  await sendMessage(page, 'What is in this folder?')
+  await waitForReply(page, { text: 'two folders', streaming: false })
+
+  // This chat: context, tokens per reply, cost, checkpoints.
+  await page.click('[aria-label="This chat: context, tokens and cost"]')
+  await page.find('.ci-sheet', { text: 'Context window' })
+  await page.find('.ci-sheet', { text: 'What is in this folder?' })
+  await pause()
+  await s.shot(page, 'this-chat-panel')
+  await page.press('Escape')
+  await page.waitFor(() => !document.querySelector('.ci-sheet'), { message: 'the panel closed' })
+
+  // Settings → Usage: which tools the chats used, today included.
+  await page.eval(() => window.api.settings.patch({}))
+  await page.click('.sidebar .foot-bar__btn, .sidebar [aria-label="Settings"]')
+  await page.click('.settings__nav .nav-item', { text: /^Usage$/ })
+  await page.find('.tool-activity')
+  await page.eval(() => document.querySelector('.tool-activity')?.scrollIntoView({ block: 'center' }))
+  await pause()
+  await s.shot(page, 'tool-activity')
+  await page.click('.settings__back')
+
+  // An automation every day at 9: the week board shows it on each day.
+  await page.eval(() =>
+    window.api.scheduler.save({ name: 'Morning digest', prompt: 'Summarize the news', schedule: { kind: 'daily', time: '09:00', days: [0, 1, 2, 3, 4, 5, 6] }, mode: 'chat', model: null, cwd: null, allowChanges: false, enabled: true })
+  )
+  await page.click('.mode-switch__option[data-tab="workers"], .sidebar [data-tab="workers"]')
+  await page.click('.sidebar .nav-item', { text: 'Automations' })
+  await page.click('.sr-view-switch [role="tab"], .sr-view-switch button', { text: 'Week' })
+  await page.find('.sr-card', { text: 'Morning digest' })
+  assert.ok(await page.eval(() => document.querySelectorAll('.sr-card').length >= 6), 'one run a day for the week ahead')
+  await pause()
+  await s.shot(page, 'scheduled-week')
+
+  // Workers → Inbox: the board, empty of asks here.
+  await page.click('.sidebar .nav-item', { text: 'Inbox' })
+  await page.find('.inbox-crumbs')
+  await pause()
+  await s.shot(page, 'workers-inbox')
 })

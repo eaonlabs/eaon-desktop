@@ -64,8 +64,11 @@ export function WorkerAsks({ worker }: { worker: Worker }): JSX.Element | null {
   )
 }
 
-/** Sends the answer once (`busy` covers the round trip so a double click can't answer twice), and says why when it couldn't. */
-function useAnswer(worker: Worker, ask: WorkerAsk): [boolean, (value: { text?: string; approved?: boolean }) => Promise<void>, string | null] {
+/**
+ * Sends the answer once (`busy` covers the round trip so a double click can't answer twice), and says why when it couldn't.
+ * Exported for the Inbox's cards (agentUi/AgentInbox), so a question answered there goes the same way as here.
+ */
+export function useAnswer(worker: Worker, ask: WorkerAsk): [boolean, (value: { text?: string; approved?: boolean }) => Promise<void>, string | null] {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const answer = async (value: { text?: string; approved?: boolean }): Promise<void> => {

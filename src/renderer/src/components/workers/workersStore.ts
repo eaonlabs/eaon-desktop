@@ -71,6 +71,8 @@ interface WorkersState {
   appsFor: string | null
   /** The password vault's page is open instead of the team. */
   vaultOpen: boolean
+  /** The Inbox (agentUi/AgentInbox) is open instead of the team: what waits on the user, what runs, what finished. */
+  inboxOpen: boolean
   /** The dialog that imports a worker from a setup file. */
   importOpen: boolean
 
@@ -112,6 +114,7 @@ interface WorkersState {
   setCreating: (open: boolean) => void
   setAppsFor: (workerId: string | null) => void
   setVaultOpen: (open: boolean) => void
+  setInboxOpen: (open: boolean) => void
   setImportOpen: (open: boolean) => void
   /** Makes a copy of a worker and opens it. */
   duplicate: (id: string) => Promise<Worker>
@@ -147,6 +150,7 @@ export const useWorkers = create<WorkersState>((set, get) => ({
   creating: false,
   appsFor: null,
   vaultOpen: false,
+  inboxOpen: false,
   importOpen: false,
 
   init() {
@@ -161,7 +165,7 @@ export const useWorkers = create<WorkersState>((set, get) => ({
   },
 
   select(id) {
-    set({ selectedId: id, creating: false, vaultOpen: false, ...(id ? { selectedRoomId: null } : {}) })
+    set({ selectedId: id, creating: false, vaultOpen: false, inboxOpen: false, ...(id ? { selectedRoomId: null } : {}) })
     if (id) void get().loadThread(id, get().openThread[id] ?? MAIN_THREAD)
   },
   selectThread(id, threadId) {
@@ -192,7 +196,7 @@ export const useWorkers = create<WorkersState>((set, get) => ({
     set(open ? { activityOpen: true, browserFor: null } : { activityOpen: false })
   },
   selectRoom(id) {
-    set({ selectedRoomId: id, ...(id ? { selectedId: null, creating: false, vaultOpen: false } : {}) })
+    set({ selectedRoomId: id, ...(id ? { selectedId: null, creating: false, vaultOpen: false, inboxOpen: false } : {}) })
     if (!id) return
     void window.api.workers.roomPosts(id).then((posts) => set((s) => ({ roomPosts: { ...s.roomPosts, [id]: posts } })))
     void window.api.workers.markRoomRead(id)
@@ -251,17 +255,20 @@ export const useWorkers = create<WorkersState>((set, get) => ({
   },
   openEditor(workerId = null) {
     // A new worker is made on its own page; editing one stays a dialog.
-    if (workerId === null) set({ creating: true, selectedId: null, selectedRoomId: null, vaultOpen: false })
+    if (workerId === null) set({ creating: true, selectedId: null, selectedRoomId: null, vaultOpen: false, inboxOpen: false })
     else set({ editing: { workerId } })
   },
   setCreating(open) {
-    set({ creating: open, ...(open ? { selectedId: null, selectedRoomId: null, vaultOpen: false } : {}) })
+    set({ creating: open, ...(open ? { selectedId: null, selectedRoomId: null, vaultOpen: false, inboxOpen: false } : {}) })
   },
   setAppsFor(workerId) {
     set({ appsFor: workerId })
   },
   setVaultOpen(open) {
-    set({ vaultOpen: open, ...(open ? { selectedId: null, selectedRoomId: null, creating: false } : {}) })
+    set({ vaultOpen: open, ...(open ? { selectedId: null, selectedRoomId: null, creating: false, inboxOpen: false } : {}) })
+  },
+  setInboxOpen(open) {
+    set({ inboxOpen: open, ...(open ? { selectedId: null, selectedRoomId: null, creating: false, vaultOpen: false } : {}) })
   },
   setImportOpen(open) {
     set({ importOpen: open })

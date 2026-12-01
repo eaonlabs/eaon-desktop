@@ -77,3 +77,20 @@ test('a chat waits on the user for an approval or a question, found by the messa
   ])
   assert.equal(needs.has('c2'), false, 'a chat asking nothing isn’t listed')
 })
+
+test('the away curve rises where things happened and puts each dot on it, inside the time away', async () => {
+  const { awayCurve } = await import('../src/renderer/src/components/agentUi/AwaySummary')
+  const since = 0
+  const until = 3_600_000
+  // Two things near the start, one at the very end.
+  const items = [{ at: 60_000 }, { at: 120_000 }, { at: 3_600_000 }]
+  const { path, area, dot } = awayCurve(items, since, until)
+  assert.match(path, /^M0\.0,/, 'the line starts at the left edge')
+  assert.ok(area.endsWith('Z'), 'the area under it closes')
+  const early = dot(90_000)
+  const middle = dot(1_800_000)
+  // Lower y is higher on screen: busier moments sit higher than quiet ones.
+  assert.ok(early.y < middle.y, `the busy start (${early.y}) is above the quiet middle (${middle.y})`)
+  assert.equal(dot(-5).x, 0, 'before leaving is clamped to the left edge')
+  assert.equal(dot(until + 99).x, 400, 'after coming back is clamped to the right edge')
+})

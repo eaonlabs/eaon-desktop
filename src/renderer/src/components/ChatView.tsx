@@ -36,6 +36,7 @@ import { errorText } from '../lib/errors'
 import { Markdown } from './agent/Markdown'
 import { EditedFiles } from './chatCode/EditedFiles'
 import { ThinkingPill } from './agentUi/ThinkingPill'
+import { ChatInsightsButton } from './agentUi/ChatInsights'
 import { toolPartChanges } from './agent/ToolCall'
 import { TurnLive } from './agent/StepCards'
 import { TurnHeader } from './agent/TurnSteps'
@@ -533,6 +534,8 @@ function Conversation({ chat }: { chat: Chat }): JSX.Element {
         }
         right={
           <div className="chat-header__actions">
+            {/* What this chat has used: its context, tokens per reply, cost and checkpoints (agentUi/ChatInsights). */}
+            <ChatInsightsButton chat={chat} />
             {isWork && <PanelToggles />}
           </div>
         }

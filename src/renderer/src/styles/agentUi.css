@@ -375,6 +375,53 @@
 .away-card__close {
   flex: none;
 }
+/* When things happened while away: a soft curve, a dot per item, the hours under it. */
+.away-curve {
+  margin: 10px 14px 4px;
+}
+.away-curve__plot {
+  position: relative;
+  height: 44px;
+}
+.away-curve__hours {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+}
+.away-curve__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.away-curve__area {
+  fill: color-mix(in srgb, var(--fg) 6%, transparent);
+}
+.away-curve__line {
+  fill: none;
+  stroke: color-mix(in srgb, var(--fg) 45%, transparent);
+  stroke-width: 1.5;
+}
+.away-curve__dot {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 50%;
+  background: var(--git-added);
+  box-shadow: 0 0 0 2px var(--menu-bg);
+}
+.away-curve__dot[data-state='needs'] {
+  background: var(--git-modified);
+}
+.away-curve__dot[data-state='failed'] {
+  background: var(--danger);
+}
+.away-curve__hours {
+  font-size: var(--fs-xxs, 11px);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
 .away-card__rows {
   margin: 0;
   padding: 4px 6px;

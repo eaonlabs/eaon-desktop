@@ -14,6 +14,7 @@ import { UsageLimitsPage } from './UsageLimits'
 import { SystemMonitorPage } from './SystemMonitor'
 import { ToknMark } from '../../account/ToknAccount'
 import { ToknCommand } from './ToknCommand'
+import { ToolActivity } from '../../agentUi/ToolActivity'
 import '../../../styles/usagePage.css'
 
 /**
@@ -302,6 +303,9 @@ function SignedOut({ summary }: { summary: UsageSummary }): JSX.Element {
         </p>
       )}
 
+      {/* Counted from the chats on this computer, so it needs no Tokn account. */}
+      <ToolActivity />
+
       <BudgetSection />
 
       <WhatIsSent />
@@ -361,6 +365,7 @@ function SignedIn({
     <>
       <UsageOverview summary={summary} span={span} onRange={onRange} extra={<ExportCsv span={span} />} />
       {typeof span !== 'number' && <CustomRange span={span} onChange={onSpan} />}
+      <ToolActivity />
 
       <Section label="Activity">
         <UsageActivity

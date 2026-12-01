@@ -2,7 +2,7 @@ import { useEffect, useState, type JSX } from 'react'
 import { Check, CircleAlert, X } from 'lucide-react'
 import { revealChat, useApp } from '../../state/store'
 import { openRun } from './agentRuns'
-import { useAway, type AwayItem } from './awayLog'
+import { useAway, type AwayItem, type AwaySummaryData } from './awayLog'
 
 /**
  * "While you were away": what the agents did while the window was in the
@@ -17,6 +17,71 @@ function lasted(ms: number): string {
   if (minutes < 60) return `${minutes}m`
   const hours = Math.floor(minutes / 60)
   return minutes % 60 ? `${hours}h ${minutes % 60}m` : `${hours}h`
+}
+
+const clock = (at: number): string => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+
+/** Bins across the time away, and the curve's size in its own units (the SVG scales to the card). */
+const BINS = 32
+const W = 400
+const H = 44
+
+/**
+ * When things happened while the user was gone: a soft curve of how much
+ * happened when, with a dot at each item's moment in its state's colour, the
+ * time they left at the left and the time they came back at the right.
+ */
+export function awayCurve(items: Pick<AwayItem, 'at'>[], since: number, until: number): { path: string; area: string; dot: (at: number) => { x: number; y: number } } {
+  const span = Math.max(1, until - since)
+  const counts = new Array<number>(BINS).fill(0)
+  for (const item of items) counts[Math.min(BINS - 1, Math.max(0, Math.floor(((item.at - since) / span) * BINS)))]++
+  // A light blur over the bins, so single events read as gentle bumps rather than spikes.
+  const soft = counts.map((_, i) => (counts[i - 1] ?? 0) * 0.25 + counts[i] * 0.5 + (counts[i + 1] ?? 0) * 0.25)
+  const peak = Math.max(...soft, 0.0001)
+  const points = soft.map((v, i) => ({ x: (i / (BINS - 1)) * W, y: H - 4 - (v / peak) * (H - 12) }))
+  // A smooth line through the points: each segment a curve whose handles sit halfway along.
+  const path = points.reduce((d, p, i) => {
+    if (i === 0) return `M${p.x.toFixed(1)},${p.y.toFixed(1)}`
+    const prev = points[i - 1]
+    const mid = (prev.x + p.x) / 2
+    return `${d} C${mid.toFixed(1)},${prev.y.toFixed(1)} ${mid.toFixed(1)},${p.y.toFixed(1)} ${p.x.toFixed(1)},${p.y.toFixed(1)}`
+  }, '')
+  const yAt = (x: number): number => {
+    const f = (x / W) * (BINS - 1)
+    const a = points[Math.floor(f)]
+    const b = points[Math.min(BINS - 1, Math.ceil(f))]
+    return a.y + (b.y - a.y) * (f - Math.floor(f))
+  }
+  return {
+    path,
+    area: `${path} L${W},${H} L0,${H} Z`,
+    dot: (at) => {
+      const x = Math.min(W, Math.max(0, ((at - since) / span) * W))
+      return { x, y: yAt(x) }
+    }
+  }
+}
+
+function AwayCurve({ summary }: { summary: AwaySummaryData }): JSX.Element {
+  const { path, area, dot } = awayCurve(summary.items, summary.since, summary.until)
+  return (
+    <div className="away-curve" aria-hidden>
+      <div className="away-curve__plot">
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="away-curve__svg">
+          <path d={area} className="away-curve__area" />
+          <path d={path} className="away-curve__line" vectorEffect="non-scaling-stroke" />
+        </svg>
+        {summary.items.map((item) => {
+          const { x, y } = dot(item.at)
+          return <span key={item.key} className="away-curve__dot" data-state={item.state} style={{ left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%` }} title={`${item.title} · ${clock(item.at)}`} />
+        })}
+      </div>
+      <div className="away-curve__hours">
+        <span>{clock(summary.since)}</span>
+        <span>{clock(summary.until)}</span>
+      </div>
+    </div>
+  )
 }
 
 /** Runs a failed chat's last reply again, in its own tab. */
@@ -69,6 +134,7 @@ export function AwaySummary(): JSX.Element | null {
           <X size={14} strokeWidth={1.9} />
         </button>
       </header>
+      {summary.items.length > 1 && <AwayCurve summary={summary} />}
       <ul className="away-card__rows">
         {rows.map((item) => (
           <li key={item.key} className="away-row" data-state={item.state} data-handled={handled.has(item.key) || undefined}>

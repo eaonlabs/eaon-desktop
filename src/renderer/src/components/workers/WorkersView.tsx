@@ -57,6 +57,7 @@ import { WorkerVersions } from './WorkerVersions'
 import { AppFacts, WorkerAppsSheet } from './WorkerApps'
 import { MentionContext, mentionValue } from '../agent/Markdown'
 import { workerAppsEnabled } from '@shared/workerApps'
+import { AgentInbox } from '../agentUi/AgentInbox'
 
 /**
  * The Workers tab: the team at a glance, or one worker's page — its face, its
@@ -64,10 +65,11 @@ import { workerAppsEnabled } from '@shared/workerApps'
  * everything here is a view onto them.
  */
 export function WorkersView(): JSX.Element {
-  const { selectedId, selectedRoomId, editing, roomEditor, teamDialog, workers, rooms, creating, vaultOpen } = useWorkers(
+  const { selectedId, selectedRoomId, editing, roomEditor, teamDialog, workers, rooms, creating, vaultOpen, inboxOpen } = useWorkers(
     useShallow((s) => ({
       creating: s.creating,
       vaultOpen: s.vaultOpen,
+      inboxOpen: s.inboxOpen,
       selectedId: s.selectedId,
       selectedRoomId: s.selectedRoomId,
       editing: s.editing,
@@ -81,7 +83,7 @@ export function WorkersView(): JSX.Element {
   const room = rooms.find((r) => r.id === selectedRoomId) ?? null
   return (
     <>
-      {room ? <RoomPage key={room.id} room={room} /> : worker ? <WorkerPage key={worker.id} worker={worker} /> : creating ? <WorkerCreate /> : vaultOpen && workerAppsEnabled() ? <VaultPage /> : <Team />}
+      {room ? <RoomPage key={room.id} room={room} /> : worker ? <WorkerPage key={worker.id} worker={worker} /> : creating ? <WorkerCreate /> : vaultOpen && workerAppsEnabled() ? <VaultPage /> : inboxOpen ? <AgentInbox /> : <Team />}
       {editing && <WorkerEditor workerId={editing.workerId} />}
       <SignInSheet />
       <WorkerAppsSheet />

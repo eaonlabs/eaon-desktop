@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { AtSign, Clock3, HardDrive, KeyRound, Loader2, MessagesSquare, Monitor, Plus, Settings as SettingsIcon, Users, UsersRound } from 'lucide-react'
+import { AtSign, Clock3, HardDrive, Inbox, KeyRound, Loader2, MessagesSquare, Monitor, Plus, Settings as SettingsIcon, Users, UsersRound } from 'lucide-react'
 import { workerAppsEnabled } from '@shared/workerApps'
 import { useApp } from '../../state/store'
 import { NavItem } from '../Sidebar'
@@ -9,6 +9,7 @@ import { WorkerFace } from './WorkerFace'
 import { COMPUTERS_IN_SIDEBAR } from '../computers/ComputersPage'
 import { MAX_WORKERS, describeWorker, workerMood, type Worker } from '@shared/workers'
 import type { WorkerHostState } from '@shared/workerHost'
+import { waitingCount } from '../agentUi/inboxItems'
 
 const ICON = { size: 16, strokeWidth: 1.9 } as const
 
@@ -21,11 +22,13 @@ export function WorkersNav({ part }: { part: 'menu' | 'list' }): JSX.Element {
   const { view, setView, setSettingsPage } = useApp(
     useShallow((s) => ({ view: s.view, setView: s.setView, setSettingsPage: s.setSettingsPage }))
   )
-  const { workers, selectedId, select, openEditor, now, rooms, selectedRoomId, selectRoom, openRoomEditor, openTeamDialog, vaultOpen, setVaultOpen, creating } = useWorkers(
+  const { workers, selectedId, select, openEditor, now, rooms, selectedRoomId, selectRoom, openRoomEditor, openTeamDialog, vaultOpen, setVaultOpen, creating, inboxOpen, setInboxOpen } = useWorkers(
     useShallow((s) => ({
       vaultOpen: s.vaultOpen,
       creating: s.creating,
       setVaultOpen: s.setVaultOpen,
+      inboxOpen: s.inboxOpen,
+      setInboxOpen: s.setInboxOpen,
       workers: s.workers,
       selectedId: s.selectedId,
       select: s.select,
@@ -39,6 +42,7 @@ export function WorkersNav({ part }: { part: 'menu' | 'list' }): JSX.Element {
     }))
   )
   const full = workers.length >= MAX_WORKERS
+  const waiting = waitingCount(workers)
   const show = (id: string | null): void => {
     select(id)
     if (id === null) {
@@ -63,7 +67,26 @@ export function WorkersNav({ part }: { part: 'menu' | 'list' }): JSX.Element {
           openEditor(null)
         }}
       />
-      <NavItem icon={<Users {...ICON} />} label="Team" active={view === 'chat' && selectedId === null && selectedRoomId === null && !vaultOpen && !creating} onClick={() => show(null)} />
+      <NavItem icon={<Users {...ICON} />} label="Team" active={view === 'chat' && selectedId === null && selectedRoomId === null && !vaultOpen && !creating && !inboxOpen} onClick={() => show(null)} />
+      {/* What waits on the user, what runs and what finished, across the team; the badge counts the questions. */}
+      <NavItem
+        icon={<Inbox {...ICON} />}
+        label="Inbox"
+        active={view === 'chat' && inboxOpen && selectedId === null && selectedRoomId === null}
+        onClick={() => {
+          if (view !== 'chat') setView('chat')
+          setInboxOpen(true)
+        }}
+        trail={
+          waiting > 0 ? (
+            <span className="nav-item__trail" data-always="true">
+              <span className="unread-badge" role="img" aria-label={`${waiting} waiting on you`}>
+                {waiting > 9 ? '9+' : waiting}
+              </span>
+            </span>
+          ) : undefined
+        }
+      />
       <NavItem icon={<Clock3 {...ICON} />} label="Automations" active={view === 'scheduled'} onClick={() => setView('scheduled')} />
       {COMPUTERS_IN_SIDEBAR && <NavItem icon={<Monitor {...ICON} />} label="Computers" active={view === 'computers'} onClick={() => setView('computers')} />}
       <NavItem
