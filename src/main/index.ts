@@ -380,14 +380,27 @@ function createWindow(): BrowserWindow {
     if (lastFocused === window) lastFocused = openWindows().at(-1) ?? null
   })
 
-  window.on('ready-to-show', () => {
+  let revealed = false
+  const reveal = (): void => {
+    if (revealed || window.isDestroyed()) return
+    revealed = true
     window.show()
     const captureDir = process.env['EAON_CAPTURE']
     if (captureDir && !capturing) {
       capturing = true
       void import('./capture').then(({ runCapture }) => runCapture(window, captureDir).then(() => app.quit()))
     }
-  })
+  }
+  window.once('ready-to-show', reveal)
+  // Under Wayland (Hyprland, Sway, GNOME and KDE on Wayland) Chromium can
+  // hold a hidden window's first frame until the window is shown, so
+  // ready-to-show never came and Eaon ran with no window at all. Linux shows
+  // it once the page has loaded, or after a few seconds whatever happens;
+  // ready-to-show still comes first wherever it works.
+  if (process.platform === 'linux') {
+    window.webContents.once('did-finish-load', () => setTimeout(reveal, 500))
+    setTimeout(reveal, 4000)
+  }
 
   // New windows open in the user's browser (web and email links only), the
   // window never navigates away from the app, and the browser panel's

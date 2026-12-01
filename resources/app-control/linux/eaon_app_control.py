@@ -29,7 +29,8 @@ try:
     from gi.repository import Atspi
 except Exception as error:  # noqa: BLE001 - any failure here means "not installed"
     IMPORT_PROBLEM = (
-        "AT-SPI's Python bindings aren't installed (%s). On Debian or Ubuntu: sudo apt install python3-gi gir1.2-atspi-2.0" % error
+        "AT-SPI's Python bindings aren't installed (%s). On Debian or Ubuntu: sudo apt install python3-gi gir1.2-atspi-2.0."
+        " On Arch: sudo pacman -S python-gobject at-spi2-core. On Fedora: sudo dnf install python3-gobject at-spi2-core" % error
     )
 
 
