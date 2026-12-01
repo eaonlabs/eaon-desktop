@@ -5532,3 +5532,9 @@ body[data-reduce-motion='on'] .wui-plot--empty {
 .msg--assistant > .wui {
   margin: 4px 0 10px;
 }
+
+/* The team's open decisions, as affectUI's Decision Inbox, over the cards. */
+.team__decisions {
+  max-width: 560px;
+  margin-top: 18px;
+}

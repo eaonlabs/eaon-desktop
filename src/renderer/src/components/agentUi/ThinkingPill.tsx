@@ -19,7 +19,8 @@ export function ThinkingPill({ since, label }: { since: number; label?: string }
   const seconds = Math.floor(useElapsed(since) / 1000)
   const text = label ?? [...PHASES].reverse().find((phase) => seconds >= phase.after)!.text
   return (
-    <div className="thinking-pill" role="status" aria-live="polite" aria-label={text}>
+    // data-loading marks a reply still on its way, for whatever waits on it to end.
+    <div className="thinking-pill" data-loading role="status" aria-live="polite" aria-label={text}>
       <DotMatrix motion="think" size={13} />
       {/* Keyed by its text: a new phrase rolls in from below as the old one leaves. */}
       <span className="thinking-pill__label" aria-hidden>

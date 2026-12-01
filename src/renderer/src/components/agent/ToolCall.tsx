@@ -1,8 +1,6 @@
 import { memo, useState, type JSX } from 'react'
 import {
-  Ban,
   BookOpen,
-  ChevronRight,
   FilePenLine,
   FilePlus2,
   FolderTree,
@@ -10,7 +8,6 @@ import {
   Search,
   SquareTerminal,
   Trash2,
-  TriangleAlert,
   FileText,
   Monitor,
   AppWindow,
@@ -42,10 +39,10 @@ import { FileDiff } from './FileDiff'
 import { splitPath } from './FileIcon'
 import type { FileChange } from './FilesChanged'
 import { ImageGeneration } from './ImageGeneration'
-import { PeekLine, rawCall } from './ToolPeek'
 import { CommandCard, EditCard } from './StepCards'
 import { SwarmCard, ToolImages } from './WorkBits'
 import { workerApp } from '@shared/workerApps'
+import { ToolCallCard, type ToolCallStatus } from '../ui/affect/tool-call-card-clean'
 import { isPatchCall, patchChanges } from '../chatCode/changes/patch'
 
 /**
@@ -336,83 +333,47 @@ function lineRange(part: ChatToolPart): string {
   return start > 0 ? `L${start}` : ''
 }
 
-const ToolRow = memo(function ToolRow({ part }: { part: ChatToolPart }): JSX.Element {
-  const [open, setOpen] = useState(false)
-  // A call still running shows what it has printed so far, folded or not.
-  const showProgress = part.status === 'running' && Boolean(part.progress)
+/** Eaon's four states as the card's three: a call you or the rules refused is not a success. */
+const CARD_STATUS: Record<ChatToolPart['status'], ToolCallStatus> = { running: 'running', done: 'success', error: 'error', denied: 'error' }
 
+/**
+ * Every other call as affectUI's Tool Call Card: the tool's own name in mono,
+ * what it did beside it ("Read snake.py · L12–80"), a live timer while it
+ * runs, and the arguments and the result folded under it. A change that has a
+ * diff shows it under the open card, as the honest rendering of an edit.
+ */
+const ToolRow = memo(function ToolRow({ part }: { part: ChatToolPart }): JSX.Element {
+  // Followed, not driven, so the card still opens itself on a failure.
+  const [open, setOpen] = useState(false)
   const Icon = ICONS[part.name] ?? SquareTerminal
   const running = part.status === 'running'
   const label = (running ? LIVE[part.name] : PAST[part.name]) ?? LABELS[part.name] ?? part.name
   const detail = summarise(part.name, part.input)
-  const name = PATH_DETAIL.has(part.name) ? splitPath(detail).name || detail : detail
+  const shown = PATH_DETAIL.has(part.name) ? splitPath(detail).name || detail : detail
   const range = lineRange(part)
+  const summary = [`${label}${shown ? ` ${shown}` : ''}`, range].filter(Boolean).join(' · ')
 
   const before = typeof part.input.old_text === 'string' ? part.input.old_text : null
-  const after =
-    typeof part.input.new_text === 'string'
-      ? part.input.new_text
-      : typeof part.input.content === 'string'
-        ? part.input.content
-        : null
-  // A diff is the honest rendering of a change; the tool's own one-line output
-  // is what the model reads, not what the user needs to review.
-  const diff = after !== null ? { file: String(part.input.path ?? 'file'), before: before ?? '', after } : null
-  const opens = Boolean(diff) || Boolean(part.output) || running
+  const after = typeof part.input.new_text === 'string' ? part.input.new_text : typeof part.input.content === 'string' ? part.input.content : null
+  const failed = part.status === 'error' || part.status === 'denied'
+  // While it runs, what it has printed so far; once it ends, what it returned.
+  const result = running ? part.progress || undefined : part.output || undefined
 
   return (
-    <div className="tool" data-status={part.status} data-open={open || showProgress || undefined}>
-      <PeekLine summary={`${label}${detail ? ` ${detail}` : ''}`} raw={part.name === 'run_command' ? detail : rawCall(part.input)}>
-        <button className="tool__head" onClick={() => opens && setOpen(!open)} aria-expanded={opens ? open : undefined} data-static={!opens || undefined}>
-          <span className="tool__glyph">
-            <span className="tool__icon">
-              {part.status === 'denied' ? (
-                <Ban size={14} strokeWidth={1.9} />
-              ) : part.status === 'error' ? (
-                <TriangleAlert size={14} strokeWidth={1.9} />
-              ) : (
-                <Icon size={14} strokeWidth={1.8} />
-              )}
-            </span>
-          </span>
-          <span className={`tool__label${running ? ' step-shimmer' : ''}`}>{label}</span>
-          {detail &&
-            (PROSE.has(part.name) ? (
-              <span className="tool__detail" data-prose>
-                {detail}
-              </span>
-            ) : PATH_DETAIL.has(part.name) ? (
-              // A path reads as its file's name; a command or a pattern is code.
-              <span className="tool__name">{name}</span>
-            ) : (
-              <code className="tool__chip">{name}</code>
-            ))}
-          {range && <span className="tool__range">{range}</span>}
-          {opens && <ChevronRight size={13} strokeWidth={2} className="tool__more" />}
-        </button>
-      </PeekLine>
-
+    <div className="tool-card" data-status={part.status}>
+      <ToolCallCard
+        name={part.name}
+        summary={summary}
+        icon={<Icon size={16} strokeWidth={1.75} />}
+        status={CARD_STATUS[part.status]}
+        args={Object.keys(part.input).length > 0 ? part.input : undefined}
+        result={failed ? undefined : result}
+        error={failed ? part.output || (part.status === 'denied' ? 'Not allowed' : 'Failed') : undefined}
+        onOpenChange={setOpen}
+      />
+      {open && after !== null && <FileDiff file={String(part.input.path ?? 'file')} before={before ?? ''} after={after} />}
       {part.agents && part.agents.length > 0 && <SwarmCard agents={part.agents} />}
       {part.images && part.images.length > 0 && <ToolImages images={part.images} />}
-
-      {showProgress && !open && (
-        <div className="tool__panel">
-          <div>
-            <pre className="tool__output tool__output--live scroll">{part.progress}</pre>
-          </div>
-        </div>
-      )}
-
-      {open && (
-        <div className="tool__panel">
-          <div>
-            {diff && <FileDiff file={diff.file} before={diff.before} after={diff.after} />}
-            {part.output !== null && part.output.length > 0 && <pre className="tool__output scroll">{part.output}</pre>}
-            {running && part.progress && <pre className="tool__output tool__output--live scroll">{part.progress}</pre>}
-            {running && !part.progress && <div className="tool__waiting">Running…</div>}
-          </div>
-        </div>
-      )}
     </div>
   )
 })

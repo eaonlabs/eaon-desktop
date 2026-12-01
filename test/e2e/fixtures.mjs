@@ -236,7 +236,7 @@ function replyProbe(pattern, streaming, error) {
   const reply = {
     count: rows.length,
     text: (body?.textContent ?? '').trim(),
-    streaming: Boolean(body?.hasAttribute('data-streaming')) || Boolean(row.querySelector('.thinking-pill, [data-loading]')),
+    streaming: Boolean(body?.hasAttribute('data-streaming')) || Boolean(row.querySelector('[data-loading]')),
     error: (row.querySelector('.msg__error')?.textContent ?? '').trim(),
     status: (row.querySelector('.msg__status')?.textContent ?? '').trim(),
     all: (row.textContent ?? '').trim().slice(0, 400)

@@ -48,6 +48,7 @@ import { CHANNEL_LABEL } from '@shared/channels'
 import { ChannelLogo } from '../channels/ChannelLogo'
 import { useChannels } from '../channels/channelsStore'
 import { WorkerCreate } from './WorkerCreate'
+import { TeamDecisions } from './TeamDecisions'
 import { VaultPage } from './WorkerVault'
 import { SignInSheet, WorkerThreadContext } from './WorkerCards'
 import { CardDeckContext, useCardDeck } from './WorkerUi'
@@ -160,6 +161,7 @@ function Team(): JSX.Element {
                 Each keeps its own conversation with you plus a thread per routine and task, wakes itself up when something needs checking, and hands work to the others. Up to 4 tasks run at the same time; the rest wait their turn and say so.
               </p>
               <BackgroundHint />
+              <TeamDecisions workers={workers} />
               <div className="team__grid">
                 {workers.map((worker, index) => (
                   <WorkerCard key={worker.id} worker={worker} now={now} index={index} onOpen={() => select(worker.id)} />

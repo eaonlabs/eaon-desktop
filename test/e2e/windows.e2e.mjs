@@ -56,7 +56,7 @@ scenario('two windows on one chat: the reply streams in both, settings and appro
   held.finish('gamma.')
   await waitForReply(a, { text: 'gamma.', streaming: false })
   await waitForReply(b, { text: 'gamma.', streaming: false })
-  assert.equal(await b.eval(() => document.querySelectorAll('[data-streaming], .thinking-pill').length), 0, 'B still shows the finished reply as streaming')
+  assert.equal(await b.eval(() => document.querySelectorAll('[data-streaming], [data-loading]').length), 0, 'B still shows the finished reply as streaming')
 
   // A settings change in A reaches B without a reload.
   // Read off the theme B is drawn in: with See-through on (the default) the page's own background is clear in both.

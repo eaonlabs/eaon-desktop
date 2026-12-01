@@ -197,7 +197,7 @@ function AskQuestion({ worker, ask }: { worker: Worker; ask: WorkerAsk }): JSX.E
 }
 
 /** "Atlas wants to …", by the tool it is asking to use. */
-const WANTS: Record<string, string> = {
+export const WANTS: Record<string, string> = {
   run_command: 'run a command',
   write_file: 'change a file',
   edit_file: 'change a file',

@@ -45,7 +45,7 @@ scenario('fresh install with no model: a setup hint, and no reply that can never
     () => {
       const rows = [...document.querySelectorAll('.msg-row')].filter((row) => !row.matches('.msg-user-block'))
       const row = rows.at(-1)
-      if (row?.querySelector('[data-streaming], .loading-state')) return null
+      if (row?.querySelector('[data-streaming], [data-loading]')) return null
       const visible = (document.querySelector('.main') ?? document.body).textContent ?? ''
       return { sent: Boolean(row), reply: row?.textContent?.trim() ?? '', visible: visible.trim().slice(0, 800) }
     },

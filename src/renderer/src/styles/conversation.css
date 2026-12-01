@@ -1331,3 +1331,15 @@ button.wl-row:not([data-static]):hover,
   white-space: pre;
   scrollbar-width: thin;
 }
+
+/* affectUI's Tool Call Card and Thinking Loader (components/ui/affect) keep their own look; this only spaces them. */
+.tool-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 3px 0;
+}
+.msg-thinking {
+  display: flex;
+  padding: 2px 0;
+}
