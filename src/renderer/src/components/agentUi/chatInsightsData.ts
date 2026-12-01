@@ -406,6 +406,13 @@ export function clock(ms: number): string {
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`
 }
 
+/** How long a reply took, for reading: "<1s", "12s", then "1:05" as `clock` writes it. */
+export function took(ms: number): string {
+  if (ms < 1000) return '<1s'
+  if (ms < 60_000) return `${Math.round(ms / 1000)}s`
+  return clock(ms)
+}
+
 /** A dollar figure for a small amount: "$0.08", "$0.004" below a cent, "$12.40". A real cost is never shown as $0.00. */
 export function dollars(amount: number): string {
   if (amount <= 0) return '$0.00'

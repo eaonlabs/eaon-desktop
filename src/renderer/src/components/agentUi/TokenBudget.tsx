@@ -4,15 +4,18 @@ import { PALETTE_SIZE, contextBudget, modelsIn, type InsightTurn } from './chatI
 
 /**
  * Each reply as a thin bar, how full the model's context was after it,
- * coloured by the model that wrote it, against a dashed line. Why the bars
- * are the context's fill and not the tokens a reply spent, and where the line
+ * coloured by the model that wrote it, under a dashed line. Why the bars are
+ * the context's fill and not the tokens a reply spent, and where the line
  * sits, is explained at `contextBudget` (chatInsightsData.ts): in short, the
  * window bounds a request, not a reply's total, and Eaon summarizes older
  * messages before a chat reaches it. A reply that didn't report its request's
  * size has a short dim stub instead of a bar.
+ *
+ * Shown from the second reply on: one bar says nothing the context window
+ * above it doesn't already.
  */
 
-/** Bars that fit the card at their thinnest; a longer chat shows its newest replies (the average still counts all). */
+/** Bars that fit at their thinnest; a longer chat shows its newest replies (the average still counts all). */
 const MAX_BARS = 90
 
 export function TokenBudget({
@@ -26,57 +29,38 @@ export function TokenBudget({
   /** Where summarizing starts, as a share of the window; null when summarizing is off. */
   compactAt: number | null
   modelLabel: (id: string) => string
-}): JSX.Element {
+}): JSX.Element | null {
   const budget = useMemo(() => contextBudget(turns, contextWindow, compactAt), [turns, contextWindow, compactAt])
   const models = useMemo(() => modelsIn(turns), [turns])
+  if (budget.bars.length < 2) return null
+
   const colour = (model: string): number => models.indexOf(model) % PALETTE_SIZE
   const name = (model: string): string => (model ? modelLabel(model) : 'Unrecorded model')
-
-  if (budget.bars.length === 0) {
-    return (
-      <section className="ci-card" aria-label="Context per reply">
-        <div className="ci-card__head">
-          <h3 className="ci-card__title">Context per reply</h3>
-        </div>
-        <p className="ci-empty">No reply has reported its tokens yet.</p>
-      </section>
-    )
-  }
-
   const lineLabel = budget.limitKind === 'summarize' ? 'Summarizes at' : 'Limit'
   const overText = budget.limitKind === 'summarize' ? 'reached the summarize line' : 'over the window'
   const at = (tokens: number): string => `${Math.min(100, (tokens / budget.top) * 100)}%`
   const bars = budget.bars.slice(-MAX_BARS)
   const cut = budget.bars.length - bars.length
+  const average = budget.average !== null ? compactTokens(budget.average) : null
 
   return (
-    <section className="ci-card" aria-label="Context per reply">
-      <div className="ci-card__head">
-        <h3 className="ci-card__title">Context per reply</h3>
-        <span className="ci-card__meta">
-          {cut > 0 ? `Newest ${bars.length} of ${budget.bars.length} replies` : `${budget.bars.length} ${budget.bars.length === 1 ? 'reply' : 'replies'}`}
+    <section className="ci-sec" aria-label="Context per reply">
+      <header className="ci-sec__head">
+        <h3 className="ci-sec__title">Context per reply</h3>
+        <span className="ci-sec__meta">
+          {average !== null ? `avg ${average} · ` : ''}
+          {cut > 0 ? `newest ${bars.length} of ${budget.bars.length}` : `${budget.bars.length} replies`}
         </span>
-      </div>
-      <div className="ci-figure">
-        <span className="ci-figure__big">{budget.average !== null ? compactTokens(budget.average) : '—'}</span>
-        <span className="ci-figure__sub">avg / reply</span>
-        <span className="ci-figure__aside">
-          {budget.limit !== null && (
-            <span className="ci-limit-label" title={budget.limitKind === 'summarize' ? 'Older messages are summarized once the context reaches this' : 'The model’s context window'}>
-              <span className="ci-limit-label__dash" aria-hidden />
+      </header>
+
+      <div className="ci-bars" role="img" aria-label={`Context after each reply. Average ${average ?? 'unknown'}${budget.limit !== null ? `, ${lineLabel.toLowerCase()} ${compactTokens(budget.limit)}` : ''}.`}>
+        {budget.limit !== null && (
+          <span className="ci-bars__limit" style={{ bottom: at(budget.limit) }} aria-hidden>
+            <span className="ci-bars__limit-label">
               {lineLabel} {compactTokens(budget.limit)}
             </span>
-          )}
-          {budget.over > 0 && (
-            <span className="ci-over">
-              {budget.over} {overText}
-            </span>
-          )}
-        </span>
-      </div>
-
-      <div className="ci-bars" role="img" aria-label={`Context after each reply. Average ${budget.average !== null ? compactTokens(budget.average) : 'unknown'}${budget.limit !== null ? `, ${lineLabel.toLowerCase()} ${compactTokens(budget.limit)}` : ''}.`}>
-        {budget.limit !== null && <span className="ci-bars__limit" style={{ bottom: at(budget.limit) }} aria-hidden />}
+          </span>
+        )}
         {bars.map((bar) => (
           <span
             key={bar.id}
@@ -90,14 +74,25 @@ export function TokenBudget({
         ))}
       </div>
 
-      <ul className="ci-legend ci-legend--inline" aria-label="Models">
-        {models.map((model) => (
-          <li key={model || 'unknown'} className="ci-legend__item">
-            <span className="ci-dot" data-cat={colour(model)} aria-hidden />
-            <span className="ci-legend__label">{name(model)}</span>
-          </li>
-        ))}
-      </ul>
+      {(models.length > 1 || budget.over > 0) && (
+        <div className="ci-sec__foot">
+          {models.length > 1 && (
+            <ul className="ci-keys" aria-label="Models">
+              {models.map((model) => (
+                <li key={model || 'unknown'}>
+                  <span className="ci-dot" data-cat={colour(model)} aria-hidden />
+                  {name(model)}
+                </li>
+              ))}
+            </ul>
+          )}
+          {budget.over > 0 && (
+            <span className="ci-left" data-tone="over">
+              {budget.over} {overText}
+            </span>
+          )}
+        </div>
+      )}
     </section>
   )
 }

@@ -147,11 +147,19 @@ scenario('the This chat panel, Tool activity, the week of automations and the wo
   )
   await sendMessage(page, 'What is in this folder?')
   await waitForReply(page, { text: 'two folders', streaming: false })
+  await sendMessage(page, 'And what is in the bigger one?')
+  await page.waitFor(() => document.querySelectorAll('.msg-row:not(.msg-user-block)').length >= 2 && !document.querySelector('[data-streaming], [data-loading]'), {
+    timeout: 30_000,
+    message: 'the second reply to end'
+  })
 
   // This chat: context, tokens per reply, cost, checkpoints.
   await page.click('[aria-label="This chat: context, tokens and cost"]')
   await page.find('.ci-sheet', { text: 'Context window' })
   await page.find('.ci-sheet', { text: 'What is in this folder?' })
+  // Two replies: a bar for each in Context per reply, and a line for each under Cost.
+  assert.equal(await page.eval(() => document.querySelectorAll('.ci-sheet .ci-bars__bar').length), 2)
+  assert.equal(await page.eval(() => document.querySelectorAll('.ci-sheet .ci-run').length), 2)
   await pause()
   await s.shot(page, 'this-chat-panel')
   await page.press('Escape')

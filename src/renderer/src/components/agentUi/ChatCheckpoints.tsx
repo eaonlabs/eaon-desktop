@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState, type JSX } from 'react'
-import { FilePen, MessageSquare, RotateCcw } from 'lucide-react'
+import { RotateCcw } from 'lucide-react'
 import type { Chat } from '@shared/types'
 import { useApp } from '../../state/store'
 import { editPlan } from '../../state/chatEdits'
 import { toolPartChanges } from '../agent/ToolCall'
-import { checkpoints, clock, dollars, turnName, type InsightTurn } from './chatInsightsData'
+import { checkpoints, clock, dollars, took, turnName, type InsightTurn } from './chatInsightsData'
 
 /**
  * The points this chat can go back to, on a line. In a coding chat that is
@@ -99,19 +99,14 @@ export function ChatCheckpoints({
     : 'Go back to here: opens your next message to edit. Sending replaces it and every reply after it.'
 
   return (
-    <section className="ci-card ci-card--points" aria-label="Checkpoints">
-      <div className="ci-card__head">
-        <h3 className="ci-card__title">
-          Checkpoints
-          <span className="ci-card__title-fine" title={chat.title}>
-            {chat.title}
-          </span>
-        </h3>
-        <span className="ci-card__meta">
-          {points.length} {points.length === 1 ? 'checkpoint' : 'checkpoints'}
+    <section className="ci-sec" aria-label="Checkpoints">
+      <header className="ci-sec__head">
+        <h3 className="ci-sec__title">Checkpoints</h3>
+        <span className="ci-sec__meta">
+          {points.length}
           {cost !== null ? ` · ${dollars(cost)}` : ''}
         </span>
-      </div>
+      </header>
 
       {points.length === 0 ? (
         <p className="ci-empty">{coding ? 'No reply has changed files yet.' : 'No finished replies yet.'}</p>
@@ -127,18 +122,15 @@ export function ChatCheckpoints({
                 onClick={() => scrollToTurn(turn)}
                 title={`Show reply ${turn.number} in the conversation`}
               >
-                <span className="ci-point__icon" aria-hidden>
-                  {count > 0 ? <FilePen size={13} strokeWidth={1.9} /> : <MessageSquare size={13} strokeWidth={1.9} />}
-                </span>
                 <span className="ci-point__label">{turnName(turn)}</span>
                 {count > 0 && (
-                  <span className="ci-chip ci-chip--sm">
+                  <span className="ci-point__fine">
                     {count} {count === 1 ? 'file' : 'files'}
                   </span>
                 )}
-                {turn.undone && <span className="ci-chip ci-chip--sm ci-chip--muted">Undone</span>}
+                {turn.undone && <span className="ci-point__fine">Undone</span>}
                 <span className="ci-point__time" title={turn.finishedAt ? `Took ${clock(turn.ms ?? 0)} · finished ${new Date(turn.finishedAt).toLocaleString()}` : undefined}>
-                  {turn.ms !== null ? clock(turn.ms) : '—'}
+                  {turn.ms !== null ? took(turn.ms) : '—'}
                 </span>
               </button>
               {turn.nextAskId && (
