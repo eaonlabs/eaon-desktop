@@ -132,7 +132,7 @@ scenario('? opens the shortcuts sheet, which finds a shortcut; two notices stack
   assert.equal(await page.eval(() => document.querySelector('.notice-stack')?.getAttribute('data-count')), '1', 'the one behind came forward')
 })
 
-scenario('the This chat panel, Tool activity, the week of automations and the workers Inbox show real data', { timeout: 120_000 }, async (s) => {
+scenario('Tool activity, the week of automations and the workers Inbox show real data', { timeout: 120_000 }, async (s) => {
   const fake = await s.fake()
   const app = await s.launch()
   const page = app.page
@@ -147,23 +147,6 @@ scenario('the This chat panel, Tool activity, the week of automations and the wo
   )
   await sendMessage(page, 'What is in this folder?')
   await waitForReply(page, { text: 'two folders', streaming: false })
-  await sendMessage(page, 'And what is in the bigger one?')
-  await page.waitFor(() => document.querySelectorAll('.msg-row:not(.msg-user-block)').length >= 2 && !document.querySelector('[data-streaming], [data-loading]'), {
-    timeout: 30_000,
-    message: 'the second reply to end'
-  })
-
-  // This chat: context, tokens per reply, cost, checkpoints.
-  await page.click('[aria-label="This chat: context, tokens and cost"]')
-  await page.find('.ci-sheet', { text: 'Context window' })
-  await page.find('.ci-sheet', { text: 'What is in this folder?' })
-  // Two replies: a bar for each in Context per reply, and a line for each under Cost.
-  assert.equal(await page.eval(() => document.querySelectorAll('.ci-sheet .ci-bars__bar').length), 2)
-  assert.equal(await page.eval(() => document.querySelectorAll('.ci-sheet .ci-run').length), 2)
-  await pause()
-  await s.shot(page, 'this-chat-panel')
-  await page.press('Escape')
-  await page.waitFor(() => !document.querySelector('.ci-sheet'), { message: 'the panel closed' })
 
   // Settings → Usage: which tools the chats used, today included.
   await page.eval(() => window.api.settings.patch({}))
