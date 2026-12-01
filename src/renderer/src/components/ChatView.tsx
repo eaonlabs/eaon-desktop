@@ -35,7 +35,7 @@ import { notify } from './Notice'
 import { errorText } from '../lib/errors'
 import { Markdown } from './agent/Markdown'
 import { EditedFiles } from './chatCode/EditedFiles'
-import { LoadingState } from './agent/Loaders'
+import { ThinkingPill } from './agentUi/ThinkingPill'
 import { toolPartChanges } from './agent/ToolCall'
 import { TurnLive } from './agent/StepCards'
 import { TurnHeader } from './agent/TurnSteps'
@@ -1008,7 +1008,7 @@ export const MessageRow = memo(function MessageRow({
             )}
           </div>
         ) : streaming ? (
-          <LoadingState label="Thinking" />
+          <ThinkingPill since={message.createdAt} />
         ) : message.error ? null : message.interrupted ? null : (
           <div className="msg__status" style={{ color: 'var(--text-3)' }}>
             No response

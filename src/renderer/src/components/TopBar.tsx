@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { useApp } from '../state/store'
 import { CollapsedNav } from './CollapsedNav'
 import { ModeSwitch, useTabsPlace } from './ModeSwitch'
+import { RunningNow } from './agentUi/RunningNow'
 
 /**
  * The top row of every screen: whatever the screen puts on the left and the
@@ -36,7 +37,11 @@ export function TopBar({
         {left}
       </div>
       {tabsPlace === 'top' && <ModeSwitch place="top" />}
-      <div className="topbar__side topbar__side--right">{right}</div>
+      <div className="topbar__side topbar__side--right">
+        {/* What every agent is doing, on every screen; gone while nothing runs. */}
+        <RunningNow />
+        {right}
+      </div>
     </div>
   )
 }

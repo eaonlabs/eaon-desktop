@@ -59,7 +59,7 @@ scenario('a narrow window keeps the composer and its Send button usable', { time
 
   // A long reply, then the composer under it.
   fake.route(() => reply.text(Array.from({ length: 30 }, (_, i) => `Paragraph ${i + 1} of a long answer.`).join('\n\n'), { delayMs: 2 }))
-  await page.waitFor(() => !document.querySelector('[data-streaming], .loading-state') && document.querySelectorAll('.msg-row').length > 0, { message: 'the first reply to end' })
+  await page.waitFor(() => !document.querySelector('[data-streaming], .thinking-pill') && document.querySelectorAll('.msg-row').length > 0, { message: 'the first reply to end' })
   await sendMessage(page, 'Write a long answer')
   await waitForReply(page, { text: 'Paragraph 30', streaming: false })
   send = await sendButton(page)

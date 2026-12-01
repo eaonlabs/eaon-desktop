@@ -619,32 +619,6 @@
   }
 }
 
-/* A reply that has started and has nothing to show yet. */
-.loading-state {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  width: fit-content;
-  min-height: 30px;
-  padding-left: 1px;
-  color: var(--text-3);
-  animation: loading-in 320ms var(--ease) both;
-}
-@keyframes loading-in {
-  from {
-    opacity: 0;
-  }
-}
-.loading-state__icon {
-  display: grid;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-}
-.loading-state__label {
-  font-size: var(--fs-base);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .dot-matrix circle {
     animation: none;
@@ -724,8 +698,7 @@ body[data-reduce-motion='on'] .step-shimmer {
   color: var(--text-2);
 }
 /* A thought being written: its brain breathes. */
-.tool__icon[data-pulse],
-.loading-state__icon {
+.tool__icon[data-pulse] {
   animation: think-pulse 1.6s ease-in-out infinite;
 }
 @keyframes think-pulse {

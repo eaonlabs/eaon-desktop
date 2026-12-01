@@ -58,6 +58,9 @@ import { TabsPrompt } from './components/onboarding/TabsPrompt'
 import { onboardingShowing, useOnboarding } from './components/onboarding/onboardingStore'
 import { startProviderLogos } from './state/providerLogos'
 import { PurchaseDialog } from './components/purchase/PurchaseDialog'
+import { AwaySummary } from './components/agentUi/AwaySummary'
+import { watchAway } from './components/agentUi/awayLog'
+import { ShortcutsSheet } from './components/agentUi/ShortcutsSheet'
 
 export default function App(): JSX.Element {
   const { on: tradingOn } = useTradingOn()
@@ -82,6 +85,8 @@ export default function App(): JSX.Element {
     void useWorkers.getState().init()
     useAgentBrowser.getState().init(() => useApp.getState().activeChatId)
     useGuestWatch.getState().init()
+    // What the agents do while the window is in the background, for the away card.
+    watchAway()
   }, [init])
 
   // What Eaon CLI asks of the window (tabs, ADE folders and terminals, settings).
@@ -302,6 +307,11 @@ export default function App(): JSX.Element {
       <ComputerLeaseIndicator />
       <GuestWatchPill />
       <Notice />
+      <ErrorBoundary area="away card" fallback={() => null}>
+        <AwaySummary />
+      </ErrorBoundary>
+      {/* `?` from anywhere a text field doesn't have the keyboard. */}
+      <ShortcutsSheet />
       <StarPrompt />
       <ErrorBoundary area="purchase schedule" fallback={() => null}>
         <PurchaseDialog />
