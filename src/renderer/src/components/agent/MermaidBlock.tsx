@@ -59,7 +59,7 @@ export function MermaidBlock({ code }: { code: string }): JSX.Element {
   return (
     <div className="code-block mermaid-block">
       <div className="code-block__head" data-find-skip>
-        <span className="code-block__lang">mermaid</span>
+        <span className="code-block__lang">Mermaid</span>
         <span className="code-block__tools">{toggle}</span>
       </div>
       <div className="mermaid-block__stage">

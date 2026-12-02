@@ -333,6 +333,10 @@ body[data-see-through='on'] .ide {
   --ide-bg: color-mix(in srgb, var(--canvas) 88%, transparent);
   --ide-editor-bg: color-mix(in srgb, var(--canvas) 45%, transparent);
 }
+/* Glass over glass would draw the numbers' column darker than the code: here it stays clear. */
+body[data-see-through='on'] .code-line__n {
+  background: transparent;
+}
 body[data-see-through='on'] .code-block,
 body[data-see-through='on'] .step-card__box,
 body[data-see-through='on'] .tool__panel > div {

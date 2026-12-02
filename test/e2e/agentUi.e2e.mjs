@@ -176,3 +176,55 @@ scenario('Tool activity, the week of automations and the workers Inbox show real
   await pause()
   await s.shot(page, 'workers-inbox')
 })
+
+scenario('a reply’s code shows in the quiet code block: numbered lines, a plain command, and copy that turns into a check', { timeout: 90_000 }, async (s) => {
+  const fake = await s.fake()
+  const app = await s.launch()
+  const page = app.page
+  await useFakeModel(page, fake)
+
+  const file = [
+    "import { defineAgent } from '@acme/agents'",
+    '',
+    'export const reviewer = defineAgent({',
+    "  name: 'Code reviewer',",
+    "  tools: ['github', 'linear'],",
+    '  // Ask before anything leaves the repo',
+    '  approval: { required: true, timeout: 7200 },',
+    '  maxSteps: 24',
+    '})'
+  ].join('\n')
+  fake.route(() => reply.text(`Here is the agent:\n\n\`\`\`ts\n${file}\n\`\`\`\n\nThen run it:\n\n\`\`\`bash\nnpm install @acme/agents\nnpx acme run reviewer --watch\n\`\`\``))
+  await sendMessage(page, 'Write me a reviewer agent')
+  await waitForReply(page, { text: 'Then run it', streaming: false })
+
+  await page.find('.code-block .code-block__lang', { text: 'TypeScript' })
+  await page.find('.code-block .code-block__lang', { text: 'Bash' })
+  const shape = await page.eval(() =>
+    [...document.querySelectorAll('.code-block')].map((block) => ({
+      lang: block.querySelector('.code-block__lang')?.textContent,
+      lines: block.querySelectorAll('.code-line').length,
+      numbers: block.querySelectorAll('.code-line__n').length,
+      coloured: block.querySelectorAll('[class^="tok-"]').length
+    }))
+  )
+  s.t.diagnostic(JSON.stringify(shape))
+  assert.deepEqual(
+    shape.map(({ lang, lines, numbers }) => ({ lang, lines, numbers })),
+    [
+      { lang: 'TypeScript', lines: 9, numbers: 9 },
+      { lang: 'Bash', lines: 2, numbers: 0 }
+    ],
+    'the file numbered line by line, the commands not'
+  )
+  assert.ok(shape[0].coloured > 5, 'the TypeScript is coloured')
+  // The numbers sit beside the code, not in it: they can't be selected along with it.
+  assert.equal(await page.eval(() => document.querySelector('.code-block .code-line__text')?.textContent?.trim()), "import { defineAgent } from '@acme/agents'")
+  assert.equal(await page.eval(() => getComputedStyle(document.querySelector('.code-block .code-line__n')).userSelect), 'none')
+  await new Promise((resolve) => setTimeout(resolve, 400))
+  await s.shot(page, 'code-blocks')
+
+  await page.click('.code-block .code-block__copy')
+  await page.find('.code-block .code-block__copy[data-copied]')
+  await s.shot(page, 'code-block-copied')
+})

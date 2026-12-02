@@ -253,54 +253,85 @@
 
 /* ---------- Code block ---------- */
 
+/* In the quiet style of affectUI's Code Block (clean, MIT): a faint panel
+   with a hairline, a 36px header with the language and ghost icon buttons,
+   and numbers that stay put while long lines scroll sideways. */
 .code-block {
-  margin: 0 0 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  background: var(--sunken);
+  --code-bg: color-mix(in srgb, var(--fg) 3.5%, var(--canvas));
+  --code-line: color-mix(in srgb, var(--fg) 8%, transparent);
+  --code-wash: color-mix(in srgb, var(--fg) 6%, transparent);
+  position: relative;
+  margin: 0 0 12px;
   overflow: hidden;
+  border-radius: 10px;
+  background: var(--code-bg);
+  box-shadow: 0 0 0 0.5px var(--code-line);
 }
 .code-block__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 30px;
-  padding: 0 6px 0 10px;
-  border-bottom: 1px solid var(--border-soft);
+  gap: 8px;
+  height: 36px;
+  padding: 0 6px 0 14px;
+  box-shadow: inset 0 -0.5px 0 var(--code-line);
   color: var(--text-3);
-  font-size: var(--fs-xxs);
 }
 .code-block__lang {
-  font-family: var(--font-mono);
-  letter-spacing: 0.02em;
-}
-.code-block__copy {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  height: 22px;
-  padding: 0 7px;
-  border-radius: var(--r-xs);
-  color: var(--text-3);
-  font-size: var(--fs-xxs);
-  transition:
-    background var(--dur) var(--ease),
-    color var(--dur) var(--ease);
-}
-.code-block__copy:hover {
-  background: var(--hover);
-  color: var(--text);
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .code-block__body {
   margin: 0;
-  padding: 10px 12px;
-  overflow-x: auto;
+  padding: 10px 0;
+  overflow: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
   font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  line-height: 1.55;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--text);
   /* Wrapping code silently changes what it says, so it scrolls instead. */
   white-space: pre;
   tab-size: 2;
+}
+.code-block__body > code {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  font: inherit;
+}
+.code-line {
+  display: flex;
+  min-height: 20px;
+  padding: 0 14px;
+}
+.code-line__text {
+  flex: 1 0 auto;
+  white-space: pre;
+}
+.code-block[data-numbers] .code-line {
+  padding-left: 0;
+}
+/* Numbers stay in place while long lines scroll sideways, and aren't copied with the code. */
+.code-line__n {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  flex: none;
+  min-width: calc(var(--code-digits, 2) * 1ch + 30px);
+  padding: 0 14px 0 16px;
+  background: var(--code-bg);
+  color: var(--text-4);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 /* A ```mermaid block drawn as a diagram (MermaidBlock.tsx): the code block's
