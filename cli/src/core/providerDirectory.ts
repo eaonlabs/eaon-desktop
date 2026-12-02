@@ -22,6 +22,8 @@ import { events } from '../runtime/ipc'
  * with a list or an authentication error. Hosts that were gone, had shut
  * their service or had no model listing were left out (Lambda, kluster.ai,
  * Targon, Arcee, Crusoe, 01.AI, Featherless, SenseNova, GitHub Models).
+ * Morse was added later and checked the same way on Dec 2, 2026: its
+ * `/models` lists without a key and answers 401 to a wrong one.
  */
 
 export type ProviderGroup = 'frontier' | 'subscription' | 'gateway' | 'inference' | 'regional' | 'custom'
@@ -85,6 +87,7 @@ export const DIRECTORY: DirectoryEntry[] = [
   e('wandb', 'W&B Inference', 'inference', 'https://api.inference.wandb.ai/v1', 'Weights & Biases’ hosted open models.', 'https://wandb.ai/authorize'),
   e('synthetic', 'Synthetic', 'inference', 'https://api.synthetic.new/v1', 'Private open-model inference, by subscription or per use.', 'https://synthetic.new/'),
   e('io-net', 'io.net', 'inference', 'https://api.intelligence.io.solutions/api/v1', 'Inference on a decentralised GPU network.', 'https://ai.io.net/ai/api-keys'),
+  e('morse', 'Morse', 'inference', 'https://inference.trymorse.ai/v1', 'Private inference with uncensored variants of open models alongside standard ones.', 'https://console.trymorse.ai/'),
   e('infermatic', 'Infermatic', 'inference', 'https://api.totalgpt.ai/v1', 'Flat-rate inference for open models.', 'https://infermatic.ai/'),
   e('cloudrift', 'CloudRift', 'inference', 'https://inference.cloudrift.ai/v1', 'Low-cost inference for open models.', 'https://www.cloudrift.ai/'),
   e('vultr', 'Vultr Inference', 'inference', 'https://api.vultrinference.com/v1', 'Serverless inference on Vultr.', 'https://my.vultr.com/'),
