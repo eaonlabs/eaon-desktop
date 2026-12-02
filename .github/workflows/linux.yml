@@ -199,7 +199,9 @@ jobs:
 
       - name: Install with pacman
         run: |
-          pacman -Syu --noconfirm --needed xorg-server-xvfb xorg-xauth sway > /dev/null
+          pacman -Syu --noconfirm --needed xorg-server-xvfb xorg-xauth sway libcap > /dev/null
+          # Arch's sway carries a file capability (cap_sys_nice), which a container can't exec, as on Fedora.
+          setcap -r "$(command -v sway)" || true
           pacman -U --noconfirm pkg/*.pacman
           useradd -m tester
           install -m 755 scripts/linux-start-check.sh /usr/local/bin/linux-start-check

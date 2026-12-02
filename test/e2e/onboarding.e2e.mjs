@@ -189,6 +189,8 @@ async function walkWhatsNew(s, page, shots) {
     }, { message: 'the card to settle' })
     titles.push(await page.eval(() => document.querySelector('.tour__title')?.textContent ?? ''))
     if (shots) await s.shot(page, `whats-new-${stop}`)
+    // A stop that moves to another screen glides there, and the glide takes the page's clicks while it runs.
+    await page.waitFor(() => !document.activeViewTransition, { message: 'the glide to the stop over' })
     await page.click('.tour__card .btn--primary')
   }
   await page.waitFor(() => !document.querySelector('.tour'), { message: 'the tour to close' })
