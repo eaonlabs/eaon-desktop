@@ -5,10 +5,29 @@ All notable changes to Eaon are documented here. Format loosely follows
 
 ## [Unreleased]
 
+## [2026.7.9-beta.2] — 2026-12-01
+
+A beta, for those who turned on beta updates (Settings → General → Software update).
+
 ### Added
+- **What's running, in the top bar.** A pill says how many chats and workers are running and how many need you ("2 running · 1 needs you"). Click it for the list: Open goes to one waiting on an approval or a question, Stop ends a chat's reply.
+- **While you were away.** Come back to the window after a while and a card lists what happened meanwhile: what needs you first, then what failed, then what finished, with a small curve of when. Each has its one action: Decide, Retry or Open.
+- **Keyboard shortcuts at a glance.** Press `?` (outside a text box) for every shortcut, by where it works, with a search; it links to Settings → Keyboard shortcuts to change them.
+- **Tool activity** on Settings → Usage: which tools your chats used and how often, today included.
+- **A week of automations.** Automations has a List and a Week view. The week shows yesterday's results and every run due in the next seven days, by time of day, with a line at the time now; what has nothing coming (paused, done) sits at the side with why.
+- **An Inbox for Workers.** Workers' sidebar has an Inbox: everything your workers are waiting on in one place, to answer without opening each one.
+- **Decisions over the team.** The Workers page lists what the team is waiting on that one click answers (approvals and two-answer questions) above the workers' cards.
+- **Where the tabs go, in the setup.** The first-run setup asks whether the tabs go in the sidebar or the top bar, with a small window of each showing your tabs. It applies at once.
 - **Eaon on Arch, Fedora and openSUSE.** Releases now include an Arch package (`sudo pacman -U eaon-desktop-<version>-<arch>.pacman`, for Arch, Omarchy, EndeavourOS and Manjaro) and an .rpm (`sudo dnf install ./eaon-desktop-<version>.<arch>.rpm`, for Fedora and openSUSE), for x64 and arm64. Each brings in the libraries Eaon needs from its own distribution, and removes cleanly with the same package manager. Until now Arch had only the AppImage, which needs FUSE (a fresh Arch install has none) and pulled in none of those libraries, so it didn't open.
 
+### Changed
+- **Quieter code blocks.** Code in replies sits on a faint panel with a hairline edge, under a header with the language by name ("TypeScript", "Bash") and icon buttons; copying turns the button into a check for a moment. Files have line numbers that stay put while long lines scroll sideways and aren't copied with the code; commands don't. The colours are softer.
+- **Tool calls as cards.** Each tool call in a reply is a card with the tool's name, what it did ("Read snake.py · L12–80"), a timer while it runs, and its arguments and result folded under it; an edit's diff shows when it's opened.
+- **A thinking pill.** A reply with nothing to show yet says so in a pill whose words change the longer it takes ("Thinking", then "Thinking it through", "Still working on it").
+- **Notices stack.** Two notices in a row no longer replace each other: the newest is in front with the others behind it, and closing it brings the next forward.
+
 ### Fixed
+- **The app no longer slides up under the window controls.** The soft fade under the message box reached past the window's foot, so the window could be scrolled, and once something scrolled it the whole app sat 40px higher, with the sidebar's top row hidden behind the window buttons. The window can't scroll now.
 - **Eaon's window under Wayland.** On Hyprland, Sway and other Wayland desktops Eaon could start with no window at all: Chromium there held the hidden window's first frame until it was shown, so it was never shown. Linux now shows the window once the page has loaded.
 - **Updating the Arch package never syncs pacman's database on its own.** A cancelled password prompt used to be followed by `pacman -Sy`, a partial upgrade Arch warns against; now the update just says it didn't install.
 - **No outline windows on Wayland.** App control's outline around what an agent acted on opened as a new tile on Hyprland and Sway, rearranging your windows; it's left out under Wayland.
