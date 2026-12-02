@@ -6,6 +6,8 @@ import { mcpCatalogEntry } from '@shared/mcpCatalog'
 import { PluginLogo } from '../plugins/PluginLogo'
 import { FileIcon, splitPath } from '../agent/FileIcon'
 import type { SuggestItem } from './SuggestMenu'
+import { describeWorker, type Worker } from '@shared/workers'
+import { WorkerFace } from '../workers/WorkerFace'
 
 /**
  * Rows the "/" and "@" menus share between Chat's composer and a worker's.
@@ -54,6 +56,24 @@ export function pluginItems(
         run: () => onPick(server)
       }
     })
+}
+
+/**
+ * The user's workers, for handing work to from Chat or the IDE: "@Nova fix
+ * the flaky test" goes to Nova instead of the chat's model, with the chat so
+ * far, and Nova's replies come back to the chat as a card.
+ */
+export function workerItems(workers: readonly Worker[]): SuggestItem[] {
+  return workers.map((worker) => ({
+    id: `worker:${worker.id}`,
+    title: worker.name,
+    keywords: `worker hand off delegate ${worker.purpose}`,
+    section: 'Hand to a worker',
+    description: worker.purpose || describeWorker(worker),
+    icon: <WorkerFace color={worker.color} shape={worker.shape} size={18} />,
+    hint: worker.paused ? 'Paused' : undefined,
+    insert: `@${worker.name}`
+  }))
 }
 
 /** The browser and computer use, as things to mention. Computer use that is off opens its settings instead. */

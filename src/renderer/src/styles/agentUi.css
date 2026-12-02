@@ -1,0 +1,547 @@
+/* ==================================================================
+   Agent UI: the key chip and the shortcuts sheet, the thinking pill, the
+   top bar's Running pill, the away card, and the stacked notices
+   (components/agentUi/, components/Notice.tsx). Colours are the theme's
+   own; "needs you" is the amber of a modified file, "done" its green.
+   ================================================================== */
+
+/* ---- Key chip ---- */
+
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: var(--r-xs);
+  /* From what it sits on, so it reads on a menu, a tooltip or a filled button. */
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 14%, transparent);
+  color: var(--text-2);
+  font-family: var(--font-ui);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.kbd[data-size='sm'] {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  font-size: var(--fs-xxs, 11px);
+}
+
+/* ---- Shortcuts sheet ---- */
+
+.shortcut-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+.shortcut-sheet__list {
+  max-height: min(56vh, 520px);
+  overflow-y: auto;
+  margin: 0 -8px;
+  padding: 0 8px;
+}
+.shortcut-sheet__section + .shortcut-sheet__section {
+  margin-top: 14px;
+}
+.shortcut-sheet__title {
+  margin: 6px 0 4px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.shortcut-sheet__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 34px;
+  padding: 0 2px;
+  border-bottom: 1px solid var(--border-soft);
+}
+.shortcut-sheet__section .shortcut-sheet__row:last-child {
+  border-bottom: 0;
+}
+.shortcut-sheet__label {
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+.shortcut-sheet__none,
+.shortcut-sheet__empty {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.shortcut-sheet__empty {
+  padding: 16px 2px;
+  margin: 0;
+}
+.shortcut-sheet__foot {
+  margin: 2px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-soft);
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.shortcut-sheet__foot .link-btn {
+  font-size: inherit;
+}
+
+/* ---- Thinking pill ---- */
+
+.thinking-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 11px 0 9px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+  color: var(--text-3);
+  animation: thinking-in 320ms var(--ease) both;
+}
+@keyframes thinking-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+/* One line tall: the phrase that leaves goes up, the next rolls in from below. */
+.thinking-pill__label {
+  display: grid;
+  height: 18px;
+  overflow: hidden;
+}
+.thinking-pill__text {
+  grid-area: 1 / 1;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  white-space: nowrap;
+  animation:
+    thinking-roll 360ms var(--ease) both,
+    step-shimmer 2.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+@keyframes thinking-roll {
+  from {
+    opacity: 0;
+    transform: translateY(70%);
+    filter: blur(2px);
+  }
+}
+
+/* ---- Running pill, in the top bar ---- */
+
+.running-now {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  padding: 0 8px 0 10px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  animation: thinking-in 260ms var(--ease) both;
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.running-now:hover,
+.running-now[data-open] {
+  background: var(--hover-strong, var(--hover));
+  color: var(--text);
+}
+.running-now__part {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.running-now__sep {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--text-4, var(--text-3));
+}
+.running-now__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--git-added);
+}
+.running-now__dot[data-state='running'] {
+  animation: run-breathe 1.8s ease-in-out infinite;
+}
+.running-now__dot[data-state='needs'] {
+  background: var(--git-modified);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--git-modified) 22%, transparent);
+}
+@keyframes run-breathe {
+  50% {
+    opacity: 0.35;
+  }
+}
+.running-now__chev {
+  color: var(--text-3);
+  transition: transform var(--dur) var(--ease);
+}
+.running-now[data-open] .running-now__chev {
+  transform: rotate(180deg);
+}
+
+.running-list {
+  padding: 6px;
+}
+.running-list__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 6px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.running-list__count {
+  font-weight: 500;
+  color: var(--text-3);
+}
+.running-list__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+.run-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 4px;
+  border-radius: var(--r-sm);
+}
+.run-row:hover {
+  background: var(--hover);
+}
+.run-row__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px;
+  text-align: left;
+}
+.run-row__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  color: var(--text-2);
+}
+.run-row__ring,
+.away-row__ring {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--git-modified);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--git-modified) 35%, transparent);
+}
+.run-row__text,
+.away-row__text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.run-row__title,
+.away-row__title {
+  font-size: var(--fs-sm);
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.run-row__detail,
+.away-row__detail {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.run-row__badge {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--git-modified) 16%, transparent);
+  color: var(--git-modified);
+  font-size: var(--fs-xxs, 11px);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.run-row__stop {
+  flex: none;
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease);
+}
+.run-row:hover .run-row__stop,
+.run-row__stop:focus-visible {
+  opacity: 1;
+}
+
+/* ---- Away card ---- */
+
+.away-card {
+  position: fixed;
+  top: calc(var(--titlebar-h) + 6px);
+  right: 16px;
+  /* Under dialogs and menus, over the page: like the notices. */
+  z-index: 95;
+  width: min(420px, calc(100vw - 32px));
+  border-radius: var(--r-lg);
+  background: var(--menu-bg);
+  backdrop-filter: var(--frost);
+  -webkit-backdrop-filter: var(--frost);
+  box-shadow:
+    inset 0 0 0 1px var(--border-soft),
+    var(--shadow-menu);
+  overflow: hidden;
+  animation: away-in 420ms var(--spring-moderate, var(--ease)) both;
+}
+@keyframes away-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+}
+.away-card__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 8px 10px 14px;
+  border-bottom: 1px solid var(--border-soft);
+}
+.away-card__title {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+}
+.away-card__time {
+  font-weight: 400;
+  color: var(--text-3);
+}
+.away-card__counts {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.away-card__count {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.away-card__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--git-added);
+}
+.away-card__dot[data-state='needs'] {
+  background: var(--git-modified);
+}
+.away-card__dot[data-state='failed'] {
+  background: var(--danger);
+}
+.away-card__close {
+  flex: none;
+}
+/* When things happened while away: a soft curve, a dot per item, the hours under it. */
+.away-curve {
+  margin: 10px 14px 4px;
+}
+.away-curve__plot {
+  position: relative;
+  height: 44px;
+}
+.away-curve__hours {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+}
+.away-curve__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.away-curve__area {
+  fill: color-mix(in srgb, var(--fg) 6%, transparent);
+}
+.away-curve__line {
+  fill: none;
+  stroke: color-mix(in srgb, var(--fg) 45%, transparent);
+  stroke-width: 1.5;
+}
+.away-curve__dot {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 50%;
+  background: var(--git-added);
+  box-shadow: 0 0 0 2px var(--menu-bg);
+}
+.away-curve__dot[data-state='needs'] {
+  background: var(--git-modified);
+}
+.away-curve__dot[data-state='failed'] {
+  background: var(--danger);
+}
+.away-curve__hours {
+  font-size: var(--fs-xxs, 11px);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.away-card__rows {
+  margin: 0;
+  padding: 4px 6px;
+  list-style: none;
+  max-height: min(60vh, 440px);
+  overflow-y: auto;
+}
+.away-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 6px 8px 8px;
+  border-radius: var(--r-sm);
+  animation: away-row-in 360ms var(--ease) both;
+}
+.away-row:nth-child(2) { animation-delay: 40ms; }
+.away-row:nth-child(3) { animation-delay: 80ms; }
+.away-row:nth-child(4) { animation-delay: 120ms; }
+.away-row:nth-child(5) { animation-delay: 160ms; }
+@keyframes away-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.away-row:hover {
+  background: var(--hover);
+}
+.away-row__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+}
+.away-row[data-state='failed'] .away-row__icon {
+  color: var(--danger);
+}
+.away-row[data-state='done'] .away-row__icon {
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--git-added) 18%, transparent);
+  color: var(--git-added);
+}
+.away-row__text {
+  flex: 1;
+}
+.away-row .btn {
+  flex: none;
+}
+/* Dealt with from here: still listed, quieter. */
+.away-row[data-handled] {
+  opacity: 0.55;
+}
+.away-card__more {
+  display: block;
+  width: 100%;
+  padding: 9px 14px;
+  border-top: 1px solid var(--border-soft);
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  text-align: left;
+}
+.away-card__more:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+
+/* ---- Stacked notices ---- */
+
+.notice-stack {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 96;
+  width: 320px;
+}
+/* The cards stop being fixed on their own: the stack places them, the front one in flow. */
+.notice-stack .update-toast {
+  position: relative;
+  right: auto;
+  bottom: auto;
+  width: 100%;
+  transform-origin: 50% 100%;
+  transition:
+    transform 360ms var(--spring-moderate, var(--ease)),
+    opacity 240ms var(--ease);
+}
+/* Those behind it peek out above, smaller and fainter the further back. */
+.notice-stack .update-toast[data-depth]:not([data-depth='0']) {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 100%;
+  transform: translateY(calc(var(--depth) * -9px)) scale(calc(1 - var(--depth) * 0.05));
+  opacity: calc(1 - var(--depth) * 0.35);
+  pointer-events: none;
+}
+.notice-stack .update-toast[data-depth]:not([data-depth='0']) > * {
+  visibility: hidden;
+}
+.notice-stack__more {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+  color: var(--text-3);
+  font-size: var(--fs-xxs, 11px);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thinking-pill,
+  .thinking-pill__text,
+  .running-now,
+  .running-now__dot[data-state='running'],
+  .away-card,
+  .away-row {
+    animation: none;
+  }
+}
+body[data-reduce-motion='on'] :is(.thinking-pill, .thinking-pill__text, .running-now, .running-now__dot, .away-card, .away-row) {
+  animation: none !important;
+}

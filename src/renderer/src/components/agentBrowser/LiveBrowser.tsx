@@ -224,11 +224,9 @@ export function LiveBrowserStage({ target, frame, latest, working, controlled, a
       {controlled ? (
         <div className="agent-browser__now agent-browser__now--control">You’re in control. {agentName} waits until you hand it back.</div>
       ) : (
-        latest && (
-          <div className="agent-browser__now" data-done={!working || undefined}>
-            {stepText(latest.action, latest.detail)}
-          </div>
-        )
+        // Only while it works: a finished step said "Reading the page" long after the reply ended. It joins the list below.
+        latest &&
+        working && <div className="agent-browser__now">{stepText(latest.action, latest.detail)}</div>
       )}
     </div>
   )
@@ -303,13 +301,14 @@ export function LiveBrowserAddress({ target, frame, controlled }: { target: Brow
   )
 }
 
-/** The steps before the current one, newest first. */
-export function LiveBrowserSteps({ steps }: { steps: AgentBrowserStep[] }): JSX.Element | null {
-  if (steps.length < 2) return null
+/** The steps so far, newest first: all of them once it has stopped, else those before the one it is on (shown on the page). */
+export function LiveBrowserSteps({ steps, working }: { steps: AgentBrowserStep[]; working: boolean }): JSX.Element | null {
+  const shown = working ? steps.slice(-12, -1) : steps.slice(-11)
+  if (shown.length === 0) return null
   return (
     <ol className="agent-browser__steps scroll" aria-label="Steps so far">
-      {steps
-        .slice(-12, -1)
+      {shown
+        .slice()
         .reverse()
         .map((step) => (
           <li key={`${step.at}-${step.action}`}>

@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState, type CSSProperties, type JSX, type MouseEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { AppWindow, ArrowLeft, ArrowUpRight, Check, CornerDownLeft, FolderInput, Laptop, LayoutGrid, Loader2, Moon, Palette, Sun } from 'lucide-react'
+import { AppWindow, ArrowLeft, ArrowUpRight, Check, CornerDownLeft, FolderInput, Laptop, LayoutGrid, LayoutPanelTop, Loader2, Moon, Palette, Sun } from 'lucide-react'
 import { TabsPicker } from '../settings/TabsPicker'
+import { TAB_ICON } from '../ModeSwitch'
 import { useShallow } from 'zustand/react/shallow'
 import type { LinkMethod } from '@shared/linkAccounts'
 import { providerReadiness } from '@shared/modelSelection'
 import type { Provider, ThemeMode } from '@shared/types'
 import type { ToknAccount } from '@shared/usage'
 import { WHATS_NEW_RELEASE } from '@shared/whatsNew'
-import { shownTabs, TAB_LABEL } from '@shared/tabs'
+import { shownTabs, TAB_LABEL, type AppTab } from '@shared/tabs'
 import { useApp } from '../../state/store'
 import { ToknMark, useToknAccount } from '../account/ToknAccount'
 import { LinkAccounts } from '../LinkAccounts'
@@ -48,6 +49,7 @@ const STEPS = [
   { id: 'models', label: 'Models' },
   { id: 'look', label: 'Appearance' },
   { id: 'tabs', label: 'Tabs' },
+  { id: 'place', label: 'Where the tabs go' },
   { id: 'import', label: 'Import' },
   { id: 'tokn', label: 'Tokn profile' },
   { id: 'ready', label: 'Finish' }
@@ -91,7 +93,9 @@ function Setup(): JSX.Element {
       .catch(() => false)
     void Promise.all([servers, work]).then(([a, b]) => setAnyToImport(a || b))
   }, [])
-  const steps = anyToImport === false ? STEPS.filter((s) => s.id !== 'import') : STEPS
+  // With one tab there is no switch to place: that step goes too.
+  const tabCount = useApp((s) => shownTabs(s.settings?.general.tabs).length)
+  const steps = STEPS.filter((s) => !(s.id === 'import' && anyToImport === false) && !(s.id === 'place' && tabCount < 2))
 
   const index = steps.findIndex((s) => s.id === step)
   const go = (to: Step): void => {
@@ -180,6 +184,7 @@ function Setup(): JSX.Element {
             {step === 'models' && <ModelsStep ready={ready} refresh={() => void refreshProviders()} onNext={next} />}
             {step === 'look' && <LookStep onNext={next} />}
             {step === 'tabs' && <TabsStep onNext={next} />}
+            {step === 'place' && <PlaceStep onNext={next} />}
             {step === 'import' && <ImportStep onNext={next} />}
             {step === 'tokn' && <ToknStep onNext={next} />}
             {step === 'ready' && <Ready updated={updated} onTour={() => void finish('done', true)} onStart={() => void finish('done', false)} />}
@@ -571,6 +576,115 @@ function TabsStep({ onNext }: { onNext: () => void }): JSX.Element {
         <Primary onClick={onNext}>Continue</Primary>
       </Actions>
     </>
+  )
+}
+
+/**
+ * Where the tabs go, shown rather than described: two small windows with the
+ * tabs just picked, as a row of icons under the window controls or as the
+ * named switch in the middle of the top bar. A choice applies at once (the
+ * real app behind the setup changes with it), and the same setting is
+ * Settings → General → Tabs → Where the tabs go.
+ */
+function PlaceStep({ onNext }: { onNext: () => void }): JSX.Element {
+  const place = useApp((s) => s.settings?.general.tabsPlace ?? 'sidebar')
+  const tabs = useApp(useShallow((s) => shownTabs(s.settings?.general.tabs)))
+  const patchSettings = useApp((s) => s.patchSettings)
+  const options: { value: 'sidebar' | 'top'; label: string; hint: string }[] = [
+    { value: 'sidebar', label: 'In the sidebar', hint: 'Icons, top of the sidebar' },
+    { value: 'top', label: 'In the top bar', hint: 'Named, in the middle' }
+  ]
+  return (
+    <>
+      <Header
+        hero={
+          <Tile>
+            <LayoutPanelTop size={20} strokeWidth={1.8} />
+          </Tile>
+        }
+        title="Where should your tabs go?"
+      >
+        It changes right away. Switch any time in Settings → General.
+      </Header>
+      <div className="onboarding__places" role="radiogroup" aria-label="Where the tabs go" style={stagger(3)}>
+        {options.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            role="radio"
+            aria-checked={place === option.value}
+            className="onboarding__place"
+            data-on={place === option.value || undefined}
+            onClick={() => void patchSettings({ general: { tabsPlace: option.value } })}
+          >
+            <PlacePreview place={option.value} tabs={tabs} />
+            <span className="onboarding__place-text">
+              <span className="onboarding__place-label">
+                <span className="onboarding__place-check" aria-hidden>
+                  <Check size={10} strokeWidth={3} />
+                </span>
+                {option.label}
+              </span>
+              <span className="onboarding__place-hint">{option.hint}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+      <Actions>
+        <Primary onClick={onNext}>Continue</Primary>
+      </Actions>
+    </>
+  )
+}
+
+/** A small window with the tabs where they would go: icons along the sidebar's top, or the named switch in the top bar. */
+function PlacePreview({ place, tabs }: { place: 'sidebar' | 'top'; tabs: AppTab[] }): JSX.Element {
+  return (
+    <span className="onboarding__window" data-place={place} aria-hidden style={{ '--n': tabs.length } as CSSProperties}>
+      <span className="onboarding__window-side">
+        <span className="onboarding__window-lights">
+          <i />
+          <i />
+          <i />
+        </span>
+        {place === 'sidebar' && (
+          <span className="onboarding__window-icons">
+            {tabs.map((tab) => (
+              <span key={tab} className="onboarding__window-icon">
+                {TAB_ICON[tab](11)}
+              </span>
+            ))}
+            <span className="onboarding__window-underline" />
+          </span>
+        )}
+        <span className="onboarding__window-rows">
+          <i />
+          <i />
+          <i />
+          <i />
+        </span>
+      </span>
+      <span className="onboarding__window-main">
+        <span className="onboarding__window-top">
+          {place === 'top' && (
+            <span className="onboarding__window-switch">
+              <span className="onboarding__window-thumb" />
+              {tabs.map((tab) => (
+                <span key={tab} className="onboarding__window-name">
+                  {TAB_LABEL[tab]}
+                </span>
+              ))}
+            </span>
+          )}
+        </span>
+        <span className="onboarding__window-body">
+          <i />
+          <i />
+          <i />
+        </span>
+        <span className="onboarding__window-box" />
+      </span>
+    </span>
   )
 }
 

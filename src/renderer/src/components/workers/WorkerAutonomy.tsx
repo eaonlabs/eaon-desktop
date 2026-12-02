@@ -64,8 +64,11 @@ export function WorkerAsks({ worker }: { worker: Worker }): JSX.Element | null {
   )
 }
 
-/** Sends the answer once (`busy` covers the round trip so a double click can't answer twice), and says why when it couldn't. */
-function useAnswer(worker: Worker, ask: WorkerAsk): [boolean, (value: { text?: string; approved?: boolean }) => Promise<void>, string | null] {
+/**
+ * Sends the answer once (`busy` covers the round trip so a double click can't answer twice), and says why when it couldn't.
+ * Exported for the Inbox's cards (agentUi/AgentInbox), so a question answered there goes the same way as here.
+ */
+export function useAnswer(worker: Worker, ask: WorkerAsk): [boolean, (value: { text?: string; approved?: boolean }) => Promise<void>, string | null] {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const answer = async (value: { text?: string; approved?: boolean }): Promise<void> => {
@@ -194,7 +197,7 @@ function AskQuestion({ worker, ask }: { worker: Worker; ask: WorkerAsk }): JSX.E
 }
 
 /** "Atlas wants to …", by the tool it is asking to use. */
-const WANTS: Record<string, string> = {
+export const WANTS: Record<string, string> = {
   run_command: 'run a command',
   write_file: 'change a file',
   edit_file: 'change a file',
@@ -785,7 +788,7 @@ export function WorkerBrowserPanel({ worker }: { worker: Worker }): JSX.Element 
       </div>
       {teaching && <TeachBar worker={worker} />}
       <LiveBrowserStage target={target} frame={frame} latest={steps[steps.length - 1]} working={working} controlled={controlled} agentName={worker.name} />
-      <LiveBrowserSteps steps={steps} />
+      <LiveBrowserSteps steps={steps} working={working && !controlled} />
     </aside>
   )
 }

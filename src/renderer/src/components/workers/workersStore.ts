@@ -11,6 +11,7 @@ import {
   type WorkerExecution,
   type WorkerRoom,
   type WorkerSendOptions,
+  type WorkerSuggestion,
   type WorkerThread
 } from '@shared/workers'
 import { reportError } from '../ErrorBoundary'
@@ -47,6 +48,11 @@ interface WorkersState {
   activityOpen: boolean
   /** The create/edit dialog: closed, creating (`null`), or editing a worker. */
   editing: { workerId: string | null } | null
+  /** The worker whose Connect sheet is open (WorkerConnect.tsx): what it can use, and what wakes it. */
+  connectFor: string | null
+  /** A trigger to start the sheet's form with: a suggestion's, for a worker just made from it. */
+  connectDraft: WorkerSuggestion['trigger'] | null
+  openConnect: (id: string | null, draft?: WorkerSuggestion['trigger']) => void
   /** Ticks every 20 s so relative times and moods that expire stay current. */
   now: number
   /** Group chats, and the posts of the ones opened so far. */
@@ -71,6 +77,8 @@ interface WorkersState {
   appsFor: string | null
   /** The password vault's page is open instead of the team. */
   vaultOpen: boolean
+  /** The Inbox (agentUi/AgentInbox) is open instead of the team: what waits on the user, what runs, what finished. */
+  inboxOpen: boolean
   /** The dialog that imports a worker from a setup file. */
   importOpen: boolean
 
@@ -112,6 +120,7 @@ interface WorkersState {
   setCreating: (open: boolean) => void
   setAppsFor: (workerId: string | null) => void
   setVaultOpen: (open: boolean) => void
+  setInboxOpen: (open: boolean) => void
   setImportOpen: (open: boolean) => void
   /** Makes a copy of a worker and opens it. */
   duplicate: (id: string) => Promise<Worker>
@@ -134,6 +143,9 @@ export const useWorkers = create<WorkersState>((set, get) => ({
   delegations: [],
   activityOpen: false,
   editing: null,
+  connectFor: null,
+  connectDraft: null,
+  openConnect: (connectFor, draft) => set({ connectFor, connectDraft: connectFor ? (draft ?? null) : null }),
   now: Date.now(),
   rooms: [],
   roomPosts: {},
@@ -147,6 +159,7 @@ export const useWorkers = create<WorkersState>((set, get) => ({
   creating: false,
   appsFor: null,
   vaultOpen: false,
+  inboxOpen: false,
   importOpen: false,
 
   init() {
@@ -161,7 +174,7 @@ export const useWorkers = create<WorkersState>((set, get) => ({
   },
 
   select(id) {
-    set({ selectedId: id, creating: false, vaultOpen: false, ...(id ? { selectedRoomId: null } : {}) })
+    set({ selectedId: id, creating: false, vaultOpen: false, inboxOpen: false, ...(id ? { selectedRoomId: null } : {}) })
     if (id) void get().loadThread(id, get().openThread[id] ?? MAIN_THREAD)
   },
   selectThread(id, threadId) {
@@ -192,7 +205,7 @@ export const useWorkers = create<WorkersState>((set, get) => ({
     set(open ? { activityOpen: true, browserFor: null } : { activityOpen: false })
   },
   selectRoom(id) {
-    set({ selectedRoomId: id, ...(id ? { selectedId: null, creating: false, vaultOpen: false } : {}) })
+    set({ selectedRoomId: id, ...(id ? { selectedId: null, creating: false, vaultOpen: false, inboxOpen: false } : {}) })
     if (!id) return
     void window.api.workers.roomPosts(id).then((posts) => set((s) => ({ roomPosts: { ...s.roomPosts, [id]: posts } })))
     void window.api.workers.markRoomRead(id)
@@ -251,17 +264,20 @@ export const useWorkers = create<WorkersState>((set, get) => ({
   },
   openEditor(workerId = null) {
     // A new worker is made on its own page; editing one stays a dialog.
-    if (workerId === null) set({ creating: true, selectedId: null, selectedRoomId: null, vaultOpen: false })
+    if (workerId === null) set({ creating: true, selectedId: null, selectedRoomId: null, vaultOpen: false, inboxOpen: false })
     else set({ editing: { workerId } })
   },
   setCreating(open) {
-    set({ creating: open, ...(open ? { selectedId: null, selectedRoomId: null, vaultOpen: false } : {}) })
+    set({ creating: open, ...(open ? { selectedId: null, selectedRoomId: null, vaultOpen: false, inboxOpen: false } : {}) })
   },
   setAppsFor(workerId) {
     set({ appsFor: workerId })
   },
   setVaultOpen(open) {
-    set({ vaultOpen: open, ...(open ? { selectedId: null, selectedRoomId: null, creating: false } : {}) })
+    set({ vaultOpen: open, ...(open ? { selectedId: null, selectedRoomId: null, creating: false, inboxOpen: false } : {}) })
+  },
+  setInboxOpen(open) {
+    set({ inboxOpen: open, ...(open ? { selectedId: null, selectedRoomId: null, creating: false, vaultOpen: false } : {}) })
   },
   setImportOpen(open) {
     set({ importOpen: open })

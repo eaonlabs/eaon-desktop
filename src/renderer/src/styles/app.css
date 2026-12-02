@@ -12,6 +12,15 @@ body,
   height: 100%;
   margin: 0;
 }
+/* The window never scrolls as a whole. Things that run past the edge on
+   purpose (the conversation's foot veil runs 40px under the dock) made the
+   page 40px taller than the window, and a trackpad swipe over the composer or
+   a jump to a message slid the whole app up: the top bar gone, a blank strip
+   along the bottom. Clipped here, nothing can (`clip`, unlike `hidden`, isn't
+   a scroll container, so scrollIntoView can't move it either). */
+#root {
+  overflow: clip;
+}
 
 body {
   font-family: var(--font-ui);
@@ -321,6 +330,12 @@ a:hover {
   position: relative;
   /* The top bar's mode switch drops its labels when this gets narrow. */
   container: main / inline-size;
+  /* What runs past the window's foot on purpose (the message box's soft veil
+     does, by 40px) must not make the page taller than the window: the page
+     could then be scrolled, and the whole app slid up under the window
+     controls. Clipping, unlike hidden, makes nothing scrollable; sideways
+     stays open for menus that reach over the sidebar. */
+  overflow-y: clip;
 }
 
 .drag {
@@ -769,10 +784,21 @@ a:hover {
  * A worker's page has the most header actions of any (Activity, Browser,
  * Check in, Pause, Edit, More). With their words they need about 560px a
  * side, and a side that's narrower clips what doesn't fit — which hid Edit
- * and the More menu at an ordinary window size. Below that they keep their
- * icons (each has a title and a label for screen readers).
+ * and the More menu at an ordinary window size. Check in and Pause give up
+ * their words first; Activity, Browser and Edit keep theirs while a side has
+ * room for them (about 340px), so an ordinary window isn't a row of bare
+ * icons. Below that every one keeps its icon (each has a title and a label
+ * for screen readers).
  */
 @container main (max-width: 1560px) {
+  .worker-actions .header-btn:is([aria-label='Check in'], [aria-label='Pause'], [aria-label='Resume']) > span {
+    display: none;
+  }
+  .worker-actions .header-btn:is([aria-label='Check in'], [aria-label='Pause'], [aria-label='Resume']) {
+    padding: 0 7px;
+  }
+}
+@container main (max-width: 1150px) {
   .worker-actions .header-btn > span {
     display: none;
   }

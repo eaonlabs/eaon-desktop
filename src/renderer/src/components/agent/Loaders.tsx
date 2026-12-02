@@ -1,5 +1,4 @@
 import { memo, useEffect, useState, type CSSProperties, type JSX } from 'react'
-import { Brain } from 'lucide-react'
 
 /**
  * The transcript's one "still going" mark: a small dot matrix.
@@ -199,16 +198,4 @@ export function useElapsed(since: number, running = true, every = 1000): number 
     return () => clearInterval(id)
   }, [running, every])
   return Math.max(0, now - since)
-}
-
-/** A reply that has started but shows nothing yet: what it is doing. Its time is on the turn's "Working for" line, once. */
-export function LoadingState({ label }: { label: string }): JSX.Element {
-  return (
-    <div className="loading-state" role="status">
-      <span className="loading-state__icon" aria-hidden>
-        <Brain size={14} strokeWidth={1.8} />
-      </span>
-      <span className="loading-state__label step-shimmer">{label}</span>
-    </div>
-  )
 }

@@ -214,7 +214,8 @@ export function resetTextOnlyModels(): void {
 function isRetryable(error: unknown): boolean {
   if (error instanceof ProviderHttpError) return [408, 409, 425, 429, 500, 502, 503, 504, 520, 522, 524, 529].includes(error.status)
   // Claude Code has retried for itself by the time it gives up; again here would start a new session each time.
-  if (error instanceof Error && error.name === 'ClaudeAgentError') return false
+  // Its process going away mid-reply is the exception: a new one, caught up, carries on.
+  if (error instanceof Error && error.name === 'ClaudeAgentError') return (error as { retryable?: boolean }).retryable === true
   const message = error instanceof Error ? `${error.name} ${error.message} ${String((error as { cause?: unknown }).cause ?? '')}` : String(error)
   return /fetch failed|ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|socket hang up|terminated|network|overloaded|Connection error|stream ended before/i.test(message)
 }
@@ -294,23 +295,36 @@ export interface LoopOutcome {
 
 /** The longest a request waits before it is tried again. */
 const RETRY_WAIT_CAP_MS = 60_000
+/** How many cut-off replies one turn carries on from before the next one fails it. */
+const MAX_DROPS = 3
+
+/**
+ * A reply whose connection failed after some of its text had reached the
+ * transcript: the turn goes on from that text instead of failing (`dropped`).
+ */
+type CallResult = TurnResult | { text: string; calls: []; stop: 'dropped'; usage: TokenUsage; error: unknown }
 
 /**
  * One model request, trying each credential in turn and retrying overloads
- * with a visible status line. A request is only retried if nothing from it has
- * reached the transcript yet — retrying after partial output would duplicate
- * the text the user already saw.
+ * with a visible status line. A request that failed before any of its text
+ * reached the transcript is retried; one that had only been thinking is too
+ * (an Opus reply thinks first, and a dropped stream or a mid-reply
+ * "overloaded" there used to end the whole turn). With `continueDropped`, one
+ * cut off after its text began comes back as `dropped`, for the loop to carry
+ * on from; retrying it would repeat the text the user already saw.
  */
 async function callModel(
   params: LoopParams,
   attempts: Credentials[],
   messages: NeutralMessage[],
-  note: (text: string) => void
-): Promise<TurnResult> {
+  note: (text: string) => void,
+  continueDropped = false
+): Promise<CallResult> {
   let lastError: unknown
   for (let k = 0; k < attempts.length; k++) {
     for (let retry = 0; retry <= 3; retry++) {
       let streamed = false
+      let said = ''
       const turn: TurnRequest = {
         provider: params.provider,
         modelId: params.modelId,
@@ -327,10 +341,10 @@ async function callModel(
         turnId: params.request.messageId,
         onText: (delta) => {
           streamed = true
+          said += delta
           params.onText(delta)
         },
         onReasoning: (delta) => {
-          streamed = true
           params.onReasoning(delta)
         }
       }
@@ -365,6 +379,9 @@ async function callModel(
           retry--
           continue
         }
+        if (streamed && continueDropped && isRetryable(error) && said.trim()) {
+          return { text: said, calls: [], stop: 'dropped', usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, error }
+        }
         if (!streamed && retry < 3 && isRetryable(error)) {
           const asked = error instanceof ProviderHttpError ? error.retryAfterMs : undefined
           // Told to wait longer than a retry ever waits (a day's limit answers
@@ -374,7 +391,14 @@ async function callModel(
           const wait = Math.min(asked ?? [2000, 6000, 15000][retry], RETRY_WAIT_CAP_MS)
           const status = error instanceof ProviderHttpError ? ` (${error.status})` : ''
           const cutOff = error instanceof Error && /stream ended before/.test(error.message)
-          const why = cutOff ? 'The reply was cut off' : refused ? `Couldn't connect to ${params.provider.name}` : `The provider is busy${status}`
+          const why =
+            error instanceof Error && error.name === 'ClaudeAgentError'
+              ? 'Claude Code stopped'
+              : cutOff
+                ? 'The reply was cut off'
+                : refused
+                  ? `Couldn't connect to ${params.provider.name}`
+                  : `The provider is busy${status}`
           note(`${why} — retrying in ${Math.round(wait / 1000)}s.`)
           await sleep(wait, params.signal)
           continue
@@ -559,6 +583,8 @@ export async function runLoop(params: LoopParams): Promise<LoopOutcome> {
   let answer = ''
   let goalIterations = 0
   let emptyNudges = 0
+  /** Replies cut off by a dropped connection that the turn went on from. */
+  let drops = 0
   let announcedNudged = false
   let planNudged = false
   let roundsSincePlan = 0
@@ -602,8 +628,20 @@ export async function runLoop(params: LoopParams): Promise<LoopOutcome> {
     }
 
     if (textOnly(params)) stripImages(messages)
-    const result = await callModel(params, attempts, messages, note)
+    const result = await callModel(params, attempts, messages, note, drops < MAX_DROPS)
     addUsage(usage, result.usage)
+    if (result.stop === 'dropped') {
+      // What it said stays (the user saw it); it goes on from there.
+      drops++
+      text = text && result.text ? `${text}\n\n${result.text}` : text + result.text
+      note('The connection dropped mid-reply. Picking up where it stopped.')
+      messages.push({ role: 'assistant', text: result.text, calls: [] })
+      messages.push({
+        role: 'user',
+        text: 'The connection dropped while you were replying, so your reply above was cut off and any tool call you were making was not run. Carry on from where it stopped, without repeating what you already said.'
+      })
+      continue
+    }
     // How full the context is now: this call's own size, not the turn's sum.
     usage.context = callSize(result.usage)
     if (params.depth === 0) emit({ type: 'usage', messageId: request.messageId, usage: { ...usage } })

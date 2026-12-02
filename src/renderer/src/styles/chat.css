@@ -1158,6 +1158,11 @@ body[data-see-through='on'] .scroll-veil {
     transparent calc((var(--i) + 3) * 16.66%)
   );
 }
+/* Eased out to nothing (lib/veil.ts): its layers off the page, since blurring
+   nothing each still held a copy of what lay behind it on the GPU. */
+.scroll-veil[data-resting] > span {
+  display: none;
+}
 /* The top layer runs to the very top rather than fading out there. */
 .scroll-veil > span:last-child {
   -webkit-mask-image: linear-gradient(to top, transparent 66%, #000 92%);
@@ -1186,8 +1191,9 @@ body[data-platform='darwin'][data-translucent='on']:not([data-see-through='on'])
    the blurred picture under it (a see-through wallpaper) met the sharp one. */
 .scroll-veil--foot {
   --veil-ramp: 76px;
+  --veil-run: 40px;
   top: calc(-1 * var(--veil-ramp));
-  bottom: -40px;
+  bottom: calc(-1 * var(--veil-run));
   height: auto;
   background: linear-gradient(
     to top,
@@ -1212,9 +1218,35 @@ body[data-platform='darwin'][data-translucent='on']:not([data-see-through='on'])
     transparent calc((var(--i) + 3) * var(--veil-ramp) / 6)
   );
 }
+/* Every layer but the last is clear below its band, near the veil's top: it
+   is only that tall, so the GPU keeps a copy of what is behind that band, not
+   of the whole veil down past the message box. */
+.scroll-veil--foot > span:not(:last-child) {
+  bottom: auto;
+  height: calc((var(--i) + 3) * var(--veil-ramp) / 6);
+}
 .scroll-veil--foot > span:last-child {
   -webkit-mask-image: linear-gradient(to bottom, transparent calc(var(--veil-ramp) * 0.66), #000 calc(var(--veil-ramp) * 0.92));
   mask-image: linear-gradient(to bottom, transparent calc(var(--veil-ramp) * 0.66), #000 calc(var(--veil-ramp) * 0.92));
+}
+/* With the terminal under the conversation, the run-on is behind the panel
+   (dock.css .term-drawer, over the veil) and shows only in the margins beside
+   it. There the blur eases off instead of stopping part way down in a line. */
+.composer-dock:has(+ .term-drawer) > .scroll-veil--foot > span:last-child {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent calc(var(--veil-ramp) * 0.66),
+    #000 calc(var(--veil-ramp) * 0.92),
+    #000 calc(100% - var(--veil-run)),
+    transparent
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent calc(var(--veil-ramp) * 0.66),
+    #000 calc(var(--veil-ramp) * 0.92),
+    #000 calc(100% - var(--veil-run)),
+    transparent
+  );
 }
 /* The box and what is pinned over it stay above the veil that runs on behind them. */
 .composer-dock > .composer-stack,
@@ -1258,7 +1290,10 @@ body[data-platform='darwin'][data-translucent='on']:not([data-see-through='on'])
 .main:has(> .chat-header--float) > .thread {
   margin-top: 0;
   padding-top: calc(var(--titlebar-h) + var(--sidebar-gap) + 24px);
-  scroll-padding-top: calc(var(--titlebar-h) + var(--sidebar-gap) + 12px);
+  /* A jump to a message ("Go to your message", a search hit) lands it below
+     the head veil's blur, not half under it: the veil reaches 64px past the bar
+     and only its last band, the faintest, is under this. */
+  scroll-padding-top: calc(var(--titlebar-h) + var(--sidebar-gap) + 44px);
   /* Where what floats over the thread ends: its fade under a translucent window starts here. */
   --veil-fade-from: calc(var(--titlebar-h) + var(--sidebar-gap));
 }
@@ -1606,4 +1641,78 @@ body[data-platform='darwin'][data-translucent='on']:not([data-see-through='on'])
   .composer[data-shape='box'] .composer__controls > .composer-pill--permission .composer-pill__label {
     display: none;
   }
+}
+
+/* ---- Work handed to a worker (HandoffCard) -------------------------
+   In place of a reply: the worker's face and name, whether it has written
+   back, and what it said. The same quiet surface as the changed-files card. */
+.handoff {
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+  overflow: hidden;
+}
+[data-theme='light'] .handoff {
+  background: color-mix(in srgb, var(--fg) 3.5%, transparent);
+}
+.handoff__head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 42px;
+  padding: 8px 8px 8px 12px;
+}
+.handoff__head .wf {
+  flex: none;
+}
+.handoff__who {
+  font-weight: 600;
+  color: var(--text);
+}
+.handoff__state {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.handoff[data-state='failed'] .handoff__state {
+  color: var(--danger);
+}
+.handoff__open {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  transition:
+    background var(--dur) var(--ease),
+    color var(--dur) var(--ease);
+}
+.handoff__open:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+  color: var(--text);
+}
+.handoff__open:disabled {
+  opacity: 0.45;
+}
+.handoff__reply {
+  padding: 2px 16px 12px 43px;
+}
+.handoff__reply > :first-child {
+  margin-top: 0;
+}
+.handoff__note {
+  margin: 0;
+  padding: 0 16px 12px 43px;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+.handoff__note--error {
+  color: var(--danger);
 }

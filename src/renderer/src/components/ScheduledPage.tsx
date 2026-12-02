@@ -11,6 +11,22 @@ import { revealChat, useApp } from '../state/store'
 import { ScheduleList } from './scheduled/ScheduleList'
 import { TaskCard } from './scheduled/TaskCard'
 import { cleanError, TaskEditor } from './scheduled/TaskEditor'
+import { ScheduledRuns } from './agentUi/ScheduledRuns'
+
+/** How the page lays out what it shows: the list it always had, or a week board. */
+type Layout = 'list' | 'week'
+const LAYOUT_KEY = 'eaon.scheduledView'
+/** The Automations view's board leaves workers out; one empty list keeps its memo steady. */
+const NO_WORKERS: Worker[] = []
+
+/** The layout picked last time. Storage can be unavailable (a locked-down profile); the list is the default then. */
+function savedLayout(): Layout {
+  try {
+    return localStorage.getItem(LAYOUT_KEY) === 'week' ? 'week' : 'list'
+  } catch {
+    return 'list'
+  }
+}
 
 /**
  * Scheduled tasks. The tasks themselves live in the main process
@@ -37,6 +53,16 @@ export function ScheduledPage(): JSX.Element {
   const [error, setError] = useState<string | null>(null)
   // Automations as cards, or every schedule (automations and what workers run on a clock) in one list.
   const [view, setView] = useState<'automations' | 'all'>('automations')
+  // Either view as a list or as a week board; remembered across visits.
+  const [layout, setLayout] = useState<Layout>(savedLayout)
+  const chooseLayout = useCallback((next: Layout) => {
+    setLayout(next)
+    try {
+      localStorage.setItem(LAYOUT_KEY, next)
+    } catch {
+      // Not remembered this time; the switch still works for this visit.
+    }
+  }, [])
   const [workers, setWorkers] = useState<Worker[]>([])
   const now = useNow(30_000)
   const [background, setBackground] = useState<{ supported: boolean; enabled: boolean } | null>(null)
@@ -82,6 +108,14 @@ export function ScheduledPage(): JSX.Element {
     setEditing(task)
     setEditorOpen(true)
   }, [])
+  // A card on the week board opens its automation in the same editor the list's Edit does.
+  const openAutomation = useCallback(
+    (taskId: string) => {
+      const task = tasks?.find((t) => t.id === taskId)
+      if (task) openEditor(task)
+    },
+    [tasks, openEditor]
+  )
   const onToggle = useCallback(
     (task: ScheduledTask, enabled: boolean) => attempt(() => window.api.scheduler.setEnabled(task.id, enabled)),
     [attempt]
@@ -123,14 +157,15 @@ export function ScheduledPage(): JSX.Element {
       />
 
       <div className="page__scroll scroll">
-        <div className="page__inner page__inner--sched">
+        <div className={`page__inner page__inner--sched${layout === 'week' ? ' page__inner--sched-week' : ''}`}>
           <h1 className="page__title">{view === 'all' ? 'All schedules' : 'Automations'}</h1>
           <p className="page__subtitle">
             {view === 'all'
               ? 'Everything that runs on a clock, soonest first: your automations, and the routines and wake-ups your workers run on their own. Pause one here; it carries on from its next slot when you resume it.'
               : 'Prompts that run on their own while Eaon is running: daily, weekly, every few minutes, once, or on a cron schedule. Each run lands in the sidebar as a new chat.'}
           </p>
-          <div className="sched-view">
+          {/* What to show, then how: the week board shows whichever of the two is picked. */}
+          <div className="sched-view sr-view-switch">
             <Segmented
               value={view}
               options={[
@@ -138,6 +173,14 @@ export function ScheduledPage(): JSX.Element {
                 { value: 'all', label: 'All schedules' }
               ]}
               onChange={setView}
+            />
+            <Segmented
+              value={layout}
+              options={[
+                { value: 'list', label: 'List' },
+                { value: 'week', label: 'Week' }
+              ]}
+              onChange={chooseLayout}
             />
           </div>
 
@@ -157,6 +200,8 @@ export function ScheduledPage(): JSX.Element {
                   <Row title="Nothing is scheduled" description="Automations, and routines or wake-ups your workers set, show up here with when they run next." />
                 </Card>
               </Section>
+            ) : layout === 'week' ? (
+              <ScheduledRuns tasks={tasks} workers={workers} now={now} onOpenAutomation={openAutomation} />
             ) : (
               <ScheduleList rows={scheduleRows} now={now} onPause={onPauseRow} onStop={onStopRow} />
             )
@@ -174,6 +219,8 @@ export function ScheduledPage(): JSX.Element {
                 </Row>
               </Card>
             </Section>
+          ) : layout === 'week' ? (
+            <ScheduledRuns tasks={tasks} workers={NO_WORKERS} now={now} onOpenAutomation={openAutomation} />
           ) : (
             <div className="sched-list">
               {sorted.map((task) => (

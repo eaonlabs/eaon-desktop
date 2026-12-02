@@ -45,7 +45,10 @@ function rolesFrom(raw: unknown): TeamDraft['roles'] {
   })
 }
 
-export function teamToolSource(engine: WorkersEngine, openRoom?: (roomId: string) => void): ToolSource {
+/** Hands a chat's work to a worker, its replies coming back to the chat (workers/service.ts). */
+export type HandOff = (input: { chatId: string; chatTitle: string; workerId: string; text: string; cwd: string | null; recent: string }) => unknown
+
+export function teamToolSource(engine: WorkersEngine, openRoom?: (roomId: string) => void, handOff?: HandOff): ToolSource {
   const roomByName = (name: string): ReturnType<WorkersEngine['rooms']>[number] => {
     const rooms = engine.rooms()
     const room = rooms.find((r) => r.id === name || r.name.toLowerCase() === name.toLowerCase())
@@ -59,7 +62,7 @@ export function teamToolSource(engine: WorkersEngine, openRoom?: (roomId: string
       "The user's Eaon Workers: long-lived agents that run in parallel and talk to each other.",
       'list: workers and group chats. create_team {name, roles, kickoff}: creates specialist workers plus a group chat with them, and posts kickoff there so they start at once, side by side.',
       `roles: template ids (${WORKER_TEMPLATES.map((t) => t.id).join(', ')}) or "Role: what it does". Add existing workers with members (names).`,
-      'post {room, message}: post in a group chat for the user (@Name wakes only that worker). message {to, message}: write to one worker for the user. read {room, count?}: what the group chat said.'
+      'post {room, message}: post in a group chat for the user (@Name wakes only that worker). message {to, message}: hand one worker a job for the user; it works on it in a thread of its own, and its replies come back to this chat as a card, so you needn\'t wait for it. read {room, count?}: what the group chat said.'
     ].join(' '),
     inputSchema: {
       type: 'object',
@@ -87,7 +90,7 @@ export function teamToolSource(engine: WorkersEngine, openRoom?: (roomId: string
       if (a === 'message') return `Message ${str(input.to)}`
       return `team ${a}`
     },
-    run: async (input) => {
+    run: async (input, ctx) => {
       switch (action(input)) {
         case 'list': {
           const workers = engine.list()
@@ -126,6 +129,11 @@ export function teamToolSource(engine: WorkersEngine, openRoom?: (roomId: string
         case 'message': {
           const worker = engine.lookup(str(input.to))
           if (!worker) return { text: `No worker called "${str(input.to)}".`, isError: true }
+          const chatId = ctx.request.chatId
+          if (handOff && chatId) {
+            handOff({ chatId, chatTitle: ctx.request.chatTitle ?? '', workerId: worker.id, text: str(input.message), cwd: ctx.cwd || null, recent: '' })
+            return `Handed to ${worker.name} for the user. It works on it in a thread of its own; its replies come back to this chat as a card.`
+          }
           engine.send(worker.id, str(input.message))
           return `Sent to ${worker.name} for the user. It works on it in the background.`
         }

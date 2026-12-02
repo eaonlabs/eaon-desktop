@@ -141,5 +141,5 @@ test('a finished mermaid block is drawn as a diagram; one still streaming, and o
 test('other languages are untouched', () => {
   const out = html('```ts\nconst a = 1\n```')
   assert.doesNotMatch(out, /mermaid/)
-  assert.match(out, /code-block__lang">ts</)
+  assert.match(out, /code-block__lang" title="ts">TypeScript</)
 })

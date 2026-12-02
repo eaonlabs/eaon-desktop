@@ -3,7 +3,9 @@
  * copies of the picture blurred once, ahead of time, not frosted layers. The
  * compositor blurred those again on every frame anything frosted moved over
  * them, and scrolling a long chat (its top and foot veils are frosted) dropped
- * frames. One of Eaon's own wallpapers, so the test needs no desktop.
+ * frames. And they are drawn into one canvas the window's size, not kept as
+ * six masked copies of the picture, which held hundreds of megabytes in the
+ * GPU process. One of Eaon's own wallpapers, so the test needs no desktop.
  */
 import assert from 'node:assert/strict'
 import { scenario } from './fixtures.mjs'
@@ -19,34 +21,52 @@ scenario('See-through Fade out over a still picture is baked, not blurred again 
   })
   await page.reload()
 
-  await page.waitFor(() => document.querySelectorAll('.see-through[data-ready] .see-through__baked-shift > canvas').length === 6, {
+  await page.waitFor(() => (document.querySelector('.see-through[data-ready] .see-through__faded')?.width ?? 0) === Math.round(innerWidth), {
     timeout: 30_000,
-    message: 'the six steps of Fade out, baked'
+    message: 'Fade out, baked into one canvas the window’s size'
   })
-  const fade = await page.eval(() => {
-    const layer = /** @type {HTMLElement} */ (document.querySelector('.see-through__layer'))
-    const shifts = /** @type {HTMLElement[]} */ ([...document.querySelectorAll('.see-through__baked-shift')])
-    // Each copy holds picture, not nothing: its middle, drawn small, is opaque.
-    const opaque = shifts.map((shift) => {
-      const copy = /** @type {HTMLCanvasElement} */ (shift.firstElementChild)
-      const probe = document.createElement('canvas')
-      probe.width = probe.height = 4
-      const ctx = /** @type {CanvasRenderingContext2D} */ (probe.getContext('2d'))
-      ctx.drawImage(copy, copy.width / 2 - 2, copy.height / 2 - 2, 4, 4, 0, 0, 4, 4)
-      return ctx.getImageData(1, 1, 1, 1).data[3] === 255
+  /** Alpha down the middle of the fade's canvas, at these shares of its height, and a fingerprint of what it holds. */
+  const read = () =>
+    page.eval(() => {
+      const el = /** @type {HTMLCanvasElement} */ (document.querySelector('.see-through__faded'))
+      const ctx = /** @type {CanvasRenderingContext2D} */ (el.getContext('2d', { willReadFrequently: true }))
+      const at = (share) => ctx.getImageData(Math.floor(el.width / 2), Math.min(el.height - 1, Math.floor(el.height * share)), 1, 1).data[3]
+      const row = ctx.getImageData(0, el.height - 2, el.width, 1).data
+      let print = 0
+      for (let i = 0; i < row.length; i += 16) print = (print * 31 + row[i] + row[i + 1] * 3 + row[i + 2] * 7) % 1_000_003
+      return {
+        alpha: [0.1, 0.25, 0.35, 0.6, 0.97].map(at),
+        print,
+        frosted: [...document.querySelectorAll('.see-through *')].filter((e) => getComputedStyle(e).backdropFilter !== 'none').length,
+        veil: Boolean(document.querySelector('.see-through__fade > i')),
+        layers: document.querySelectorAll('.see-through canvas').length
+      }
     })
-    return {
-      frosted: [...document.querySelectorAll('.see-through *')].filter((el) => getComputedStyle(el).backdropFilter !== 'none').length,
-      veil: Boolean(document.querySelector('.see-through__fade > i')),
-      opaque,
-      // The copies slide with the picture: wherever the window is, they sit on it.
-      aligned: shifts.every((shift) => shift.style.transform === layer.style.transform && shift.style.width === layer.style.width)
-    }
-  })
+  const fade = await read()
   assert.equal(fade.frosted, 0, 'no frosted layer is left behind the page to blur on every frame')
   assert.ok(fade.veil, "the page's colour still dims the lower part")
-  assert.deepEqual(fade.opaque, [true, true, true, true, true, true], 'every step holds the picture')
-  assert.ok(fade.aligned, 'the steps sit on the picture')
+  assert.equal(fade.layers, 2, 'the picture and one canvas for the fade, not a copy per step')
+  const [top, above, easing, middle, foot] = fade.alpha
+  assert.equal(top, 0, 'the top of the window shows the picture sharp')
+  assert.equal(above, 0, 'nothing of the fade before it begins')
+  assert.ok(easing > 0 && easing < 255, `its first step eases in (alpha ${easing})`)
+  assert.equal(middle, 255, 'whole lower down')
+  assert.equal(foot, 255, 'and at the foot')
+
+  // The window moves: the fade is drawn again for where the picture is under it.
+  await app.main(() => {
+    const { BrowserWindow } = require('electron')
+    const win = BrowserWindow.getAllWindows()[0]
+    const [x, y] = win.getPosition()
+    win.setPosition(x + 160, y)
+  })
+  await page.waitFor((was) => {
+    const el = /** @type {HTMLCanvasElement} */ (document.querySelector('.see-through__faded'))
+    const row = /** @type {CanvasRenderingContext2D} */ (el.getContext('2d', { willReadFrequently: true })).getImageData(0, el.height - 2, el.width, 1).data
+    let print = 0
+    for (let i = 0; i < row.length; i += 16) print = (print * 31 + row[i] + row[i + 1] * 3 + row[i + 2] * 7) % 1_000_003
+    return print !== was
+  }, { args: [fade.print], message: 'the fade drawn again for the new place' })
 
   // Fade out off: the steps go with it.
   await page.eval(async () => {
@@ -55,7 +75,7 @@ scenario('See-through Fade out over a still picture is baked, not blurred again 
   })
   await page.reload()
   await page.waitFor(() => Boolean(document.querySelector('.see-through[data-ready]')), { timeout: 30_000, message: 'the picture again' })
-  await page.waitFor(() => !document.querySelector('.see-through__baked') && !document.querySelector('.see-through__fade'), {
+  await page.waitFor(() => !document.querySelector('.see-through__faded') && !document.querySelector('.see-through__fade'), {
     message: 'Fade out gone with its setting'
   })
 })

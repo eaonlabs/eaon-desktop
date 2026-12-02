@@ -80,7 +80,7 @@ function ImportDialog({ onClose, onDone, taken }: { onClose: () => void; onDone:
   const providers = useApp((s) => s.providers)
   const servers = useApp((s) => s.mcpServers)
   const setup = parsed?.ok ? parsed.setup : null
-  // A model the file names that isn't connected here would only make every run fail: the worker follows Chat's instead.
+  // A model the file names that isn't connected here would only make every run fail: the worker is on Auto instead.
   const modelHere = useMemo(() => {
     if (!setup?.model || setup.engine !== 'native') return null
     return resolveSelection(setup.model, providers).model ?? null
@@ -203,11 +203,11 @@ function SetupPreview({
     {
       label: 'Model',
       value: !setup.model
-        ? 'Follows Chat’s model'
+        ? 'Auto (the model picked in Chat)'
         : setup.engine !== 'native'
           ? `${setup.model.modelId} on ${ENGINE_LABEL[setup.engine]}`
           : dropModel
-            ? `${setup.model.modelId}, which isn’t connected here. It will follow Chat’s model.`
+            ? `${setup.model.modelId}, which isn’t connected here. It will be on Auto (the model picked in Chat).`
             : (modelLabel ?? setup.model.modelId)
     },
     ...(setup.engine !== 'native' && !setup.model ? [{ label: 'Engine', value: ENGINE_LABEL[setup.engine] }] : []),

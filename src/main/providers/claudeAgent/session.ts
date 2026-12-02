@@ -18,11 +18,16 @@ import { mcpResult, PREFIX, SERVER, toolServer } from './tools'
 
 export type QueryFn = (args: { prompt: AsyncIterable<SDKUserMessage>; options?: Options }) => Query
 
-/** Why a Claude turn stopped, in words; never retried by the loop, as Claude Code retries for itself. */
+/**
+ * Why a Claude turn stopped, in words. Not retried by the loop, as Claude Code
+ * retries for itself, unless `retryable`: its process went away mid-reply,
+ * and a new one, caught up on the conversation, can carry on.
+ */
 export class ClaudeAgentError extends Error {
   constructor(
     message: string,
-    readonly detail?: string
+    readonly detail?: string,
+    readonly retryable = false
   ) {
     super(message)
     this.name = 'ClaudeAgentError'
@@ -77,8 +82,9 @@ const ISOLATION: Record<string, string> = {
   MAX_MCP_OUTPUT_TOKENS: '200000'
 }
 
-const RUNTIME =
-  '<runtime_info>You are running in Eaon, a desktop app, through the Claude Code harness. Your tools are Eaon’s: Eaon runs each call, and asks the user first where their settings say to. Mention Claude Code only if asked.</runtime_info>'
+// Eaon's prompt names its tools as Eaon does (run_command, update_plan); Claude
+// sometimes called them by those names and lost a step to "No such tool available".
+const RUNTIME = `<runtime_info>You are running in Eaon, a desktop app, through the Claude Code harness. Your tools are Eaon’s: Eaon runs each call, and asks the user first where their settings say to. They reach you as MCP tools named ${PREFIX}<name>: where Eaon’s instructions name a tool (run_command, read_file, update_plan…), call it as ${PREFIX}run_command, ${PREFIX}read_file and so on, never by the bare name. Mention Claude Code only if asked.</runtime_info>`
 
 const LIMIT_NAME: Record<string, string> = { five_hour: '5-hour', seven_day: 'weekly', seven_day_opus: 'weekly Opus', seven_day_sonnet: 'weekly Sonnet' }
 
@@ -291,9 +297,9 @@ export class ClaudeSession {
   private async read(): Promise<void> {
     try {
       for await (const message of this.query) this.handle(message)
-      if (!this.dead) this.fail(new ClaudeAgentError('Claude Code stopped unexpectedly.', this.stderr))
+      if (!this.dead) this.fail(new ClaudeAgentError('Claude Code stopped unexpectedly.', this.stderr, true))
     } catch (error) {
-      if (!this.dead) this.fail(new ClaudeAgentError('Claude Code stopped unexpectedly.', `${error instanceof Error ? error.message : String(error)}\n${this.stderr}`))
+      if (!this.dead) this.fail(new ClaudeAgentError('Claude Code stopped unexpectedly.', `${error instanceof Error ? error.message : String(error)}\n${this.stderr}`, true))
     }
   }
 

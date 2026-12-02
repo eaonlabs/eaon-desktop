@@ -3,6 +3,7 @@ import type { ChatMessage, GoalState, Provider, Settings, StreamEvent, StreamReq
 import { clampEffort } from '@shared/effort'
 import { MAIN_THREAD, threadKey, type Worker, type WorkerMail, type WorkerRoutine, type WorkerThread } from '@shared/workers'
 import { CHANNEL_LABEL, type GuestAccess } from '@shared/channels'
+import { handoffNote } from '@shared/chatHandoff'
 import type { RunOptions, RunOutcome } from '../../agent/loop'
 import type { ToolGate, TurnOrigin } from '../../agent/policy'
 import type { EngineApprovalRequest, EngineTurnInput, EngineTurnResult } from '../../engines/types'
@@ -121,7 +122,12 @@ export function buildTurnMessage(
     const mentions = names.length > 0 ? `\n(${names.join(', ')} ${names.length === 1 ? 'was' : 'were'} @mentioned and got this message too, so there's no need to forward it.)` : ''
     const extra = [
       item.brief ? `\nBackground from ${item.fromName}:\n${item.brief}` : '',
-      item.context ? `\n${item.fromName}'s recent thread, shared with you so you have the background:\n${item.context}` : '',
+      item.fromChat ? `\n${handoffNote(item.fromChat)}` : '',
+      item.context
+        ? item.fromChat
+          ? `\nWhat was said in that chat before this, most recent last:\n${item.context}`
+          : `\n${item.fromName}'s recent thread, shared with you so you have the background:\n${item.context}`
+        : '',
       item.roomContext ? `\nSaid in "${item.room?.name}" since you last looked:\n${item.roomContext}` : '',
       item.handoff?.requiredOutput ? `\nWhat to send back: ${item.handoff.requiredOutput}` : '',
       item.handoff?.deadlineAt ? `\nDeadline: ${new Date(item.handoff.deadlineAt).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}.` : '',
@@ -252,7 +258,7 @@ export function resolveWorkerModel(model: Worker['model'], settings: Settings, p
   if (!model && wanted && !same) {
     return {
       ok: false,
-      error: `This worker follows Chat's model (${settings.selectedModelId}), which isn't available right now. Pick a model for the worker in its settings, or fix the provider in Settings → Model providers.`
+      error: `This worker is on Auto, which uses the model picked in Chat (${settings.selectedModelId}), and that isn't available right now. Pick a model for the worker in its settings, or fix the provider in Settings → Model providers.`
     }
   }
   return target

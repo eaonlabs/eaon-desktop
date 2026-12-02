@@ -33,7 +33,9 @@ export interface ModelRef {
  *
  * `engine` scopes it: Eaon's own engine lists every connected provider's
  * models; `codex` lists Codex's own models from its signed-in account. With
- * `defaultLabel` set, null ("follow the default") is the first row. A saved
+ * `defaultLabel` set, null ("follow the default") is the first row, and
+ * `defaultNote` names what it runs on now, so it doesn't read as a model of
+ * its own. A saved
  * choice that can't be used now stays shown as unavailable with why, and is
  * kept until the user picks something else; nothing is truncated.
  */
@@ -42,6 +44,7 @@ export function ModelSelect({
   value,
   onChange,
   defaultLabel,
+  defaultNote,
   width = 260,
   filter,
   label = 'Model',
@@ -51,6 +54,8 @@ export function ModelSelect({
   value: ModelRef | null
   onChange: (value: ModelRef | null) => void
   defaultLabel?: string
+  /** What the default row runs on now (a model's name), shown beside it and in its tooltip. */
+  defaultNote?: string
   width?: number
   filter?: (option: ModelOption) => boolean
   /** For screen readers: what the field picks. */
@@ -145,6 +150,7 @@ export function ModelSelect({
   }
 
   const buttonLabel = !value ? (defaultLabel ?? 'Choose a model') : (resolved.label ?? value.modelId)
+  const defaultTitle = defaultLabel && defaultNote ? `${defaultLabel}: ${defaultNote}` : defaultLabel
   const engineName = engineState.status?.name ?? ENGINE_LABEL[engine]
   const empty =
     engine === 'native'
@@ -164,13 +170,14 @@ export function ModelSelect({
         style={variant === 'chip' ? undefined : { width }}
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={`${label}: ${buttonLabel}${resolved.unavailable ? ', unavailable' : ''}`}
-        title={resolved.unavailable ? `Unavailable — ${resolved.unavailable}` : buttonLabel}
+        aria-label={`${label}: ${!value && defaultTitle ? defaultTitle : buttonLabel}${resolved.unavailable ? ', unavailable' : ''}`}
+        title={resolved.unavailable ? `Unavailable — ${resolved.unavailable}` : !value && defaultTitle ? defaultTitle : buttonLabel}
         onClick={() => setOpen((v) => !v)}
       >
         {resolved.unavailable && <CircleAlert size={13} strokeWidth={2} className="ms__warn" />}
         <span className={variant === 'chip' ? 'chip__model ms__label' : 'ms__label'}>{buttonLabel}</span>
         {variant === 'field' && resolved.option && resolved.option.groupLabel && value && <span className="ms__via">{resolved.option.groupLabel}</span>}
+        {variant === 'field' && !value && defaultNote && <span className="ms__via">{defaultNote}</span>}
         {variant === 'chip' ? (
           <ChevronDown size={13} strokeWidth={2} className="chip__chevron" />
         ) : (
@@ -230,12 +237,13 @@ export function ModelSelect({
                     data-index={i}
                     data-active={i === active || undefined}
                     data-attention={option && option.availability !== 'ready' ? true : undefined}
-                    title={option ? [option.label, option.reason ?? (option.label !== option.modelId ? option.modelId : undefined)].filter(Boolean).join('\n') : undefined}
+                    title={option ? [option.label, option.reason ?? (option.label !== option.modelId ? option.modelId : undefined)].filter(Boolean).join('\n') : defaultTitle}
                     onMouseMove={() => i !== active && setActive(i)}
                     onClick={() => pick(option)}
                   >
                     {option ? <ProviderMark providerId={optionMark(option)} name={option.groupLabel} size={13} /> : <span className="ms__mark-gap" />}
                     <span className="ms__name">{option ? option.label : defaultLabel}</span>
+                    {!option && defaultNote && <span className="ms__via">{defaultNote}</span>}
                     {option?.isDefault && <span className="ms__tag">Default</span>}
                     {option?.stage && <span className="ms__tag">{STAGE_LABEL[option.stage]}</span>}
                     {option?.planNote && <span className="ms__tag">{option.planNote}</span>}

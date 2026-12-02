@@ -1,11 +1,12 @@
 import { memo, useMemo, useState, type JSX } from 'react'
-import { Bot, Brain, Check, ChevronRight, Circle, Eye, FolderSearch, Globe, Hammer, ListChecks, MonitorSmartphone, Puzzle, Search, SquarePen, Terminal, Wrench } from 'lucide-react'
+import { Bot, Brain, Check, ChevronRight, Eye, FolderSearch, Globe, Hammer, MonitorSmartphone, Puzzle, Search, SquarePen, Terminal, Wrench } from 'lucide-react'
 import type { ChatToolPart, TodoItem } from '@shared/types'
 import { Markdown } from '../agent/Markdown'
 import { describeToolPart, ToolCall } from '../agent/ToolCall'
 import { isGitHubCommand } from '../agent/githubLink'
 import { Octicon } from '../pullRequests/octicons'
 import { DiffStat } from '../chatCode/diff/DiffCard'
+import { AgentPlan } from '../ui/eaon/AgentPlan'
 import { liveStep, runLines, stepKind, stepSummary, thoughtLine, thoughtRest, type StepCall, type StepKind } from './workLog'
 
 /**
@@ -125,28 +126,6 @@ export const ThoughtRow = memo(function ThoughtRow({ text, live }: { text: strin
  * steps done, or a later reply came): one line, opening into the steps.
  */
 export const PlanRow = memo(function PlanRow({ todos }: { todos: TodoItem[] }): JSX.Element {
-  const [open, setOpen] = useState(false)
-  const done = todos.filter((t) => t.status === 'done').length
-  const label = done === todos.length ? `Plan · ${todos.length === 1 ? 'its step' : `all ${todos.length} steps`} done` : `Plan · ${done} of ${todos.length} steps done`
-  return (
-    <div className="wl" data-open={open || undefined}>
-      <button type="button" className="wl-row" aria-expanded={open} onClick={() => setOpen(!open)} title={open ? 'Hide the plan' : 'Show the plan'}>
-        <span className="wl-row__icon" aria-hidden>
-          <ListChecks size={16} strokeWidth={1.8} />
-        </span>
-        <span className="wl-row__label">{label}</span>
-        <ChevronRight size={14} strokeWidth={2} className="wl-row__chev" aria-hidden />
-      </button>
-      {open && (
-        <ol className="wl__plan">
-          {todos.map((todo, index) => (
-            <li key={index} data-status={todo.status}>
-              {todo.status === 'done' ? <Check size={13} strokeWidth={2.4} aria-label="Done" /> : <Circle size={11} strokeWidth={2} aria-label="Not done" />}
-              <span>{todo.text}</span>
-            </li>
-          ))}
-        </ol>
-      )}
-    </div>
-  )
+  // The plan a finished reply worked through, as Eaon's Agent Plan, folded to its line.
+  return <AgentPlan steps={todos} className="wl-plan" />
 })

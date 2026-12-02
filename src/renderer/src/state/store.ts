@@ -4,6 +4,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { useMemo } from 'react'
 import type {
   Chat,
+  ChatHandoffUpdate,
   ChatMessage,
   ChatToolPart,
   DownloadedModel,
@@ -46,6 +47,7 @@ import { editPlan, forkedChat, retryPlan, withFeedback } from './chatEdits'
 import { cleanPlanSteps, planApprovalMessage, planChanged } from '@shared/planEdit'
 import { migrateLegacySchedules } from '../components/scheduled/legacy'
 import { notify } from '../components/Notice'
+import { applyHandoffUpdate, recentForHandoff } from '@shared/chatHandoff'
 import { reportError } from '../components/ErrorBoundary'
 
 export type View = 'chat' | 'plugins' | 'integrations' | 'scheduled' | 'settings' | 'pull-requests' | 'issues' | 'models' | 'library' | 'trading' | 'computers'
@@ -172,6 +174,13 @@ interface AppState {
   /** Moves a chat into a project, where it codes in the project's folder, or out of one (null) to Chats. */
   moveChat: (id: string, projectId: string | null) => void
   send: (text: string, options?: SendOptions) => Promise<void>
+  /**
+   * Hands what was written to workers instead of the chat's model (@Nova in
+   * the box): the message goes into the chat, each worker gets it with the
+   * chat so far, and its replies come back as a card (shared/chatHandoff.ts).
+   * False when nothing could be handed over.
+   */
+  handOff: (text: string, workerIds: string[], options?: { attachments?: string[] }) => Promise<boolean>
   /** Stops the open chat's reply, or `chatId`'s. */
   stop: (chatId?: string) => void
   /** Plan mode: the user accepted the plan in `messageId`; run it with plan mode off. */
@@ -494,6 +503,21 @@ function receiveChats(change: { upserts: Chat[]; removed: string[] }): void {
     const chats = [...added, ...state.chats.filter((chat) => !removed.has(chat.id)).map((chat) => incoming.get(chat.id) ?? chat)]
     return { chats, ...(state.activeChatId && removed.has(state.activeChatId) ? { activeChatId: null } : {}) }
   })
+}
+
+/**
+ * A worker wrote back to a chat that handed it work (or the hand-off just
+ * began): its card goes in, or changes where it is. Every window does the
+ * same, with main's message id, so they agree; one that has it already
+ * changes nothing and saves nothing.
+ */
+function receiveHandoff(update: ChatHandoffUpdate): void {
+  const { getState: get, setState: set } = useApp
+  const next = applyHandoffUpdate(get().chats, update)
+  if (!next) return
+  const elsewhere = get().activeChatId !== update.chatId || get().view !== 'chat'
+  set({ chats: elsewhere && update.handoff.state !== 'working' ? next.map((c) => (c.id === update.chatId ? { ...c, unread: true } : c)) : next })
+  persistChats()
 }
 
 /**
@@ -982,6 +1006,12 @@ export const useApp = create<AppState>((set, get) => ({
       // Other windows: each keeps its own copy of these, and main passes on
       // what the others change. The open tab stays this window's own.
       window.api.chats.onChanged(receiveChats)
+      // Workers writing back to chats that handed them work; and what changed while this window was closed.
+      window.api.workers.onChatHandoff(receiveHandoff)
+      void window.api.workers
+        .chatHandoffs()
+        .then((updates) => updates.forEach(receiveHandoff))
+        .catch(() => undefined)
       window.api.projects.onChanged((projects) => set({ projects }))
       window.api.workspaces.onChanged((workspaces) => set({ workspaces }))
       window.api.settings.onChanged((next) =>
@@ -1420,6 +1450,60 @@ export const useApp = create<AppState>((set, get) => ({
     }
   },
 
+
+  async handOff(text, workerIds, options = {}) {
+    const state = get()
+    const settings = state.settings
+    if (!settings || !text.trim() || workerIds.length === 0) return false
+    const now = Date.now()
+    const userMessage: ChatMessage = {
+      id: uid(),
+      role: 'user',
+      parts: [{ type: 'text', text }],
+      createdAt: now,
+      ...(options.attachments?.length ? { attachments: options.attachments } : {})
+    }
+    const into = state.activeChat()
+    // What the worker is told was said before: the chat as it was, without this message.
+    const recent = into ? recentForHandoff(into.messages) : ''
+    let chat: Chat
+    if (into) {
+      chat = { ...into, messages: [...into.messages, userMessage], updatedAt: now }
+      set((s) => ({ chats: s.chats.map((c) => (c.id === into.id ? chat : c)) }))
+    } else {
+      chat = {
+        id: uid(),
+        workspaceId: settings.activeWorkspaceId,
+        projectId: state.pendingTemporary ? null : state.pendingProjectId,
+        title: text.trim().split('\n')[0].slice(0, 60),
+        messages: [userMessage],
+        createdAt: now,
+        updatedAt: now,
+        archived: false,
+        pinned: false,
+        unread: false,
+        modelId: state.modelSelection().model?.id ?? null,
+        effort: settings.effort,
+        ...(state.pendingTemporary ? { temporary: true } : {})
+      }
+      const made = chat
+      set((s) => ({ chats: [made, ...s.chats], activeChatId: made.id, view: 'chat' as const, pendingTemporary: false }))
+    }
+    saveChatsNow()
+    // A project chat's folder, so the worker can work on the same code; a cloud copy isn't on this computer.
+    const cwd = chat.place ? null : (get().projects.find((p) => p.id === chat.projectId)?.folder ?? null)
+    let handed = 0
+    for (const workerId of workerIds) {
+      try {
+        // The card arrives as main's update (receiveHandoff), after this message.
+        await window.api.workers.handOff({ chatId: chat.id, chatTitle: chat.title, workerId, text, cwd, recent, files: options.attachments ?? [] })
+        handed++
+      } catch (error) {
+        notify(`Couldn’t hand it over: ${errorText(error)}`, 'error')
+      }
+    }
+    return handed > 0
+  },
   stop(chatId) {
     const chat = chatId ?? get().activeChatId
     const id = runIn(get(), chat)

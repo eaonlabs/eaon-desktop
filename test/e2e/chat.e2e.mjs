@@ -70,7 +70,7 @@ scenario('chat streams a reply, Stop ends one mid-stream, and both survive quit 
     message: 'the fox reply to come back after the relaunch'
   })
   await page2.find('.msg-user-block', { text: 'Count to a hundred' })
-  assert.equal(await page2.eval(() => document.querySelectorAll('[data-streaming], .loading-state').length), 0)
+  assert.equal(await page2.eval(() => document.querySelectorAll('[data-streaming], [data-loading]').length), 0)
   await s.shot(page2, 'after-relaunch')
 
   await s.t.test('a stopped reply keeps the words it had after quit and relaunch', async () => {
@@ -119,7 +119,7 @@ scenario('a crash mid-stream leaves nothing stuck streaming after relaunch', { t
   )
   s.t.diagnostic(`after the crash the reply shows: ${JSON.stringify(after.all)}`)
   // Nothing animates or offers Stop for a run that no longer exists.
-  assert.equal(await page2.eval(() => document.querySelectorAll('[data-streaming], .loading-state, [aria-label="Stop"]').length), 0, 'a reply is still shown as streaming after the crash')
+  assert.equal(await page2.eval(() => document.querySelectorAll('[data-streaming], [data-loading], [aria-label="Stop"]').length), 0, 'a reply is still shown as streaming after the crash')
   await s.shot(page2, 'after-crash-relaunch')
 
   await s.t.test('the reply says it was interrupted rather than "No response"', async () => {
@@ -158,7 +158,7 @@ scenario('provider errors end the reply with a specific message', { timeout: 150
       () => {
         const rows = [...document.querySelectorAll('.msg-row')].filter((row) => !row.matches('.msg-user-block'))
         const row = rows.at(-1)
-        if (!row || row.querySelector('[data-streaming], .loading-state')) return null
+        if (!row || row.querySelector('[data-streaming], [data-loading]')) return null
         return { error: row.querySelector('.msg__error')?.textContent?.trim() ?? '', all: row.textContent?.trim() ?? '' }
       },
       { timeout: 45_000, message: `the ${c.name} reply to finish` }

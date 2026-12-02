@@ -16,6 +16,7 @@ import {
   HeartPulse,
   Hourglass,
   KeyRound,
+  Zap,
   MoreHorizontal,
   PanelRight,
   PencilLine,
@@ -27,6 +28,7 @@ import {
   X
 } from 'lucide-react'
 import { codeFolder, codeProject, messageText, runIn, useApp, useCoding, useIsWork, vmDeletedWith } from '../state/store'
+import { setVeil } from '../lib/veil'
 import { Composer } from './Composer'
 import { FolderMenu } from './composer/ComposerBits'
 import { ContextMenu } from './Sidebar'
@@ -34,8 +36,9 @@ import { ConfirmDialog, Modal } from './ui'
 import { notify } from './Notice'
 import { errorText } from '../lib/errors'
 import { Markdown } from './agent/Markdown'
+import { HandoffCard } from './chat/HandoffCard'
 import { EditedFiles } from './chatCode/EditedFiles'
-import { LoadingState } from './agent/Loaders'
+import { ThinkingPill } from './agentUi/ThinkingPill'
 import { toolPartChanges } from './agent/ToolCall'
 import { TurnLive } from './agent/StepCards'
 import { TurnHeader } from './agent/TurnSteps'
@@ -456,9 +459,9 @@ function Conversation({ chat }: { chat: Chat }): JSX.Element {
       const t = Math.min(1, Math.max(0, value / distance))
       return (t * t * (3 - 2 * t)).toFixed(3)
     }
-    veil.current?.style.setProperty('--veil', ease(top, 140))
+    setVeil(veil.current, ease(top, 140))
     thread.current?.style.setProperty('--veil', ease(top, 48))
-    footVeil.current?.style.setProperty('--veil', ease(gap, 140))
+    setVeil(footVeil.current, ease(gap, 140))
     thread.current?.style.setProperty('--veil-foot', ease(gap, 48))
   }
   const gapOf = (node: HTMLElement | null): number => (node ? Math.max(0, node.scrollHeight - node.scrollTop - node.clientHeight) : 0)
@@ -591,6 +594,8 @@ function Conversation({ chat }: { chat: Chat }): JSX.Element {
                 {/* Its cloud environment being got ready: the steps, where the reply will come. */}
                 {message.id === streamingMessageId && chat.place?.state === 'preparing' && message.parts.length === 0 ? (
                   <PlaceSetup place={chat.place} />
+                ) : message.handoff ? (
+                  <HandoffCard handoff={message.handoff} />
                 ) : (
                 <MessageRow
                   message={message}
@@ -1008,7 +1013,7 @@ export const MessageRow = memo(function MessageRow({
             )}
           </div>
         ) : streaming ? (
-          <LoadingState label="Thinking" />
+          <ThinkingPill since={message.createdAt} />
         ) : message.error ? null : message.interrupted ? null : (
           <div className="msg__status" style={{ color: 'var(--text-3)' }}>
             No response
@@ -1320,7 +1325,7 @@ function initials(name: string): string {
   return ((words[0]?.[0] ?? '?') + (words.length > 1 ? words[words.length - 1][0] : '')).toUpperCase()
 }
 
-const EVENT_ICON = { job: Terminal, watch: Eye, goal: Target, app: KeyRound } as const
+const EVENT_ICON = { job: Terminal, watch: Eye, goal: Target, app: KeyRound, trigger: Zap } as const
 
 /**
  * Colleagues' messages in a worker's thread, folded into one centred line

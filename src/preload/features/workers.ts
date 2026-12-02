@@ -23,6 +23,8 @@ import type { ConnectorId, ConnectorStatus, ConnectorStatuses } from '@shared/wo
 import type { VaultLogin, VaultLoginDraft, VaultState } from '@shared/workerVault'
 import type { WorkerVersion } from '@shared/workerVersions'
 import type { WorkerTable } from '@shared/workerTables'
+import type { TriggerEvent, TriggerSource, WorkerTrigger } from '@shared/workerTriggers'
+import type { ChatHandoffUpdate } from '@shared/types'
 
 /**
  * Renderer bridge for Eaon Workers. Exposed as `window.api.workers`. Main owns
@@ -115,6 +117,18 @@ export const workersApi = {
   /** A job's state and the last 200 lines of its output. */
   jobLog: (id: string, jobId: string): Promise<string> => ipcRenderer.invoke('workers:job-log', id, jobId),
   removeWatch: (id: string, watchId: string): Promise<string> => ipcRenderer.invoke('workers:remove-watch', id, watchId),
+  /** Hands what was written in a chat to a worker; its replies come back to the chat (shared/chatHandoff.ts). */
+  handOff: (input: { chatId: string; chatTitle: string; workerId: string; text: string; cwd: string | null; recent: string; files: string[] }): Promise<ChatHandoffUpdate> =>
+    ipcRenderer.invoke('workers:hand-off', input),
+  /** The latest of each recent hand-off, for a window that opens after one changed. */
+  chatHandoffs: (): Promise<ChatHandoffUpdate[]> => ipcRenderer.invoke('workers:chat-handoffs'),
+  onChatHandoff: (handler: (update: ChatHandoffUpdate) => void): (() => void) => subscribe('workers:chat-handoff', handler),
+  /** What in the user's tools wakes it: a pull request opened, an issue assigned (shared/workerTriggers.ts). */
+  addTrigger: (id: string, draft: { source: TriggerSource; target: string; events: TriggerEvent[]; note: string }): Promise<WorkerTrigger> =>
+    ipcRenderer.invoke('workers:add-trigger', id, draft),
+  updateTrigger: (id: string, triggerId: string, patch: { enabled?: boolean; note?: string; events?: TriggerEvent[] }): Promise<WorkerTrigger> =>
+    ipcRenderer.invoke('workers:update-trigger', id, triggerId, patch),
+  removeTrigger: (id: string, triggerId: string): Promise<void> => ipcRenderer.invoke('workers:remove-trigger', id, triggerId),
   removePlaybook: (id: string, playbookId: string): Promise<string> => ipcRenderer.invoke('workers:remove-playbook', id, playbookId),
   /** Teach: hands the user the worker's browser and records what they do there. */
   teachStart: (id: string): Promise<boolean> => ipcRenderer.invoke('workers:teach-start', id),

@@ -110,6 +110,8 @@ const CONTROL_LIVE_MS = 10_000
  * a worker's turn stops costing anything ten minutes later.
  */
 const PARK_AFTER_MS = 10 * 60_000
+/** A conversation that hasn't used a shared browser for this long lets another have it (`claim`). */
+export const HOLD_IDLE_MS = 45_000
 /** How often a step waiting on the user in control says it is still alive: well inside a run's stall watchdog (STALL_MS, 15 minutes). */
 const USER_WAIT_PULSE_MS = 60_000
 const WAITING_FOR_USER = 'Waiting for you to hand the browser back'
@@ -394,10 +396,17 @@ export function explainBrowserError(error: unknown, what: string, refs?: Map<str
   if (/Timeout \d+ms exceeded/i.test(raw)) {
     return new BrowserStepError(`Could not ${what}: the page didn't respond in time. Take a snapshot to see where things stand, then try again or another way.`, true)
   }
-  if (/Browser target lease ended|Browser target is unavailable|Target page, context or browser has been closed|has been closed/i.test(raw)) {
+  if (lostPage(raw) || /Browser target is unavailable|has been closed/i.test(raw)) {
     return new BrowserStepError(`Your browser lost its connection to the page while trying to ${what}. It reconnects at your next step; check the page then.`)
   }
   return new BrowserStepError(`Could not ${what}: ${first.slice(0, 300)}. Take a snapshot to see the page as it is, then try a different element or approach.`)
+}
+
+/** BetterWright has lost the window's page: it was closed under it, or it tried to open another, which the lease refuses. */
+export function lostPage(error: unknown): boolean {
+  return /Browser target lease ended|Browser command unavailable for this target lease|Target\.createTarget|Target page, context or browser has been closed/i.test(
+    error instanceof Error ? error.message : String(error)
+  )
 }
 
 /* ---------------------------------------------------- repeated failures */
@@ -492,7 +501,7 @@ export class WorkerBrowsers {
    * uses its own, so its logins are never a worker's.
    */
   /** Runs sharing one browser (the chat agent's, used by every chat): which one is using it now. */
-  private holders = new Map<string, { runId: string; label: string }>()
+  private holders = new Map<string, { runId: string; label: string; at: number }>()
 
   constructor(
     private readonly options: {
@@ -762,15 +771,29 @@ export class WorkerBrowsers {
     })
   }
 
-  /** Runs one step's code in the worker's browser, one step at a time per worker. */
+  /**
+   * Runs one step's code in the worker's browser, one step at a time per
+   * worker. A connection that has lost its page is attached afresh and the
+   * step run again, once: BetterWright then tries to open a new page, which
+   * the window's single-page lease refuses ("Browser command unavailable for
+   * this target lease"), and every step after it failed the same way.
+   */
   async run(workerId: string, code: string): Promise<string> {
     const session = await this.session(workerId)
-    return this.enqueue(workerId, session, async (browser) => {
-      const out = resultText(await browser.run(code))
-      if (!session.intercepting) await this.intercept(session)
-      if (!session.passkeys && this.passkeyStore) await this.armPasskeys(workerId, session)
-      return out
-    })
+    const step = (): Promise<string> =>
+      this.enqueue(workerId, session, async (browser) => {
+        const out = resultText(await browser.run(code))
+        if (!session.intercepting) await this.intercept(session)
+        if (!session.passkeys && this.passkeyStore) await this.armPasskeys(workerId, session)
+        return out
+      })
+    try {
+      return await step()
+    } catch (error) {
+      if (!lostPage(error) || session.window.isDestroyed() || session.takeover.signal.aborted) throw error
+      await this.reattach(workerId)
+      return step()
+    }
   }
 
   /** Where the workers' passkeys are kept (the vault); without it a worker's browser has no authenticator. */
@@ -1123,7 +1146,10 @@ export class WorkerBrowsers {
    * chat and a scheduled task — would otherwise click through each other's
    * pages with refs from the wrong snapshot. A second run waits a little for
    * the first to finish, then is told plainly. A run that ended (`alive`
-   * false) holds nothing.
+   * false) holds nothing, and nor does one that hasn't used it for
+   * HOLD_IDLE_MS: a long reply in one IDE chat (half an hour of coding) kept
+   * the browser from every other chat for all of it, though it had looked at
+   * one page at the start.
    */
   async claim(
     workerId: string,
@@ -1135,8 +1161,9 @@ export class WorkerBrowsers {
     const until = Date.now() + waitMs
     for (;;) {
       const holder = this.holders.get(workerId)
-      if (!holder || holder.runId === run.id || !alive(holder.runId)) {
-        this.holders.set(workerId, { runId: run.id, label: run.label })
+      const idle = holder && Date.now() - holder.at > HOLD_IDLE_MS && !this.sessions.get(workerId)?.busy
+      if (!holder || holder.runId === run.id || !alive(holder.runId) || idle) {
+        this.holders.set(workerId, { runId: run.id, label: run.label, at: Date.now() })
         const handedOver = holder && holder.runId !== run.id ? holder : null
         return { ok: true, note: handedOver ? `Your browser was last used by another conversation${handedOver.label ? ` ("${handedOver.label}")` : ''}, so its page may not be where you left it.` : null }
       }
@@ -1144,7 +1171,7 @@ export class WorkerBrowsers {
       if (Date.now() >= until) {
         return {
           ok: false,
-          text: `Your browser is busy: another conversation${holder.label ? ` ("${holder.label}")` : ''} is using it right now, and two can't share one page. Use web search or web_fetch for reading meanwhile, or try the browser again once that conversation's reply has finished.`
+          text: `Your browser is busy: another conversation${holder.label ? ` ("${holder.label}")` : ''} is using it right now, and two can't share one page. Use web search or web_fetch for reading meanwhile, or try the browser again in a minute: it's yours once that conversation leaves it alone for ${Math.round(HOLD_IDLE_MS / 1000)} seconds.`
         }
       }
       await sleep(250)

@@ -54,6 +54,9 @@ export function WorkerCreate(): JSX.Element {
     try {
       const saved = await useWorkers.getState().save({ name: name.trim(), color, shape, personality, purpose: purpose.trim(), ...(labs ? { apps } : {}) })
       useWorkers.getState().select(saved.id)
+      // Made from a suggestion that runs on a trigger: set it up now, with only the repository left to name.
+      const trigger = WORKER_SUGGESTIONS.find((s) => s.id === picked)?.trigger
+      if (trigger) useWorkers.getState().openConnect(saved.id, trigger)
     } catch (e) {
       setError(errorText(e))
       setSaving(false)

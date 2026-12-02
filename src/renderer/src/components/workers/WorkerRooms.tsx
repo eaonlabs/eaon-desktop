@@ -8,6 +8,7 @@ import { Markdown } from '../agent/Markdown'
 import { useSuggest, type SuggestItem } from '../composer/SuggestMenu'
 import { WorkerFace } from './WorkerFace'
 import { RowBoundary } from '../ErrorBoundary'
+import { setVeil } from '../../lib/veil'
 import { useWorkers } from './workersStore'
 import { fileName, fileUrl, isImagePath } from '../../lib/files'
 import { MAX_ROOM_MEMBERS, MAX_WORKERS, WORKER_TEMPLATES, mentionedWorkers, workerMood, type RoomPost, type Worker, type WorkerRoom } from '@shared/workers'
@@ -57,7 +58,7 @@ export function RoomPage({ room }: { room: WorkerRoom }): JSX.Element {
       const t = Math.min(1, Math.max(0, top / distance))
       return (t * t * (3 - 2 * t)).toFixed(3)
     }
-    veil.current?.style.setProperty('--veil', over(140))
+    setVeil(veil.current, over(140))
     scroller.current?.style.setProperty('--veil', over(48))
   }
   useLayoutEffect(() => {

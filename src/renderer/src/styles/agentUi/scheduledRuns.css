@@ -1,0 +1,404 @@
+/* Scheduled → Week: the week board of scheduled runs (components/agentUi/ScheduledRuns.tsx).
+   It sits on the Scheduled page and borrows that page's look (scheduler.css):
+   the same card, icon tiles and status dots, in a grid of days. */
+
+/* The board wants more room than the page's list does; it still scrolls sideways below that. */
+.page__inner--sched-week {
+  width: 1320px;
+}
+
+/* The page's two switches side by side: what to show, and List or Week. */
+.sr-view-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.sr-board {
+  padding: 0;
+  margin-top: 4px;
+}
+
+.sr-board__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.sr-board__title {
+  margin: 0;
+  font-size: var(--fs-base);
+  font-weight: 600;
+}
+.sr-board__sub {
+  margin: 2px 0 0;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.sr-board__count {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Columns keep a readable width; a narrow window scrolls the board instead of squashing them. */
+.sr-board__scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+.sr-board__scroll:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.sr-grid {
+  --sr-side: 176px;
+  --sr-col: 136px;
+  display: grid;
+  grid-template-columns: max-content var(--sr-side) repeat(var(--sr-days, 8), minmax(var(--sr-col), 1fr));
+  grid-template-rows: auto repeat(4, minmax(56px, auto));
+}
+/* Nothing waiting to be scheduled: its column narrows, and more of the week fits without scrolling. */
+.sr-grid[data-side-empty] {
+  --sr-side: 104px;
+}
+@media (max-width: 1200px) {
+  .sr-grid {
+    --sr-col: 120px;
+  }
+}
+
+/* Each day is a group for screen readers, read day by day; its cells sit in the grid directly. */
+.sr-day {
+  display: contents;
+}
+
+/* ---- the time bands down the side ---- */
+
+.sr-gutter {
+  padding: 10px 10px 0 16px;
+  border-bottom: 1px solid var(--border-soft);
+  color: var(--text-3);
+  font-size: var(--fs-xxs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sr-gutter--head {
+  border-bottom-color: var(--border);
+}
+.sr-gutter[data-last] {
+  border-bottom: 0;
+}
+
+/* ---- column heads ---- */
+
+.sr-day__head,
+.sr-side__head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 10px 8px;
+  border-left: 1px solid var(--border-soft);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.sr-day__weekday {
+  color: var(--text-3);
+  font-size: var(--fs-xxs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.sr-day__date {
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.sr-day__today {
+  margin-left: auto;
+  padding: 1px 7px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--accent), transparent 84%);
+  color: color-mix(in srgb, var(--accent), var(--fg) 25%);
+  font-size: var(--fs-xxs);
+  font-weight: 500;
+}
+.sr-side__head {
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+.sr-side__count {
+  color: var(--text-3);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Today stands out: an accent wash down the column and its date in the accent. */
+.sr-day[data-today] > :is(.sr-day__head, .sr-cell) {
+  background: color-mix(in srgb, var(--accent), transparent 94%);
+}
+.sr-day[data-today] :is(.sr-day__weekday, .sr-day__date) {
+  color: color-mix(in srgb, var(--accent), var(--fg) 25%);
+}
+.sr-day[data-past] :is(.sr-day__weekday, .sr-day__date) {
+  color: var(--text-3);
+}
+
+/* ---- cells ---- */
+
+.sr-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px;
+  border-left: 1px solid var(--border-soft);
+  border-bottom: 1px solid var(--border-soft);
+}
+.sr-cell[data-last] {
+  border-bottom: 0;
+}
+
+/* The side column: what has nothing coming, and what comes after this week. */
+.sr-side {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px;
+  border-left: 1px solid var(--border-soft);
+  background: color-mix(in srgb, var(--fg) 2.5%, transparent);
+}
+.sr-side__empty {
+  margin: 4px 2px;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+.sr-side__sub {
+  margin: 8px 2px 0;
+  color: var(--text-3);
+  font-size: var(--fs-xxs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.sr-side__note {
+  color: var(--text-2);
+  font-size: var(--fs-xxs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- run cards ---- */
+
+.sr-card,
+.sr-side__item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--dur) var(--ease),
+    border-color var(--dur) var(--ease),
+    opacity var(--dur) var(--ease);
+}
+.sr-card:hover,
+.sr-side__item:hover {
+  background: var(--surface-3);
+  border-color: var(--border);
+}
+.sr-card:focus-visible,
+.sr-side__item:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.sr-side__item {
+  background: transparent;
+}
+
+/* Already ran: dimmed, still readable, back to full on hover or focus. */
+.sr-card[data-made] {
+  opacity: 0.6;
+}
+.sr-card[data-made][data-status='failed'] {
+  opacity: 0.8;
+}
+.sr-card[data-made]:is(:hover, :focus-visible) {
+  opacity: 1;
+}
+/* Running now: the one live thing on the board. */
+.sr-card[data-running] {
+  border-color: color-mix(in srgb, var(--accent), transparent 55%);
+  background: color-mix(in srgb, var(--accent), transparent 90%);
+}
+
+.sr-card__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+/* Columns are narrow, so a name gets two lines before it is cut. */
+.sr-card__title {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.sr-card__range {
+  color: var(--text-2);
+  font-size: var(--fs-xxs);
+  font-variant-numeric: tabular-nums;
+}
+.sr-card__line {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: var(--fs-xxs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sr-card__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.sr-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  color: var(--text-2);
+  font-size: var(--fs-xxs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sr-chip--time {
+  color: var(--text);
+}
+.sr-chip[data-status='failed'] {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.sr-chip .sched-status__dot {
+  width: 6px;
+  height: 6px;
+}
+
+/* Icon tiles, as on the automation cards; a worker's carries its colour. */
+.sr-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--r-xs);
+  background: var(--surface-3);
+  color: var(--text-2);
+}
+.sr-icon[data-flavor='work'] {
+  background: color-mix(in srgb, var(--accent), transparent 84%);
+  color: color-mix(in srgb, var(--accent), var(--fg) 30%);
+}
+.sr-icon[data-flavor='purchase'] {
+  background: color-mix(in srgb, var(--fg), transparent 90%);
+  color: var(--text);
+}
+.sr-icon[data-worker] {
+  background: color-mix(in srgb, var(--sr-tint, var(--accent)), transparent 82%);
+  color: color-mix(in srgb, var(--sr-tint, var(--accent)), var(--fg) 20%);
+}
+
+/* ---- the line at the time now ---- */
+
+.sr-now {
+  position: relative;
+  height: 0;
+  margin: 5px 0;
+  border-top: 1.5px solid var(--danger);
+}
+.sr-now::before {
+  content: '';
+  position: absolute;
+  top: -4.75px;
+  left: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--danger);
+  animation: sr-now-pulse 2.4s var(--ease) infinite;
+}
+.sr-now__time {
+  position: absolute;
+  top: -8px;
+  right: 0;
+  padding: 0 5px;
+  border-radius: var(--r-pill);
+  background: var(--danger);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 15px;
+  font-variant-numeric: tabular-nums;
+  text-shadow: none;
+}
+@keyframes sr-now-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--danger), transparent 55%);
+  }
+  50% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--danger), transparent 100%);
+  }
+}
+
+/* See-through needs no rules of its own: the board is a .card, which that mode
+   frosts, and everything on it is drawn in surface and text tokens that it
+   turns into glass tints. The time pill is solid red, so it drops the halo
+   (text-shadow above) that see-through gives text. */
+
+/* Reduced motion: no pulse, and states change without fading. */
+@media (prefers-reduced-motion: reduce) {
+  .sr-now::before {
+    animation: none;
+  }
+  .sr-card,
+  .sr-side__item {
+    transition: none;
+  }
+}
+body[data-reduce-motion='on'] .sr-now::before {
+  animation: none !important;
+}
+body[data-reduce-motion='on'] :is(.sr-card, .sr-side__item) {
+  transition: none !important;
+}

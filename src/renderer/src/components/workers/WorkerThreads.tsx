@@ -34,6 +34,7 @@ import { MenuItem, MenuSearch, Popover, Segmented, useDisclosure } from '../ui'
 import { workerStats } from '@shared/workerStats'
 import { WorkerTablesSection } from './WorkerTables'
 import { WorkerFace } from './WorkerFace'
+import { EmptyState } from '../ui/affect/empty-state-clean'
 import { errorText, useWorkers } from './workersStore'
 
 /**
@@ -333,7 +334,7 @@ export function WorkerActivityPanel({ worker }: { worker: Worker }): JSX.Element
               <Loader2 size={13} strokeWidth={2} className="spinner" /> Loading…
             </div>
           ) : runs.length === 0 ? (
-            <div className="worker-activity__empty">No runs yet. Each time {worker.name} works, the run shows up here.</div>
+            <EmptyState icon={<History size={20} strokeWidth={1.75} />} title="No runs yet" text={`Each time ${worker.name} works, the run shows up here.`} />
           ) : (
             runs.map((run) => {
               const title = threadTitle(run.threadId)

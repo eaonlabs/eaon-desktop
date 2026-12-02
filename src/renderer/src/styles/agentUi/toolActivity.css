@@ -1,0 +1,364 @@
+/*
+ * Tool activity (components/agentUi/ToolActivity.tsx), in Settings → Usage:
+ * a card framed like the page's other cards (the activity calendar, the plan
+ * cards), the calls in numbers on the left and a field of dots on the right,
+ * a row per tool and a column per day.
+ *
+ * The tools' colours are categorical: six that stay apart from each other in
+ * both themes, in rank order, and a neutral for "Other". Light gets deeper
+ * inks of the same hues, which would otherwise wash out to pastel on white.
+ */
+
+.tool-activity {
+  --ta-1: #5b9dff;
+  --ta-2: #36c2ad;
+  --ta-3: #f0b246;
+  --ta-4: #ef6f9a;
+  --ta-5: #a98bfa;
+  --ta-6: #74c96e;
+  --ta-other: #98a1ab;
+  /* A day the tool wasn't used: a faint dot of the text colour, so it reads on any surface. */
+  --ta-empty: color-mix(in srgb, var(--fg) 11%, transparent);
+  /* A row is as tall as its legend line, so each tool's name sits level with its dots. */
+  --ta-cell: 22px;
+  --ta-dot: 10px;
+
+  display: grid;
+  gap: 14px;
+  padding: 12px 14px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface-1);
+}
+[data-theme='light'] .tool-activity {
+  --ta-1: #1f6feb;
+  --ta-2: #0e8a78;
+  --ta-3: #b7791f;
+  --ta-4: #d33a6c;
+  --ta-5: #7350db;
+  --ta-6: #2f8f3a;
+  --ta-other: #6b7480;
+  --ta-empty: color-mix(in srgb, var(--fg) 10%, transparent);
+}
+
+/* ------------------------------------------------------------------ head */
+
+.tool-activity__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 26px;
+}
+.tool-activity__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--r-xs);
+  background: color-mix(in srgb, var(--ta-1) 16%, transparent);
+  color: var(--ta-1);
+}
+.tool-activity__titles {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  min-width: 0;
+  margin-right: auto;
+}
+.tool-activity__title {
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--text);
+}
+.tool-activity__sub {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+/* The page's smaller header buttons (as the token chart's Export). */
+.tool-activity__open.btn {
+  flex: none;
+  height: 26px;
+  padding: 0 9px;
+  gap: 5px;
+  font-size: var(--fs-xs);
+}
+
+.tool-activity__empty {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+/* ------------------------------------------------------------------ body */
+
+.tool-activity__body {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.tool-activity__summary {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  min-width: 0;
+}
+.tool-activity__today {
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  color: var(--text-2);
+  font: 500 10px / 1.4 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+.tool-activity__total {
+  margin-top: 6px;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.tool-activity__total span {
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--text-2);
+}
+.tool-activity__meta {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+
+/* ------------------------------------------------------------------ plot */
+
+/* The tools' names on the left, a line per row, and the dots beside them; the days under the dots. */
+.tool-activity__plot {
+  display: grid;
+  grid-template-columns: minmax(110px, 190px) minmax(0, 1fr);
+  column-gap: 18px;
+  min-width: 0;
+}
+.tool-activity__legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  min-width: 0;
+}
+.tool-activity__legend li {
+  display: grid;
+  grid-template-columns: 9px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  height: var(--ta-cell);
+  font-size: var(--fs-xs);
+  transition: opacity var(--dur) var(--ease);
+}
+.tool-activity__legend li[data-dim] {
+  opacity: 0.4;
+}
+.tool-activity__swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--tool);
+}
+.tool-activity__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+.tool-activity__count {
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ----------------------------------------------------------------- field */
+
+.tool-activity__field {
+  display: grid;
+  min-width: 0;
+  border-radius: var(--r-sm);
+  outline: none;
+}
+.tool-activity__field:focus-visible {
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+.tool-activity__row {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+}
+.tool-activity__cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: var(--ta-cell);
+  cursor: pointer;
+}
+.tool-activity__dot {
+  width: var(--ta-dot);
+  height: var(--ta-dot);
+  border-radius: 50%;
+  background: var(--ta-empty);
+  opacity: var(--fade, 1);
+  transition:
+    opacity var(--dur) var(--ease),
+    transform var(--dur) var(--ease),
+    box-shadow var(--dur) var(--ease);
+}
+/* Lit in the tool's colour, from a faint wash on a quiet day to the full colour on its busiest. */
+.tool-activity__dot[data-used] {
+  background: color-mix(in oklab, var(--tool) calc(var(--level) * 100%), var(--ta-empty));
+}
+.tool-activity__dot[data-peak] {
+  box-shadow: 0 0 6px color-mix(in srgb, var(--tool) 50%, transparent);
+}
+/* Off the picked dot's day and tool: faded back, so its row and column stand out. */
+.tool-activity__cell[data-dim] .tool-activity__dot {
+  opacity: calc(var(--fade, 1) * 0.2);
+}
+.tool-activity__cell[data-here] .tool-activity__dot {
+  opacity: 1;
+  transform: scale(1.3);
+  box-shadow:
+    0 0 0 2px var(--surface-1),
+    0 0 0 3.5px var(--tool);
+}
+
+/* The dots arrive as a diagonal wave, from the oldest day of the busiest tool. */
+.tool-activity__field[data-wave] .tool-activity__dot {
+  animation: tool-activity-dot-in 320ms var(--ease) backwards;
+  animation-delay: calc(var(--wave, 0) * 16ms);
+}
+@keyframes tool-activity-dot-in {
+  from {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+}
+
+/* What the dot holds, over it; at the edges it keeps inside the card. */
+.tool-activity__tip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  z-index: 2;
+  display: grid;
+  gap: 2px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--menu-bg, var(--surface-2));
+  -webkit-backdrop-filter: var(--frost);
+  backdrop-filter: var(--frost);
+  box-shadow: var(--shadow-menu);
+  transform: translateX(-50%);
+  white-space: nowrap;
+  pointer-events: none;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.tool-activity__tip strong {
+  color: var(--text);
+  font-weight: 500;
+}
+.tool-activity__tip[data-below] {
+  top: calc(100% + 6px);
+  bottom: auto;
+}
+.tool-activity__tip[data-edge='start'] {
+  left: 0;
+  transform: none;
+}
+.tool-activity__tip[data-edge='end'] {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+.tool-activity__days {
+  grid-column: 2;
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  margin-top: 4px;
+  color: var(--text-3);
+  font-size: 10.5px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.tool-activity__days span {
+  transition: color var(--dur) var(--ease);
+}
+.tool-activity__days [data-today] {
+  color: var(--text-2);
+  font-weight: 500;
+}
+.tool-activity__days [data-on] {
+  color: var(--text);
+}
+
+/* Read out by screen readers, not drawn: each row's tool. */
+.tool-activity__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .tool-activity__body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+
+/* ---------------------------------------------------------- see-through */
+
+/* Frosted like the page's other cards, so the dots read over any picture. */
+body[data-see-through='on'] .tool-activity {
+  border-color: transparent;
+  background: var(--glass-card);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--glass-rim) 60%, transparent),
+    0 0 0 0.5px var(--glass-edge);
+}
+/* The picked dot's ring is cut from the card's colour; on glass that is no flat colour, so the ring stands alone. */
+body[data-see-through='on'] .tool-activity__cell[data-here] .tool-activity__dot {
+  box-shadow: 0 0 0 2px var(--tool);
+}
+
+/* ---------------------------------------------------------------- motion */
+
+@media (prefers-reduced-motion: reduce) {
+  .tool-activity__field[data-wave] .tool-activity__dot {
+    animation: none;
+  }
+  .tool-activity__dot {
+    transition: opacity var(--dur) var(--ease);
+  }
+  .tool-activity__cell[data-here] .tool-activity__dot {
+    transform: none;
+  }
+}
+body[data-reduce-motion='on'] .tool-activity__field[data-wave] .tool-activity__dot {
+  animation: none !important;
+}
+body[data-reduce-motion='on'] .tool-activity__dot {
+  transition: opacity var(--dur) var(--ease);
+}
+body[data-reduce-motion='on'] .tool-activity__cell[data-here] .tool-activity__dot {
+  transform: none;
+}

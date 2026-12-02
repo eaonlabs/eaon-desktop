@@ -128,7 +128,7 @@ test('only an error that passes by itself is worth another try', () => {
     'OpenAI doesn’t offer this model to your account. Choose another model.',
     'Codex isn’t installed on this computer (or Eaon can’t find it).',
     'Daily limit reached. This gateway allows 20 requests a day per user. Try again in 18 h.',
-    'This worker follows Chat’s model (gpt-5), which isn’t available right now.',
+    'This worker is on Auto, which uses the model picked in Chat (gpt-5), and that isn’t available right now.',
     '401: Unauthorized',
     '',
     null

@@ -1,0 +1,558 @@
+/*
+ * The Workers tab's Inbox (components/agentUi/AgentInbox.tsx): three columns
+ * of cards (Needs you, Running, Done) as a board, or the same items as rows
+ * grouped the same way as a list. Cards are the Team grid's cards made
+ * small: a surface-1 tile with a hairline ring, a step lighter on hover.
+ * Colour carries the state and nothing else: amber waits on you, green
+ * finished well, red failed.
+ */
+
+/* ---------------------------------------------------------------- the bar */
+
+.inbox-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--fs-base);
+  -webkit-app-region: no-drag;
+}
+.inbox-crumbs__link {
+  padding: 2px 4px;
+  margin: 0 -4px;
+  border-radius: var(--r-xs);
+  color: var(--text-3);
+  transition: color var(--dur) var(--ease), background var(--dur) var(--ease);
+}
+.inbox-crumbs__link:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+.inbox-crumbs__sep {
+  color: var(--text-4);
+}
+.inbox-crumbs__here {
+  color: var(--text);
+  font-weight: 500;
+}
+.inbox-switch__opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* ---------------------------------------------------------------- the board */
+
+.inbox {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+  width: 1180px;
+  max-width: 100%;
+  margin: 18px auto 0;
+}
+.inbox[data-layout='list'] {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 26px;
+  width: var(--page-wide, 900px);
+}
+.inbox__loading {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 40px 0;
+  justify-content: center;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+.inbox-col {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: inbox-in var(--dur-spring-slow) var(--spring-slow) backwards;
+  animation-delay: calc(var(--i, 0) * var(--stagger));
+}
+.inbox-col__head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  padding: 0 4px 4px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.inbox-col__icon {
+  display: grid;
+  place-items: center;
+  color: var(--text-3);
+}
+.inbox-col[data-column='needs'] .inbox-col__icon {
+  color: var(--git-modified);
+}
+.inbox-col[data-column='running'] .inbox-col__icon {
+  color: var(--accent);
+}
+.inbox-col[data-column='done'] .inbox-col__icon {
+  color: var(--git-added);
+}
+.inbox-col__count {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: var(--fs-xxs);
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.inbox-col[data-column='needs'] .inbox-col__count[data-some] {
+  background: color-mix(in srgb, var(--git-modified) 18%, transparent);
+  color: var(--git-modified);
+}
+.inbox-col__empty {
+  margin: 0;
+  padding: 18px 12px;
+  border-radius: var(--r-lg);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  text-align: center;
+}
+.inbox[data-layout='list'] .inbox-col__empty {
+  text-align: left;
+}
+.inbox-col__items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.inbox[data-layout='list'] .inbox-col__items {
+  gap: 6px;
+}
+
+.inbox-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+
+/* Side by side only while each column keeps room for a readable card. */
+@container main (max-width: 860px) {
+  .inbox[data-layout='board'] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+  }
+}
+
+/* ---------------------------------------------------------------- a card */
+
+.inbox-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 10px 10px 12px;
+  border-radius: var(--r-lg);
+  background: var(--surface-1);
+  box-shadow: 0 0 0 1px var(--border-soft);
+  transition: background var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+.inbox-card:hover {
+  background: var(--surface-2);
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+/* Waiting on you: a warm edge, so the column reads at a glance from across the board. */
+.inbox-card[data-tone='needs'] {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--git-modified) 38%, var(--border-soft));
+}
+.inbox-card[data-tone='needs']:hover {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--git-modified) 60%, var(--border-soft));
+}
+
+.inbox-card__top {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+.inbox-card__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 0;
+  border-radius: var(--r-sm);
+  text-align: left;
+  color: inherit;
+}
+.inbox-card__main:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.inbox-card__mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  margin-top: 1px;
+}
+.inbox-card__text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.inbox-card__title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.inbox-card__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text);
+}
+.inbox-card__who {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-xxs);
+  color: var(--text-3);
+}
+.inbox-card__detail {
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.inbox-card__more {
+  flex: none;
+  margin: -3px -3px 0 0;
+  color: var(--text-3);
+}
+.inbox-card__more svg {
+  transition: transform var(--dur) var(--ease);
+}
+.inbox-card__more[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+/* The status line and counts, under the text rather than under the face. */
+.inbox-card__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 8px;
+  padding-left: 32px;
+  font-size: var(--fs-xxs);
+  color: var(--text-3);
+}
+.inbox-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.inbox-status[data-tone='needs'] {
+  color: var(--git-modified);
+  font-weight: 500;
+}
+.inbox-status[data-tone='running'] {
+  color: var(--text-2);
+}
+.inbox-status[data-tone='running'] .dot-matrix {
+  color: var(--accent);
+}
+.inbox-status__dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--text-4);
+}
+.inbox-status[data-tone='done'] .inbox-status__dot {
+  background: var(--git-added);
+}
+.inbox-status[data-tone='failed'] .inbox-status__dot {
+  background: var(--danger);
+}
+.inbox-status[data-tone='failed'] .inbox-status__label {
+  color: var(--danger);
+  font-weight: 500;
+}
+.inbox-status__meta {
+  color: var(--text-3);
+}
+.inbox-elapsed {
+  font-variant-numeric: tabular-nums;
+}
+.inbox-card__counts {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+.inbox-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------------------- a question, opened */
+
+.inbox-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 10px 0 0 32px;
+  border-top: 1px solid var(--border-soft);
+  animation: inbox-open var(--dur-spring) var(--spring-moderate) backwards;
+}
+.inbox-detail__facts {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  font-size: var(--fs-xs);
+}
+.inbox-detail__facts > div {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+.inbox-detail__facts dt {
+  flex: none;
+  width: 58px;
+  color: var(--text-3);
+}
+.inbox-detail__facts dd {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+/* Its last steps: a rail of dots, newest at the foot, ending on the question. */
+.inbox-timeline {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-xs);
+}
+.inbox-timeline__step {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 22px;
+  color: var(--text-2);
+}
+.inbox-timeline__step:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 15px;
+  bottom: -8px;
+  width: 1px;
+  background: var(--border);
+}
+.inbox-timeline__dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--text-4);
+}
+.inbox-timeline__step[data-state='completed'] .inbox-timeline__dot {
+  background: var(--git-added);
+}
+.inbox-timeline__step:is([data-state='failed'], [data-state='interrupted']) .inbox-timeline__dot {
+  background: var(--danger);
+}
+.inbox-timeline__step[data-state='running'] .inbox-timeline__dot {
+  background: var(--accent);
+}
+.inbox-timeline__step[data-state='asked'] {
+  color: var(--text);
+}
+.inbox-timeline__step[data-state='asked'] .inbox-timeline__dot {
+  background: var(--git-modified);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--git-modified) 22%, transparent);
+}
+.inbox-timeline__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.inbox-timeline__time {
+  flex: none;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.inbox-detail__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.inbox-detail__spacer {
+  flex: 1;
+}
+.inbox-detail__hint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.inbox-detail__warn,
+.inbox-detail__error {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--danger);
+}
+
+/* ---------------------------------------------------------------- the list */
+
+/* A row: the text on the left, how it stands on the right, the details under both. */
+.inbox-card[data-layout='list'] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'top foot' 'detail detail';
+  align-items: center;
+  column-gap: 16px;
+  padding: 8px 10px 8px 12px;
+  border-radius: var(--r-md);
+}
+.inbox-card[data-layout='list'] .inbox-card__top {
+  grid-area: top;
+  align-items: center;
+}
+.inbox-card[data-layout='list'] .inbox-card__main {
+  align-items: center;
+}
+.inbox-card[data-layout='list'] .inbox-card__detail {
+  -webkit-line-clamp: 1;
+}
+.inbox-card[data-layout='list'] .inbox-card__foot {
+  grid-area: foot;
+  margin-top: 0;
+  padding-left: 0;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+}
+.inbox-card[data-layout='list'] .inbox-card__counts {
+  margin-left: 0;
+}
+.inbox-card[data-layout='list'] .inbox-card__more {
+  margin: 0;
+}
+.inbox-card[data-layout='list'] .inbox-detail {
+  grid-area: detail;
+}
+@container main (max-width: 640px) {
+  .inbox-card[data-layout='list'] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'top' 'foot' 'detail';
+  }
+  .inbox-card[data-layout='list'] .inbox-card__foot {
+    margin-top: 6px;
+    padding-left: 32px;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+}
+
+/* ---------------------------------------------------------------- see-through */
+
+/* Over a picture the cards are frosted panes, and the empty columns' outlines a little firmer. */
+body[data-see-through='on'] .inbox-card {
+  background: var(--glass-card);
+  box-shadow: inset 0 0 0 0.5px var(--glass-edge), 0 0 0 1px var(--border-soft);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+body[data-see-through='on'] .inbox-card:hover {
+  background: var(--glass-strong);
+}
+body[data-see-through='on'] .inbox-card[data-tone='needs'] {
+  box-shadow: inset 0 0 0 0.5px var(--glass-edge), 0 0 0 1px color-mix(in srgb, var(--git-modified) 45%, transparent);
+}
+body[data-see-through='on'] .inbox-col__empty {
+  background: var(--glass-card);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+body[data-see-through='on'] :is(.inbox-col__head, .inbox-note, .inbox-crumbs) {
+  text-shadow: 0 1px 2px color-mix(in srgb, var(--canvas) 70%, transparent), 0 0 12px color-mix(in srgb, var(--canvas) 55%, transparent);
+}
+
+/* ---------------------------------------------------------------- motion */
+
+@keyframes inbox-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes inbox-open {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .inbox-col,
+  .inbox-detail {
+    animation: none;
+  }
+  .inbox-card,
+  .inbox-card__more svg {
+    transition: none;
+  }
+}
+body[data-reduce-motion='on'] :is(.inbox-col, .inbox-detail) {
+  animation: none !important;
+}
+body[data-reduce-motion='on'] :is(.inbox-card, .inbox-card__more svg) {
+  transition: none !important;
+}

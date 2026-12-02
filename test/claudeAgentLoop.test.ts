@@ -89,3 +89,24 @@ test('each step names its turn, and the turn’s end is said once it is over', a
   assert.deepEqual(seen, ['reply-ok'])
   assert.deepEqual(ended, ['reply-ok'])
 })
+
+test('Claude Code going away mid-reply starts it again, and the turn carries on', async () => {
+  let calls = 0
+  registerAdapter('claude-agent', {
+    id: 'claude-agent',
+    managesContext: true,
+    async turn(request: TurnRequest) {
+      calls++
+      if (calls === 1) throw new ClaudeAgentError('Claude Code stopped unexpectedly.', 'killed', true)
+      request.onText('Back.')
+      return { text: 'Back.', calls: [], stop: 'end', usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 } }
+    },
+    endTurn: () => {}
+  })
+  const events: StreamEvent[] = []
+  const outcome = await runAgent(turn('reply-restart'), (e) => events.push(e), { approver: async () => true })
+  assert.equal(outcome.error, undefined)
+  assert.equal(calls, 2)
+  assert.equal(outcome.text, 'Back.')
+  assert.match(JSON.stringify(events), /Claude Code stopped — retrying in/)
+})

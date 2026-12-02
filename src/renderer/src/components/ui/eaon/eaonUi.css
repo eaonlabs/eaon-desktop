@@ -1,0 +1,527 @@
+/*
+ * Eaon's own agent components (components/ui/eaon): Agent Plan and Agent Tree.
+ *
+ * Designed for Eaon, in the visual language of the free affectUI components
+ * next to them (components/ui/affect, MIT): one white card with hairline
+ * shadows in light, #1c1c1e in dark, names in mono, one blue accent. The
+ * layouts and motion here are Eaon's own.
+ */
+
+.eui {
+  --eui-card: #ffffff;
+  --eui-ink: rgba(0, 0, 0, 0.88);
+  --eui-text: rgba(0, 0, 0, 0.61);
+  --eui-muted: rgba(0, 0, 0, 0.45);
+  --eui-faint: rgba(0, 0, 0, 0.22);
+  --eui-line: rgba(0, 0, 0, 0.07);
+  --eui-wash: rgba(0, 0, 0, 0.03);
+  --eui-code: #fafafa;
+  --eui-accent: rgba(0, 96, 226, 0.82);
+  --eui-accent-soft: rgba(0, 96, 226, 0.12);
+  --eui-red: #f04438;
+  --eui-red-soft: color-mix(in srgb, #f04438 10%, transparent);
+  --eui-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 1px 1px -1px rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --eui-focus: rgba(0, 96, 226, 0.7);
+  --eui-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --eui-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-family: 'Inter', 'InterVariable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--eui-ink);
+  background: var(--eui-card);
+  border-radius: 12px;
+  box-shadow: var(--eui-shadow);
+  -webkit-font-smoothing: antialiased;
+}
+:where(.dark, [data-theme='dark']) .eui {
+  --eui-card: #1c1c1e;
+  --eui-ink: rgba(255, 255, 255, 0.9);
+  --eui-text: rgba(255, 255, 255, 0.62);
+  --eui-muted: rgba(255, 255, 255, 0.46);
+  --eui-faint: rgba(255, 255, 255, 0.24);
+  --eui-line: rgba(255, 255, 255, 0.08);
+  --eui-wash: rgba(255, 255, 255, 0.04);
+  --eui-code: #212123;
+  --eui-accent: #4fb0fe;
+  --eui-accent-soft: rgba(79, 176, 254, 0.16);
+  --eui-red: #ff8a7a;
+  --eui-red-soft: rgba(255, 107, 95, 0.14);
+  --eui-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+  --eui-focus: rgba(77, 141, 255, 0.8);
+}
+:where(.eui) button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+}
+:where(.eui) button:focus-visible {
+  outline: 2px solid var(--eui-focus);
+  outline-offset: -2px;
+  border-radius: 8px;
+}
+.eui-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.eui-chev {
+  flex: none;
+  color: var(--eui-muted);
+  transition: transform 240ms var(--eui-ease);
+}
+[aria-expanded='true'] > .eui-chev {
+  transform: rotate(180deg);
+}
+/* What folds open: a grid row that grows from nothing, so the height animates without measuring. */
+.eui-fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 280ms var(--eui-ease);
+}
+.eui-fold[data-open] {
+  grid-template-rows: 1fr;
+}
+.eui-fold > * {
+  min-height: 0;
+  overflow: hidden;
+}
+@keyframes eui-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes eui-draw {
+  from {
+    stroke-dashoffset: 12;
+  }
+}
+@keyframes eui-glint {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -20% 0;
+  }
+}
+/* Words still being worked on: a soft light runs across them. */
+.eui-working {
+  background: linear-gradient(90deg, var(--eui-text) 40%, var(--eui-ink) 50%, var(--eui-text) 60%) 0 0 / 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: eui-glint 2.2s linear infinite;
+}
+
+/* ================================================================ Agent Plan */
+
+.eui-plan {
+  overflow: hidden;
+}
+.eui-plan__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px 8px 14px;
+  text-align: left;
+}
+.eui-plan__title {
+  flex: none;
+  font-weight: 560;
+}
+.eui-plan__count {
+  flex: none;
+  font-family: var(--eui-mono);
+  font-size: 12px;
+  color: var(--eui-muted);
+  font-variant-numeric: tabular-nums;
+}
+.eui-plan__count b {
+  font-weight: 560;
+  color: var(--eui-ink);
+}
+.eui-plan__now {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--eui-text);
+  animation: eui-now-in 320ms var(--eui-ease) both;
+}
+.eui-plan__head[aria-expanded='true'] .eui-plan__now {
+  visibility: hidden;
+}
+@keyframes eui-now-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+.eui-plan__head .eui-chev {
+  margin-left: auto;
+}
+
+/* One segment per step, so the bar reads as the plan's shape, not just a percentage. */
+.eui-plan__meter {
+  display: flex;
+  gap: 3px;
+  height: 3px;
+  margin: 0 14px 10px;
+}
+.eui-plan__meter i {
+  flex: 1;
+  border-radius: 2px;
+  background: var(--eui-line);
+  position: relative;
+  overflow: hidden;
+}
+.eui-plan__meter i::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--eui-accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 420ms var(--eui-ease);
+}
+.eui-plan__meter i[data-status='done']::after {
+  transform: scaleX(1);
+}
+.eui-plan__meter i[data-status='failed']::after {
+  transform: scaleX(1);
+  background: var(--eui-red);
+}
+.eui-plan__meter i[data-status='in_progress']::after {
+  transform: scaleX(0.45);
+  opacity: 0.55;
+}
+.eui-plan[data-live] .eui-plan__meter i[data-status='in_progress']::after {
+  animation: eui-meter-breathe 1.6s ease-in-out infinite;
+}
+@keyframes eui-meter-breathe {
+  50% {
+    transform: scaleX(0.8);
+  }
+}
+
+.eui-plan__steps {
+  list-style: none;
+  margin: 0;
+  padding: 2px 14px 12px;
+  border-top: 1px solid var(--eui-line);
+}
+.eui-plan__step {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 7px 0;
+  color: var(--eui-text);
+  animation: eui-step-in 260ms var(--eui-ease) both;
+  animation-delay: calc(var(--i, 0) * 30ms);
+}
+@keyframes eui-step-in {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+}
+/* The rail between one step's mark and the next: filled behind steps that are done. */
+.eui-plan__step:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 7.25px;
+  top: 25px;
+  bottom: -7px;
+  width: 1.5px;
+  border-radius: 1px;
+  background: var(--eui-line);
+}
+.eui-plan__step[data-status='done']:not(:last-child)::before {
+  background: var(--eui-accent-soft);
+}
+.eui-plan__mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-top: 1.5px;
+}
+.eui-plan__mark svg {
+  display: block;
+}
+.eui-plan__step[data-status='pending'] .eui-plan__ring {
+  stroke: var(--eui-faint);
+}
+.eui-plan__step[data-status='in_progress'] .eui-plan__ring {
+  stroke: var(--eui-accent-soft);
+}
+.eui-plan__arc {
+  stroke: var(--eui-accent);
+  transform-origin: 8px 8px;
+}
+.eui-plan[data-live] .eui-plan__arc {
+  animation: eui-spin 1s linear infinite;
+}
+.eui-plan__disc {
+  fill: var(--eui-accent);
+}
+.eui-plan__step[data-status='failed'] .eui-plan__disc {
+  fill: var(--eui-red);
+}
+.eui-plan__tick {
+  stroke: #fff;
+  stroke-dasharray: 12;
+  animation: eui-draw 360ms var(--eui-ease) both 80ms;
+}
+.eui-plan__text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.eui-plan__step[data-status='in_progress'] .eui-plan__text {
+  color: var(--eui-ink);
+  font-weight: 520;
+}
+.eui-plan__step[data-status='done'] .eui-plan__text {
+  color: var(--eui-muted);
+}
+.eui-plan__step[data-status='failed'] .eui-plan__text {
+  color: var(--eui-red);
+}
+.eui-plan__tag {
+  flex: none;
+  margin-top: 1px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 560;
+  color: var(--eui-accent);
+  background: var(--eui-accent-soft);
+}
+
+/* ================================================================ Agent Tree */
+
+.eui-tree {
+  padding: 4px 0 8px;
+}
+.eui-tree__lead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px 6px;
+}
+.eui-tree__hub {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  color: var(--eui-accent);
+  background: var(--eui-accent-soft);
+}
+.eui-tree__lead-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.eui-tree__lead-name {
+  font-weight: 560;
+}
+.eui-tree__summary {
+  font-size: 12px;
+  color: var(--eui-muted);
+}
+/* One pip per agent: how the whole swarm is doing at a glance. */
+.eui-tree__pips {
+  flex: none;
+  display: flex;
+  gap: 3px;
+}
+.eui-tree__pips i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--eui-faint);
+  transition: background 300ms var(--eui-ease);
+}
+.eui-tree__pips i[data-status='running'] {
+  background: var(--eui-accent);
+  animation: eui-pip 1.2s ease-in-out infinite;
+}
+.eui-tree__pips i[data-status='done'] {
+  background: var(--eui-accent);
+}
+.eui-tree__pips i[data-status='error'] {
+  background: var(--eui-red);
+}
+@keyframes eui-pip {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.eui-tree__branches {
+  list-style: none;
+  margin: 0;
+  padding: 0 10px 0 26px;
+}
+.eui-tree__node {
+  position: relative;
+  padding-left: 14px;
+}
+/* The branch: down from the lead, then across to the agent; the last one stops at its row. */
+.eui-tree__node::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 1.5px;
+  background: var(--eui-line);
+}
+.eui-tree__node:last-child::before {
+  bottom: auto;
+  height: 19px;
+}
+.eui-tree__node::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 18px;
+  width: 10px;
+  height: 1.5px;
+  background: var(--eui-line);
+}
+.eui-tree__node[data-status='running']::after,
+.eui-tree__node[data-status='done']::after {
+  background: var(--eui-accent-soft);
+}
+.eui-tree__row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 8px;
+  text-align: left;
+  border-radius: 8px;
+  transition: background 160ms var(--eui-ease);
+}
+.eui-tree__row[data-static] {
+  cursor: default;
+}
+.eui-tree__row:not([data-static]):hover {
+  background: var(--eui-wash);
+}
+.eui-tree__glyph {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+}
+.eui-tree__glyph .q {
+  stroke: var(--eui-faint);
+  stroke-dasharray: 2.4 2.6;
+}
+.eui-tree__glyph .track {
+  stroke: var(--eui-accent-soft);
+}
+.eui-tree__glyph .spin {
+  stroke: var(--eui-accent);
+  transform-origin: 8px 8px;
+  animation: eui-spin 0.9s linear infinite;
+}
+.eui-tree__glyph .ok {
+  fill: var(--eui-accent);
+}
+.eui-tree__glyph .bad {
+  fill: var(--eui-red);
+}
+.eui-tree__glyph .mark {
+  stroke: #fff;
+}
+.eui-tree__name {
+  flex: none;
+  max-width: 34%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--eui-mono);
+  font-size: 12.5px;
+  font-weight: 520;
+}
+.eui-tree__task {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--eui-text);
+}
+.eui-tree__node[data-status='queued'] .eui-tree__task,
+.eui-tree__node[data-status='queued'] .eui-tree__name {
+  color: var(--eui-muted);
+}
+.eui-tree__steps {
+  flex: none;
+  font-size: 11.5px;
+  color: var(--eui-muted);
+  font-variant-numeric: tabular-nums;
+}
+.eui-tree__node[data-status='error'] .eui-tree__steps {
+  color: var(--eui-red);
+}
+.eui-tree__out {
+  margin: 0 8px 6px 33px;
+  padding: 9px 11px;
+  max-height: 220px;
+  overflow: auto;
+  border-radius: 8px;
+  background: var(--eui-code);
+  box-shadow: inset 0 0 0 1px var(--eui-line);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--eui-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.eui-tree__node[data-status='error'] .eui-tree__out {
+  color: var(--eui-red);
+  background: var(--eui-red-soft);
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eui *,
+  .eui *::before,
+  .eui *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+  .eui-working {
+    animation: none;
+    color: var(--eui-text);
+    background: none;
+  }
+}
+
+/* Where a branch has nothing to open, the chevron's room is kept so the step counts line up. */
+.eui-tree__gap {
+  flex: none;
+  width: 14px;
+}

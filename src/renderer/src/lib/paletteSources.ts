@@ -5,6 +5,7 @@ import { useOnboarding } from '../components/onboarding/onboardingStore'
 import { KEYWORDS } from '../components/settings/SettingsShell'
 import { registerPaletteSource, type PaletteAction } from './commands'
 import { THEMES, releaseAde, themePatch } from './themes'
+import { useShortcutsSheet } from '../components/agentUi/ShortcutsSheet'
 
 /**
  * What the command palette can do out of the box: the places in the app, the
@@ -63,6 +64,7 @@ function placesSource(): PaletteAction[] {
     { id: 'go:scheduled', title: 'Scheduled tasks', group: 'Go to', keywords: 'automations cron recurring', run: () => app().setView('scheduled') },
     { id: 'go:pull-requests', title: 'Pull requests', group: 'Go to', keywords: 'github review pr', run: () => app().setView('pull-requests') },
     { id: 'go:issues', title: 'Issues (Linear, Jira, GitHub)', group: 'Go to', keywords: 'tickets linear jira github', run: () => app().setView('issues') },
+    { id: 'help:shortcuts', title: 'Keyboard shortcuts', group: 'Go to', keywords: 'keys hotkeys help cheat sheet', run: () => useShortcutsSheet.getState().setOpen(true) },
     { id: 'view:sidebar', title: 'Show or hide the sidebar', group: 'View', keywords: 'toggle', shortcut: 'toggle-sidebar', run: () => app().toggleSidebar() }
   )
   // The browser panel sits beside Chat and the ADE's terminals only.

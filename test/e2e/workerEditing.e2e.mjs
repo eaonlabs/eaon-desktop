@@ -15,14 +15,14 @@ async function pickIn(page, trigger, label) {
   await page.click('.ms__row[role="option"]', { text: label })
 }
 
-scenario('a worker made on its own page starts on Chat’s model; its own is chosen from its message box and from Edit; a click on its face always winks', { timeout: 150_000 }, async (s) => {
+scenario('a worker made on its own page starts on Auto (Chat’s model); its own is chosen from its message box and from Edit; a click on its face always winks', { timeout: 150_000 }, async (s) => {
   const fake = await s.fake()
   fake.setModels(['fake-model', 'fake-model-two'])
   const app = await s.launch()
   const page = app.page
   await useFakeModel(page, fake)
 
-  // Made on its own page (a name and what it's for): on Chat's model until it is given one.
+  // Made on its own page (a name and what it's for): on Auto, Chat's model, until it is given one.
   await page.click('.mode-switch__option', { text: 'Workers' })
   await page.click('[aria-label="New worker"]')
   await page.fill('.worker-create__input[placeholder="New worker"]', 'Ada')
@@ -30,7 +30,7 @@ scenario('a worker made on its own page starts on Chat’s model; its own is cho
   await page.click('.worker-create__go', { text: 'Get started' })
   await page.waitFor(() => document.querySelector('.worker-profile__name')?.textContent?.trim() === 'Ada', { message: "the new worker's page" })
   let ada = (await workers(page)).find((w) => w.name === 'Ada')
-  assert.equal(ada?.model, null, 'Chat’s model until it is given one')
+  assert.equal(ada?.model, null, 'Auto until it is given one')
 
   // The message box shows its model, and changes it.
   const chip = '.composer-stack .ms__trigger.chip--model'
@@ -40,8 +40,8 @@ scenario('a worker made on its own page starts on Chat’s model; its own is cho
   await s.shot(page, 'worker-model-chip')
   await pickIn(page, chip, /^fake model$/i)
   await page.waitFor(async () => (await window.api.workers.list()).find((w) => w.name === 'Ada')?.model?.modelId === 'fake-model', { message: 'the chip’s choice to be saved' })
-  await pickIn(page, chip, /Chat’s model/)
-  await page.waitFor(async () => (await window.api.workers.list()).find((w) => w.name === 'Ada')?.model === null, { message: '“Chat’s model” to clear it' })
+  await pickIn(page, chip, /^Auto/)
+  await page.waitFor(async () => (await window.api.workers.list()).find((w) => w.name === 'Ada')?.model === null, { message: '“Auto” to clear it' })
 
   // Edit is a button on its page now, not only in More — and both are on screen.
   // The header clips what doesn't fit, and at an ordinary window size it had

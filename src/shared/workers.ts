@@ -5,6 +5,7 @@ import type { EngineId } from './engines'
 import { nextRunAfter, WEEKDAYS, type OrderWatch, type PurchasePlan } from './scheduler'
 import type { WorkerShape } from './workerLook'
 import type { WorkerAppLink } from './workerApps'
+import type { TriggerEvent, TriggerSource, WorkerTrigger } from './workerTriggers'
 import type { SiteRules, ToolRules, WorkerBudget, WorkerRetry, WorkerSpend } from './workerLimits'
 
 /**
@@ -187,6 +188,12 @@ export interface WorkerMail {
   email?: { messageId: string; from: string; subject: string; cap: GuestAccess }
   /** The user made this message the worker's goal (Goal in the composer's + menu). */
   goal?: boolean
+  /**
+   * Handed over from one of the user's chats: the worker's replies in this
+   * thread go back to it. `cwd` is that chat's project folder; what was said
+   * there before goes in `context`.
+   */
+  fromChat?: { chatId: string; chatTitle: string; handoffId: string; cwd?: string | null }
   /** Colleagues the user @mentioned in it, who were each sent their own copy. */
   mentions?: { id: string; name: string }[]
   /** On a mentioned colleague's copy: the worker the user was writing to. */
@@ -215,7 +222,7 @@ export interface WorkerMail {
    * a background job that ended, a watch that fired, a timed goal running
    * out. `from` is 'eaon'; the thread shows it as an event, not a bubble.
    */
-  event?: { kind: 'job' | 'watch' | 'goal' | 'app'; title: string }
+  event?: { kind: 'job' | 'watch' | 'goal' | 'app' | 'trigger'; title: string }
 }
 
 /**
@@ -542,6 +549,8 @@ export interface WorkerSuggestion {
   personality: string
   /** App ids (shared/workerApps.ts); only offered where linked apps are. */
   apps: string[]
+  /** What should wake it, set up as soon as it is made (its Connect sheet opens with this filled in; the user names the repo). */
+  trigger?: { source: TriggerSource; events: TriggerEvent[]; note: string }
 }
 
 export const WORKER_SUGGESTIONS: WorkerSuggestion[] = [
@@ -637,9 +646,62 @@ export const WORKER_SUGGESTIONS: WorkerSuggestion[] = [
     blurb: 'Sorts your email and drafts replies in your voice',
     color: '#5B6CF0',
     shape: 'star',
-    purpose: 'Sort the user’s email every morning: what needs them, what can wait, and draft replies in their voice for them to send.',
+    purpose:
+      'Sort the user’s email every morning, reading it in Mail on this Mac: what needs them, what can wait, and draft replies in their voice for them to send. Never send anything without asking.',
     personality: 'Brisk and tactful.',
     apps: []
+  },
+  {
+    id: 'pr-reviewer',
+    name: 'PR Reviewer',
+    blurb: 'Reviews each new pull request on your repo',
+    color: '#3E86C6',
+    shape: 'gem',
+    purpose:
+      'Review every new pull request on the user’s repository, and every one they are asked to review: read the diff with gh, run the tests when it helps, and leave one clear review comment with what to fix and why. Approve or request changes only if the user says so.',
+    personality: 'Direct and kind. Explains the why.',
+    apps: [],
+    trigger: {
+      source: 'github',
+      events: ['pr_opened', 'review_requested'],
+      note: 'Review it: read the diff, run the tests if that helps, and leave a review comment with what to fix and why.'
+    }
+  },
+  {
+    id: 'issue-triage',
+    name: 'Issue Triage',
+    blurb: 'Labels, reproduces and answers new issues',
+    color: '#4DAA6A',
+    shape: 'blob',
+    purpose:
+      'Triage new issues on the user’s repository: find the code each one is about, try to reproduce it, label it, and comment with what you found and a likely fix. Close nothing without asking.',
+    personality: 'Patient and methodical.',
+    apps: [],
+    trigger: { source: 'github', events: ['issue_opened'], note: 'Triage it: find the code it’s about, try to reproduce it, label it, and comment with what you found.' }
+  },
+  {
+    id: 'ci-fixer',
+    name: 'CI Fixer',
+    blurb: 'Looks into failed checks and proposes a fix',
+    color: '#E4574B',
+    shape: 'gumdrop',
+    purpose:
+      'When a check run fails on the user’s repository, read its logs with gh, find the cause, and fix it on a branch with a pull request when the fix is clear; otherwise report what broke and where.',
+    personality: 'Calm under pressure. Gets to the root.',
+    apps: [],
+    trigger: { source: 'github', events: ['ci_failed'], note: 'Find out why it failed from the logs. If the fix is clear, open a pull request with it; if not, report the cause.' }
+  },
+  {
+    id: 'ticket-planner',
+    name: 'Ticket Planner',
+    blurb: 'Turns Linear issues assigned to you into a plan',
+    color: '#8A63D2',
+    shape: 'heart',
+    purpose:
+      'When a Linear issue is assigned to the user, read it, find the code it touches in their project, and write a short implementation plan with the files to change, so they can start straight away.',
+    personality: 'Organised and concise.',
+    apps: [],
+    trigger: { source: 'linear', events: ['issue_assigned'], note: 'Read it, find the code it touches, and write a short plan: the files to change and in what order.' }
   }
 ]
 
@@ -681,6 +743,11 @@ export interface WorkerSendOptions {
   until?: number | null
   /** Which thread it is for; the main thread when absent. `'new'` starts a task thread. */
   threadId?: string
+  /** A new task thread's title, when the message's first words wouldn't do. */
+  threadTitle?: string
+  /** Handed over from one of the user's chats (WorkerMail `fromChat`), with what was said there before. */
+  fromChat?: { chatId: string; chatTitle: string; handoffId: string; cwd?: string | null }
+  context?: string
 }
 
 /**
@@ -937,6 +1004,12 @@ export interface Worker {
   jobs: WorkerJob[]
   /** What it keeps an eye on between turns. */
   watches: WorkerWatch[]
+  /**
+   * What in the user's tools wakes it (shared/workerTriggers.ts): a pull
+   * request opened, an issue assigned in Linear. The user sets these up; each
+   * event becomes a task thread. Absent on workers saved before triggers.
+   */
+  triggers?: WorkerTrigger[]
   /** What it has learned to do, step by step. */
   playbooks: WorkerPlaybook[]
   status: WorkerStatus

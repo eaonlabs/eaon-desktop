@@ -1078,6 +1078,11 @@
 
 .term-drawer {
   position: relative;
+  /* Over the conversation's foot veil (chat.css .scroll-veil--foot), which is
+     also at 3 but earlier in the page and runs on past the message box: under
+     it, the panel's header was blurred away. Under the message box and the
+     minimap, at 4. */
+  z-index: 3;
   flex: none;
   display: flex;
   flex-direction: column;

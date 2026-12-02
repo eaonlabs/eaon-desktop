@@ -23,10 +23,13 @@ import {
   Plus,
   Trash2,
   Users,
-  X
+  X,
+  Zap
 } from 'lucide-react'
 import { resolveSelection } from '@shared/modelSelection'
+import { ENGINE_LABEL } from '@shared/engines'
 import { useApp } from '../../state/store'
+import { setVeil } from '../../lib/veil'
 import { useTradingOn } from '../trading/useTradingOn'
 import { TopBar } from '../TopBar'
 import { MessageRow } from '../ChatView'
@@ -47,7 +50,9 @@ import type { McpServer } from '@shared/types'
 import { CHANNEL_LABEL } from '@shared/channels'
 import { ChannelLogo } from '../channels/ChannelLogo'
 import { useChannels } from '../channels/channelsStore'
+import { ConnectionFacts, openConnect, WorkerConnectSheet } from './WorkerConnect'
 import { WorkerCreate } from './WorkerCreate'
+import { TeamDecisions } from './TeamDecisions'
 import { VaultPage } from './WorkerVault'
 import { SignInSheet, WorkerThreadContext } from './WorkerCards'
 import { CardDeckContext, useCardDeck } from './WorkerUi'
@@ -57,6 +62,7 @@ import { WorkerVersions } from './WorkerVersions'
 import { AppFacts, WorkerAppsSheet } from './WorkerApps'
 import { MentionContext, mentionValue } from '../agent/Markdown'
 import { workerAppsEnabled } from '@shared/workerApps'
+import { AgentInbox } from '../agentUi/AgentInbox'
 
 /**
  * The Workers tab: the team at a glance, or one worker's page — its face, its
@@ -64,10 +70,11 @@ import { workerAppsEnabled } from '@shared/workerApps'
  * everything here is a view onto them.
  */
 export function WorkersView(): JSX.Element {
-  const { selectedId, selectedRoomId, editing, roomEditor, teamDialog, workers, rooms, creating, vaultOpen } = useWorkers(
+  const { selectedId, selectedRoomId, editing, roomEditor, teamDialog, workers, rooms, creating, vaultOpen, inboxOpen } = useWorkers(
     useShallow((s) => ({
       creating: s.creating,
       vaultOpen: s.vaultOpen,
+      inboxOpen: s.inboxOpen,
       selectedId: s.selectedId,
       selectedRoomId: s.selectedRoomId,
       editing: s.editing,
@@ -81,10 +88,11 @@ export function WorkersView(): JSX.Element {
   const room = rooms.find((r) => r.id === selectedRoomId) ?? null
   return (
     <>
-      {room ? <RoomPage key={room.id} room={room} /> : worker ? <WorkerPage key={worker.id} worker={worker} /> : creating ? <WorkerCreate /> : vaultOpen && workerAppsEnabled() ? <VaultPage /> : <Team />}
+      {room ? <RoomPage key={room.id} room={room} /> : worker ? <WorkerPage key={worker.id} worker={worker} /> : creating ? <WorkerCreate /> : vaultOpen && workerAppsEnabled() ? <VaultPage /> : inboxOpen ? <AgentInbox /> : <Team />}
       {editing && <WorkerEditor workerId={editing.workerId} />}
       <SignInSheet />
       <WorkerAppsSheet />
+      <WorkerConnectSheet />
       {roomEditor && <RoomEditor roomId={roomEditor.roomId} />}
       {teamDialog && <TeamDialog />}
       <WorkerImport />
@@ -158,6 +166,7 @@ function Team(): JSX.Element {
                 Each keeps its own conversation with you plus a thread per routine and task, wakes itself up when something needs checking, and hands work to the others. Up to 4 tasks run at the same time; the rest wait their turn and say so.
               </p>
               <BackgroundHint />
+              <TeamDecisions workers={workers} />
               <div className="team__grid">
                 {workers.map((worker, index) => (
                   <WorkerCard key={worker.id} worker={worker} now={now} index={index} onOpen={() => select(worker.id)} />
@@ -365,7 +374,7 @@ function WorkerPage({ worker }: { worker: Worker }): JSX.Element {
       const t = Math.min(1, Math.max(0, top / distance))
       return (t * t * (3 - 2 * t)).toFixed(3)
     }
-    veil.current?.style.setProperty('--veil', over(140))
+    setVeil(veil.current, over(140))
     scroller.current?.style.setProperty('--veil', over(48))
   }
   useLayoutEffect(() => {
@@ -580,6 +589,8 @@ function WorkerProfile({ worker, now, mood }: { worker: Worker; now: number; moo
   const providers = useApp((s) => s.providers)
   // A pinned model that's gone says so; it used to read "Uses your selected model", which it doesn't.
   const pinned = worker.model ? resolveSelection(worker.model, providers) : null
+  // Without one of its own it's on Auto: the model picked in Chat, named here.
+  const chatModel = useApp((s) => s.currentModel()?.label)
   const creator = useWorkers((s) => (worker.createdBy ? s.workers.find((w) => w.id === worker.createdBy) : null))
   const servers = useApp((s) => s.mcpServers)
   const { on: tradingOn } = useTradingOn()
@@ -617,7 +628,13 @@ function WorkerProfile({ worker, now, mood }: { worker: Worker; now: number; moo
         )}
         <span className="worker-fact" title={pinned?.reason ?? undefined}>
           <span className="worker-fact__text">
-            {!pinned ? 'Uses your selected model' : pinned.model ? pinned.model.label : `${pinned.wanted?.label ?? worker.model!.modelId} · unavailable`}
+            {!pinned
+              ? worker.engine && worker.engine !== 'native'
+                ? `${ENGINE_LABEL[worker.engine]}’s default`
+                : chatModel
+                  ? `Auto · ${chatModel}`
+                  : 'Auto'
+              : pinned.model ? pinned.model.label : `${pinned.wanted?.label ?? worker.model!.modelId} · unavailable`}
           </span>
         </span>
         {worker.trading && tradingOn && (
@@ -639,6 +656,7 @@ function WorkerProfile({ worker, now, mood }: { worker: Worker; now: number; moo
           </span>
         )}
         <ConnectedApps worker={worker} />
+        <ConnectionFacts worker={worker} />
         <AppFacts worker={worker} />
         <WorkerBrowserFact worker={worker} />
         <WorkerTeachFact worker={worker} />
@@ -809,6 +827,7 @@ function WorkerActions({ worker }: { worker: Worker }): JSX.Element {
             { icon: <History size={15} strokeWidth={1.9} />, label: 'Earlier versions', action: () => setHistory(true) },
             // Its folder is on the worker computer; its chat apps went there with it.
             ...(elsewhere ? [] : [{ icon: <FolderOpen size={15} strokeWidth={1.9} />, label: 'Open its folder', action: () => void window.api.app.showItem(worker.folder) }]),
+            { icon: <Zap size={15} strokeWidth={1.9} />, label: 'Connect plugins and triggers', action: () => openConnect(worker.id) },
             { icon: <MessagesSquare size={15} strokeWidth={1.9} />, label: 'Connect a chat app', action: () => connectApp(worker.id) },
             { icon: <Eraser size={15} strokeWidth={1.9} />, label: viewing === MAIN_THREAD ? 'Clear messages' : 'Clear this thread', action: () => setConfirm('clear') },
             { icon: <Trash2 size={15} strokeWidth={1.9} />, label: 'Delete worker', danger: true, action: () => setConfirm('delete') }

@@ -1280,7 +1280,8 @@ body[data-platform='linux'] .browser__tabs {
   border: 1px solid var(--border-soft);
   overflow: hidden;
   display: flex;
-  align-items: flex-start;
+  /* Centred: a wide page in a tall panel left a black slab under it. */
+  align-items: center;
   justify-content: center;
   transition: box-shadow var(--dur) var(--ease);
 }
@@ -1319,9 +1320,6 @@ body[data-platform='linux'] .browser__tabs {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.agent-browser__now[data-done] {
-  color: var(--text-3);
 }
 .agent-browser__steps {
   flex: none;
