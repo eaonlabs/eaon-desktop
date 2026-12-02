@@ -65,6 +65,24 @@ scenario('first run: the setup signs in with Tokn, links tokn, picks dark, and t
     await page.waitFor(async () => JSON.stringify((await window.api.settings.get()).general.tabs) === JSON.stringify(['chat', 'workers']), { message: 'and back' })
     await page.click('.onboarding .onboarding__btn--primary', { text: 'Continue' })
 
+    // Where the tabs go: two small windows with those tabs in them, the sidebar's row chosen to begin with.
+    await page.find('.onboarding__title', { text: 'Where should your tabs go?' })
+    assert.equal(await page.eval(() => document.querySelector('.onboarding__place[aria-checked="true"]')?.textContent), 'In the sidebarIcons, top of the sidebar')
+    assert.deepEqual(await page.eval(() => [...document.querySelectorAll('.onboarding__window-name')].map((n) => n.textContent)), ['Chat', 'Workers'])
+    assert.equal(await page.eval(() => document.querySelectorAll('.onboarding__window-icon').length), 2)
+    await sleep(700)
+    await s.shot(page, 'setup-tabs-place')
+    // The top bar: applied at once, to the app behind the setup too.
+    await page.click('.onboarding__place', { text: 'In the top bar' })
+    await page.waitFor(async () => (await window.api.settings.get()).general.tabsPlace === 'top', { message: 'the tabs in the top bar' })
+    await page.find('.onboarding__place[aria-checked="true"]', { text: 'In the top bar' })
+    await page.find('.mode-switch[data-place="top"]')
+    await sleep(400)
+    await s.shot(page, 'setup-tabs-place-top')
+    await page.click('.onboarding__place', { text: 'In the sidebar' })
+    await page.waitFor(async () => (await window.api.settings.get()).general.tabsPlace === 'sidebar', { message: 'and back to the sidebar' })
+    await page.click('.onboarding .onboarding__btn--primary', { text: 'Continue' })
+
     // Tokn: sign in, with the coding CLIs tracked too (the switch starts on).
     await page.find('.onboarding__title', { text: 'Track your usage with Tokn' })
     await sleep(900)
@@ -205,6 +223,8 @@ scenario('an update from 2026.6: the setup again, then the tour of what’s new'
   await page.find('.onboarding__title', { text: 'Light or dark?' })
   await page.click('.onboarding .onboarding__btn--primary', { text: 'Continue' })
   await page.find('.onboarding__title', { text: 'Pick your tabs' })
+  await page.click('.onboarding .onboarding__btn--primary', { text: 'Continue' })
+  await page.find('.onboarding__title', { text: 'Where should your tabs go?' })
   await page.click('.onboarding .onboarding__btn--primary', { text: 'Continue' })
   await page.find('.onboarding__title', { text: 'Track your usage with Tokn' })
   await page.click('.onboarding .onboarding__btn--secondary', { text: 'Not now' })
