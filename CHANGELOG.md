@@ -5,6 +5,9 @@ All notable changes to Eaon are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Added
+- Morse added to the CLI's provider directory (Inference hosts).
+
 ## [2026.7.9-beta.2] — 2026-12-01
 
 A beta, for those who turned on beta updates (Settings → General → Software update).
