@@ -45,7 +45,7 @@ export class LinuxInput implements InputBackend {
       return stdout
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code
-      if (code === 'ENOENT') throw new Error('xdotool is not installed. Install it (e.g. sudo apt install xdotool) to let Eaon use the pointer and keyboard.')
+      if (code === 'ENOENT') throw new Error('xdotool is not installed. Install it with your package manager (sudo apt install xdotool, sudo pacman -S xdotool or sudo dnf install xdotool) to let Eaon use the pointer and keyboard.')
       throw new Error(String((error as { stderr?: string }).stderr || (error as Error).message).trim())
     }
   }
@@ -108,7 +108,7 @@ export class LinuxInput implements InputBackend {
       child.stderr?.on('data', (chunk: Buffer) => (stderr = (stderr + chunk.toString()).slice(-2000)))
       child.once('error', (error: NodeJS.ErrnoException) => {
         clearTimeout(timer)
-        reject(error.code === 'ENOENT' ? new Error('xdotool is not installed. Install it (e.g. sudo apt install xdotool) to let Eaon use the pointer and keyboard.') : error)
+        reject(error.code === 'ENOENT' ? new Error('xdotool is not installed. Install it with your package manager (sudo apt install xdotool, sudo pacman -S xdotool or sudo dnf install xdotool) to let Eaon use the pointer and keyboard.') : error)
       })
       child.once('exit', (code) => {
         clearTimeout(timer)

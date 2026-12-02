@@ -96,7 +96,9 @@ function jobKind(): JobKind | null {
   // SMAppService is macOS 13 (Darwin 22) and later; before it, macOS didn't announce background items either.
   if (process.platform === 'darwin') return bundledAgent() && Number(release().split('.')[0]) >= 22 ? 'agent' : 'launchd'
   if (process.platform === 'win32') return 'task'
-  if (process.platform === 'linux') return process.env.APPIMAGE ? null : 'systemd'
+  // Only where systemd is the init system: elsewhere (Artix, Void, Alpine)
+  // there is no user manager, and the units would be written for nothing.
+  if (process.platform === 'linux') return process.env.APPIMAGE || !existsSync('/run/systemd/system') ? null : 'systemd'
   return null
 }
 

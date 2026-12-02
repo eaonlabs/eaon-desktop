@@ -1,4 +1,5 @@
 import { BrowserWindow, screen } from 'electron'
+import { isWaylandSession } from '../computer/linux'
 
 /**
  * The outline that shows the user what an agent just acted on: a ring around
@@ -62,6 +63,11 @@ function overlayFor(displayId: number, bounds: Electron.Rectangle): BrowserWindo
 export function flashOverlay(bounds: [number, number, number, number], label: string): void {
   const [x, y, w, h] = bounds
   if (!(w > 0 && h > 0)) return
+  // Wayland lets no window place itself, stay on top or refuse focus, so on
+  // a tiling compositor (Hyprland, Sway) the outline arrived as a new tile
+  // that rearranged the user's windows and could take the keyboard the
+  // agent was typing into. It's presentation only, so it's left out there.
+  if (process.platform === 'linux' && isWaylandSession(process.env)) return
   const display = screen.getDisplayMatching({ x: Math.round(x), y: Math.round(y), width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) })
   const win = overlayFor(display.id, display.bounds)
   const local = [x - display.bounds.x, y - display.bounds.y, w, h].map((n) => Math.round(n))

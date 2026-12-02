@@ -5,6 +5,16 @@ All notable changes to Eaon are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Added
+- **Eaon on Arch, Fedora and openSUSE.** Releases now include an Arch package (`sudo pacman -U eaon-desktop-<version>-<arch>.pacman`, for Arch, Omarchy, EndeavourOS and Manjaro) and an .rpm (`sudo dnf install ./eaon-desktop-<version>.<arch>.rpm`, for Fedora and openSUSE), for x64 and arm64. Each brings in the libraries Eaon needs from its own distribution, and removes cleanly with the same package manager. Until now Arch had only the AppImage, which needs FUSE (a fresh Arch install has none) and pulled in none of those libraries, so it didn't open.
+
+### Fixed
+- **Eaon's window under Wayland.** On Hyprland, Sway and other Wayland desktops Eaon could start with no window at all: Chromium there held the hidden window's first frame until it was shown, so it was never shown. Linux now shows the window once the page has loaded.
+- **Updating the Arch package never syncs pacman's database on its own.** A cancelled password prompt used to be followed by `pacman -Sy`, a partial upgrade Arch warns against; now the update just says it didn't install.
+- **No outline windows on Wayland.** App control's outline around what an agent acted on opened as a new tile on Hyprland and Sway, rearranging your windows; it's left out under Wayland.
+- **Linux without systemd** (Artix, Void) no longer gets systemd units written for Tokn's background sync, and Install QEMU no longer runs a sentence as a command on distributions whose package manager Eaon doesn't know. It knows zypper now too.
+- **Terminals of tiling setups.** Opening a terminal from Eaon finds Ghostty, kitty, Alacritty, foot and WezTerm, and install hints for xdotool and AT-SPI give the Arch and Fedora commands as well as Ubuntu's.
+
 ## [2026.7.9-beta.1] — 2026-11-28
 
 A beta, for those who turned on beta updates (Settings → General → Software update).

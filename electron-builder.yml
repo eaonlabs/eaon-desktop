@@ -297,9 +297,15 @@ linux:
       to: icons
       filter:
         - '*.png'
+  # The AppImage runs anywhere that has FUSE. A fresh Arch install (Omarchy
+  # and the like) has no FUSE and can't use a .deb, and neither pulls in the
+  # libraries Electron needs there, so Arch gets its own package, and Fedora
+  # and openSUSE an .rpm. Each declares its distribution's own dependencies.
   target:
     - AppImage
     - deb
+    - pacman
+    - rpm
 deb:
   # electron-builder's default list plus the two libraries Electron loads that
   # it leaves out (ALSA, and GBM for the GPU process). Desktop installs nearly
@@ -318,6 +324,41 @@ deb:
     - libsecret-1-0
     - libgbm1
     - libasound2t64 | libasound2
+# Arch Linux and its derivatives (Omarchy, EndeavourOS, Manjaro):
+# `sudo pacman -U eaon-desktop-<version>.pacman`. electron-builder's default
+# list for pacman names packages Arch no longer has (http-parser) or only has
+# in the AUR (libappindicator-gtk3), so pacman would refuse to install it.
+# These are the libraries the bundled Electron loads, by their Arch package
+# names, all in core or extra; mesa provides libgbm.
+pacman:
+  depends:
+    - gtk3
+    - nss
+    - alsa-lib
+    - libxss
+    - libxtst
+    - libnotify
+    - libsecret
+    - at-spi2-core
+    - util-linux-libs
+    - mesa
+    - xdg-utils
+# Fedora, RHEL and openSUSE: `sudo dnf install ./eaon-desktop-<version>.<arch>.rpm`.
+# electron-builder's default list plus what it leaves out (as for the .deb),
+# each name as Fedora spells it or as openSUSE does.
+rpm:
+  depends:
+    - gtk3
+    - libnotify
+    - nss
+    - libXScrnSaver
+    - (libXtst or libXtst6)
+    - xdg-utils
+    - at-spi2-core
+    - (libuuid or libuuid1)
+    - (libsecret or libsecret-1-0)
+    - (mesa-libgbm or libgbm1)
+    - (alsa-lib or libasound2)
 # The AppImage runtime. The default (electron-builder's legacy one) loads
 # libfuse.so.2, which Ubuntu 22.04 and later no longer install, so the
 # AppImage did nothing when opened; its arm64 build also linked libz.so, which

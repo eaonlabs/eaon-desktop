@@ -1,10 +1,11 @@
-# Linux installers: an AppImage and a .deb for x64 and arm64, each built on a
-# Linux machine of that arch (node-pty has no Linux prebuild, and llama-server
-# is compiled here too). The app is started headless once to make sure it
-# runs, then both packages are installed and opened on Ubuntu 24.04 the way a
-# user would, and only then are the files attached to the GitHub release for
-# package.json's version if that release doesn't have them yet. They are kept
-# on the run either way.
+# Linux installers: an AppImage, a .deb, an Arch package and an .rpm for x64
+# and arm64, each built on a Linux machine of that arch (node-pty has no Linux
+# prebuild, and llama-server is compiled here too). The app is started
+# headless once to make sure it runs, then the .deb and AppImage are installed
+# and opened on Ubuntu 24.04, the Arch package on Arch Linux and the .rpm on
+# Fedora, the way a user would, and only then are the files attached to the
+# GitHub release for package.json's version if that release doesn't have them
+# yet. They are kept on the run either way.
 #
 # Runs on a push to a release branch, or by hand. Not on version tags:
 # publishing a release creates its tag, and a build started by that would
@@ -58,13 +59,15 @@ jobs:
       - name: whisper-server for Linux
         run: ./scripts/build-whisper.sh
 
-      # electron-builder's bundled fpm (which makes the .deb) is an x86 program;
-      # on arm64 the system's own fpm is used instead.
-      - name: fpm for arm64
-        if: matrix.arch == 'arm64'
+      # fpm makes the .deb, the Arch package and the .rpm. electron-builder's
+      # bundled copy is an old x86 build, so the system's own current fpm is
+      # used on both arches: the one the Arch and Fedora packages were checked
+      # with. rpmbuild comes with `rpm`, and the Arch package is written with
+      # bsdtar and zstd.
+      - name: fpm, rpmbuild and bsdtar
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ruby ruby-dev build-essential > /dev/null
+          sudo apt-get install -y -qq ruby ruby-dev build-essential rpm libarchive-tools zstd > /dev/null
           sudo gem install --no-document fpm > /dev/null
           echo "USE_SYSTEM_FPM=true" >> "$GITHUB_ENV"
 
@@ -112,6 +115,8 @@ jobs:
           path: |
             dist/*.AppImage
             dist/*.deb
+            dist/*.pacman
+            dist/*.rpm
             dist/latest-linux*.yml
           if-no-files-found: error
 
@@ -168,6 +173,84 @@ jobs:
           tail -n 40 appimage.log
           if [ "$code" != "124" ]; then echo "The AppImage exited early (code $code)"; exit 1; fi
 
+  # The Arch package installed with pacman on current Arch Linux (what Omarchy,
+  # EndeavourOS and Manjaro are built on), which has neither FUSE for the
+  # AppImage nor dpkg for the .deb, then started as a user under X11 and
+  # Wayland. Arch publishes x86_64 images only. The container runs without
+  # Docker's seccomp filter, as a desktop does, so Chromium's sandbox is the
+  # one a real install gets.
+  arch:
+    name: Install and start on Arch Linux (x64)
+    needs: build
+    runs-on: ubuntu-24.04
+    container:
+      image: archlinux:latest
+      options: --security-opt seccomp=unconfined
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/linux-start-check.sh
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: eaon-linux-x64
+          path: pkg
+
+      - name: Install with pacman
+        run: |
+          pacman -Syu --noconfirm --needed xorg-server-xvfb xorg-xauth sway > /dev/null
+          pacman -U --noconfirm pkg/*.pacman
+          useradd -m tester
+          install -m 755 scripts/linux-start-check.sh /usr/local/bin/linux-start-check
+
+      - name: Start under X11 and Wayland
+        run: su tester -c linux-start-check
+
+      - name: Uninstall leaves nothing behind
+        run: |
+          pacman -R --noconfirm eaon-desktop
+          if [ -e /opt/Eaon ] || [ -e /usr/bin/eaon ]; then echo "pacman -R left Eaon's files"; exit 1; fi
+
+  # The .rpm installed with dnf on current Fedora (Fedora's default desktop is
+  # GNOME on Wayland), then started as a user under X11 and Wayland.
+  fedora:
+    name: Install and start on Fedora (${{ matrix.arch }})
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    container:
+      image: registry.fedoraproject.org/fedora:latest
+      options: --security-opt seccomp=unconfined
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/linux-start-check.sh
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: eaon-linux-${{ matrix.arch }}
+          path: pkg
+
+      # Fedora's sway carries a file capability, which a container can't exec.
+      - name: Install with dnf
+        run: |
+          dnf install -y -q pkg/*.rpm xorg-x11-server-Xvfb xorg-x11-xauth sway dbus-daemon util-linux libcap procps-ng > /dev/null
+          setcap -r /usr/bin/sway || true
+          useradd -m tester
+          install -m 755 scripts/linux-start-check.sh /usr/local/bin/linux-start-check
+
+      - name: Start under X11 and Wayland
+        run: su tester -c linux-start-check
+
   # A published release keeps the files it went out with: a later push to
   # the release branch (docs, CI) must not swap in a rebuild that updaters
   # and the old feed's checksums never saw. Only a release without this
@@ -175,7 +258,7 @@ jobs:
   # packages have started on Ubuntu 24.04.
   release:
     name: Attach to the release (${{ matrix.arch }})
-    needs: [build, noble]
+    needs: [build, noble, arch, fedora]
     strategy:
       matrix:
         arch: [x64, arm64]
@@ -199,5 +282,5 @@ jobs:
           elif gh release view "v$VERSION" --json assets -q '.assets[].name' | grep -qx "$FEED"; then
             echo "v$VERSION already has its ${{ matrix.arch }} files; they stay as published. This build is on the run."
           else
-            gh release upload "v$VERSION" dist/*.AppImage dist/*.deb "dist/$FEED" --clobber
+            gh release upload "v$VERSION" dist/*.AppImage dist/*.deb dist/*.pacman dist/*.rpm "dist/$FEED" --clobber
           fi
