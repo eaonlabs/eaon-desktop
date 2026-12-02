@@ -71,7 +71,7 @@ export function findQemu(arch: VmArch): QemuSetup {
 }
 
 /** The package manager this Linux uses, from /etc/os-release. */
-function packageManager(): 'apt' | 'dnf' | 'pacman' | null {
+function packageManager(): 'apt' | 'dnf' | 'pacman' | 'zypper' | null {
   try {
     const release = readFileSync('/etc/os-release', 'utf8')
     const ids = /^(?:ID|ID_LIKE)=(.*)$/gm
@@ -79,6 +79,7 @@ function packageManager(): 'apt' | 'dnf' | 'pacman' | null {
     if (/debian|ubuntu|raspbian/.test(all)) return 'apt'
     if (/fedora|rhel|centos/.test(all)) return 'dnf'
     if (/arch/.test(all)) return 'pacman'
+    if (/suse/.test(all)) return 'zypper'
   } catch {
     /* not Linux, or no os-release */
   }
@@ -88,13 +89,16 @@ function packageManager(): 'apt' | 'dnf' | 'pacman' | null {
 /** What would make this computer able to run VMs, as one command, or null when it already can. */
 export function qemuFix(setup: QemuSetup, user: string): VmFix | null {
   const steps: string[] = []
-  const missing = !setup.binary || !setup.img || (setup.arch === 'arm64' && !setup.firmware)
+  // On a distribution whose package manager isn't known there is no command
+  // to offer: installTools runs `command` in a shell, and a sentence there
+  // ran coreutils' `install`. The VM page still says QEMU is missing.
+  const manager = packageManager()
+  const missing = (!setup.binary || !setup.img || (setup.arch === 'arm64' && !setup.firmware)) && manager !== null
   if (missing) {
-    const manager = packageManager()
     if (manager === 'apt') steps.push(`sudo apt-get install -y ${setup.arch === 'arm64' ? 'qemu-system-arm qemu-efi-aarch64' : 'qemu-system-x86'} qemu-utils`)
     else if (manager === 'dnf') steps.push(`sudo dnf install -y ${setup.arch === 'arm64' ? 'qemu-system-aarch64-core edk2-aarch64' : 'qemu-system-x86-core'} qemu-img`)
-    else if (manager === 'pacman') steps.push(`sudo pacman -S --noconfirm ${setup.arch === 'arm64' ? 'qemu-system-aarch64 edk2-aarch64' : 'qemu-system-x86'} qemu-img`)
-    else steps.push('install QEMU with this computer’s package manager')
+    else if (manager === 'pacman') steps.push(`sudo pacman -S --needed --noconfirm ${setup.arch === 'arm64' ? 'qemu-system-aarch64 edk2-aarch64' : 'qemu-system-x86'} qemu-img`)
+    else if (manager === 'zypper') steps.push(`sudo zypper --non-interactive install ${setup.arch === 'arm64' ? 'qemu-arm qemu-uefi-aarch64' : 'qemu-x86'} qemu-tools`)
   }
   if (setup.kvm === 'no-access') steps.push(`sudo usermod -aG kvm ${user}`)
   if (steps.length === 0) return null

@@ -9,7 +9,15 @@ import { updateLabel, versionLabel } from '@shared/version'
 // electron-updater exposes `autoUpdater` via a lazy getter on its CJS exports,
 // which Node's ESM/CJS interop can't statically detect as a named export —
 // importing through the default export first is the documented workaround.
-const { autoUpdater } = electronUpdater
+const { autoUpdater, PacmanUpdater } = electronUpdater
+
+// The Arch package updates with `pacman -U` through pkexec. When that fails,
+// and a cancelled password prompt counts, electron-updater runs
+// `pacman -Sy` and tries again: a database sync without the upgrade, the
+// partial upgrade Arch says never to do, which can leave the next
+// `pacman -S` of anything else unable to start. A failure is reported as it
+// is instead, and Eaon opens again on the version it had.
+PacmanUpdater.installWithCommandRunner = (installerPath, run) => run(['pacman', '-U', '--noconfirm', installerPath])
 
 const CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000
 

@@ -54,6 +54,13 @@ const LINUX_TERMINALS: [string, (argv: string[], cwd?: string) => string[]][] = 
   ['x-terminal-emulator', (argv) => ['-e', ...argv]],
   ['gnome-terminal', (argv, cwd) => [...(cwd ? [`--working-directory=${cwd}`] : []), '--', ...argv]],
   ['konsole', (argv, cwd) => [...(cwd ? ['--workdir', cwd] : []), '-e', ...argv]],
+  // The usual terminals of tiling setups (Hyprland, Sway, i3), which often
+  // have none of the names above and no xdg-terminal-exec.
+  ['ghostty', (argv, cwd) => [...(cwd ? [`--working-directory=${cwd}`] : []), '-e', ...argv]],
+  ['kitty', (argv, cwd) => [...(cwd ? ['--directory', cwd] : []), ...argv]],
+  ['alacritty', (argv, cwd) => [...(cwd ? ['--working-directory', cwd] : []), '-e', ...argv]],
+  ['foot', (argv, cwd) => [...(cwd ? [`--working-directory=${cwd}`] : []), ...argv]],
+  ['wezterm', (argv, cwd) => ['start', ...(cwd ? ['--cwd', cwd] : []), '--', ...argv]],
   ['xterm', (argv) => ['-e', ...argv]]
 ]
 
