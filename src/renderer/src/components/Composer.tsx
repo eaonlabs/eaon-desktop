@@ -38,7 +38,10 @@ import { useSkills } from './plugins/usePlugins'
 import { droppedFilePaths, editorDrag, fileName, fileUrl, isImagePath } from '../lib/files'
 import type { McpServer } from '@shared/types'
 import { useSuggest, type SuggestItem, type SuggestSources } from './composer/SuggestMenu'
-import { fileMentionItems, liveMentions, permissionItems, pluginItems, skillItems, toolMentionItems, type Mention } from './composer/sources'
+import { fileMentionItems, liveMentions, permissionItems, pluginItems, skillItems, toolMentionItems, workerItems, type Mention } from './composer/sources'
+import { useWorkers } from './workers/workersStore'
+import { WorkerFace } from './workers/WorkerFace'
+import { mentionedWorkers } from '@shared/workers'
 import { removeMention } from './composer/suggest'
 import { useChatContext } from './composer/useChatContext'
 import { SideQuestion } from './chat/SideQuestion'
@@ -124,6 +127,9 @@ export const Composer = memo(function Composer({ variant = 'home' }: { variant?:
       patchSettings: s.patchSettings
     }))
   )
+  const handOff = useApp((s) => s.handOff)
+  // Workers the message is for, by @name: it goes to them instead of the chat's model.
+  const workers = useWorkers((s) => s.workers)
   const { mcpServers, saveMcpServers, toggleBrowser, setSettingsPage, setView, newChat, composerEdit, editMessage, resendFrom } = useApp(
     useShallow((s) => ({
       mcpServers: s.mcpServers,
@@ -318,6 +324,12 @@ export const Composer = memo(function Composer({ variant = 'home' }: { variant?:
       return
     }
     if (askSide()) return
+    // Handed to workers: no model of the chat's is needed.
+    if (!editing && handedTo.length > 0) {
+      void handOff(context.expand(text), handedTo.map((w) => w.id), { attachments })
+      clearBox()
+      return
+    }
     if (needsConnect && (text.trim() || attachments.length > 0)) {
       setConnecting(true)
       return
@@ -363,6 +375,12 @@ export const Composer = memo(function Composer({ variant = 'home' }: { variant?:
   /** While a reply is being written: the message waits, under the conversation, to go after it. */
   const queueMessage = (): void => {
     if (askSide()) return
+    // For a worker, not this chat's model: it needn't wait for the reply.
+    if (!editing && handedTo.length > 0) {
+      void handOff(context.expand(text), handedTo.map((w) => w.id), { attachments })
+      clearBox()
+      return
+    }
     if (!activeChatId || noModel || editing || (!text.trim() && attachments.length === 0)) return
     enqueue(activeChatId, context.expand(text), attachments)
     clearBox()
@@ -579,6 +597,7 @@ export const Composer = memo(function Composer({ variant = 'home' }: { variant?:
                 onBrowser: () => toggleBrowser(true),
                 onComputerSettings: () => setSettingsPage('computer-use')
               }),
+              ...workerItems(workers),
               ...context.mentionItems(query),
               ...fileMentionItems(projectFiles ?? [], query)
             ]
@@ -588,11 +607,12 @@ export const Composer = memo(function Composer({ variant = 'home' }: { variant?:
   }
   const suggest = useSuggest({ text, setText, textarea, sources, label: { '/': 'Commands', '@': 'Files, git, terminals, chats, plugins and tools' } })
   const shownMentions = liveMentions(mentions, text)
+  const handedTo = isAgent ? mentionedWorkers(text, workers) : []
 
   const planOn = isAgent && Boolean(settings?.planMode)
   const askOn = isAgent && Boolean(settings?.askMode) && !planOn
   const swarmOn = isAgent && Boolean(settings?.work.swarm)
-  const hasChips = planOn || askOn || swarmOn || goalArmed || shownMentions.length > 0
+  const hasChips = planOn || askOn || swarmOn || goalArmed || shownMentions.length > 0 || handedTo.length > 0
 
   // The box's parts, laid out per variant below: on the home screen the text
   // sits over a toolbar; in a conversation it is one line between + and send,
@@ -678,6 +698,16 @@ export const Composer = memo(function Composer({ variant = 'home' }: { variant?:
       {askOn && <ActiveChip icon={<MessageCircleQuestion size={13} strokeWidth={2} />} label="Ask" title="Eaon answers questions about the project and changes nothing" onClear={() => void patchSettings({ askMode: false })} clearLabel="Turn off Ask mode" />}
       {planOn && <ActiveChip icon={<Lightbulb size={13} strokeWidth={2} />} label="Plan" title="Eaon researches and proposes a plan before changing anything" onClear={() => void patchSettings({ planMode: false })} clearLabel="Turn off Plan mode" />}
       {swarmOn && <ActiveChip icon={<Network size={13} strokeWidth={2} />} label="Swarm" title="Eaon can split work across parallel sub-agents" onClear={() => void patchSettings({ work: { swarm: false } })} clearLabel="Turn off Swarm" />}
+      {handedTo.map((worker) => (
+        <ActiveChip
+          key={worker.id}
+          icon={<WorkerFace color={worker.color} shape={worker.shape} size={14} />}
+          label={`To ${worker.name}`}
+          title={`Sending hands this to ${worker.name}, not the chat's model: it works on it in Workers, and its reply comes back here`}
+          onClear={() => setText(removeMention(text, worker.name))}
+          clearLabel={`Don't hand this to ${worker.name}`}
+        />
+      ))}
       {shownMentions.map((mention) => (
         <ActiveChip
           key={mention.id}
@@ -785,7 +815,7 @@ export const Composer = memo(function Composer({ variant = 'home' }: { variant?:
   const sendButton = (
     <button
       className={`send ${streaming ? 'send--stop' : ''}`}
-      disabled={!streaming && ((noModel && !needsConnect) || dictating || (!text.trim() && attachments.length === 0))}
+      disabled={!streaming && ((noModel && !needsConnect && handedTo.length === 0) || dictating || (!text.trim() && attachments.length === 0))}
       onClick={submit}
       aria-label={streaming ? 'Stop' : 'Send'}
       title={

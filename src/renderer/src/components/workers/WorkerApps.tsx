@@ -302,10 +302,25 @@ export function HuePair(): JSX.Element {
  * Which plugins a worker may use: all of them (the default, and what every
  * worker made before this could) or only the ones ticked.
  */
-export function PluginPicker({ value, onChange }: { value: string[] | null; onChange: (value: string[] | null) => void }): JSX.Element {
+export function PluginPicker({ value, onChange, onConnect }: { value: string[] | null; onChange: (value: string[] | null) => void; onConnect?: () => void }): JSX.Element {
   const servers = useApp((s) => s.mcpServers).filter((s) => s.enabled)
+  // A worker being edited connects more in place (WorkerConnect.tsx); a new one, once it is made.
+  const connect = onConnect && (
+    <button type="button" className="btn btn--ghost btn--sm plugin-picker__connect" onClick={onConnect}>
+      <Plus size={14} strokeWidth={2} />
+      Connect a plugin
+    </button>
+  )
   if (servers.length === 0) {
-    return <p className="worker-editor__hint">No plugins connected yet. Connect them under Plugins and choose here which this worker may use.</p>
+    return (
+      <div className="plugin-picker">
+        <p className="worker-editor__hint">
+          No plugins connected yet.{' '}
+          {onConnect ? 'Connect GitHub, Linear, Slack, Notion and others here.' : 'Once it’s made, connect them from its page (Connect), or under Plugins.'}
+        </p>
+        {connect}
+      </div>
+    )
   }
   return (
     <div className="plugin-picker">
@@ -331,6 +346,7 @@ export function PluginPicker({ value, onChange }: { value: string[] | null; onCh
           })}
         </div>
       )}
+      {connect}
     </div>
   )
 }

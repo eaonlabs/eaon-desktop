@@ -11,6 +11,7 @@ import {
   BrowserStepError,
   downloadNote,
   explainBrowserError,
+  lostPage,
   httpStatusNote,
   isSecretPath,
   MAX_ELEMENT_FAILURES,
@@ -350,6 +351,27 @@ test('a browser shared by several chats is used by one run at a time, and the ne
   assert.deepEqual(await browsers.claim('agent', { id: 'run-B', label: 'Groceries' }, (id) => live.has(id), signal, 0), { ok: true, note: null })
 })
 
+test('a conversation that has left the shared browser alone lets another have it, though its reply is still going', async (t) => {
+  const { WorkerBrowsers, HOLD_IDLE_MS } = await import('../src/main/features/workers/browser')
+  const browsers = new WorkerBrowsers()
+  const live = new Set(['run-A', 'run-B'])
+  const signal = new AbortController().signal
+  let now = 1_000_000
+  t.mock.method(Date, 'now', () => now)
+  assert.equal((await browsers.claim('agent', { id: 'run-A', label: 'Data center' }, (id) => live.has(id), signal, 0)).ok, true)
+  now += HOLD_IDLE_MS - 1_000
+  assert.equal((await browsers.claim('agent', { id: 'run-B', label: 'Game' }, (id) => live.has(id), signal, 0)).ok, false, 'used a moment ago: still its')
+  now += 2_000
+  const taken = await browsers.claim('agent', { id: 'run-B', label: 'Game' }, (id) => live.has(id), signal, 0)
+  assert.equal(taken.ok, true)
+  // When the first comes back, it hears the page may have moved.
+  const back = await browsers.claim('agent', { id: 'run-A', label: 'Data center' }, (id) => live.has(id), signal, 0)
+  assert.equal(back.ok, false, 'the second just used it')
+  now += HOLD_IDLE_MS + 1_000
+  const again = await browsers.claim('agent', { id: 'run-A', label: 'Data center' }, (id) => live.has(id), signal, 0)
+  assert.match((again as { note: string }).note, /last used by another conversation \("Game"\)/)
+})
+
 test('a page on this computer or the local network is asked about; a public one is not', async () => {
   const { opensPrivateNetwork } = await import('../src/main/features/browser/privateTarget')
   for (const url of ['http://localhost:3000/admin', 'http://127.0.0.1:8080', 'http://192.168.1.1/', 'http://10.0.0.5', 'http://172.20.1.1', 'http://169.254.169.254/latest/meta-data', 'http://[::1]:9000/', 'http://printer.local/', 'http://nas/', 'http://router.lan', 'localhost:5173', '192.168.0.1/admin']) {
@@ -430,4 +452,13 @@ test('a button first seen on a screenshot is known by name when clicked, not jud
     code.includes('screenshot(') ? JSON.stringify(shot) : 'page page-1 https://maticrobots.com/cart "Cart"\n- button "Remove HEPA Bag Bundle from cart" [ref=e409]\n- button "CHECKOUT | $30" [ref=e423]'
   await browsers.screenshot('w1')
   assert.deepEqual(browsers.describe('w1', 'e409'), { role: 'button', name: 'Remove HEPA Bag Bundle from cart' })
+})
+
+test('a connection that lost its page is told apart, so the browser attaches afresh instead of failing every step', () => {
+  // Seen in a real IDE session: BetterWright's page went away, and its attempt to open another was refused.
+  const refused = new Error('browserContext.newPage: Protocol error (Target.createTarget): Browser command unavailable for this target lease.')
+  assert.equal(lostPage(refused), true)
+  assert.equal(lostPage(new Error('Browser target lease ended.')), true)
+  assert.equal(lostPage(new Error('locator.click: Timeout 10000ms exceeded.')), false)
+  assert.match(explainBrowserError(refused, 'open the page').message, /lost its connection to the page/)
 })

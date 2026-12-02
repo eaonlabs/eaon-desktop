@@ -283,6 +283,39 @@ export interface ChatMessage {
   mail?: WorkerMail[]
   /** Workers: set when a scheduled heartbeat woke this turn — the worker's own note. */
   heartbeat?: string
+  /** Chat: work handed to a worker from here, and what it said back (a card in place of the reply). */
+  handoff?: ChatHandoff
+}
+
+/**
+ * Work handed from a chat to a worker (@Nova in the message box, or the
+ * agent's team tool): it runs in a task thread of the worker's, and each
+ * reply the worker writes there comes back to the chat's card. The message
+ * also carries the latest reply as text, so the chat's model knows it.
+ */
+export interface ChatHandoff {
+  id: string
+  workerId: string
+  workerName: string
+  workerColor: string
+  workerShape?: string
+  threadId: string
+  task: string
+  state: 'working' | 'replied' | 'failed'
+  /** The worker's latest reply there, as it wrote it. */
+  reply?: string
+  error?: string
+  repliedAt?: number
+  /** How many times it has written back. */
+  replies: number
+}
+
+/** What main tells the windows about a hand-off: the card's message (its id is main's, so every window makes the same one). */
+export interface ChatHandoffUpdate {
+  chatId: string
+  messageId: string
+  at: number
+  handoff: ChatHandoff
 }
 
 export interface Chat {

@@ -16,6 +16,7 @@ import {
   HeartPulse,
   Hourglass,
   KeyRound,
+  Zap,
   MoreHorizontal,
   PanelRight,
   PencilLine,
@@ -35,6 +36,7 @@ import { ConfirmDialog, Modal } from './ui'
 import { notify } from './Notice'
 import { errorText } from '../lib/errors'
 import { Markdown } from './agent/Markdown'
+import { HandoffCard } from './chat/HandoffCard'
 import { EditedFiles } from './chatCode/EditedFiles'
 import { ThinkingPill } from './agentUi/ThinkingPill'
 import { toolPartChanges } from './agent/ToolCall'
@@ -592,6 +594,8 @@ function Conversation({ chat }: { chat: Chat }): JSX.Element {
                 {/* Its cloud environment being got ready: the steps, where the reply will come. */}
                 {message.id === streamingMessageId && chat.place?.state === 'preparing' && message.parts.length === 0 ? (
                   <PlaceSetup place={chat.place} />
+                ) : message.handoff ? (
+                  <HandoffCard handoff={message.handoff} />
                 ) : (
                 <MessageRow
                   message={message}
@@ -1321,7 +1325,7 @@ function initials(name: string): string {
   return ((words[0]?.[0] ?? '?') + (words.length > 1 ? words[words.length - 1][0] : '')).toUpperCase()
 }
 
-const EVENT_ICON = { job: Terminal, watch: Eye, goal: Target, app: KeyRound } as const
+const EVENT_ICON = { job: Terminal, watch: Eye, goal: Target, app: KeyRound, trigger: Zap } as const
 
 /**
  * Colleagues' messages in a worker's thread, folded into one centred line

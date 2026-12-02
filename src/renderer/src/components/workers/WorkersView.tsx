@@ -23,7 +23,8 @@ import {
   Plus,
   Trash2,
   Users,
-  X
+  X,
+  Zap
 } from 'lucide-react'
 import { resolveSelection } from '@shared/modelSelection'
 import { ENGINE_LABEL } from '@shared/engines'
@@ -49,6 +50,7 @@ import type { McpServer } from '@shared/types'
 import { CHANNEL_LABEL } from '@shared/channels'
 import { ChannelLogo } from '../channels/ChannelLogo'
 import { useChannels } from '../channels/channelsStore'
+import { ConnectionFacts, openConnect, WorkerConnectSheet } from './WorkerConnect'
 import { WorkerCreate } from './WorkerCreate'
 import { TeamDecisions } from './TeamDecisions'
 import { VaultPage } from './WorkerVault'
@@ -90,6 +92,7 @@ export function WorkersView(): JSX.Element {
       {editing && <WorkerEditor workerId={editing.workerId} />}
       <SignInSheet />
       <WorkerAppsSheet />
+      <WorkerConnectSheet />
       {roomEditor && <RoomEditor roomId={roomEditor.roomId} />}
       {teamDialog && <TeamDialog />}
       <WorkerImport />
@@ -653,6 +656,7 @@ function WorkerProfile({ worker, now, mood }: { worker: Worker; now: number; moo
           </span>
         )}
         <ConnectedApps worker={worker} />
+        <ConnectionFacts worker={worker} />
         <AppFacts worker={worker} />
         <WorkerBrowserFact worker={worker} />
         <WorkerTeachFact worker={worker} />
@@ -823,6 +827,7 @@ function WorkerActions({ worker }: { worker: Worker }): JSX.Element {
             { icon: <History size={15} strokeWidth={1.9} />, label: 'Earlier versions', action: () => setHistory(true) },
             // Its folder is on the worker computer; its chat apps went there with it.
             ...(elsewhere ? [] : [{ icon: <FolderOpen size={15} strokeWidth={1.9} />, label: 'Open its folder', action: () => void window.api.app.showItem(worker.folder) }]),
+            { icon: <Zap size={15} strokeWidth={1.9} />, label: 'Connect plugins and triggers', action: () => openConnect(worker.id) },
             { icon: <MessagesSquare size={15} strokeWidth={1.9} />, label: 'Connect a chat app', action: () => connectApp(worker.id) },
             { icon: <Eraser size={15} strokeWidth={1.9} />, label: viewing === MAIN_THREAD ? 'Clear messages' : 'Clear this thread', action: () => setConfirm('clear') },
             { icon: <Trash2 size={15} strokeWidth={1.9} />, label: 'Delete worker', danger: true, action: () => setConfirm('delete') }

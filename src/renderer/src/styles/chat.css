@@ -1290,7 +1290,10 @@ body[data-platform='darwin'][data-translucent='on']:not([data-see-through='on'])
 .main:has(> .chat-header--float) > .thread {
   margin-top: 0;
   padding-top: calc(var(--titlebar-h) + var(--sidebar-gap) + 24px);
-  scroll-padding-top: calc(var(--titlebar-h) + var(--sidebar-gap) + 12px);
+  /* A jump to a message ("Go to your message", a search hit) lands it below
+     the head veil's blur, not half under it: the veil reaches 64px past the bar
+     and only its last band, the faintest, is under this. */
+  scroll-padding-top: calc(var(--titlebar-h) + var(--sidebar-gap) + 44px);
   /* Where what floats over the thread ends: its fade under a translucent window starts here. */
   --veil-fade-from: calc(var(--titlebar-h) + var(--sidebar-gap));
 }
@@ -1638,4 +1641,78 @@ body[data-platform='darwin'][data-translucent='on']:not([data-see-through='on'])
   .composer[data-shape='box'] .composer__controls > .composer-pill--permission .composer-pill__label {
     display: none;
   }
+}
+
+/* ---- Work handed to a worker (HandoffCard) -------------------------
+   In place of a reply: the worker's face and name, whether it has written
+   back, and what it said. The same quiet surface as the changed-files card. */
+.handoff {
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+  overflow: hidden;
+}
+[data-theme='light'] .handoff {
+  background: color-mix(in srgb, var(--fg) 3.5%, transparent);
+}
+.handoff__head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 42px;
+  padding: 8px 8px 8px 12px;
+}
+.handoff__head .wf {
+  flex: none;
+}
+.handoff__who {
+  font-weight: 600;
+  color: var(--text);
+}
+.handoff__state {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.handoff[data-state='failed'] .handoff__state {
+  color: var(--danger);
+}
+.handoff__open {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  transition:
+    background var(--dur) var(--ease),
+    color var(--dur) var(--ease);
+}
+.handoff__open:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+  color: var(--text);
+}
+.handoff__open:disabled {
+  opacity: 0.45;
+}
+.handoff__reply {
+  padding: 2px 16px 12px 43px;
+}
+.handoff__reply > :first-child {
+  margin-top: 0;
+}
+.handoff__note {
+  margin: 0;
+  padding: 0 16px 12px 43px;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+.handoff__note--error {
+  color: var(--danger);
 }

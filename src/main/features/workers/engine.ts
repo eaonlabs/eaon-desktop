@@ -78,6 +78,8 @@ import { guestCap } from './guests'
 import { resolveWorkPath } from '../../localTools'
 import { hoursText, type JobHost } from './jobs'
 import { judge, newLines, type WatchReading } from './watch'
+import type { TriggerReading } from './triggers'
+import { hitMail, MAX_TRIGGERS, newHits, normalizeTriggers, triggerDraft, TRIGGER_EVERY_MS, type WorkerTrigger } from '@shared/workerTriggers'
 import { workerPersona } from './prompt'
 import { AUTO_RETRY_NOTE, buildTurnMessage, CHECK_IN_NOTE, RESUME_NOTE, RETRY_NOTE, runWorkerTurn, type RunAgent, type RunEngineTurn, type TurnOutcome } from './runner'
 import { ExecutionLog, isEnded } from './executions'
@@ -205,6 +207,8 @@ export interface WorkersDeps {
   jobs?: JobHost
   /** Looks at what a watch watches (watch.ts `look`). Without one, watches never fire. */
   look?: (worker: Worker, watch: WorkerWatch) => Promise<WatchReading>
+  /** Looks at what a trigger watches in the user's tools (triggers.ts). Without one, triggers never fire. */
+  pollTrigger?: (worker: Worker, trigger: WorkerTrigger) => Promise<TriggerReading>
   /**
    * Called with true while some worker is on a goal with an end time (and
    * false once none is): the computer must stay awake between its turns and
@@ -253,7 +257,7 @@ export interface WorkerObserver {
   /** A turn began; `mail` is what woke it. */
   turnStarted?: (worker: Worker, mail: WorkerMail[]) => void
   /** A turn ended and was recorded. `reply` is the assistant message it wrote. */
-  turnEnded?: (worker: Worker, turn: { mail: WorkerMail[]; reply: ChatMessage; error?: string; cancelled: boolean }) => void
+  turnEnded?: (worker: Worker, turn: { mail: WorkerMail[]; reply: ChatMessage; error?: string; cancelled: boolean; threadId: string }) => void
   /** The worker asked the user something (ask_user). */
   asked?: (worker: Worker, ask: WorkerAsk) => void
   /** The worker reached out on its own (notify_user). */
@@ -348,6 +352,9 @@ const slotKey = (workerId: string, threadId: string): string => `${workerId}#${t
 const TICK_MS = 30_000
 /** setTimeout's ceiling; a longer delay overflows and fires at once. */
 const MAX_DELAY = 2 ** 31 - 1
+
+/** When a trigger is next looked at: at once when it hasn't been yet, else TRIGGER_EVERY_MS after the last look. */
+const triggerDue = (trigger: WorkerTrigger): number => (trigger.last ? trigger.last.at + TRIGGER_EVERY_MS : 0)
 const HOUR = 60 * 60_000
 const DAY = 24 * HOUR
 const MAX_HEARTBEAT_MS = 7 * DAY
@@ -594,6 +601,7 @@ function normalize(raw: Partial<Worker> & { id: string; name: string; handoffs?:
           .map((w) => ({ ...w, text: typeof w.text === 'string' ? w.text : '', note: typeof w.note === 'string' ? w.note : '', last: w.last ?? null, firedAt: w.firedAt ?? null, fires: w.fires ?? 0 }))
       : [],
     playbooks: Array.isArray(raw.playbooks) ? raw.playbooks.filter((p) => p && typeof p.id === 'string' && typeof p.name === 'string' && typeof p.steps === 'string') : [],
+    triggers: normalizeTriggers(raw.triggers),
     status: STATUSES.includes(raw.status as Worker['status']) ? (raw.status as Worker['status']) : 'idle',
     activity: typeof raw.activity === 'string' ? raw.activity : '',
     moodHint: raw.moodHint && typeof raw.moodHint.until === 'number' && typeof raw.moodHint.mood === 'string' ? raw.moodHint : null,
@@ -762,6 +770,8 @@ export class WorkersEngine {
   private readonly stoppedJobs = new Map<string, 'worker' | 'user'>()
   /** Watches being looked at right now. */
   private readonly looking = new Set<string>()
+  /** Triggers being looked at now, so a slow look is never started twice. */
+  private readonly polling = new Set<string>()
   /** What each watch last saw, to tell the worker which lines are new. Not saved: after a restart the first change just has none. */
   private readonly lastContent = new Map<string, string>()
   /** What `keepAwake` was last told. */
@@ -1142,6 +1152,7 @@ export class WorkersEngine {
       asks: [],
       jobs: [],
       watches: [],
+      triggers: [],
       playbooks: [],
       // Awake and ready for its first job; `workerMood` lets it doze off after
       // DOZE_AFTER_MS with nothing to do, so a new worker does not greet the
@@ -1344,7 +1355,7 @@ export class WorkersEngine {
     if (!body && paths.length === 0) throw new Error('Write a message first.')
     const at = this.now()
     let threadId = typeof options?.threadId === 'string' && options.threadId ? options.threadId : MAIN_THREAD
-    if (threadId === 'new') threadId = this.createThread(id, { title: body || 'New task', kind: 'task' }).id
+    if (threadId === 'new') threadId = this.createThread(id, { title: (typeof options?.threadTitle === 'string' && options.threadTitle.trim()) || body || 'New task', kind: 'task' }).id
     else if (threadId !== MAIN_THREAD && !this.info(worker, threadId)) throw new Error('That thread no longer exists.')
     const goal = threadId === MAIN_THREAD && options?.goal === true && body.length > 0
     if (goal) {
@@ -1368,6 +1379,8 @@ export class WorkersEngine {
         files: paths,
         at,
         ...(goal ? { goal: true } : {}),
+        ...(options?.fromChat ? { fromChat: options.fromChat } : {}),
+        ...(options?.context ? { context: clip(str(options.context), CONTEXT_CHARS) } : {}),
         ...(mentioned.length > 0 ? { mentions: mentioned.map((w) => ({ id: w.id, name: w.name })) } : {})
       },
       threadId
@@ -2865,6 +2878,109 @@ export class WorkersEngine {
     return `Stopped watching "${watch.name}".`
   }
 
+  /* ---------------------------------------------------------------- triggers */
+
+  /** A trigger the user set up on the worker's page. */
+  addTrigger(id: string, draft: { source?: unknown; target?: unknown; events?: unknown; note?: unknown }): WorkerTrigger {
+    const worker = this.require(id)
+    const triggers = worker.triggers ?? []
+    if (triggers.length >= MAX_TRIGGERS) throw new Error(`${worker.name} has ${MAX_TRIGGERS} triggers. Remove one first.`)
+    const made = triggerDraft(draft, this.now(), randomUUID())
+    if ('error' in made) throw new Error(made.error)
+    worker.triggers = [...triggers, made.trigger]
+    this.commit()
+    this.tick()
+    return clone(made.trigger)
+  }
+
+  /**
+   * Turns a trigger on or off, or changes what it wakes the worker for. Back
+   * on, only what happens from then counts: what it missed while off isn't
+   * handed over all at once.
+   */
+  updateTrigger(id: string, triggerId: string, patch: { enabled?: boolean; note?: string; events?: unknown }): WorkerTrigger {
+    const worker = this.require(id)
+    const trigger = (worker.triggers ?? []).find((t) => t.id === triggerId)
+    if (!trigger) throw new Error('That trigger no longer exists.')
+    if (typeof patch.note === 'string') trigger.note = patch.note.trim().slice(0, 1000)
+    if (patch.events !== undefined) {
+      const checked = triggerDraft({ source: trigger.source, target: trigger.target, events: patch.events }, trigger.createdAt, trigger.id)
+      if ('error' in checked) throw new Error(checked.error)
+      trigger.events = checked.trigger.events
+    }
+    if (typeof patch.enabled === 'boolean' && patch.enabled !== trigger.enabled) {
+      trigger.enabled = patch.enabled
+      if (patch.enabled) {
+        trigger.since = this.now()
+        trigger.last = null
+      }
+    }
+    this.commit()
+    this.tick()
+    return clone(trigger)
+  }
+
+  removeTrigger(id: string, triggerId: string): void {
+    const worker = this.require(id)
+    worker.triggers = (worker.triggers ?? []).filter((t) => t.id !== triggerId)
+    this.commit()
+  }
+
+  /** Starts a look at every trigger that is due, like the watches below: its next time is set first. */
+  private checkTriggers(now: number): void {
+    const poll = this.deps.pollTrigger
+    if (!poll) return
+    for (const worker of this.workers) {
+      if (worker.paused) continue
+      for (const trigger of worker.triggers ?? []) {
+        if (!trigger.enabled || this.polling.has(trigger.id) || triggerDue(trigger) > now) continue
+        this.polling.add(trigger.id)
+        void poll(clone(worker), clone(trigger))
+          .catch((error): TriggerReading => ({ ok: false, summary: errorText(error) }))
+          .then((reading) => this.recordTrigger(worker.id, trigger.id, reading))
+          .catch((error) => console.error('[workers] a trigger failed:', error))
+          .finally(() => {
+            this.polling.delete(trigger.id)
+            this.tick()
+          })
+      }
+    }
+  }
+
+  /**
+   * What a look at a trigger found: each new event becomes a task thread of
+   * its own, so a pull request's review and an issue's triage run side by
+   * side and each can be read, retried or stopped alone.
+   */
+  private recordTrigger(workerId: string, triggerId: string, reading: TriggerReading): void {
+    if (this.disposed) return
+    const worker = this.find(workerId)
+    const trigger = worker?.triggers?.find((t) => t.id === triggerId)
+    if (!worker || !trigger) return
+    const now = this.now()
+    if (!reading.ok) {
+      trigger.last = { at: now, ok: false, summary: reading.summary }
+      this.commit()
+      return
+    }
+    // Linear doesn't say when an issue was assigned: what is assigned at the first look was there already.
+    const first = trigger.last === null
+    const baseline = first ? reading.found.filter((hit) => hit.event === 'issue_assigned').map((hit) => hit.id) : []
+    const { hits, seen } = newHits({ ...trigger, seen: [...trigger.seen, ...baseline] }, reading.found)
+    trigger.seen = seen
+    trigger.last = { at: now, ok: true, summary: hits.length ? `Handed over ${hits.length}` : reading.summary }
+    if (hits.length > 0) {
+      trigger.fires += hits.length
+      trigger.firedAt = now
+      for (const hit of hits) {
+        const mail = hitMail(trigger, hit)
+        const thread = this.createThread(worker.id, { title: mail.title, kind: 'task' })
+        this.deliverMail(worker, { id: randomUUID(), from: 'eaon', fromName: 'Eaon', text: mail.text, files: [], at: now, event: { kind: 'trigger', title: mail.title } }, thread.id)
+      }
+    }
+    this.commit()
+  }
+
   /** Starts a look at every watch that is due. Each look sets its next time first, so a slow one never piles up. */
   private checkWatches(now: number): void {
     const look = this.deps.look
@@ -3024,6 +3140,7 @@ export class WorkersEngine {
     if (!this.started) return
     const now = this.now()
     this.checkWatches(now)
+    this.checkTriggers(now)
     let changed = this.syncTradingSwitch()
     changed = this.rezoneRoutines(now) || changed
     changed = this.checkSpend(now) || changed
@@ -3286,6 +3403,12 @@ export class WorkersEngine {
       for (const w of this.workers) {
         if (w.paused) continue
         for (const watch of w.watches) if (!this.looking.has(watch.id)) soonest = Math.min(soonest, watch.nextAt)
+      }
+    }
+    if (this.deps.pollTrigger) {
+      for (const w of this.workers) {
+        if (w.paused) continue
+        for (const trigger of w.triggers ?? []) if (trigger.enabled && !this.polling.has(trigger.id)) soonest = Math.min(soonest, triggerDue(trigger))
       }
     }
     for (const d of this.delegationList) if (isOpenDelegation(d) && d.deadlineAt !== null) soonest = Math.min(soonest, Math.max(d.deadlineAt, now))
@@ -4093,7 +4216,7 @@ export class WorkersEngine {
     this.commit()
     if (!outcome.cancelled && run.threadId === MAIN_THREAD) this.replyInRooms(worker, run, assistant, outcome)
     this.tell((o) =>
-      o.turnEnded?.(clone(worker), { mail: clone(run.mail), reply: clone(assistant), ...(outcome.error ? { error: outcome.error } : {}), cancelled: outcome.cancelled })
+      o.turnEnded?.(clone(worker), { mail: clone(run.mail), reply: clone(assistant), ...(outcome.error ? { error: outcome.error } : {}), cancelled: outcome.cancelled, threadId: run.threadId })
     )
     if (retrying) {
       // Not news yet: it is tried again first, and the last attempt's outcome is what the user hears.

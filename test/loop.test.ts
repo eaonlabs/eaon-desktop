@@ -284,6 +284,38 @@ test('a reply cut off before anything was shown is retried, not accepted', async
   assert.equal(requests.length, 2)
 })
 
+test('a reply cut off while it was only thinking is retried, not failed', async () => {
+  // A thinking model's reply has streamed by the time an overload or a dropped connection hits it.
+  const { server, requests } = await setup((_b, i) => (i === 0 ? [chunk({ reasoning_content: 'Let me look at the file first.' })] : say('hello')))
+  const outcome = await runAgent(request({ mode: 'chat' }), () => {})
+  server.close()
+  assert.equal(outcome.error, undefined)
+  assert.equal(outcome.text, 'hello')
+  assert.equal(requests.length, 2)
+})
+
+test('a reply cut off after its text began goes on from that text instead of failing the turn', async () => {
+  const { server, requests } = await setup((_b, i) => (i === 0 ? [chunk({ content: 'The board is 20 cells' })] : say(' wide, so the snake wraps at 20.')))
+  const events: StreamEvent[] = []
+  const outcome = await runAgent(request({ mode: 'chat' }), (e) => events.push(e))
+  server.close()
+  assert.equal(outcome.error, undefined)
+  assert.equal(requests.length, 2)
+  const resent = JSON.stringify((requests[1] as unknown as Body).messages)
+  assert.match(resent, /The board is 20 cells/, 'what it had said goes back to it')
+  assert.match(resent, /connection dropped/)
+  assert.match(outcome.text, /The board is 20 cells[\s\S]*wraps at 20/)
+  assert.ok(events.some((e) => (e.type === 'notice' || e.type === 'reasoning') && /connection dropped/i.test(e.text)))
+})
+
+test('a turn whose replies keep getting cut off still fails in the end', async () => {
+  const { server, requests } = await setup(() => [chunk({ content: 'Partly' })])
+  const outcome = await runAgent(request({ mode: 'chat' }), () => {})
+  server.close()
+  assert.ok(outcome.error, 'it gives up')
+  assert.equal(requests.length, 4, 'three carry-ons, then the fourth cut-off fails it')
+})
+
 test('a tool call cut off by the output limit is not executed', async () => {
   const req = request()
   const { server, requests } = await setup((_b, i) =>

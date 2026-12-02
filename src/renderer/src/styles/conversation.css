@@ -1402,3 +1402,11 @@ button.wl-row:not([data-static]):hover,
   display: flex;
   padding: 2px 0;
 }
+
+/* Eaon's Agent Plan and Agent Tree (components/ui/eaon) keep their own look; this only places them. */
+.wl-plan {
+  margin: 6px 0;
+}
+.swarm-tree {
+  margin-top: 6px;
+}

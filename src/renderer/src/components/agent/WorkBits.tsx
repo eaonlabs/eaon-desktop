@@ -3,10 +3,7 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
-  ChevronDown,
-  CircleDashed,
   Lightbulb,
-  Loader2,
   Pause,
   Pencil,
   Play,
@@ -21,6 +18,8 @@ import { useApp } from '../../state/store'
 import { MAX_PLAN_STEPS, MAX_STEP_CHARS, cleanPlanSteps, moveStep } from '@shared/planEdit'
 import { fileUrl } from '../../lib/files'
 import { revealLabel } from '../../lib/platform'
+import { AgentPlan } from '../ui/eaon/AgentPlan'
+import { AgentTree } from '../ui/eaon/AgentTree'
 import '../../styles/tasklist.css'
 
 /**
@@ -138,43 +137,6 @@ function PlanStepsEditor({ steps, onChange }: { steps: string[]; onChange: (step
 
 /* --------------------------------------------------------------- checklist */
 
-/** How far along the plan is, as a ring: it fills as steps get done. */
-function PlanRing({ value }: { value: number }): JSX.Element {
-  const r = 5.5
-  const length = 2 * Math.PI * r
-  return (
-    <svg className="tasks__ring" viewBox="0 0 14 14" width={14} height={14} aria-hidden="true">
-      <circle className="tasks__ring-track" cx={7} cy={7} r={r} />
-      <circle
-        className="tasks__ring-fill"
-        cx={7}
-        cy={7}
-        r={r}
-        strokeDasharray={length}
-        strokeDashoffset={length * (1 - Math.min(1, Math.max(0, value)))}
-      />
-    </svg>
-  )
-}
-
-/**
- * A step's mark. Every state is drawn at once and CSS shows the right one,
- * so a step that gets done animates from what it was: the dot fills, then the
- * check draws.
- */
-function StepMark(): JSX.Element {
-  return (
-    <svg className="tasks__mark" viewBox="0 0 16 16" width={16} height={16} aria-hidden="true">
-      <circle className="tasks__mark-ring" cx={8} cy={8} r={6} />
-      <circle className="tasks__mark-orbit" cx={8} cy={8} r={6} />
-      <circle className="tasks__mark-fill" cx={8} cy={8} r={7} />
-      <path className="tasks__mark-check" d="M5.1 8.3 7.1 10.2 10.9 6.1" />
-    </svg>
-  )
-}
-
-const STEP_STATE: Record<TodoItem['status'], string> = { done: 'Done', in_progress: 'In progress', pending: 'To do' }
-
 /**
  * The checklist of the chat's latest reply, pinned above the composer while it
  * has open items. A plan an earlier reply left behind is not pinned: it no
@@ -192,55 +154,12 @@ export function TodoPanel({ chat }: { chat: Chat }): JSX.Element | null {
   }, [chat.messages])
   const live = useApp((s) => chat.id in s.runs)
 
-  const [open, setOpen] = useState(false)
-
   if (!todos) return null
   const done = todos.filter((t) => t.status === 'done').length
   // A finished list has done its job; it stays in the transcript, not pinned.
   if (done === todos.length) return null
-  // Folded, the panel is one line — the step in progress — so it does not
-  // take a third of the window above the composer.
-  const current = todos.find((t) => t.status === 'in_progress') ?? todos.find((t) => t.status === 'pending')
-
-  return (
-    <div className="tasks" data-open={open || undefined} data-live={live || undefined}>
-      <button className="tasks__head" onClick={() => setOpen(!open)} aria-expanded={open}>
-        <PlanRing value={done / todos.length} />
-        <span className="tasks__title">Plan</span>
-        <span className="tasks__count" aria-label={`${done} of ${todos.length} done`}>
-          {/* Keyed, so a step getting done ticks the number over. */}
-          <span key={done} className="tasks__count-done">
-            {done}
-          </span>
-          <span className="tasks__count-of">of {todos.length}</span>
-        </span>
-        {!open && current && (
-          <span key={current.text} className="tasks__current">
-            {current.text}
-          </span>
-        )}
-        <ChevronDown size={14} strokeWidth={2} className="tasks__chevron" />
-      </button>
-      {open && (
-        <ol className="tasks__list">
-          {todos.map((todo, index) => (
-            <li
-              key={index}
-              className="tasks__item"
-              data-status={todo.status}
-              style={{ ['--i' as string]: Math.min(index, 10) }}
-              aria-label={`${STEP_STATE[todo.status]}: ${todo.text}`}
-            >
-              <StepMark />
-              <span className="tasks__text">
-                <span className="tasks__label">{todo.text}</span>
-              </span>
-            </li>
-          ))}
-        </ol>
-      )}
-    </div>
-  )
+  // Folded, Agent Plan is one line (the step in progress) so it does not take a third of the window above the composer.
+  return <AgentPlan steps={todos} live={live} className="tasks-plan" />
 }
 
 /* ------------------------------------------------------------------ goal */
@@ -297,30 +216,14 @@ export function GoalBanner({ chat }: { chat: Chat }): JSX.Element | null {
 
 /* ----------------------------------------------------------------- swarm */
 
+/** A swarm's sub-agents as Eaon's Agent Tree: the lead's summary, then a branch per agent with what it is doing now. */
 export const SwarmCard = memo(function SwarmCard({ agents }: { agents: SubagentRun[] }): JSX.Element {
   return (
-    <div className="swarm">
-      {agents.map((agent) => (
-        <div key={agent.index} className="swarm__agent" data-status={agent.status}>
-          <span className="swarm__status">
-            {agent.status === 'running' ? (
-              <Loader2 size={13} strokeWidth={2.2} className="spinner" />
-            ) : agent.status === 'done' ? (
-              <Check size={13} strokeWidth={2.4} />
-            ) : agent.status === 'error' ? (
-              <TriangleAlert size={13} strokeWidth={2} />
-            ) : (
-              <CircleDashed size={13} strokeWidth={2} />
-            )}
-          </span>
-          <span className="swarm__role">{agent.role}</span>
-          <span className="swarm__task" title={agent.task}>
-            {agent.status === 'running' && agent.activity ? agent.activity : agent.task}
-          </span>
-          {agent.toolCalls > 0 && <span className="swarm__calls">{agent.toolCalls} {agent.toolCalls === 1 ? 'step' : 'steps'}</span>}
-        </div>
-      ))}
-    </div>
+    <AgentTree
+      lead="Swarm"
+      className="swarm-tree"
+      agents={agents.map((agent) => ({ id: agent.index, name: agent.role, task: agent.task, status: agent.status, activity: agent.activity, steps: agent.toolCalls, output: agent.output }))}
+    />
   )
 })
 

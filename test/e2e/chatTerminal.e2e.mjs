@@ -78,7 +78,7 @@ scenario("the terminal under a chat is never under the conversation's blur", { t
   )
   const app = await s.launch({
     fresh: false,
-    seed: { 'settings.json': { activeWorkspaceId: 'work', chatSide: 'ide', general: { tabs: ['chat', 'ide', 'ade'] } } }
+    seed: { 'settings.json': { activeWorkspaceId: 'work' } }
   })
   const page = app.page
   await page.eval(async () => {
@@ -88,7 +88,7 @@ scenario("the terminal under a chat is never under the conversation's blur", { t
   await page.reload()
   await page.waitFor(() => Boolean(document.querySelector('.see-through[data-ready]')), { timeout: 30_000, message: 'the wallpaper' })
 
-  await page.click('.mode-switch__option[data-tab="ide"]')
+  // A chat in a project folder: Chat's sidebar lists it under its project, and it has the terminal.
   await page.click('.sidebar [role="button"]', { text: /Plan the build/ })
   await page.waitFor(() => {
     const thread = document.querySelector('.thread')

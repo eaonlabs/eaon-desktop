@@ -148,6 +148,23 @@ test('a stream cut off before message_stop is reported as a retryable truncation
   }
 })
 
+test('an overloaded error in the middle of a reply carries its status, so the loop retries it', async () => {
+  const { url, server } = await anthropicServer([
+    ...toolUseStream.slice(0, 3),
+    { event: 'error', data: { type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } } }
+  ])
+  try {
+    await assert.rejects(anthropicAdapter.turn(request(url, 'claude-opus-4-7')), (error: unknown) => {
+      assert.ok(error instanceof ProviderHttpError)
+      assert.equal(error.status, 529)
+      assert.equal(error.message, 'Overloaded')
+      return true
+    })
+  } finally {
+    server.close()
+  }
+})
+
 test('message_stop without a stop_reason is not taken as a finished reply', async () => {
   // The last input_json_delta is half an object; the SDK's partial parser
   // turns it into { path: 'a' }, a call that looks whole.

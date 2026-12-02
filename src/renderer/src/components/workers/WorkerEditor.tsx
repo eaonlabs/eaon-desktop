@@ -5,6 +5,7 @@ import { Modal, Select } from '../ui'
 import { ModelSelect } from '../composer/ModelSelect'
 import { WorkerLookPicker } from './WorkerLookPicker'
 import { AppPicker, PluginPicker } from './WorkerApps'
+import { openConnect } from './WorkerConnect'
 import { workerAppsEnabled } from '@shared/workerApps'
 import type { WorkerShape } from '@shared/workerLook'
 import { WorkerTradingFields } from './WorkerTradingFields'
@@ -290,7 +291,7 @@ export function WorkerEditor({ workerId }: { workerId: string | null }): JSX.Ele
 
         <div className="field">
           <span className="field-label">Plugins</span>
-          <PluginPicker value={plugins} onChange={setPlugins} />
+          <PluginPicker value={plugins} onChange={setPlugins} onConnect={existing ? () => openConnect(existing.id) : undefined} />
         </div>
 
         {workerAppsEnabled() && (

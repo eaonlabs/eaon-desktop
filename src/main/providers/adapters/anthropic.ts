@@ -260,6 +260,14 @@ export const anthropicAdapter: Adapter = guardedAdapter({
           error.headers instanceof Headers ? retryAfterFrom(error.headers) : undefined
         )
       }
+      // An error event inside a reply that had started (an overloaded Opus at a
+      // busy hour): the SDK gives it no status, only the body, which read as
+      // raw JSON and wasn't retried. Given the status it would have had.
+      if (error instanceof Anthropic.APIError && error.status === undefined && error.type) {
+        const said = (error.error as { error?: { message?: unknown } } | undefined)?.error?.message
+        const status = error.type === 'overloaded_error' ? 529 : error.type === 'rate_limit_error' ? 429 : error.type === 'api_error' ? 500 : null
+        if (status) throw new ProviderHttpError(status, typeof said === 'string' && said ? said : error.type)
+      }
       // The SDK's own words for a connection that closed before message_stop.
       if (error instanceof Error && /stream ended without producing a Message|request ended without sending any chunks/.test(error.message)) {
         throw new Error('The response stream ended before it finished. Try again.')

@@ -11,6 +11,7 @@ import {
   type WorkerExecution,
   type WorkerRoom,
   type WorkerSendOptions,
+  type WorkerSuggestion,
   type WorkerThread
 } from '@shared/workers'
 import { reportError } from '../ErrorBoundary'
@@ -47,6 +48,11 @@ interface WorkersState {
   activityOpen: boolean
   /** The create/edit dialog: closed, creating (`null`), or editing a worker. */
   editing: { workerId: string | null } | null
+  /** The worker whose Connect sheet is open (WorkerConnect.tsx): what it can use, and what wakes it. */
+  connectFor: string | null
+  /** A trigger to start the sheet's form with: a suggestion's, for a worker just made from it. */
+  connectDraft: WorkerSuggestion['trigger'] | null
+  openConnect: (id: string | null, draft?: WorkerSuggestion['trigger']) => void
   /** Ticks every 20 s so relative times and moods that expire stay current. */
   now: number
   /** Group chats, and the posts of the ones opened so far. */
@@ -137,6 +143,9 @@ export const useWorkers = create<WorkersState>((set, get) => ({
   delegations: [],
   activityOpen: false,
   editing: null,
+  connectFor: null,
+  connectDraft: null,
+  openConnect: (connectFor, draft) => set({ connectFor, connectDraft: connectFor ? (draft ?? null) : null }),
   now: Date.now(),
   rooms: [],
   roomPosts: {},

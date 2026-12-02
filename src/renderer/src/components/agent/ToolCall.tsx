@@ -318,6 +318,8 @@ export const ToolCall = memo(function ToolCall({ part }: { part: ChatToolPart })
   if (part.name === 'generate_image') return <ImageGeneration part={part} />
   if (part.name === 'edit_file' || part.name === 'write_file') return <EditCard part={part} />
   if (part.name === 'run_command') return <CommandCard part={part} />
+  // A swarm is its Agent Tree: the lead and its sub-agents say more than the call that started them.
+  if (part.name === 'spawn_agents' && part.agents && part.agents.length > 0) return <SwarmCard agents={part.agents} />
   return <ToolRow part={part} />
 })
 

@@ -1,7 +1,9 @@
+import { randomUUID } from 'node:crypto'
 import { app, dialog, Notification, powerMonitor, powerSaveBlocker, shell, type BrowserWindow } from 'electron'
 import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { ChatMessage, StreamEvent } from '@shared/types'
+import type { ChatHandoff, ChatHandoffUpdate, ChatMessage, StreamEvent } from '@shared/types'
+import { replyForCard } from '@shared/chatHandoff'
 import {
   threadKey,
   type RoomPostEvent,
@@ -43,6 +45,8 @@ import { paymentsEngine } from '../payments'
 import { WorkerBrowsers, workerBrowserToolSource } from './browser'
 import { createJobHost, type JobHost } from './jobs'
 import { look, type WatchReading } from './watch'
+import { lookAtTrigger, type TriggerReading } from './triggers'
+import type { WorkerTrigger } from '@shared/workerTriggers'
 import { isReadOnlyCommand } from '../../agent/approvals'
 import { refreshBrowserStatus, reportBrowserStep, setWorkerBrowsers } from '../agentBrowser'
 import { workerBrowserTarget } from '@shared/agentBrowser'
@@ -79,6 +83,10 @@ import { parseWorkerSetup, pluginIdsFor, setupFile, setupFileName, setupOf, type
 
 const WORKERS_FILE = 'workers.json'
 const ROOMS_FILE = 'worker-rooms.json'
+/** Work handed from chats to workers (shared/chatHandoff.ts): each one's latest state, for windows that open after it changed. */
+const HANDOFFS_FILE = 'worker-chat-handoffs.json'
+const HANDOFFS_KEPT = 200
+const HANDOFF_CATCH_UP_MS = 14 * 24 * 60 * 60_000
 const DELEGATIONS_FILE = 'worker-delegations.json'
 const LISTS_FILE = 'worker-lists.json'
 /** The Hue bridge's address and app key, kept with the other secrets. */
@@ -108,6 +116,7 @@ export interface WorkersOverrides {
   startDelayMs?: number
   jobs?: JobHost
   look?: (worker: Worker, watch: WorkerWatch) => Promise<WatchReading>
+  pollTrigger?: (worker: Worker, trigger: WorkerTrigger) => Promise<TriggerReading>
   /** What a run cost in dollars (usage's published rates); tests give their own prices. */
   costOf?: WorkersDeps['costOf']
   /** Whether Trading is switched on; the settings' own choice when unset. */
@@ -405,6 +414,7 @@ export function createWorkersService(ctx: FeatureContext, overrides: WorkersOver
     },
     jobs,
     look: overrides.look ?? lookAt,
+    pollTrigger: overrides.pollTrigger ?? ((_worker, trigger) => lookAtTrigger(trigger)),
     keepAwake,
     costOf: overrides.costOf ?? estimateCostUsd,
     now: overrides.now,
@@ -413,6 +423,66 @@ export function createWorkersService(ctx: FeatureContext, overrides: WorkersOver
     concurrency: overrides.concurrency
   })
   setWorkerTradingLookup((id) => engine.tradingOf(id))
+
+  /* ------------------------------------------- hand-offs from the user's chats */
+
+  const nowMs = (): number => overrides.now?.() ?? Date.now()
+  let handoffs: ChatHandoffUpdate[] = (() => {
+    const raw = store.getJson<unknown>(HANDOFFS_FILE, [])
+    return Array.isArray(raw) ? raw.filter((u): u is ChatHandoffUpdate => Boolean(u && typeof u.chatId === 'string' && typeof u.messageId === 'string' && u.handoff?.id)) : []
+  })()
+  /** Kept, then told to every window: the card goes in (or changes in) its chat there. */
+  const tellHandoff = (update: ChatHandoffUpdate): void => {
+    handoffs = [...handoffs.filter((h) => h.handoff.id !== update.handoff.id), update].slice(-HANDOFFS_KEPT)
+    void store.setJsonAsync(HANDOFFS_FILE, handoffs)
+    ctx.send('workers:chat-handoff', update)
+  }
+  /**
+   * Hands what the user wrote in a chat to a worker, in a task thread of its
+   * own: the chat so far goes with it, and its replies come back to the chat.
+   */
+  const handOffFromChat = (input: { chatId: string; chatTitle: string; workerId: string; text: string; cwd: string | null; recent: string; files?: string[] }): ChatHandoffUpdate => {
+    const worker = engine.list().find((w) => w.id === input.workerId)
+    if (!worker) throw new Error('That worker no longer exists.')
+    const text = input.text.trim()
+    if (!text) throw new Error('Write what the worker should do first.')
+    const handoffId = randomUUID()
+    // The thread's title is the task's first line, without the @mention that sent it.
+    const words = text.split('\n')[0].replace(`@${worker.name}`, '').replace(/\s+/g, ' ').trim().slice(0, 80)
+    const title = words ? words[0].toUpperCase() + words.slice(1) : 'From a chat'
+    // The user's words are what its thread shows; where it came from and the chat so far go with them for the model (runner.ts).
+    const { threadId } = engine.send(worker.id, text, input.files ?? [], {
+      threadId: 'new',
+      threadTitle: title,
+      fromChat: { chatId: input.chatId, chatTitle: input.chatTitle || 'a chat', handoffId, cwd: input.cwd },
+      ...(input.recent ? { context: input.recent } : {})
+    })
+    const handoff: ChatHandoff = { id: handoffId, workerId: worker.id, workerName: worker.name, workerColor: worker.color, workerShape: worker.shape, threadId, task: text.slice(0, 300), state: 'working', replies: 0 }
+    const update: ChatHandoffUpdate = { chatId: input.chatId, messageId: randomUUID(), at: nowMs(), handoff }
+    tellHandoff(update)
+    return update
+  }
+  // Each reply the worker writes in a handed-over thread goes back to its chat's card.
+  engine.observe({
+    turnEnded: (worker, turn) => {
+      const record = handoffs.find((h) => h.handoff.workerId === worker.id && h.handoff.threadId === turn.threadId)
+      if (!record || turn.cancelled) return
+      const reply = replyForCard(turn.reply)
+      const failed = Boolean(turn.error) && !reply
+      const handoff: ChatHandoff = failed
+        ? { ...record.handoff, state: 'failed', error: turn.error }
+        : { ...record.handoff, state: 'replied', reply, repliedAt: nowMs(), replies: record.handoff.replies + 1, error: undefined }
+      tellHandoff({ ...record, at: nowMs(), handoff })
+      // Read where it was asked for: the reply isn't news in Workers too.
+      if (!failed) {
+        try {
+          engine.markRead(worker.id, turn.threadId)
+        } catch {
+          /* the worker went meanwhile */
+        }
+      }
+    }
+  })
 
   /** Each worker's own browser (BetterWright), created on its first web_browser call. */
   const browsers = new WorkerBrowsers()
@@ -492,6 +562,20 @@ export function createWorkersService(ctx: FeatureContext, overrides: WorkersOver
     ipcMain.handle('workers:show-browser', (_e, id: string) => browsers.show(id))
     ipcMain.handle('workers:has-browser', (_e, id: string) => browsers.has(id))
     ipcMain.handle('workers:list', () => engine.list())
+    // Work handed from a chat (@Nova in its message box), and the latest of each, for a window catching up.
+    ipcMain.handle('workers:hand-off', (_e, input: unknown) => {
+      const v = (input ?? {}) as Record<string, unknown>
+      return handOffFromChat({
+        chatId: str(v.chatId),
+        chatTitle: str(v.chatTitle),
+        workerId: str(v.workerId),
+        text: str(v.text),
+        cwd: typeof v.cwd === 'string' && v.cwd ? v.cwd : null,
+        recent: str(v.recent).slice(0, 8000),
+        files: Array.isArray(v.files) ? v.files.filter((f): f is string => typeof f === 'string') : []
+      })
+    })
+    ipcMain.handle('workers:chat-handoffs', () => handoffs.filter((h) => nowMs() - h.at < HANDOFF_CATCH_UP_MS))
     ipcMain.handle('workers:thread', (_e, id: unknown, threadId?: unknown) => engine.getThread(idOf(id), optionalThread(threadId)))
     ipcMain.handle('workers:save', (_e, draft: WorkerDraft) => {
       if (!draft || typeof draft !== 'object') throw new Error('Give the worker a name.')
@@ -613,6 +697,17 @@ export function createWorkersService(ctx: FeatureContext, overrides: WorkersOver
     ipcMain.handle('workers:stop-job', (_e, id: unknown, jobId: unknown) => engine.stopJob(idOf(id), str(jobId), 'user'))
     ipcMain.handle('workers:job-log', (_e, id: unknown, jobId: unknown) => engine.jobStatus(idOf(id), str(jobId), 200))
     ipcMain.handle('workers:remove-watch', (_e, id: unknown, watchId: unknown) => engine.removeWatch(idOf(id), str(watchId)))
+    // What in the user's tools wakes it (shared/workerTriggers.ts).
+    ipcMain.handle('workers:add-trigger', (_e, id: unknown, draft: unknown) => engine.addTrigger(idOf(id), (draft ?? {}) as Record<string, unknown>))
+    ipcMain.handle('workers:update-trigger', (_e, id: unknown, triggerId: unknown, patch: unknown) => {
+      const p = (patch ?? {}) as Record<string, unknown>
+      return engine.updateTrigger(idOf(id), str(triggerId), {
+        ...(typeof p.enabled === 'boolean' ? { enabled: p.enabled } : {}),
+        ...(typeof p.note === 'string' ? { note: p.note } : {}),
+        ...(p.events !== undefined ? { events: p.events } : {})
+      })
+    })
+    ipcMain.handle('workers:remove-trigger', (_e, id: unknown, triggerId: unknown) => engine.removeTrigger(idOf(id), str(triggerId)))
     ipcMain.handle('workers:remove-playbook', (_e, id: unknown, playbookId: unknown) => engine.removePlaybook(idOf(id), str(playbookId)))
     // Teach: the user shows the worker a task in its browser, which records the steps.
     ipcMain.handle('workers:teach-start', async (_e, id: unknown) => {
@@ -855,7 +950,7 @@ export function createWorkersService(ctx: FeatureContext, overrides: WorkersOver
       // Each worker's own choice of plugins (Edit → Plugins).
       setWorkerPluginFilter((id) => engine.pluginsOf(id))
       // The chat agent's way to start a team and talk to it.
-      registerToolSource(teamToolSource(engine, (roomId) => ctx.send('workers:open-room', roomId)))
+      registerToolSource(teamToolSource(engine, (roomId) => ctx.send('workers:open-room', roomId), handOffFromChat))
       // Live view and take-over for each worker's browser (features/agentBrowser.ts).
       setWorkerBrowsers(browsers)
       registerToolSource(workerBrowserToolSource(browsers, (toolCtx, step) => toolCtx.request.workerId && reportBrowserStep(workerBrowserTarget(toolCtx.request.workerId), toolCtx, step)))

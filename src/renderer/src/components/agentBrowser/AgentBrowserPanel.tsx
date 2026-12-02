@@ -27,7 +27,7 @@ export function AgentBrowserSurface(): JSX.Element {
         <LiveBrowserControls target={AGENT_BROWSER} controlled={controlled} exists={exists || Boolean(frame)} agentName="Eaon" />
       </div>
       <LiveBrowserStage target={AGENT_BROWSER} frame={frame} latest={latest} working={working} controlled={controlled} agentName="Eaon" />
-      <LiveBrowserSteps steps={steps} />
+      <LiveBrowserSteps steps={steps} working={working && !controlled} />
     </div>
   )
 }

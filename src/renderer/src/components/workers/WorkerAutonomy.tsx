@@ -788,7 +788,7 @@ export function WorkerBrowserPanel({ worker }: { worker: Worker }): JSX.Element 
       </div>
       {teaching && <TeachBar worker={worker} />}
       <LiveBrowserStage target={target} frame={frame} latest={steps[steps.length - 1]} working={working} controlled={controlled} agentName={worker.name} />
-      <LiveBrowserSteps steps={steps} />
+      <LiveBrowserSteps steps={steps} working={working && !controlled} />
     </aside>
   )
 }
