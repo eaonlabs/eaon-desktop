@@ -321,6 +321,12 @@ a:hover {
   position: relative;
   /* The top bar's mode switch drops its labels when this gets narrow. */
   container: main / inline-size;
+  /* What runs past the window's foot on purpose (the message box's soft veil
+     does, by 40px) must not make the page taller than the window: the page
+     could then be scrolled, and the whole app slid up under the window
+     controls. Clipping, unlike hidden, makes nothing scrollable; sideways
+     stays open for menus that reach over the sidebar. */
+  overflow-y: clip;
 }
 
 .drag {

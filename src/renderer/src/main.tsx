@@ -47,6 +47,18 @@ import './styles/windows.css'
 
 reportRendererErrors()
 
+// The window itself never scrolls: every list scrolls in its own box. If
+// anything does move the page (a focus or scrollIntoView reaching for
+// something that hangs past the window's edge), it goes straight back, or the
+// whole app sits shifted up under the window controls.
+window.addEventListener(
+  'scroll',
+  () => {
+    if (window.scrollX !== 0 || window.scrollY !== 0) window.scrollTo(0, 0)
+  },
+  { passive: true }
+)
+
 createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode>
     <CrashScreen>

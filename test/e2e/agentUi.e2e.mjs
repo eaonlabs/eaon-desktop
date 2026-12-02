@@ -228,3 +228,29 @@ scenario('a reply’s code shows in the quiet code block: numbered lines, a plai
   await page.find('.code-block .code-block__copy[data-copied]')
   await s.shot(page, 'code-block-copied')
 })
+
+scenario('the window never scrolls: nothing makes the page taller than it, and a stray scroll goes straight back', { timeout: 90_000 }, async (s) => {
+  const fake = await s.fake()
+  const app = await s.launch()
+  const page = app.page
+  await useFakeModel(page, fake)
+  // In a chat, where the message box's veil runs past the window's foot.
+  fake.route(() => reply.text('Done.'))
+  await sendMessage(page, 'Hello')
+  await waitForReply(page, { text: 'Done.', streaming: false })
+
+  const size = await page.eval(() => ({ page: document.documentElement.scrollHeight, window: innerHeight }))
+  assert.equal(size.page, size.window, `the page is ${size.page - size.window}px taller than the window`)
+
+  // Something reaching for an element past the edge, as a focus or scrollIntoView would.
+  await page.eval(() => {
+    document.documentElement.style.paddingBottom = '200px'
+    window.scrollTo(0, 120)
+  })
+  await page.waitFor(() => window.scrollY === 0, { message: 'the page back at the top' })
+  await page.eval(() => {
+    document.documentElement.style.paddingBottom = ''
+  })
+  const top = await page.eval(() => Math.round(document.querySelector('.sidebar__panel')?.getBoundingClientRect().top ?? -1))
+  assert.ok(top >= 0, `the sidebar starts at ${top}, under the window's top edge`)
+})
