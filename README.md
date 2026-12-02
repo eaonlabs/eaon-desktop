@@ -170,6 +170,17 @@ others, or a plain shell.
 Download the latest build from [Releases](https://github.com/eaonlabs/eaon-desktop/releases).
 Eaon updates itself once installed.
 
+On Windows you can also install from PowerShell, which skips the SmartScreen
+warning a browser download gets until the installer is signed:
+
+```powershell
+irm https://raw.githubusercontent.com/eaonlabs/eaon-desktop/main/scripts/install.ps1 | iex
+```
+
+It downloads the newest installer, checks it against the release's SHA-512,
+installs Eaon for your user and opens it. From then on Eaon opens from the Start
+menu or desktop like any app.
+
 | Platform | Download | Notes |
 | --- | --- | --- |
 | **macOS** 12+ | `Eaon-<version>.dmg` | Open it and drag Eaon to Applications. Signed and notarized. |
@@ -179,8 +190,9 @@ Eaon updates itself once installed.
 <details>
 <summary>Platform notes</summary>
 
-- **Windows:** SmartScreen may say "Windows protected your PC" until the
-  installer is signed; choose More info, then Run anyway. Local models need
+- **Windows:** SmartScreen may say "Windows protected your PC" for a browser
+  download until the installer is signed; choose More info, then Run anyway,
+  or use the PowerShell line above. Local models need
   Microsoft's [Visual C++ Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe)
   ([arm64](https://aka.ms/vs/17/release/vc_redist.arm64.exe)), which most PCs
   already have.
