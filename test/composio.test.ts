@@ -141,7 +141,7 @@ test('connecting Gmail: sign-in in the browser, then a session of its own with i
   const d = deps(http, 'ak', SAVED)
   const opened: string[] = []
   const result = await connectComposioApp(d, 'gmail', 'gmail', { open: (url) => void opened.push(url), pollMs: 1 })
-  assert.deepEqual(result, { ok: true, mcpUrl: 'https://backend.composio.dev/tool_router/trs_7/mcp' })
+  assert.deepEqual(result, { ok: true, mcpUrl: 'https://backend.composio.dev/tool_router/trs_7/mcp', mode: 'direct' })
   assert.deepEqual(opened, ['https://connect.composio.dev/link/lk_1'])
   const body = calls.find((c) => c.method === 'POST' && c.path === '/tool_router/session')!.body
   assert.deepEqual(body, appSession('eaon-u1', 'gmail', ['GMAIL_FETCH_EMAILS', 'GMAIL_SEND_EMAIL']))
@@ -149,7 +149,7 @@ test('connecting Gmail: sign-in in the browser, then a session of its own with i
   assert.deepEqual(body!.manage_connections, { enable: false }, 'Eaon handles its connection')
   assert.deepEqual(body!.workbench, { enable: false })
   assert.equal(body!.instant, false)
-  assert.deepEqual(d.saved.apps?.gmail, { toolkit: 'gmail', sessionId: 'trs_7', mcpUrl: 'https://backend.composio.dev/tool_router/trs_7/mcp' })
+  assert.deepEqual(d.saved.apps?.gmail, { toolkit: 'gmail', sessionId: 'trs_7', mcpUrl: 'https://backend.composio.dev/tool_router/trs_7/mcp', mode: 'direct' })
   assert.equal(d.saved.sessionId, 'trs_1', 'the any-app session is kept')
 })
 
@@ -242,7 +242,7 @@ test('a lost any-app session is replaced once, then the sign-in link works', asy
 
 test('an app with no auth config at Composio gets an error the user can act on', async () => {
   const { http } = fake([accounts([]), on('POST', '/tool_router/session/trs_1/link', () => ({ status: 404, body: { error: { message: 'No auth config exists for the toolkit' } } }))])
-  await assert.rejects(ensureComposioAccount(deps(http, 'ak', SAVED), 'someapp', { open: () => {} }), /no ready-made sign-in.*Auth Configs/)
+  await assert.rejects(ensureComposioAccount(deps(http, 'ak', SAVED), 'someapp', { open: () => {} }), /no ready-made sign-in for “someapp”/)
 })
 
 test('without a key nothing is called', async () => {

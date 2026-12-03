@@ -7,7 +7,7 @@ import type { McpServerStatus } from '@shared/types'
 import { PluginLogo } from './PluginLogo'
 import { pluginServerId, refreshServers, useConnectedPlugins, useMcpStatuses } from './usePlugins'
 import { AppConnections } from './AppConnections'
-import { COMPOSIO_PLUGIN_ID } from '@shared/composio'
+import { COMPOSIO_PLUGIN_ID, EAON_CONNECT_URL } from '@shared/composio'
 
 /**
  * The built-in plugin catalog: each entry is a hosted MCP server the model can
@@ -39,7 +39,8 @@ export function PluginCatalog(): JSX.Element {
 
   const connectedIds = useMemo(() => new Set(connected.map((c) => c.entry.id)), [connected])
   const viaComposio = useMemo(() => new Set(connected.filter((c) => c.server.via === 'composio').map((c) => c.entry.id)), [connected])
-  const composioOn = connectedIds.has(COMPOSIO_PLUGIN_ID)
+  // Eaon Connect signs apps in through Eaon's own Composio; a user's own key does it through theirs.
+  const composioOn = Boolean(EAON_CONNECT_URL) || connectedIds.has(COMPOSIO_PLUGIN_ID)
   const q = query.trim().toLowerCase()
   const matches = (entry: McpCatalogEntry): boolean =>
     !q || entry.displayName.toLowerCase().includes(q) || entry.summary.toLowerCase().includes(q)
@@ -301,7 +302,7 @@ function ComposioPanel({
     <>
       <p className="plugin-row__hint">
         {working
-          ? `Signed in through Composio. Disconnecting also removes ${entry.displayName}’s sign-in from your Composio project.`
+          ? `Signed in through Composio. Disconnecting signs Eaon out of ${entry.displayName}.`
           : `Opens Composio’s sign-in for ${entry.displayName} in your browser. Nothing to copy or paste.`}
       </p>
       <div className="plugin-row__actions">

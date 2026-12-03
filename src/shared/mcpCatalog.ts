@@ -149,18 +149,6 @@ const oauth = (id: string, displayName: string, summary: string, endpoint: strin
 });
 
 const ENTRIES: McpCatalogEntry[] = [
-  {
-    // One key, then each app signs in through Composio's own OAuth apps: the
-    // way Gmail and Google Calendar reach Eaon (Google runs no MCP server Eaon
-    // can register with). Verified live 2026-12-03. See shared/composio.ts.
-    id: "composio", displayName: "Composio",
-    summary: "One key for one-click sign-in to Gmail, Google Calendar, GitHub, Slack and 1,000+ more apps.",
-    endpoint: "https://backend.composio.dev/api/v3.1/tool_router/session", authMode: "pastedToken", authScheme: "",
-    extraHeaders: {}, tokenHeader: "x-api-key", sessionEndpoint: true,
-    tokenCreationURL: "https://dashboard.composio.dev/", tokenCreationURLIsPrefilled: false,
-    tokenFieldPlaceholder: "Paste a Composio project API key",
-    tokenHint: "At dashboard.composio.dev open your project → API Keys → Create API key. Then connect Gmail and the other apps in this list: each opens Composio’s sign-in in your browser. Apps without a row here can be connected from Chat.",
-  },
   // Reached only through Composio: Google runs no MCP server Eaon can register
   // with, and Microsoft's needs an Azure app per user. Checked live 2026-12-03.
   viaComposio("gmail", "Gmail", "Read, search, label, draft and send email.", "gmail"),
@@ -185,6 +173,18 @@ const ENTRIES: McpCatalogEntry[] = [
   viaComposio("zendesk", "Zendesk", "Tickets, users and help center.", "zendesk"),
   viaComposio("typeform", "Typeform", "Forms and their responses.", "typeform"),
   viaComposio("mailchimp", "Mailchimp", "Audiences, campaigns and reports.", "mailchimp"),
+  {
+    // Optional: the user's own Composio project instead of Eaon's (Eaon
+    // Connect, shared/composio.ts). Its key also opens an "any app" session,
+    // so the agent can reach apps with no row here. Verified live 2026-12-03.
+    id: "composio", displayName: "Composio (your own project)",
+    summary: "Connect apps through your own Composio project instead of Eaon’s, with its API key.",
+    endpoint: "https://backend.composio.dev/api/v3.1/tool_router/session", authMode: "pastedToken", authScheme: "",
+    extraHeaders: {}, tokenHeader: "x-api-key", sessionEndpoint: true,
+    tokenCreationURL: "https://dashboard.composio.dev/", tokenCreationURLIsPrefilled: false,
+    tokenFieldPlaceholder: "Paste a Composio project API key",
+    tokenHint: "Not needed: apps here sign in through Eaon’s Composio already. Use this to keep their sign-ins in your own Composio project (dashboard.composio.dev → API Keys → Create API key); apps you connect from then on go through it.",
+  },
   {
     id: "github", displayName: "GitHub", summary: "Repos, issues, and pull requests.",
     endpoint: "https://api.githubcopilot.com/mcp/", authMode: "pastedToken", authScheme: "Bearer",

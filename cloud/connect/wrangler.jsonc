@@ -1,0 +1,13 @@
+{
+  // connect.eaon.dev: Eaon's Composio, so apps sign in with a click and no key.
+  // Deploy: see cloud/connect/README.md (two secrets, then `wrangler deploy`).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "eaon-connect",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-07-01",
+  "routes": [{ "pattern": "connect.eaon.dev", "custom_domain": true }],
+  "vars": { "PUBLIC_URL": "https://connect.eaon.dev" },
+  // Per install (its Composio user): sign-in polling plus a busy agent fit well inside this.
+  "ratelimits": [{ "name": "LIMITER", "namespace_id": "4207", "simple": { "limit": 300, "period": 60 } }],
+  "observability": { "enabled": true }
+}

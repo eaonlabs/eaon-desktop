@@ -1,13 +1,22 @@
 import { shell } from 'electron'
 import type { McpServer, McpServerStatus } from '@shared/types'
 import type { PluginSignInResult } from '@shared/plugins'
-import { COMPOSIO_PLUGIN_ID, type ComposioConnectResult } from '@shared/composio'
+import { COMPOSIO_PLUGIN_ID, EAON_CONNECT_URL, type ComposioConnectResult } from '@shared/composio'
 import { MCP_CATALOG, mcpCatalogEntry, type McpCatalogEntry } from '@shared/mcpCatalog'
 import { store } from '../store'
 import { secrets } from '../secrets'
 import { getStatuses, reconnectMcpServer, syncMcpServers } from '../mcp'
 import { cancelSignIn, ClientIdRequiredError, signIn, signOut, storedClientId } from '../mcpOAuth'
-import { connectComposio, connectComposioApp, disconnectComposio, disconnectComposioApp, type ComposioDeps, type ComposioSaved } from '../composio'
+import {
+  COMPOSIO_DEVICE_SECRET,
+  connectComposio,
+  connectComposioApp,
+  disconnectComposio,
+  disconnectComposioApp,
+  newDeviceKey,
+  type ComposioDeps,
+  type ComposioSaved
+} from '../composio'
 import type { Feature } from './types'
 
 /**
@@ -28,10 +37,22 @@ function catalogEntry(pluginId: string): McpCatalogEntry {
   return entry
 }
 
-/** Composio's key in the vault, and the sessions it opened (composio.json, nothing secret). */
+/**
+ * Composio: the user's own key, or this install's Eaon Connect device key
+ * (made the first time an app connects), both in the vault; and the sessions
+ * opened with them (composio.json, nothing secret).
+ */
 const composioDeps: ComposioDeps = {
   key: () => secrets.get(`plugin:${COMPOSIO_PLUGIN_ID}`) || undefined,
   setKey: (key) => secrets.set(`plugin:${COMPOSIO_PLUGIN_ID}`, key),
+  device: () => {
+    if (!EAON_CONNECT_URL) return undefined
+    const kept = secrets.get(COMPOSIO_DEVICE_SECRET)
+    if (kept) return kept
+    const made = newDeviceKey()
+    secrets.set(COMPOSIO_DEVICE_SECRET, made)
+    return made
+  },
   load: () => store.getJson<ComposioSaved>('composio.json', {}),
   save: (saved) => store.setJson('composio.json', saved)
 }
@@ -130,8 +151,9 @@ async function disconnectPlugin(pluginId: string): Promise<McpServerStatus[]> {
     if (row?.via === 'composio') {
       await disconnectComposioApp(composioDeps, pluginId, entry.composio ?? '')
     } else if (entry.id === COMPOSIO_PLUGIN_ID) {
-      await disconnectComposio(composioDeps)
-      store.saveMcpServers(store.getMcpServers().filter((server) => server.via !== 'composio'))
+      // Apps connected with the user's own key go with it; those through Eaon Connect stay.
+      const gone = new Set(await disconnectComposio(composioDeps))
+      store.saveMcpServers(store.getMcpServers().filter((server) => !(server.via === 'composio' && server.pluginId && gone.has(server.pluginId))))
     } else {
       if (entry.authMode === 'oauth') await signOut(serverIdFor(pluginId), entry.endpoint)
       secrets.set(`plugin:${pluginId}`, '')

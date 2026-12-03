@@ -10,7 +10,7 @@ import { store } from './store'
 import { secrets } from './secrets'
 import { mcpCatalogEntry } from '@shared/mcpCatalog'
 import { COMPOSIO_PLUGIN_ID } from '@shared/composio'
-import { composioHeaders } from './composio'
+import { COMPOSIO_DEVICE_SECRET, composioHeaders } from './composio'
 import { isToolOff, toolPermission, toolRefusal, type McpLogLine } from '@shared/mcpTools'
 import type { McpToolPermission } from '@shared/types'
 import { redactSecrets } from './redact'
@@ -200,7 +200,9 @@ function httpAuthFor(server: McpServer): HttpAuth {
  */
 function httpHeadersFor(server: McpServer): Record<string, string> {
   // Composio itself, or an app reached through it: the Composio key, and only ever to Composio's own hosts.
-  if (server.via === 'composio' || server.pluginId === COMPOSIO_PLUGIN_ID) return composioHeaders(server.url, secrets.get(`plugin:${COMPOSIO_PLUGIN_ID}`))
+  if (server.via === 'composio' || server.pluginId === COMPOSIO_PLUGIN_ID) {
+    return composioHeaders(server.url, secrets.get(`plugin:${COMPOSIO_PLUGIN_ID}`), secrets.get(COMPOSIO_DEVICE_SECRET))
+  }
   if (!server.pluginId) return {}
   const entry = mcpCatalogEntry(server.pluginId)
   if (!entry) return {}

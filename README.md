@@ -139,7 +139,7 @@ others, or a plain shell.
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/plugins-dark.png">
         <img src="docs/images/plugins-light.png" alt="The Plugins page, listing GitHub, Stripe, Sentry, Cloudflare, Linear, Supabase and more">
       </picture>
-      <p><b>95 plugins</b> with browser sign-in, an API token, or one-click sign-in through Composio (Gmail, Google Calendar, Outlook and more), plus MCP servers and skills (<code>SKILL.md</code>).</p>
+      <p><b>95 plugins</b> with browser sign-in, an API token, or one-click sign-in with nothing to set up (Gmail, Google Calendar, Outlook and more, through Composio), plus MCP servers and skills (<code>SKILL.md</code>).</p>
     </td>
     <td width="50%" valign="top">
       <img src="docs/images/appearance.png" alt="Settings, Appearance: system, light and dark themes and colour themes">
