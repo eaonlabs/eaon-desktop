@@ -7,8 +7,8 @@ import { TAB_HINT, TAB_LABEL, type AppTab } from '@shared/tabs'
 import { isMac } from '../lib/platform'
 
 /**
- * The tabs: the sidebar's first row, under the window controls, or among the
- * top bar's buttons once the sidebar is hidden. The ones picked in Settings →
+ * The tabs: the sidebar's first row, under the window controls (hidden with
+ * the sidebar), or the top bar's named switch. The ones picked in Settings →
  * General → Tabs, in that order, and after them the one in front when it
  * isn't one of those (the ADE, opened from elsewhere) until the window moves
  * on. Icons, each named in its tooltip (with its shortcut) and, for screen
@@ -123,11 +123,11 @@ export function useTabsPlace(): 'sidebar' | 'top' {
 }
 
 /**
- * `place`: the sidebar's row of icons, the same icons among the top bar's
- * buttons while the sidebar is hidden, or the named switch centred in the
- * top bar (the look from before the sidebar row, for those who keep it).
+ * `place`: the sidebar's row of icons (gone with the sidebar while it's
+ * hidden), or the named switch centred in the top bar (the look from before
+ * the sidebar row, for those who keep it).
  */
-export function ModeSwitch({ place }: { place: 'sidebar' | 'collapsed' | 'top' }): JSX.Element | null {
+export function ModeSwitch({ place }: { place: 'sidebar' | 'top' }): JSX.Element | null {
   const { tabs, active, visiting } = useTabs()
   const setTab = useApp((s) => s.setTab)
   const setView = useApp((s) => s.setView)

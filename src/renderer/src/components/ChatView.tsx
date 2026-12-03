@@ -869,6 +869,7 @@ export const MessageRow = memo(function MessageRow({
   // scheduled task): its action bar waits until it is finished.
   const unfinished = streaming || message.parts.some((part) => part.type === 'tool' && part.status === 'running')
   const isWork = useIsWork()
+  const coding = useCoding() && isWork
   // The action bar (and the Try again in it) only shows for a reply with
   // something in it; one cut off before it said anything gets its own button.
   const actionBar = Boolean(body || message.usage) && !unfinished
@@ -1013,7 +1014,17 @@ export const MessageRow = memo(function MessageRow({
             )}
           </div>
         ) : streaming ? (
-          <ThinkingPill since={message.createdAt} />
+          // In the IDE the pill is one more thing in a busy screen; the turn's
+          // "Working for" line already says it's on its way. What's left there
+          // is unseen: the status for screen readers, and the mark that the
+          // reply is still coming (data-loading).
+          coding ? (
+            <span className="msg__waiting" data-loading role="status" aria-live="polite">
+              Thinking
+            </span>
+          ) : (
+            <ThinkingPill since={message.createdAt} />
+          )
         ) : message.error ? null : message.interrupted ? null : (
           <div className="msg__status" style={{ color: 'var(--text-3)' }}>
             No response

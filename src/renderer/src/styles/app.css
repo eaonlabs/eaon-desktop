@@ -810,9 +810,6 @@ a:hover {
   right: calc(50% - 13px);
   box-shadow: none;
 }
-.collapsed-nav .mode-switch {
-  margin-left: 6px;
-}
 
 /* In the top bar's middle, named, as before the sidebar row (Settings →
    General → Tabs → Top bar). A sunken track with the tab in front raised in

@@ -97,6 +97,16 @@
 
 /* ---- Thinking pill ---- */
 
+/* In the IDE, in the pill's place: unseen, said to screen readers (ChatView.tsx). */
+.msg__waiting {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .thinking-pill {
   display: inline-flex;
   align-items: center;

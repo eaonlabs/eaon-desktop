@@ -225,6 +225,7 @@ const GENERIC_TITLES = new Set([
   'codex',
   'openai codex',
   'opencode',
+  'pi',
   'antigravity',
   'agy',
   'eaon code',

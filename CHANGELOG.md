@@ -5,7 +5,21 @@ All notable changes to Eaon are documented here. Format loosely follows
 
 ## [Unreleased]
 
+## [2026.7.9-beta.3] — 2026-12-03
+
+A beta, for those who turned on beta updates (Settings → General → Software update).
+
+### Added
+- **Chats and workers can run on pi.** pi, the minimal coding agent, is an agent engine next to Codex, Claude, GitHub Copilot and Gemini CLI. Install it and sign in once in pi (`/login`), and a pi tab in the model picker lists every model pi can use, with its thinking levels. Eaon runs your own pi through the RPC mode pi documents for other apps, and pi makes each request with your own sign-ins and keys. Each step that can change something (a command, a write, an edit) is put to Eaon's approvals first, through one small pi extension of Eaon's; read-only workers get pi's read-only tools only. A chat on pi is pi's own session, so it opens in pi's terminal too (`pi --session`). Settings → Agent engines shows pi's version, sign-in and models.
+- **pi in the ADE.** New terminal offers pi (with how to install it until it's there), its panes show pi's logo, and a pane left running pi comes back to the same conversation after a quit.
+
+### Changed
+- **A hidden sidebar takes its tabs with it.** With the sidebar hidden, the top-left keeps Downloads, Show sidebar and New chat; the tab icons no longer crowd in beside them. They come back with the sidebar, and ⌘1–⌘3 switch tabs while it's hidden.
+- **No Thinking pill in the IDE.** A project chat's reply on its way says so in the turn's "Working for…" line alone.
+
 ### Fixed
+- **The agent's question over the ADE is readable.** Floating over the terminals, its card kept the tint meant for under a message box, which See-through made nearly clear, so the terminals' text showed through. It is a frosted card of its own now.
+- **Agents are told not to detach commands, and to cap huge builds.** run_command now says never to use nohup, setsid or a trailing &, and to keep a very large build (Chromium, LLVM) to about one job per 2 GB of memory.
 - **A runaway command can't take the Mac down any more.** An agent started a Chromium build with `nohup … &`; the command returned at once, Eaon forgot it, and the build grew to 27.7 GB on a 24 GB Mac until it froze. Eaon now keeps watching every command, worker job and background process it starts, even once it has left Eaon behind. If they pass three quarters of the Mac's memory, or macOS runs critically short while they hold a large share, the largest one is stopped and a notification says what and why. Eaon itself and your terminals' shells are never stopped.
 
 ## [2026.7.9-beta.2] — 2026-12-01

@@ -46,7 +46,9 @@ export const OTHER_AGENT_IDS = [
   'continue',
   'plandex',
   'jules',
-  'qodo'
+  'qodo',
+  // Followed into its conversations, as Eaon Code is (it files them the same way): features/terminals/agentSessions.ts.
+  'pi'
 ] as const
 
 export const TERMINAL_AGENT_IDS = ['shell', ...LAUNCH_AGENT_IDS, ...OTHER_AGENT_IDS] as const
@@ -292,6 +294,7 @@ export const PROMPT_ARG: Partial<Record<TerminalAgentId, 'positional' | '--promp
   codex: 'positional',
   cursor: 'positional',
   'eaon-code': 'positional',
+  pi: 'positional',
   opencode: '--prompt',
   'eaon-cli': '--prompt',
   copilot: '-i',

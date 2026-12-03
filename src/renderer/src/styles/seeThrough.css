@@ -213,7 +213,7 @@ body[data-see-through='on'] .btn:not(.btn--primary, .btn--accent, .btn--ghost, .
 body[data-see-through='on'] .switch:not([data-on='true']) {
   box-shadow: inset 0 0 0 0.5px var(--border);
 }
-body[data-see-through='on'] :is(.collapsed-nav, .mode-switch[data-place='top']) .mode-switch__option[data-active] {
+body[data-see-through='on'] .mode-switch[data-place='top'] .mode-switch__option[data-active] {
   background: color-mix(in srgb, var(--fg) 14%, transparent);
   box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--fg) 14%, transparent);
 }
@@ -240,7 +240,7 @@ body[data-see-through='on'] .menu.usage-card {
   background: var(--glass-float);
 }
 /* Another chat's question floating over a page (agent/ElsewhereAsk.tsx). */
-body[data-see-through='on'] .elsewhere-float .elsewhere-ask {
+body[data-see-through='on'] .elsewhere-float :is(.elsewhere-ask, .qdock) {
   background: var(--glass-float);
   -webkit-backdrop-filter: var(--glass-blur-float);
   backdrop-filter: var(--glass-blur-float);

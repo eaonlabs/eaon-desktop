@@ -85,7 +85,9 @@ const OTHER_AGENTS: Record<OtherAgentId, { label: string; bin: string; featured?
   continue: { label: 'Continue', bin: 'cn' },
   plandex: { label: 'Plandex', bin: 'plandex' },
   jules: { label: 'Jules', bin: 'jules' },
-  qodo: { label: 'Qodo', bin: 'qodo' }
+  qodo: { label: 'Qodo', bin: 'qodo' },
+  // Offered always: Chat can run on pi too (engines/pi), so it's worth knowing it's there.
+  pi: { label: 'pi', bin: 'pi', featured: true, installHint: 'npm install -g @earendil-works/pi-coding-agent' }
 }
 
 const AGENTS: { id: TerminalAgentId; label: string; bin: string | null; installHint?: string; other?: boolean }[] = [

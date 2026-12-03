@@ -353,7 +353,7 @@ export function killTree(pid: number, signal: NodeJS.Signals): void {
 /** run_command's description. Models write bash by default, and on Windows the shell is cmd.exe. */
 export function commandToolDescription(platform: NodeJS.Platform = process.platform): string {
   const description =
-    'Run a shell command in the Work folder and return its exit code and output. Use it to build, test, run scripts, use git, and inspect the system. For servers and watchers pass background: true.'
+    'Run a shell command in the Work folder and return its exit code and output. Use it to build, test, run scripts, use git, and inspect the system. For servers and watchers pass background: true. Never detach with nohup, setsid or a trailing & (Eaon then loses track of the process). For very large builds (Chromium, LLVM, big C++ or Rust projects) cap parallel jobs at about one per 2 GB of RAM, e.g. -j8 on a 16 GB Mac: each compile or link step can use several GB, and an uncapped build can exhaust memory and freeze the computer.'
   return platform === 'win32'
     ? `${description} Commands run in cmd.exe, not bash or PowerShell: use cmd syntax (dir, type, del, copy, set NAME=value, %NAME%, &&). For PowerShell, run powershell -NoProfile -Command "…".`
     : description

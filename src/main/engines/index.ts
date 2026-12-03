@@ -4,6 +4,7 @@ import { nativeEngine } from './native'
 import { codexEngine } from './codex'
 import { acpEngines } from './acp/engines'
 import { claudeEngine } from './claude/engine'
+import { piEngine } from './pi/engine'
 
 /**
  * The engines Eaon can run agents on, and what it last learned about each.
@@ -35,6 +36,7 @@ registerEngine(nativeEngine)
 registerEngine(codexEngine)
 registerEngine(claudeEngine())
 for (const adapter of acpEngines()) registerEngine(adapter)
+registerEngine(piEngine())
 
 export function engine(id: EngineId): EngineAdapter | undefined {
   return adapters.get(id)
