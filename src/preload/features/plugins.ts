@@ -2,7 +2,7 @@ import { ipcRenderer } from 'electron'
 import type { McpServerStatus } from '@shared/types'
 import type { ManualClient, PluginSignInResult, SignInTarget } from '@shared/plugins'
 import type { SkillDraft, SkillInfo } from '@shared/skills'
-import type { ComposioLinkResult, ComposioState } from '@shared/composio'
+import type { ComposioConnectResult } from '@shared/composio'
 
 /**
  * Renderer bridge for plugins and skills. Exposed as `window.api.pluginAuth`.
@@ -28,14 +28,9 @@ export const pluginsApi = {
   /** The client id typed for a plugin earlier (never its secret), to pre-fill the form. */
   clientId: (pluginId: string): Promise<string | null> => ipcRenderer.invoke('plugins:client-id', pluginId),
 
-  /** Composio's apps (Gmail, Calendar…), connected through the `composio` plugin. */
-  composio: {
-    state: (): Promise<ComposioState> => ipcRenderer.invoke('composio:state'),
-    /** Opens the app's sign-in in the browser; resolves when it finishes, fails or is cancelled. */
-    link: (toolkit: string): Promise<ComposioLinkResult> => ipcRenderer.invoke('composio:link', toolkit),
-    cancelLink: (toolkit: string): Promise<void> => ipcRenderer.invoke('composio:cancel-link', toolkit),
-    unlink: (accountId: string): Promise<ComposioState> => ipcRenderer.invoke('composio:unlink', accountId)
-  },
+  /** Connects a plugin through Composio: its sign-in opens in the browser; resolves when that finishes, fails or is cancelled. */
+  connectComposio: (pluginId: string): Promise<ComposioConnectResult> => ipcRenderer.invoke('plugins:connect-composio', pluginId),
+  cancelComposio: (pluginId: string): Promise<void> => ipcRenderer.invoke('plugins:cancel-composio', pluginId),
 
   skills: {
     /** Every skill visible from the Work folder `cwd`, enabled or not. */

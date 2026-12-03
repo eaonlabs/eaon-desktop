@@ -1,18 +1,23 @@
 import { randomUUID } from 'node:crypto'
-import type { ComposioConnection, ComposioState } from '@shared/composio'
+import type { ComposioConnection } from '@shared/composio'
 
 /**
- * Composio's REST API (docs.composio.dev, v3.1) and the one session Eaon keeps
+ * Composio's REST API (docs.composio.dev, v3.1) and the sessions Eaon keeps
  * there. See shared/composio.ts for what this is for.
  *
  * - The project API key goes in an `x-api-key` header, to Composio only.
- * - Connecting the key creates a Tool Router session for this install's
- *   Composio user (`eaon-<uuid>`, made once and kept, so reconnecting finds
- *   the same accounts). The session's MCP URL becomes the `composio` plugin's
- *   server row; mcp.ts sends the key with it as the catalog entry says.
- * - An app is connected with the session's link endpoint: the user finishes
- *   Composio's sign-in in their browser while Eaon polls the new account
- *   until it is ACTIVE.
+ * - Everything is done for one Composio user per install (`eaon-<uuid>`, made
+ *   once and kept, so reconnecting finds the same signed-in apps).
+ * - Connecting the key opens the "any app" session behind the `composio`
+ *   plugin: every toolkit, found through Composio's search, with its
+ *   connection tool so the agent can send the user a sign-in link.
+ * - Each catalog plugin with a Composio toolkit (Gmail, GitHub…) is connected
+ *   on its own: the user signs in through Composio in their browser, then Eaon
+ *   opens a session for that toolkit alone, with its important tools offered
+ *   directly (their read-only hints reach Eaon's approvals) and Composio's
+ *   search and multi-execute for the rest. That session's MCP URL is the
+ *   plugin's server row, so workers, switches and approvals treat it like any
+ *   other plugin.
  *
  * `fetch` and storage are injected, so tests run against a fake Composio.
  */
@@ -22,6 +27,8 @@ const TIMEOUT_MS = 20_000
 const POLL_MS = 2_000
 /** How long a sign-in in the browser may take before Eaon stops waiting. */
 const LINK_TIMEOUT_MS = 10 * 60_000
+/** Tools offered directly per app; the rest stay behind Composio's search. Eaon defers schemas past a dozen anyway. */
+const MAX_PRELOAD = 60
 
 export class ComposioError extends Error {
   constructor(
@@ -34,11 +41,21 @@ export class ComposioError extends Error {
   }
 }
 
+/** One app's session: the MCP URL behind its plugin row. */
+export interface ComposioAppSession {
+  toolkit: string
+  sessionId: string
+  mcpUrl: string
+}
+
 /** What Eaon keeps about Composio outside the vault (composio.json). Nothing secret. */
 export interface ComposioSaved {
   userId?: string
+  /** The "any app" session behind the `composio` plugin. */
   sessionId?: string
   mcpUrl?: string
+  /** Per-app sessions, by catalog plugin id. */
+  apps?: Record<string, ComposioAppSession>
 }
 
 export interface ComposioDeps {
@@ -50,7 +67,7 @@ export interface ComposioDeps {
   save: (saved: ComposioSaved) => void
 }
 
-/** The session's MCP URL is only trusted on Composio's own HTTPS hosts: the API key is sent with it. */
+/** A session's MCP URL is only trusted on Composio's own HTTPS hosts: the API key is sent with it. */
 export function isComposioUrl(value: string): boolean {
   try {
     const url = new URL(value)
@@ -58,6 +75,11 @@ export function isComposioUrl(value: string): boolean {
   } catch {
     return false
   }
+}
+
+/** What a server row reached through Composio sends: the key, and only to Composio's own hosts. */
+export function composioHeaders(url: string, key: string | undefined): Record<string, string> {
+  return key && isComposioUrl(url) ? { 'x-api-key': key } : {}
 }
 
 /** Composio's error bodies come as `{ error: { message } }` or `{ message }`. */
@@ -72,6 +94,26 @@ function errorMessage(body: unknown): string | undefined {
   }
   return undefined
 }
+
+/** The "any app" session: every toolkit, found by search, and the agent may ask the user to connect one. */
+const anyAppSession = (userId: string): Record<string, unknown> => ({
+  user_id: userId,
+  manage_connections: { enable: true },
+  // Composio's remote sandbox runs code with the user's connections; Eaon has its own tools for that.
+  workbench: { enable: false },
+  // Instant accounts are Composio's own, billed per call to the project's wallet; Eaon uses only the user's.
+  instant: false
+})
+
+/** One app's session: that toolkit only, its important tools offered directly, connections handled by Eaon. */
+export const appSession = (userId: string, toolkit: string, preload: string[]): Record<string, unknown> => ({
+  user_id: userId,
+  toolkits: { enable: [toolkit] },
+  manage_connections: { enable: false },
+  workbench: { enable: false },
+  instant: false,
+  ...(preload.length > 0 ? { preload: { tools: preload } } : {})
+})
 
 export function composioClient(key: string, http: typeof fetch = fetch) {
   const call = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
@@ -104,16 +146,11 @@ export function composioClient(key: string, http: typeof fetch = fetch) {
   }
 
   return {
-    /** A Tool Router session for `userId`: every toolkit, with the agent allowed to ask the user to connect one. */
-    async createSession(userId: string): Promise<{ sessionId: string; mcpUrl: string }> {
-      const body = await call<{ session_id?: string; mcp?: { url?: string } }>('POST', '/tool_router/session', {
-        user_id: userId,
-        manage_connections: { enable: true },
-        // Instant accounts are Composio's own, billed per call to the project's wallet; Eaon uses only the user's.
-        instant: false
-      })
-      const sessionId = body?.session_id
-      const mcpUrl = body?.mcp?.url
+    /** A Tool Router session with `body`'s settings; its MCP URL must be on composio.dev. */
+    async createSession(body: Record<string, unknown>): Promise<{ sessionId: string; mcpUrl: string }> {
+      const answer = await call<{ session_id?: string; mcp?: { url?: string } }>('POST', '/tool_router/session', body)
+      const sessionId = answer?.session_id
+      const mcpUrl = answer?.mcp?.url
       if (!sessionId || !mcpUrl) throw new ComposioError('Composio made a session but sent no MCP address for it.')
       if (!isComposioUrl(mcpUrl)) throw new ComposioError(`Composio’s session address isn’t on composio.dev (${new URL(mcpUrl).host}), so Eaon won’t send your key there.`)
       return { sessionId, mcpUrl }
@@ -149,9 +186,24 @@ export function composioClient(key: string, http: typeof fetch = fetch) {
       return (body?.items ?? []).map(toConnection).filter((c): c is ComposioConnection => c !== null)
     },
 
-    deleteAccount: (id: string): Promise<unknown> => call('DELETE', `/connected_accounts/${encodeURIComponent(id)}`)
+    deleteAccount: (id: string): Promise<unknown> => call('DELETE', `/connected_accounts/${encodeURIComponent(id)}`),
+
+    /** The toolkit's tools Composio marks important, to offer directly. */
+    async importantTools(toolkit: string): Promise<string[]> {
+      // `deprecated` is an object (display name, versions) carrying its own `is_deprecated`, not a flag.
+      const body = await call<{ items?: { slug?: string; is_deprecated?: boolean; deprecated?: { is_deprecated?: boolean } }[] }>(
+        'GET',
+        `/tools?toolkit_slug=${encodeURIComponent(toolkit)}&important=true&limit=${MAX_PRELOAD}&toolkit_versions=latest`
+      )
+      return (body?.items ?? [])
+        .filter((tool) => tool.slug && tool.is_deprecated !== true && tool.deprecated?.is_deprecated !== true)
+        .map((tool) => tool.slug as string)
+        .slice(0, MAX_PRELOAD)
+    }
   }
 }
+
+type Client = ReturnType<typeof composioClient>
 
 interface RawAccount {
   id?: string
@@ -192,19 +244,18 @@ function userIdOf(deps: ComposioDeps): string {
 
 function requireKey(deps: ComposioDeps): string {
   const key = deps.key()
-  if (!key) throw new ComposioError('Connect Composio first: paste a project API key on the Plugins page.')
+  if (!key) throw new ComposioError('Connect Composio first: paste a project API key in its row on the Plugins page.')
   return key
 }
 
 /**
- * Checks a pasted key by opening this install's session with it, then keeps
- * both. Returns the MCP URL for the plugin's server row. A key Composio
- * refuses is never saved.
+ * Checks a pasted key by opening the "any app" session with it, then keeps
+ * both. Returns that session's MCP URL. A key Composio refuses is never saved.
  */
 export async function connectComposio(deps: ComposioDeps, key: string): Promise<string> {
   const userId = userIdOf(deps)
   const client = composioClient(key, deps.fetch)
-  const { sessionId, mcpUrl } = await client.createSession(userId)
+  const { sessionId, mcpUrl } = await client.createSession(anyAppSession(userId))
   const previous = deps.load()
   deps.setKey(key)
   deps.save({ ...previous, userId, sessionId, mcpUrl })
@@ -213,33 +264,32 @@ export async function connectComposio(deps: ComposioDeps, key: string): Promise<
   return mcpUrl
 }
 
-/** Forgets the key and the session. The user's accounts stay at Composio, so reconnecting brings them back. */
-export async function disconnectComposio(deps: ComposioDeps): Promise<void> {
+/**
+ * Forgets the key and every session made with it, and returns the plugin ids
+ * that were connected through Composio, for their rows to be removed. The
+ * user's signed-in apps stay at Composio, so reconnecting needs no new sign-in.
+ */
+export async function disconnectComposio(deps: ComposioDeps): Promise<string[]> {
   const key = deps.key()
   const saved = deps.load()
-  if (key && saved.sessionId) await composioClient(key, deps.fetch).deleteSession(saved.sessionId).catch(() => {})
+  const apps = saved.apps ?? {}
+  if (key) {
+    const client = composioClient(key, deps.fetch)
+    const sessions = [saved.sessionId, ...Object.values(apps).map((app) => app.sessionId)].filter((id): id is string => Boolean(id))
+    await Promise.all(sessions.map((id) => client.deleteSession(id).catch(() => {})))
+  }
   deps.setKey('')
   deps.save({ userId: saved.userId })
+  return Object.keys(apps)
 }
 
-/** The session, opening a new one if Composio has lost it (or none was kept). */
-async function session(deps: ComposioDeps, key: string): Promise<{ sessionId: string; mcpUrl: string }> {
+/** The "any app" session, opening a new one if none is kept. */
+async function anySession(deps: ComposioDeps, client: Client): Promise<string> {
   const saved = deps.load()
-  if (saved.sessionId && saved.mcpUrl) return { sessionId: saved.sessionId, mcpUrl: saved.mcpUrl }
-  const fresh = await composioClient(key, deps.fetch).createSession(userIdOf(deps))
+  if (saved.sessionId && saved.mcpUrl) return saved.sessionId
+  const fresh = await client.createSession(anyAppSession(userIdOf(deps)))
   deps.save({ ...deps.load(), ...fresh })
-  return fresh
-}
-
-export async function composioState(deps: ComposioDeps): Promise<ComposioState> {
-  const key = deps.key()
-  if (!key) return { connected: false, connections: [] }
-  try {
-    const all = await composioClient(key, deps.fetch).accounts(userIdOf(deps))
-    return { connected: true, connections: visibleConnections(all) }
-  } catch (error) {
-    return { connected: true, connections: [], error: error instanceof Error ? error.message : String(error) }
-  }
+  return fresh.sessionId
 }
 
 export interface LinkOptions {
@@ -250,25 +300,30 @@ export interface LinkOptions {
   timeoutMs?: number
 }
 
+/** Whether an app's account at Composio is signed in, and if not, how the attempt ended. */
+export type AccountResult = { ok: true; status: 'ACTIVE' } | { ok: false; status: string; error?: string }
+
 /**
- * Connects one app: opens Composio's sign-in for it, then waits for the
- * account to become ACTIVE (or fail, or the user to give up). An app that is
- * already connected is left as it is.
+ * Makes sure the user has a working account for `toolkit` at Composio: one
+ * already signed in is used as it is; otherwise Composio's sign-in opens in
+ * the browser and Eaon waits for the account to become ACTIVE (or fail, or the
+ * user to give up).
  */
-export async function linkComposioApp(deps: ComposioDeps, toolkit: string, options: LinkOptions): Promise<{ ok: boolean; status: string; error?: string }> {
+export async function ensureComposioAccount(deps: ComposioDeps, toolkit: string, options: LinkOptions): Promise<AccountResult> {
   const key = requireKey(deps)
   const client = composioClient(key, deps.fetch)
   const existing = visibleConnections(await client.accounts(userIdOf(deps))).find((c) => c.toolkit === toolkit && c.status === 'ACTIVE')
-  if (existing) return { ok: true, status: 'ACTIVE' }
+  if (existing) return { ok: true, status: 'ACTIVE' } as const
 
   let link: { redirectUrl: string; accountId: string }
   try {
-    link = await client.link((await session(deps, key)).sessionId, toolkit)
+    link = await client.link(await anySession(deps, client), toolkit)
   } catch (error) {
     // A session Composio no longer knows: forget it and open a new one, once.
     if (!(error instanceof ComposioError) || error.status !== 404 || error.noAuthConfig) throw error
-    deps.save({ userId: deps.load().userId })
-    link = await client.link((await session(deps, key)).sessionId, toolkit)
+    const saved = deps.load()
+    deps.save({ ...saved, sessionId: undefined, mcpUrl: undefined })
+    link = await client.link(await anySession(deps, client), toolkit)
   }
 
   await options.open(link.redirectUrl)
@@ -295,11 +350,56 @@ export async function linkComposioApp(deps: ComposioDeps, toolkit: string, optio
       if (error instanceof ComposioError && (error.status === 401 || error.status === 403)) throw error
       continue
     }
-    if (account.status === 'ACTIVE') return { ok: true, status: 'ACTIVE' }
+    if (account.status === 'ACTIVE') return { ok: true, status: 'ACTIVE' } as const
     if (!PENDING.has(account.status)) return { ok: false, status: account.status, error: `The sign-in ended as ${account.status.toLowerCase()}.` }
   }
 }
 
-export async function unlinkComposioApp(deps: ComposioDeps, accountId: string): Promise<void> {
-  await composioClient(requireKey(deps), deps.fetch).deleteAccount(accountId)
+/** How connecting one app through Composio ended; `mcpUrl` is its plugin row's address when it worked. */
+export type AppConnectResult = { ok: true; mcpUrl: string } | { ok: false; status: string; error?: string }
+
+/**
+ * Connects one catalog plugin through Composio: signs the app in if it isn't
+ * yet, then opens its own session and returns that session's MCP URL.
+ */
+export async function connectComposioApp(deps: ComposioDeps, pluginId: string, toolkit: string, options: LinkOptions): Promise<AppConnectResult> {
+  const signedIn = await ensureComposioAccount(deps, toolkit, options)
+  if (!signedIn.ok) return signedIn
+  const client = composioClient(requireKey(deps), deps.fetch)
+  const userId = userIdOf(deps)
+  const preload = await client.importantTools(toolkit).catch(() => [])
+  let session: { sessionId: string; mcpUrl: string }
+  try {
+    session = await client.createSession(appSession(userId, toolkit, preload))
+  } catch (error) {
+    // A tool Composio has since renamed or retired fails the whole list; the app works without preloading.
+    if (!(error instanceof ComposioError) || error.status !== 400 || preload.length === 0) throw error
+    session = await client.createSession(appSession(userId, toolkit, []))
+  }
+  const saved = deps.load()
+  const previous = saved.apps?.[pluginId]
+  deps.save({ ...saved, apps: { ...saved.apps, [pluginId]: { toolkit, ...session } } })
+  if (previous && previous.sessionId !== session.sessionId) void client.deleteSession(previous.sessionId).catch(() => {})
+  return { ok: true, mcpUrl: session.mcpUrl }
+}
+
+/**
+ * Disconnects one plugin connected through Composio: its session goes, and so
+ * does the user's sign-in for that app at Composio, so Eaon no longer reaches
+ * it. Other apps are untouched.
+ */
+export async function disconnectComposioApp(deps: ComposioDeps, pluginId: string, toolkit: string): Promise<void> {
+  const saved = deps.load()
+  const app = saved.apps?.[pluginId]
+  const rest = { ...saved.apps }
+  delete rest[pluginId]
+  deps.save({ ...saved, apps: rest })
+  const key = deps.key()
+  if (!key) return
+  const client = composioClient(key, deps.fetch)
+  if (app) await client.deleteSession(app.sessionId).catch(() => {})
+  // Another plugin on the same toolkit (none today) would keep the account.
+  if (Object.values(rest).some((other) => other.toolkit === toolkit)) return
+  const accounts = (await client.accounts(userIdOf(deps))).filter((account) => account.toolkit === toolkit)
+  await Promise.all(accounts.map((account) => client.deleteAccount(account.id)))
 }

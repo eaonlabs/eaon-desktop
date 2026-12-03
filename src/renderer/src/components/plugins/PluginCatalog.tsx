@@ -7,7 +7,7 @@ import type { McpServerStatus } from '@shared/types'
 import { PluginLogo } from './PluginLogo'
 import { pluginServerId, refreshServers, useConnectedPlugins, useMcpStatuses } from './usePlugins'
 import { AppConnections } from './AppConnections'
-import { ComposioApps } from './ComposioApps'
+import { COMPOSIO_PLUGIN_ID } from '@shared/composio'
 
 /**
  * The built-in plugin catalog: each entry is a hosted MCP server the model can
@@ -22,8 +22,13 @@ import { ComposioApps } from './ComposioApps'
 const AUTH_LABEL: Record<McpCatalogEntry['authMode'], string> = {
   none: 'No sign-in',
   oauth: 'Sign in',
-  pastedToken: 'API token'
+  pastedToken: 'API token',
+  composio: 'Sign in with Composio'
 }
+
+/** What a row says before it is connected: Composio's one-click sign-in wherever it applies. */
+const connectLabel = (entry: McpCatalogEntry, composioOn: boolean): string =>
+  entry.composio && (composioOn || entry.authMode === 'composio') ? AUTH_LABEL.composio : AUTH_LABEL[entry.authMode]
 
 export function PluginCatalog(): JSX.Element {
   const setView = useApp((s) => s.setView)
@@ -33,6 +38,8 @@ export function PluginCatalog(): JSX.Element {
   const [query, setQuery] = useState('')
 
   const connectedIds = useMemo(() => new Set(connected.map((c) => c.entry.id)), [connected])
+  const viaComposio = useMemo(() => new Set(connected.filter((c) => c.server.via === 'composio').map((c) => c.entry.id)), [connected])
+  const composioOn = connectedIds.has(COMPOSIO_PLUGIN_ID)
   const q = query.trim().toLowerCase()
   const matches = (entry: McpCatalogEntry): boolean =>
     !q || entry.displayName.toLowerCase().includes(q) || entry.summary.toLowerCase().includes(q)
@@ -46,9 +53,15 @@ export function PluginCatalog(): JSX.Element {
       key={entry.id}
       entry={entry}
       connected={connectedIds.has(entry.id)}
+      composioOn={composioOn}
+      viaComposio={viaComposio.has(entry.id)}
       status={statuses.find((s) => s.serverId === pluginServerId(entry.id))}
       expanded={open === entry.id}
       onToggle={() => setOpen(open === entry.id ? null : entry.id)}
+      onOpenPlugin={(id) => {
+        setQuery('')
+        setOpen(id)
+      }}
     />
   )
 
@@ -128,15 +141,21 @@ function describe(connected: boolean, status: McpServerStatus | undefined): { to
 function PluginRow({
   entry,
   connected,
+  composioOn,
+  viaComposio,
   status,
   expanded,
-  onToggle
+  onToggle,
+  onOpenPlugin
 }: {
   entry: McpCatalogEntry
   connected: boolean
+  composioOn: boolean
+  viaComposio: boolean
   status: McpServerStatus | undefined
   expanded: boolean
   onToggle: () => void
+  onOpenPlugin: (pluginId: string) => void
 }): JSX.Element {
   const state = describe(connected, status)
   return (
@@ -151,16 +170,24 @@ function PluginRow({
           <span className="plugin-row__status" data-tone={state.tone}>
             <span className="plugin-row__dot" />
             {state.text}
+            {viaComposio && ' · Composio'}
           </span>
         ) : (
-          <span className="plugin-row__meta">{AUTH_LABEL[entry.authMode]}</span>
+          <span className="plugin-row__meta">{connectLabel(entry, composioOn)}</span>
         )}
         <ChevronDown size={16} strokeWidth={1.9} className="plugin-row__chevron" data-open={expanded || undefined} />
       </button>
 
       {expanded && (
         <div className="plugin-row__panel">
-          <PluginConnect entry={entry} connected={connected} status={status} />
+          <PluginConnect
+            entry={entry}
+            connected={connected}
+            status={status}
+            composioOn={composioOn}
+            viaComposio={viaComposio}
+            onOpenPlugin={onOpenPlugin}
+          />
         </div>
       )}
     </div>
@@ -176,26 +203,131 @@ export function PluginConnect({
   entry,
   connected,
   status,
-  hideNote = false
+  hideNote = false,
+  composioOn = false,
+  viaComposio = false,
+  onOpenPlugin
 }: {
   entry: McpCatalogEntry
   connected: boolean
   status: McpServerStatus | undefined
   /** The caller already says what the broker does. */
   hideNote?: boolean
+  /** The Composio key is connected, so apps it covers sign in through it. */
+  composioOn?: boolean
+  /** This plugin's row reaches its app through Composio. */
+  viaComposio?: boolean
+  /** Opens another plugin's row (Composio's, for an app that needs it first). */
+  onOpenPlugin?: (pluginId: string) => void
 }): JSX.Element {
+  // The direct route stays one click away for apps that have one.
+  const [direct, setDirect] = useState(false)
+  const hasDirect = entry.authMode !== 'composio'
+  const composioRoute = Boolean(entry.composio) && (viaComposio || (!connected && (entry.authMode === 'composio' || (composioOn && !direct))))
+
+  let panel: JSX.Element
+  if (entry.authMode === 'composio' && !composioOn && !viaComposio) panel = <NeedsComposio entry={entry} onOpenPlugin={onOpenPlugin} />
+  else if (composioRoute) panel = <ComposioPanel entry={entry} connected={connected} status={status} />
+  else if (entry.authMode === 'none') panel = <OpenPanel entry={entry} connected={connected} />
+  else if (entry.authMode === 'oauth') panel = <OAuthPanel entry={entry} connected={connected} status={status} />
+  else panel = <TokenPanel entry={entry} connected={connected} />
+
   return (
     <>
       {entry.tradingNote && !hideNote && <p className="plugin-row__hint plugin-row__trading">{entry.tradingNote}</p>}
-      {entry.authMode === 'none' ? (
-        <OpenPanel entry={entry} connected={connected} />
-      ) : entry.authMode === 'oauth' ? (
-        <OAuthPanel entry={entry} connected={connected} status={status} />
-      ) : (
-        <TokenPanel entry={entry} connected={connected} />
-      )}
+      {panel}
       {connected && status?.state === 'error' && status.error && <ErrorNote text={status.error} />}
-      {connected && entry.sessionEndpoint && <ComposioApps />}
+      {!connected && entry.composio && hasDirect && composioOn && (
+        <button className="plugin-row__link" onClick={() => setDirect(!direct)}>
+          {direct ? 'Sign in with Composio instead' : `Connect directly (${AUTH_LABEL[entry.authMode].toLowerCase()}) instead`}
+        </button>
+      )}
+      {!connected && entry.composio && hasDirect && !composioOn && entry.id !== COMPOSIO_PLUGIN_ID && (
+        <p className="plugin-row__note">
+          Or connect Composio and sign in to {entry.displayName} with one click.
+          {onOpenPlugin && (
+            <button className="plugin-row__link" onClick={() => onOpenPlugin(COMPOSIO_PLUGIN_ID)}>
+              Set up Composio
+            </button>
+          )}
+        </p>
+      )}
+    </>
+  )
+}
+
+/** An app reached only through Composio, before the Composio key is connected. */
+function NeedsComposio({ entry, onOpenPlugin }: { entry: McpCatalogEntry; onOpenPlugin?: (pluginId: string) => void }): JSX.Element {
+  return (
+    <>
+      <p className="plugin-row__hint">
+        {entry.displayName} connects through Composio: paste one Composio key, then {entry.displayName} and the other apps here sign in with a click.
+      </p>
+      {onOpenPlugin && (
+        <div className="plugin-row__actions">
+          <button className="btn btn--primary" onClick={() => onOpenPlugin(COMPOSIO_PLUGIN_ID)}>
+            Set up Composio
+          </button>
+        </div>
+      )}
+    </>
+  )
+}
+
+/** Sign-in through Composio: its page opens in the browser, and Eaon waits for it. */
+function ComposioPanel({
+  entry,
+  connected,
+  status
+}: {
+  entry: McpCatalogEntry
+  connected: boolean
+  status: McpServerStatus | undefined
+}): JSX.Element {
+  const { busy, error, setError, run } = useAction()
+  const [waiting, setWaiting] = useState(false)
+  const working = connected && status?.state !== 'error' && status?.state !== 'needs-auth'
+
+  const signIn = (): Promise<void> =>
+    run(async () => {
+      setWaiting(true)
+      const result = await window.api.pluginAuth.connectComposio(entry.id)
+      if (!result.ok && result.status !== 'CANCELLED') {
+        setError(result.status === 'TIMED_OUT' ? 'The sign-in took too long. Try again when you’re ready.' : (result.error ?? 'The sign-in didn’t finish.'))
+      }
+    }).finally(() => setWaiting(false))
+
+  return (
+    <>
+      <p className="plugin-row__hint">
+        {working
+          ? `Signed in through Composio. Disconnecting also removes ${entry.displayName}’s sign-in from your Composio project.`
+          : `Opens Composio’s sign-in for ${entry.displayName} in your browser. Nothing to copy or paste.`}
+      </p>
+      <div className="plugin-row__actions">
+        {waiting ? (
+          <>
+            <button className="btn btn--primary" disabled>
+              Finish signing in in your browser…
+            </button>
+            <button className="btn" onClick={() => void window.api.pluginAuth.cancelComposio(entry.id)}>
+              Cancel
+            </button>
+          </>
+        ) : (
+          !working && (
+            <button className="btn btn--primary" disabled={busy} onClick={() => void signIn()}>
+              {connected ? 'Sign in again' : `Sign in to ${entry.displayName}`}
+            </button>
+          )
+        )}
+        {connected && !waiting && (
+          <button className="btn" disabled={busy} onClick={() => void run(() => window.api.pluginAuth.disconnect(entry.id))}>
+            Disconnect
+          </button>
+        )}
+      </div>
+      {error && <ErrorNote text={error} />}
     </>
   )
 }

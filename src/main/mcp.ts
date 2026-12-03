@@ -9,6 +9,8 @@ import type { McpServer, McpServerStatus, McpTool } from '@shared/types'
 import { store } from './store'
 import { secrets } from './secrets'
 import { mcpCatalogEntry } from '@shared/mcpCatalog'
+import { COMPOSIO_PLUGIN_ID } from '@shared/composio'
+import { composioHeaders } from './composio'
 import { isToolOff, toolPermission, toolRefusal, type McpLogLine } from '@shared/mcpTools'
 import type { McpToolPermission } from '@shared/types'
 import { redactSecrets } from './redact'
@@ -184,9 +186,10 @@ type HttpAuth = 'token' | 'oauth' | 'none'
  * one that never needs it simply never consults the provider.
  */
 function httpAuthFor(server: McpServer): HttpAuth {
+  if (server.via === 'composio') return 'token'
   const entry = server.pluginId ? mcpCatalogEntry(server.pluginId) : undefined
   if (!entry) return 'oauth'
-  return entry.authMode === 'pastedToken' ? 'token' : entry.authMode
+  return entry.authMode === 'pastedToken' || entry.authMode === 'composio' ? 'token' : entry.authMode
 }
 
 /**
@@ -196,6 +199,8 @@ function httpAuthFor(server: McpServer): HttpAuth {
  * without reconnecting.
  */
 function httpHeadersFor(server: McpServer): Record<string, string> {
+  // Composio itself, or an app reached through it: the Composio key, and only ever to Composio's own hosts.
+  if (server.via === 'composio' || server.pluginId === COMPOSIO_PLUGIN_ID) return composioHeaders(server.url, secrets.get(`plugin:${COMPOSIO_PLUGIN_ID}`))
   if (!server.pluginId) return {}
   const entry = mcpCatalogEntry(server.pluginId)
   if (!entry) return {}

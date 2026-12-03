@@ -939,6 +939,13 @@ export interface McpServer {
    */
   pluginId?: string
   /**
+   * Set when a catalog plugin reaches its app through Composio rather than
+   * the vendor's own server: `url` is that app's Composio session, and the
+   * Composio key (vault `plugin:composio`) is sent with it, to composio.dev
+   * only. See shared/composio.ts.
+   */
+  via?: 'composio'
+  /**
    * Tools turned off in Settings → MCP Servers: never offered to the model,
    * and refused if called. Names as the server gives them.
    */

@@ -5,6 +5,12 @@ All notable changes to Eaon are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Added
+- **Gmail, Google Calendar, Outlook and 20 more apps, through Composio.** Paste a Composio project API key once (Plugins → Composio), and Gmail, Google Calendar, Drive, Docs, Sheets, Slides, Tasks and Meet, Outlook, OneDrive, Excel, Teams and SharePoint, Zoom, Discord, Figma, Calendly, YouTube, Salesforce, Zendesk, Typeform and Mailchimp each connect with one click: Composio's sign-in opens in your browser, and nothing is copied or pasted. Each app is a plugin of its own, so workers, the on/off switches and per-tool approvals work as for any other: reading mail runs straight away, sending asks first. Apps with no row of their own can be connected from Chat.
+
+### Changed
+- **One-click sign-in for 25 plugins that used to need a token or an app of your own.** With Composio connected, GitHub, Slack, Notion, Linear, Stripe, Sentry, Supabase, Asana, HubSpot, Dropbox, Box and 14 more sign in through Composio. Their direct connection is still there ("Connect directly instead"), plugins already connected keep working, and without a Composio key nothing changes.
+
 ## [2026.7.9-beta.4] — 2026-12-03
 
 A beta, for those who turned on beta updates (Settings → General → Software update).
