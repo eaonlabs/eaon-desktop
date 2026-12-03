@@ -34,8 +34,22 @@ type ViewTransitionDocument = Document & {
   startViewTransition?: (update: () => void) => { finished: Promise<void>; skipTransition?: () => void }
 }
 
-/** How long the tabs may wait for their move to start before they simply change. */
-const MOVE_WAIT_MS = 150
+/**
+ * How long the tabs may wait for their move to start before they simply
+ * change. A window drawing frames starts within a frame or two, a busy one
+ * (See-through's picture, a reply streaming) a little later; one that draws
+ * none never does.
+ */
+const MOVE_WAIT_MS = 500
+
+/** The move of the tabs under way, if any. */
+let moving: ReturnType<NonNullable<ViewTransitionDocument['startViewTransition']>> | null = null
+
+/** A view transition other than a move of the tabs is running. */
+const otherTransition = (): boolean => {
+  const active = (document as Document & { activeViewTransition?: unknown }).activeViewTransition
+  return Boolean(active) && active !== moving
+}
 
 /**
  * Moves the tabs between the sidebar and the top bar, as one motion: the
@@ -44,9 +58,10 @@ const MOVE_WAIT_MS = 150
  * down), and the sidebar's list sliding up or down to make room or take it
  * back, while everything else stays put (app.css, [data-tabs-move]).
  *
- * The new place is shown at once, in the same frame the transition captures,
- * and saved after; without view transitions, with motion reduced, or in a
- * window that isn't on screen (it draws no frames), it simply changes.
+ * The new place is shown in the transition's update, once the picture of
+ * before is taken, and saved then; without view transitions, with motion
+ * reduced, or in a window that isn't on screen (it draws no frames), it
+ * simply changes.
  */
 export function moveTabsTo(place: 'sidebar' | 'top'): void {
   const app = useApp.getState()
@@ -59,7 +74,8 @@ export function moveTabsTo(place: 'sidebar' | 'top'): void {
     document.body.dataset.reduceMotion !== 'on' &&
     !window.matchMedia('(prefers-reduced-motion: reduce)').matches &&
     // Another transition (the message box's glide, the theme's reveal) is under way: no second over it.
-    !(document as Document & { activeViewTransition?: unknown }).activeViewTransition &&
+    // A move of the tabs still landing is taken over: the new one starts from where they are.
+    !otherTransition() &&
     // The setup covers the window: the tabs would fly over it, out of sight of nothing.
     !document.querySelector('.onboarding')
   if (!animate) return save()
@@ -74,9 +90,15 @@ export function moveTabsTo(place: 'sidebar' | 'top'): void {
     flushSync(() =>
       useApp.setState((s) => (s.settings ? { settings: { ...s.settings, general: { ...s.settings.general, tabsPlace: place } } } : {}))
     )
+    // Saved only now, once the picture of before has been taken: saved
+    // straight away, the answer (and every window's copy of the change)
+    // could land first, and the "before" would already show the tabs moved,
+    // so nothing would travel.
+    save()
   }
+  // Starting one ends the move still landing, if any, where it was going.
   const transition = doc.startViewTransition!(show)
-  save()
+  moving = transition
   // A window that draws no frame never gets to the move, and until it does
   // the page takes no clicks: past a moment, the move is dropped and the tabs
   // simply change, as the message box's glide does (ChatView.tsx).
@@ -87,6 +109,9 @@ export function moveTabsTo(place: 'sidebar' | 'top'): void {
   }, MOVE_WAIT_MS)
   void transition.finished.finally(() => {
     window.clearTimeout(late)
+    // Taken over by a newer move: the attributes are that one's now.
+    if (moving !== transition) return
+    moving = null
     delete root.dataset.tabsMove
     delete root.dataset.tabsMoveDimmed
   })
