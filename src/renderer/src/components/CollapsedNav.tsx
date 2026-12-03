@@ -1,13 +1,14 @@
 import { ArrowRight, PanelLeft, SquarePen } from 'lucide-react'
 import { useApp, useWorkspaceKind } from '../state/store'
 import { DownloadsButton } from './DownloadsPanel'
-import { ModeSwitch, useTabsPlace } from './ModeSwitch'
 import { openNewSession } from './code/sessionsStore'
 import { useWorkers } from './workers/workersStore'
 
 /**
  * The window-controls cluster shown at the top-left of every screen once the
- * sidebar is hidden, the tabs (otherwise the sidebar's first row) last. Rendered inline as the first child of the existing
+ * sidebar is hidden. The tabs, the sidebar's first row, go with the sidebar
+ * rather than crowding in here: they come back when it does, and ⌘1–⌘3 still
+ * switch while it's hidden. Rendered inline as the first child of the existing
  * draggable header row for that screen — never as a second, separately
  * positioned drag region, which is what silently ate clicks before: Electron
  * computes draggable regions by aggregating every element that declares
@@ -20,7 +21,6 @@ export function CollapsedNav(): JSX.Element {
   const goForward = useApp((s) => s.goForward)
   const canGoForward = useApp((s) => s.canGoForward())
   const kind = useWorkspaceKind()
-  const tabsPlace = useTabsPlace()
 
   return (
     <span className="collapsed-nav">
@@ -43,7 +43,6 @@ export function CollapsedNav(): JSX.Element {
       >
         <SquarePen size={16} strokeWidth={1.9} />
       </button>
-      {tabsPlace === 'sidebar' && <ModeSwitch place="collapsed" />}
     </span>
   )
 }
