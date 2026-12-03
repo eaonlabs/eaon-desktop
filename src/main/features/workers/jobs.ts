@@ -3,6 +3,7 @@ import { createWriteStream, mkdirSync } from 'node:fs'
 import { open, stat } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { killTree, shellEnv, shellLine } from '../../localTools'
+import { trackProcessGroup } from '../../memoryGuard'
 
 /**
  * Workers' background jobs, as processes: a command started outside any
@@ -104,6 +105,7 @@ export function createJobHost(): JobHost {
         stdio: ['ignore', 'pipe', 'pipe'],
         env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1', ...shellEnv() }
       })
+      trackProcessGroup(child.pid, spec.command)
       let timedOut = false
       const entry = {
         child,

@@ -13,6 +13,7 @@ import { isRemote } from '@shared/adeRemote'
 import { remoteSpot } from '@shared/remotePath'
 import { remoteFileTools, remoteGuidance } from './remoteTools'
 import { capOutput, registerToolSource, type AgentTool, type ToolContext } from './agent/tools'
+import { trackProcessGroup } from './memoryGuard'
 import {
   BINARY_EXTENSIONS,
   DEFAULT_READ_LINES,
@@ -390,6 +391,8 @@ async function runCommand(command: string, ctx: ToolContext, timeoutMs: number):
       stdio: ['ignore', 'pipe', 'pipe'],
       env: { ...process.env, CI: '1', FORCE_COLOR: '0', NO_COLOR: '1', PAGER: 'cat', GIT_PAGER: 'cat', ...shellEnv() }
     })
+    // A `nohup … &` inside the command outlives the shell in this group; the memory guard keeps watching it.
+    trackProcessGroup(child.pid, command)
     const output = new HeadAndTail(MAX_OUTPUT)
     let lastProgress = 0
     /** How the shell itself ended, known before 'close' when something it started still holds the output open. */
@@ -479,6 +482,8 @@ async function runBackground(command: string, cwd: string, settings?: Settings):
     stdio: ['ignore', 'pipe', 'pipe'],
     env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1', ...shellEnv() }
   })
+  // Left running on purpose, so the memory guard measures it by its group, under its own command.
+  trackProcessGroup(child.pid, command)
   // Without a listener, a spawn that fails is an uncaught exception in the main process.
   let failed: Error | null = null
   const started = new Promise<void>((resolveStarted) => {

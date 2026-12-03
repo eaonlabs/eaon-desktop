@@ -5,6 +5,9 @@ All notable changes to Eaon are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Fixed
+- **A runaway command can't take the Mac down any more.** An agent started a Chromium build with `nohup … &`; the command returned at once, Eaon forgot it, and the build grew to 27.7 GB on a 24 GB Mac until it froze. Eaon now keeps watching every command, worker job and background process it starts, even once it has left Eaon behind. If they pass three quarters of the Mac's memory, or macOS runs critically short while they hold a large share, the largest one is stopped and a notification says what and why. Eaon itself and your terminals' shells are never stopped.
+
 ## [2026.7.9-beta.2] — 2026-12-01
 
 A beta, for those who turned on beta updates (Settings → General → Software update).
