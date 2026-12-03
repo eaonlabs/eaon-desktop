@@ -50,6 +50,15 @@ export function PluginLogo({
   icon?: ReactNode
 }): JSX.Element {
   const art = appLogoFor(logo)
+  // A vendor's colour mark (an SVG with no background of its own) sits on a white tile, padded, in both themes:
+  // black marks (GitHub, Notion) would vanish on the dark one.
+  if (art && logo?.endsWith('.svg')) {
+    return (
+      <span className="plugin-logo plugin-logo--color" style={{ width: size, height: size }} aria-hidden="true">
+        <img src={art} alt="" draggable={false} />
+      </span>
+    )
+  }
   if (art) {
     return (
       <span className="plugin-logo plugin-logo--art" style={{ width: size, height: size }} aria-hidden="true">

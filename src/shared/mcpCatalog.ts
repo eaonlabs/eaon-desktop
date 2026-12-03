@@ -476,9 +476,30 @@ const COMPOSIO_TOOLKITS: Record<string, string> = {
   dropbox: "dropbox", canva: "canva", square: "square", miro: "miro", todoist: "todoist", prisma: "prisma", box: "box",
 };
 
-export const MCP_CATALOG: McpCatalogEntry[] = ENTRIES.map((entry) =>
-  COMPOSIO_TOOLKITS[entry.id] && !entry.composio ? { ...entry, composio: COMPOSIO_TOOLKITS[entry.id] } : entry
-);
+/**
+ * Plugins with a full-colour logo, `renderer/src/assets/app-logos/<id>.svg`:
+ * each vendor's own mark, from logos.composio.dev (2026-12-03), with the
+ * doctype and comments stripped and checked free of scripts and outside links
+ * (test/pluginLogos.test.ts keeps it that way). The rest keep their
+ * single-colour mark or monogram.
+ */
+export const COLOR_LOGOS: ReadonlySet<string> = new Set([
+  "gmail", "googlecalendar", "googledrive", "googledocs", "googlesheets", "googleslides", "googletasks",
+  "googlemeet", "outlook", "onedrive", "excel", "microsoft-teams", "sharepoint", "zoom", "discord", "figma",
+  "calendly", "youtube", "salesforce", "zendesk", "typeform", "mailchimp", "composio", "github", "stripe",
+  "sentry", "cloudflare", "posthog", "semrush", "linear", "supabase", "render", "neon", "datadog", "resend",
+  "notion", "vercel", "slack", "clickup", "trello", "airtable", "monday", "asana", "hubspot", "intercom",
+  "attio", "gitlab", "pagerduty", "exa", "apify", "dropbox", "context7", "deepwiki", "cloudflare-docs",
+  "atlassian", "canva", "netlify", "webflow", "wix", "paypal", "square", "cloudinary", "miro", "todoist",
+  "fireflies", "jam", "close", "prisma", "amplitude", "mixpanel", "sanity", "lucid", "buildkite", "postman",
+  "klaviyo", "railway", "shortcut", "mapbox", "ramp", "box", "robinhood"
+]);
+
+export const MCP_CATALOG: McpCatalogEntry[] = ENTRIES.map((entry) => ({
+  ...entry,
+  ...(COMPOSIO_TOOLKITS[entry.id] && !entry.composio ? { composio: COMPOSIO_TOOLKITS[entry.id] } : {}),
+  ...(COLOR_LOGOS.has(entry.id) ? { logoAssetName: `${entry.id}.svg` } : {}),
+}));
 
 /** The brokers in the catalog. */
 export const BROKER_PLUGINS = (): McpCatalogEntry[] => MCP_CATALOG.filter((e) => e.category === "trading");
