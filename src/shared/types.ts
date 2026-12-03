@@ -744,6 +744,13 @@ export interface Settings {
      * (components/onboarding/TabsPrompt.tsx). Unset: not yet.
      */
     tabsAsked?: boolean
+    /**
+     * Asked where the tabs go (sidebar or top bar): in the setup's step, or,
+     * for an install from before the sidebar row, in the popup after updating
+     * (components/onboarding/PlacePrompt.tsx), which keeps the top bar until
+     * it's answered. Unset: not yet.
+     */
+    placeAsked?: boolean
   }
   /** The tokn command, which ships inside Eaon (main/features/toknCli.ts). */
   toknCli: {

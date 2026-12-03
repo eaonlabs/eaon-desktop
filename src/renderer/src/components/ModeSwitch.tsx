@@ -1,4 +1,5 @@
 import { type CSSProperties, type JSX } from 'react'
+import { flushSync } from 'react-dom'
 import { useApp, useTabs } from '../state/store'
 import { useWorkers } from './workers/workersStore'
 import { effectiveBinding, formatBinding } from '@shared/keybindings'
@@ -27,6 +28,93 @@ export const TAB_ICON: Record<AppTab, (size: number) => JSX.Element> = {
   chat: (size) => <ChatGlyph size={size} strokeWidth={2} />,
   workers: (size) => <WorkersGlyph size={size} strokeWidth={2} />,
   ade: (size) => <AdeGlyph size={size} strokeWidth={2} />
+}
+
+type ViewTransitionDocument = Document & {
+  startViewTransition?: (update: () => void) => { finished: Promise<void>; skipTransition?: () => void }
+}
+
+/**
+ * How long the tabs may wait for their move to start before they simply
+ * change. A window drawing frames starts within a frame or two, a busy one
+ * (See-through's picture, a reply streaming) a little later; one that draws
+ * none never does.
+ */
+const MOVE_WAIT_MS = 500
+
+/** The move of the tabs under way, if any. */
+let moving: ReturnType<NonNullable<ViewTransitionDocument['startViewTransition']>> | null = null
+
+/** A view transition other than a move of the tabs is running. */
+const otherTransition = (): boolean => {
+  const active = (document as Document & { activeViewTransition?: unknown }).activeViewTransition
+  return Boolean(active) && active !== moving
+}
+
+/**
+ * Moves the tabs between the sidebar and the top bar, as one motion: the
+ * switch travels from where it was to where it goes, each tab flying to its
+ * own new spot (an icon growing its name on the way up, losing it on the way
+ * down), and the sidebar's list sliding up or down to make room or take it
+ * back, while everything else stays put (app.css, [data-tabs-move]).
+ *
+ * The new place is shown in the transition's update, once the picture of
+ * before is taken, and saved then; without view transitions, with motion
+ * reduced, or in a window that isn't on screen (it draws no frames), it
+ * simply changes.
+ */
+export function moveTabsTo(place: 'sidebar' | 'top'): void {
+  const app = useApp.getState()
+  if ((app.settings?.general.tabsPlace ?? 'sidebar') === place) return
+  const save = (): void => void useApp.getState().patchSettings({ general: { tabsPlace: place } })
+  const doc = document as ViewTransitionDocument
+  const animate =
+    typeof doc.startViewTransition === 'function' &&
+    document.visibilityState === 'visible' &&
+    document.body.dataset.reduceMotion !== 'on' &&
+    !window.matchMedia('(prefers-reduced-motion: reduce)').matches &&
+    // Another transition (the message box's glide, the theme's reveal) is under way: no second over it.
+    // A move of the tabs still landing is taken over: the new one starts from where they are.
+    !otherTransition() &&
+    // The setup covers the window: the tabs would fly over it, out of sight of nothing.
+    !document.querySelector('.onboarding')
+  if (!animate) return save()
+  const root = document.documentElement
+  root.dataset.tabsMove = ''
+  // Under a popup's dimmed backdrop: what moves is dimmed with it (app.css).
+  if (document.querySelector('.layer--scrim')) root.dataset.tabsMoveDimmed = ''
+  let shown = false
+  const show = (): void => {
+    if (shown) return
+    shown = true
+    flushSync(() =>
+      useApp.setState((s) => (s.settings ? { settings: { ...s.settings, general: { ...s.settings.general, tabsPlace: place } } } : {}))
+    )
+    // Saved only now, once the picture of before has been taken: saved
+    // straight away, the answer (and every window's copy of the change)
+    // could land first, and the "before" would already show the tabs moved,
+    // so nothing would travel.
+    save()
+  }
+  // Starting one ends the move still landing, if any, where it was going.
+  const transition = doc.startViewTransition!(show)
+  moving = transition
+  // A window that draws no frame never gets to the move, and until it does
+  // the page takes no clicks: past a moment, the move is dropped and the tabs
+  // simply change, as the message box's glide does (ChatView.tsx).
+  const late = window.setTimeout(() => {
+    if (shown) return
+    transition.skipTransition?.()
+    show()
+  }, MOVE_WAIT_MS)
+  void transition.finished.finally(() => {
+    window.clearTimeout(late)
+    // Taken over by a newer move: the attributes are that one's now.
+    if (moving !== transition) return
+    moving = null
+    delete root.dataset.tabsMove
+    delete root.dataset.tabsMoveDimmed
+  })
 }
 
 /** Where the tabs are drawn (Settings → General → Tabs): the sidebar's row, or the top bar's named switch. */

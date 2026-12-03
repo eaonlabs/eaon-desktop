@@ -28,10 +28,29 @@ import { docPath } from '../storeFiles'
 export function noteFirstRun(): void {
   const current = store.getSettings().onboarding
   if (process.env.EAON_ONBOARDING === 'off') {
-    if (current.setup === 'pending') store.patchSettings({ onboarding: { setup: 'done', tour: 'done', finishedAt: null, whatsNew: WHATS_NEW_RELEASE, tabsAsked: true } })
-    else if (current.whatsNew !== WHATS_NEW_RELEASE || !current.tabsAsked) store.patchSettings({ onboarding: { ...current, whatsNew: WHATS_NEW_RELEASE, tabsAsked: true } })
+    if (current.setup === 'pending') store.patchSettings({ onboarding: { setup: 'done', tour: 'done', finishedAt: null, whatsNew: WHATS_NEW_RELEASE, tabsAsked: true, placeAsked: true } })
+    else if (current.whatsNew !== WHATS_NEW_RELEASE || !current.tabsAsked || !current.placeAsked)
+      store.patchSettings({ onboarding: { ...current, whatsNew: WHATS_NEW_RELEASE, tabsAsked: true, placeAsked: true } })
     return
   }
+  noteSetup(current)
+  keepTabsWhereTheyWere()
+}
+
+/**
+ * The tabs moved into the sidebar in 2026.7.9. An install set up before then
+ * had them in the top bar and never chose otherwise: they stay there, and it
+ * is asked once where it wants them (shared/tabs.ts placePromptDue) rather
+ * than finding them moved. A setup still to come asks in its own step, and an
+ * install that already picked a place keeps it.
+ */
+function keepTabsWhereTheyWere(): void {
+  const { onboarding, general } = store.getSettings()
+  if (onboarding.setup === 'pending' || onboarding.placeAsked || general.tabsPlace !== undefined) return
+  store.patchSettings({ general: { ...general, tabsPlace: 'top' } })
+}
+
+function noteSetup(current: Settings['onboarding']): void {
   if (!existsSync(docPath('settings.json')) && !existsSync(docPath('chats.json'))) {
     store.patchSettings({ onboarding: { ...current, whatsNew: WHATS_NEW_RELEASE, fresh: true } })
     return

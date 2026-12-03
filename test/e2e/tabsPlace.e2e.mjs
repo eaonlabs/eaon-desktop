@@ -29,6 +29,8 @@ scenario('the tabs sit in the sidebar, or in the top bar as before', { timeout: 
   await openSettings(page, 'General')
   await page.click('.segment__item', { text: 'Top bar' })
   await page.waitFor(async () => (await window.api.settings.get()).general.tabsPlace === 'top', { message: 'the choice saved' })
+  // The tabs glide to their new place (ModeSwitch.tsx moveTabsTo); the page takes clicks again once they land.
+  await page.waitFor(() => !document.activeViewTransition, { message: 'the tabs to land' })
   await page.click('.settings__back')
   await page.find('.topbar .mode-switch[data-place="top"]')
   assert.deepEqual(await switches(page), [{ place: 'top', inSidebar: false, inTopBar: true, names: ['Chat', 'Workers', 'ADE'] }])
@@ -47,6 +49,8 @@ scenario('the tabs sit in the sidebar, or in the top bar as before', { timeout: 
   // And back to the sidebar.
   await openSettings(page, 'General')
   await page.click('.segment__item', { text: 'Sidebar' })
+  // The tabs glide to their new place (ModeSwitch.tsx moveTabsTo); the page takes clicks again once they land.
+  await page.waitFor(() => !document.activeViewTransition, { message: 'the tabs to land' })
   await page.click('.settings__back')
   await page.find('.sidebar .mode-switch[data-place="sidebar"]')
   assert.equal((await switches(page)).length, 1)

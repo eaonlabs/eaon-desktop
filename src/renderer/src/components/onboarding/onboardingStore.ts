@@ -19,6 +19,9 @@ interface OnboardingState {
   /** "Pick your tabs" after updating (TabsPrompt) is up. */
   tabsOpen: boolean
   setTabsOpen: (open: boolean) => void
+  /** "Where should your tabs go?" after updating (PlacePrompt) is up. */
+  placeOpen: boolean
+  setPlaceOpen: (open: boolean) => void
 }
 
 /**
@@ -29,8 +32,8 @@ interface OnboardingState {
 export function onboardingShowing(): boolean {
   // Before settings load, whether the setup is coming isn't known yet: counted as showing.
   const setup = useApp.getState().settings?.onboarding.setup
-  const { tourOpen, tabsOpen } = useOnboarding.getState()
-  return setup === undefined || setup === 'pending' || tourOpen || tabsOpen
+  const { tourOpen, tabsOpen, placeOpen } = useOnboarding.getState()
+  return setup === undefined || setup === 'pending' || tourOpen || tabsOpen || placeOpen
 }
 
 /** onboardingShowing as a hook: a corner card steps aside while the setup, a tour or "Pick your tabs" is up, and comes back after. */
@@ -38,7 +41,8 @@ export function useOnboardingShowing(): boolean {
   const setup = useApp((s) => s.settings?.onboarding.setup)
   const tour = useOnboarding((s) => s.tourOpen)
   const tabs = useOnboarding((s) => s.tabsOpen)
-  return setup === undefined || setup === 'pending' || tour || tabs
+  const place = useOnboarding((s) => s.placeOpen)
+  return setup === undefined || setup === 'pending' || tour || tabs || place
 }
 
 export const useOnboarding = create<OnboardingState>((set, get) => ({
@@ -59,5 +63,7 @@ export const useOnboarding = create<OnboardingState>((set, get) => ({
     if (tour === 'app') void useApp.getState().patchSettings({ onboarding: { tour: how } })
   },
   tabsOpen: false,
-  setTabsOpen: (tabsOpen) => set({ tabsOpen })
+  setTabsOpen: (tabsOpen) => set({ tabsOpen }),
+  placeOpen: false,
+  setPlaceOpen: (placeOpen) => set({ placeOpen })
 }))

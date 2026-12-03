@@ -9,6 +9,7 @@ import type { StarStatus } from '@shared/star'
 import { DOCS_URL, ISSUES_URL, RELEASES_URL, REPO_URL } from '@shared/links'
 import { WHATS_NEW_RELEASE } from '@shared/whatsNew'
 import { useOnboarding } from '../../onboarding/onboardingStore'
+import { moveTabsTo } from '../../ModeSwitch'
 import { useTradingOn } from '../../trading/useTradingOn'
 import { errorText, explainUpdateError } from '../../../lib/errors'
 import { isMac } from '../../../lib/platform'
@@ -68,7 +69,7 @@ export function GeneralPage(): JSX.Element {
                 { value: 'sidebar', label: 'Sidebar' },
                 { value: 'top', label: 'Top bar' }
               ]}
-              onChange={(next) => void patchSettings({ general: { tabsPlace: next } })}
+              onChange={(next) => moveTabsTo(next)}
             />
           </Row>
           <TabsPicker />
