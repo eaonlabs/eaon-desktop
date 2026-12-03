@@ -751,6 +751,27 @@ body:has(.sidebar[data-open='true']) .elsewhere-float {
     0 0 0 1px var(--border),
     var(--shadow-menu);
 }
+/* The agent's question floats there too (the ADE, Settings). Made to tuck
+   under a message box, it had none to tuck under: it kept the box's tint,
+   which See-through makes nearly clear, so the terminals' text showed
+   through its own. Here it is a card of its own, like the strip above. */
+.elsewhere-float {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.elsewhere-float .qdock {
+  margin: 0;
+  padding: 14px;
+  border: 0;
+  border-radius: var(--r-composer);
+  background: var(--menu-bg);
+  -webkit-backdrop-filter: var(--frost);
+  backdrop-filter: var(--frost);
+  box-shadow:
+    0 0 0 1px var(--border),
+    var(--shadow-menu);
+}
 .elsewhere-float .elsewhere-ask__preview {
   max-height: min(46vh, 420px);
   overflow: auto;

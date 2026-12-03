@@ -240,7 +240,7 @@ body[data-see-through='on'] .menu.usage-card {
   background: var(--glass-float);
 }
 /* Another chat's question floating over a page (agent/ElsewhereAsk.tsx). */
-body[data-see-through='on'] .elsewhere-float .elsewhere-ask {
+body[data-see-through='on'] .elsewhere-float :is(.elsewhere-ask, .qdock) {
   background: var(--glass-float);
   -webkit-backdrop-filter: var(--glass-blur-float);
   backdrop-filter: var(--glass-blur-float);
