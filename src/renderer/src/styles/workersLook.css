@@ -1,0 +1,730 @@
+/*
+ * The Workers tab's look: a calmer, messenger-like layout. The sidebar is the
+ * team (round buttons for its places, then one row per worker with the last
+ * thing it said), a worker's conversation starts at the top, and who it is
+ * lives in the Details panel beside it. Loaded after workers.css, whose
+ * rules these refine.
+ */
+
+.app,
+.sidebar,
+.worker-details,
+.team {
+  /* Waiting on the user: warm, and distinct from unread's blue. */
+  --wk-wait: #f0a04b;
+  --wk-unread: #2f8cff;
+}
+[data-theme='light'] .app,
+[data-theme='light'] .sidebar,
+[data-theme='light'] .worker-details,
+[data-theme='light'] .team {
+  --wk-wait: #c2681a;
+  --wk-unread: #1f7aef;
+}
+
+/* Read by screen readers and by the tour (which finds its stops by their text), never seen. */
+.wk-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* A round icon button, as along the sidebar's top and foot and the Details panel's bar. */
+.wk-round {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  color: var(--text-2);
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+  -webkit-app-region: no-drag;
+  transition:
+    background var(--dur) var(--ease),
+    color var(--dur) var(--ease),
+    transform var(--dur) var(--ease);
+}
+.wk-round:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+.wk-round:active {
+  transform: scale(0.94);
+}
+.wk-round[data-active] {
+  background: var(--active);
+  color: var(--text);
+  box-shadow: none;
+}
+
+/* ================================================================ Sidebar */
+
+.sidebar__menu[data-kind='workers'] {
+  padding: 2px 12px 8px;
+}
+.wk-places {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.wk-places__gap {
+  flex: 1;
+}
+.wk-place[data-primary] {
+  background: var(--send-bg);
+  color: var(--send-fg);
+  box-shadow: none;
+}
+.wk-place[data-primary]:hover {
+  background: color-mix(in srgb, var(--send-bg) 88%, var(--bg));
+  color: var(--send-fg);
+}
+.wk-place__badge {
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: var(--r-pill);
+  background: var(--wk-wait);
+  box-shadow: 0 0 0 2px var(--sidebar);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 650;
+  line-height: 17px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.sidebar__menu[data-kind='workers'] .wh-where {
+  margin-top: 8px;
+}
+
+/* One row per worker: a face, its name, and the last thing it said, or what it waits for. */
+.nav-item.worker-row {
+  min-height: 62px;
+  padding: 8px 12px 8px 8px;
+  gap: 12px;
+  border-radius: 16px;
+}
+.nav-item.worker-row[data-active='true'] {
+  background: var(--surface-3);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+}
+.worker-row__face {
+  width: 42px;
+  height: 42px;
+}
+.worker-row__text {
+  gap: 2px;
+}
+.worker-row__text > .worker-row__name,
+.worker-row__text > .worker-row__preview {
+  flex: none;
+}
+.worker-row__name {
+  font-size: calc(var(--fs-base) + 1px);
+  font-weight: 560;
+  letter-spacing: -0.01em;
+}
+.worker-row__preview {
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+.worker-row[data-unread] .worker-row__preview {
+  color: var(--text-2);
+}
+.worker-row[data-waiting] .worker-row__preview {
+  color: var(--wk-wait);
+}
+.worker-row__dot {
+  flex: none;
+  align-self: center;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--wk-unread);
+}
+.worker-row__dot[data-tone='waiting'] {
+  background: var(--wk-wait);
+}
+.worker-row > .worker-row__trail {
+  align-self: center;
+}
+
+/* The foot: Settings, and the apps the workers can use. */
+.wk-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px 12px;
+}
+.wk-foot__settings {
+  width: 40px;
+  height: 40px;
+}
+.wk-connect {
+  container-type: inline-size;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+  font-size: var(--fs-base);
+  font-weight: 500;
+  color: var(--text);
+  transition:
+    background var(--dur) var(--ease),
+    transform var(--dur) var(--ease);
+}
+.wk-connect:hover,
+.wk-connect[data-active] {
+  background: var(--surface-3);
+}
+.wk-connect:active {
+  transform: scale(0.98);
+}
+.wk-connect__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Overlapping, like a little stack of app icons. */
+.wk-connect__logos {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+}
+.wk-connect__logos > * {
+  border-radius: 5px;
+  box-shadow: 0 0 0 1.5px var(--surface-1);
+}
+.wk-connect__logos > * + * {
+  margin-left: -3px;
+}
+/* A narrow sidebar keeps the words whole and drops the icons ("Connect apps" plus three icons is ~139px). */
+@container (max-width: 139px) {
+  .wk-connect__logos {
+    display: none;
+  }
+}
+
+/* ================================================================ A worker's page */
+
+/* The top bar's few buttons, round, like the sidebar's. */
+.worker-actions {
+  gap: 6px;
+}
+.worker-actions .header-btn,
+.worker-actions .icon-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+  color: var(--text-2);
+}
+.worker-actions .header-btn > span {
+  display: none;
+}
+.worker-actions .header-btn:hover,
+.worker-actions .icon-btn:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+.worker-actions .header-btn[data-active] {
+  background: var(--active);
+  box-shadow: none;
+  color: var(--text);
+}
+body[data-see-through='on'] .worker-actions :is(.header-btn, .icon-btn):not([data-active]),
+body[data-see-through='on'] .wk-round:not([data-primary], [data-active]),
+body[data-see-through='on'] .wk-connect {
+  background: var(--glass-float);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+.thread__inner--worker {
+  gap: 14px;
+}
+.thread--worker .msg--assistant {
+  gap: 8px;
+}
+.worker-pill {
+  height: 40px;
+  padding: 0 18px 0 9px;
+  font-size: calc(var(--fs-base) + 1px);
+  gap: 9px;
+}
+
+/* An empty conversation: a hello, ways to start, and connections. */
+.wk-starter {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  animation: wk-rise 320ms var(--ease) both;
+}
+.wk-starter > .thread-time {
+  align-self: center;
+  margin: 0 0 4px;
+}
+.wk-starter__hello {
+  align-self: stretch;
+}
+.wk-starter__card {
+  margin-top: 2px;
+}
+.wk-starter__card .ask-card__title {
+  font-size: calc(var(--fs-base) + 2px);
+}
+.wk-starter__else .ask-option__label {
+  color: var(--text-3);
+}
+.wk-starter__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+.wk-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 16px 0 13px;
+  border-radius: var(--r-pill);
+  background: var(--wk-bubble, var(--surface-2));
+  font-size: var(--fs-base);
+  color: var(--text);
+  transition:
+    background var(--dur) var(--ease),
+    transform var(--dur) var(--ease);
+}
+.thread--worker .wk-chip {
+  font-size: var(--wk-fs, var(--fs-base));
+}
+.wk-chip:hover:not(:disabled) {
+  background: var(--surface-3);
+}
+.wk-chip:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.wk-chip:disabled {
+  opacity: 0.6;
+}
+.wk-chip svg {
+  color: var(--text-2);
+}
+
+/* Questions and starters: a roomier card with square letter keys, as in the reference. */
+.ask-card {
+  border-radius: 26px;
+  padding: 22px 24px 18px;
+}
+.ask-card__options {
+  gap: 4px;
+  margin: 14px -12px 0;
+}
+.ask-option {
+  min-height: 46px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  font-size: var(--wk-fs, var(--fs-base));
+}
+.ask-option__key {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  font-size: var(--fs-sm);
+}
+
+/* The round button at the end of the box: a filled disc, so the way to talk or send is obvious. */
+.composer--worker .send.send--mic {
+  background: var(--send-bg);
+  color: var(--send-fg);
+}
+.composer--worker .send.send--mic:hover {
+  background: color-mix(in srgb, var(--send-bg) 88%, var(--bg));
+}
+
+/* ================================================================ Details panel */
+
+.worker-details {
+  width: 340px;
+  min-width: 300px;
+  max-width: 40%;
+}
+.worker-details__bar {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: calc(var(--titlebar-h, 44px) - 30px) 14px 0;
+  min-height: var(--titlebar-h, 44px);
+  -webkit-app-region: drag;
+}
+.worker-details__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 16px 28px;
+}
+.worker-details__hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px 16px;
+  text-align: center;
+}
+.worker-details__hero > .wf {
+  margin-bottom: 10px;
+}
+.worker-details__name {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 620;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+.worker-details__purpose {
+  margin: 2px 0 0;
+  font-size: var(--fs-base);
+  line-height: 1.45;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.worker-details__tabs {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 18px;
+}
+.worker-details__tabs .segment__item {
+  height: 32px;
+  padding: 0 16px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-base);
+}
+.worker-details__tabs .segment__item[data-active='true'] {
+  background: var(--surface-3);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+}
+
+.wd-section + .wd-section {
+  margin-top: 18px;
+}
+.wd-section__title {
+  margin: 0 0 8px 4px;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--text-3);
+}
+.wd-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+  border-radius: 18px;
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+}
+.wd-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 6px 8px;
+  border-radius: 12px;
+}
+.wd-row--split {
+  justify-content: space-between;
+}
+.wd-row__lead {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  color: var(--text-2);
+}
+.wd-row__text {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.wd-row__title {
+  font-size: var(--fs-base);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.wd-row--split > .wd-row__title {
+  flex: none;
+}
+.wd-row__sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+  overflow-wrap: anywhere;
+}
+.wd-row__sub svg {
+  flex: none;
+}
+.wd-row__value {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--fs-base);
+  color: var(--text-2);
+}
+.wd-row .model-chip,
+.wd-row .composer__model {
+  max-width: 190px;
+}
+.wd-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 4px 2px;
+}
+.wd-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 13px 0 11px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+  font-size: var(--fs-sm);
+  color: var(--text);
+  transition:
+    background var(--dur) var(--ease),
+    transform var(--dur) var(--ease);
+}
+.wd-btn:hover {
+  background: var(--active);
+}
+.wd-btn:active {
+  transform: scale(0.97);
+}
+.wd-btn svg {
+  color: var(--text-2);
+}
+.wd-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 4px 2px;
+}
+.wd-facts:empty {
+  display: none;
+}
+.wd-empty {
+  margin: 0;
+  padding: 8px 8px 6px;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--text-3);
+}
+.wd-quote {
+  margin: 0;
+  padding: 6px 8px;
+  font-size: var(--fs-base);
+  font-style: italic;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+/* The memory list keeps its own rows; inside a card it loses its own frame and centring. */
+.wd-card--memory .worker-memory {
+  margin: 0;
+  max-width: none;
+  width: 100%;
+  padding: 4px;
+  background: none;
+  box-shadow: none;
+  border: 0;
+  text-align: left;
+}
+
+/* ================================================================ Team */
+
+.team-table {
+  display: flex;
+  flex-direction: column;
+  margin-top: 18px;
+  padding: 6px;
+  border-radius: 22px;
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+}
+.team-table__head,
+.team-row {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.35fr) minmax(160px, 1fr) minmax(140px, 0.9fr);
+  align-items: center;
+  column-gap: 20px;
+}
+.team-table__head {
+  padding: 10px 16px 8px;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+.team-row {
+  min-height: 68px;
+  padding: 10px 16px;
+  border-radius: 16px;
+  text-align: left;
+  color: var(--text);
+  animation: card-in 380ms var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 40ms);
+  transition: background var(--dur) var(--ease);
+}
+.team-row:hover {
+  background: var(--hover);
+}
+.team-row + .team-row {
+  box-shadow: 0 -1px 0 var(--border-soft);
+}
+.team-row:hover,
+.team-row:hover + .team-row {
+  box-shadow: none;
+}
+.team-row__who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.team-row__face {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+}
+.team-row__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.team-row__name {
+  font-size: calc(var(--fs-base) + 1px);
+  font-weight: 560;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.team-row__purpose {
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+  color: var(--text-3);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.team-row__doing,
+.team-row__needs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: var(--fs-base);
+  color: var(--text-2);
+}
+.team-row__clip {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.team-row__needs[data-waiting] {
+  color: var(--wk-wait);
+  font-weight: 500;
+}
+.team-row__needs[data-unread] {
+  color: var(--wk-unread);
+}
+.team-table__new {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-top: 10px;
+  padding: 12px 22px;
+  border-radius: 18px;
+  text-align: left;
+  color: var(--text);
+  transition: background var(--dur) var(--ease);
+}
+.team-table__new:hover {
+  background: var(--hover);
+}
+.team-table__new-ring {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1.5px dashed var(--border-strong);
+  color: var(--text-2);
+}
+.team-table__new-title {
+  display: block;
+  font-weight: 560;
+}
+.team-table__new-sub {
+  display: block;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+@container main (max-width: 760px) {
+  .team-table__head {
+    display: none;
+  }
+  .team-row {
+    grid-template-columns: 1fr;
+    row-gap: 6px;
+  }
+  .team-row__doing,
+  .team-row__needs {
+    padding-left: 54px;
+  }
+  .team-row__needs:not([data-waiting]):not([data-unread]) {
+    display: none;
+  }
+}
+
+body[data-reduce-motion='on'] .wk-starter,
+body[data-reduce-motion='on'] .team-row {
+  animation: none;
+}

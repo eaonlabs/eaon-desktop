@@ -12,7 +12,7 @@ scenario('automations: a cron schedule with its own time zone', { timeout: 90_00
   const page = app.page
 
   await page.click('.mode-switch__option', { text: 'Workers' })
-  await page.click('.nav-item', { text: 'Automations' })
+  await page.click('.sidebar .wk-place', { text: 'Automations' })
   await page.find('.page__title', { text: 'Automations' })
   await page.click('.btn--primary', { text: 'New automation' })
 

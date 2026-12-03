@@ -79,6 +79,17 @@ export function WorkerComposer({ worker, threadId = MAIN_THREAD }: { worker: Wor
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState<string | null>(null)
   const box = useRef<HTMLTextAreaElement>(null)
+  // A starter picked on the page (WorkerStarter) lands here to edit and send, never sent by itself.
+  const prefill = useWorkers((s) => (s.prefill?.workerId === worker.id && threadId === MAIN_THREAD ? s.prefill : null))
+  useEffect(() => {
+    if (!prefill) return
+    setText(prefill.text)
+    requestAnimationFrame(() => {
+      const node = box.current
+      node?.focus()
+      node?.setSelectionRange(node.value.length, node.value.length)
+    })
+  }, [prefill?.at])
   // Dictation: what is said lands at the end of the message, ready to edit, never sent by itself.
   const dictation = useDictation((spoken) => {
     setText((current) => joinTranscript(current, spoken))

@@ -21,7 +21,7 @@ async function openWorkersTab(page) {
 /** @param {import('./harness.mjs').Page} page */
 async function openWorker(page, name) {
   await page.click('.nav-item--worker', { text: name })
-  await page.waitFor((name) => document.querySelector('.worker-profile__name')?.textContent?.trim() === name, { args: [name], message: `${name}'s page` })
+  await page.waitFor((name) => document.querySelector('.worker-pill__name')?.textContent?.trim() === name, { args: [name], message: `${name}'s page` })
 }
 
 /** @param {import('./harness.mjs').Page} page */
@@ -48,7 +48,7 @@ scenario('workers: create one in the UI, message it and get a reply', { timeout:
   await page.fill('.worker-create__input--area', 'Answers questions from the end-to-end suite')
   await s.shot(page, 'worker-create')
   await page.click('.worker-create__go', { text: 'Get started' })
-  await page.waitFor(() => document.querySelector('.worker-profile__name')?.textContent?.trim() === 'Ada', { message: "the new worker's page" })
+  await page.waitFor(() => document.querySelector('.worker-pill__name')?.textContent?.trim() === 'Ada', { message: "the new worker's page" })
   const created = (await workers(page)).find((w) => w.name === 'Ada')
   assert.ok(created, 'the worker was saved in main')
   // Nothing runs until it is given a job (no turn on creation).

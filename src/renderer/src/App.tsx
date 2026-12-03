@@ -29,6 +29,7 @@ import { LibraryPage } from './components/LibraryPage'
 import { WorkersView } from './components/workers/WorkersView'
 import { WorkerBrowserPanel } from './components/workers/WorkerAutonomy'
 import { WorkerActivityPanel } from './components/workers/WorkerThreads'
+import { WorkerDetailsPanel } from './components/workers/WorkerDetails'
 import { useWorkers } from './components/workers/workersStore'
 import { DiscordPresence } from './components/discord/DiscordPresence'
 import { TradingDesk } from './components/trading/TradingDesk'
@@ -137,6 +138,10 @@ export default function App(): JSX.Element {
   const browserWorker = useWorkers((s) => (s.browserFor && s.selectedId === s.browserFor && !s.selectedRoomId ? s.workers.find((w) => w.id === s.browserFor) ?? null : null))
   // A worker's run history beside its page.
   const activityWorker = useWorkers((s) => (s.activityOpen && s.selectedId && !s.selectedRoomId ? s.workers.find((w) => w.id === s.selectedId) ?? null : null))
+  // Its details beside its page, while neither of those has the side.
+  const detailsWorker = useWorkers((s) =>
+    s.detailsOpen && !s.activityOpen && s.selectedId && !s.selectedRoomId && s.browserFor !== s.selectedId ? s.workers.find((w) => w.id === s.selectedId) ?? null : null
+  )
   // A friend's terminal, live, beside whatever is open (guestWatch/).
   const guestWatchOpen = useGuestWatch((s) => s.open && s.views.length > 0)
   // The same conditions that render the side panels below.
@@ -144,7 +149,7 @@ export default function App(): JSX.Element {
     (browserHere && browserOpen && !dockHere && !adeDockHere) ||
       (dockHere && dockOpen) ||
       (adeDockHere && adeDockOpen) ||
-      (view === 'chat' && kind === 'workers' && (Boolean(browserWorker) || Boolean(activityWorker))) ||
+      (view === 'chat' && kind === 'workers' && (Boolean(browserWorker) || Boolean(activityWorker) || Boolean(detailsWorker))) ||
       guestWatchOpen
   )
 
@@ -282,6 +287,11 @@ export default function App(): JSX.Element {
           {view === 'chat' && kind === 'workers' && activityWorker && (
             <ErrorBoundary key={`activity-${activityWorker.id}`} area="worker activity" fallback={() => <PanelError onClose={() => useWorkers.getState().setActivityOpen(false)} />}>
               <WorkerActivityPanel worker={activityWorker} />
+            </ErrorBoundary>
+          )}
+          {view === 'chat' && kind === 'workers' && detailsWorker && (
+            <ErrorBoundary key={`details-${detailsWorker.id}`} area="worker details" fallback={() => <PanelError onClose={() => useWorkers.getState().setDetailsOpen(false)} />}>
+              <WorkerDetailsPanel worker={detailsWorker} />
             </ErrorBoundary>
           )}
           <ErrorBoundary area="shared terminal" fallback={() => <PanelError onClose={() => useGuestWatch.getState().hide()} />}>

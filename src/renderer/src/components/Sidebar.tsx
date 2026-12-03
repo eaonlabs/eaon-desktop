@@ -71,7 +71,7 @@ export function Sidebar(): JSX.Element {
         {kind === 'workers' ? <WorkersNav part="menu" /> : kind === 'code' ? <AdeFind /> : <ChatMenu />}
       </div>
       <FadingBody key={kind}>{kind === 'workers' ? <WorkersNav part="list" /> : kind === 'code' ? <CodeSidebar /> : <ChatNav />}</FadingBody>
-      {kind === 'code' ? <AdeDock /> : kind !== 'workers' && <ChatDock />}
+      {kind === 'code' ? <AdeDock /> : kind === 'workers' ? <WorkersNav part="foot" /> : <ChatDock />}
       {/* The ADE has the plans' rings in its header already; Chat has them on its row of places. */}
       {kind !== 'workers' && <FootBar ade={kind === 'code'} />}
       </div>

@@ -28,7 +28,7 @@ scenario('a worker made on its own page starts on Auto (Chat’s model); its own
   await page.fill('.worker-create__input[placeholder="New worker"]', 'Ada')
   await page.fill('.worker-create__input--area', 'Checks the edit flow')
   await page.click('.worker-create__go', { text: 'Get started' })
-  await page.waitFor(() => document.querySelector('.worker-profile__name')?.textContent?.trim() === 'Ada', { message: "the new worker's page" })
+  await page.waitFor(() => document.querySelector('.worker-pill__name')?.textContent?.trim() === 'Ada', { message: "the new worker's page" })
   let ada = (await workers(page)).find((w) => w.name === 'Ada')
   assert.equal(ada?.model, null, 'Auto until it is given one')
 
@@ -43,22 +43,23 @@ scenario('a worker made on its own page starts on Auto (Chat’s model); its own
   await pickIn(page, chip, /^Auto/)
   await page.waitFor(async () => (await window.api.workers.list()).find((w) => w.name === 'Ada')?.model === null, { message: '“Auto” to clear it' })
 
-  // Edit is a button on its page now, not only in More — and both are on screen.
-  // The header clips what doesn't fit, and at an ordinary window size it had
-  // pushed Edit and More out of sight.
+  // The header keeps a few round buttons, all on screen: the header clips what
+  // doesn't fit, and at an ordinary window size it once pushed Edit and More out of sight.
   const reach = await page.eval(() => {
     const side = document.querySelector('.worker-actions')?.closest('.topbar__side')?.getBoundingClientRect()
     const inside = (label) => {
       const r = document.querySelector(`.worker-actions [aria-label="${label}"]`)?.getBoundingClientRect()
       return Boolean(r && side && r.width > 0 && r.left >= side.left - 1 && r.right <= side.right + 1 && r.right <= window.innerWidth)
     }
-    return { window: window.innerWidth, edit: inside('Edit'), more: inside('More'), activity: inside('Activity'), pause: inside('Pause') }
+    return { window: window.innerWidth, details: inside('Details'), more: inside('More'), activity: inside('Activity'), browser: inside('Browser') }
   })
   s.t.diagnostic(`header actions on screen: ${JSON.stringify(reach)}`)
-  assert.deepEqual([reach.edit, reach.more, reach.activity, reach.pause], [true, true, true, true])
-  await page.click('.worker-actions [aria-label="Edit"]')
+  assert.deepEqual([reach.details, reach.more, reach.activity, reach.browser], [true, true, true, true])
+  // Edit sits at the top of its Details panel, which opens from the header when it is closed.
+  if (!(await page.eval(() => Boolean(document.querySelector('.worker-details'))))) await page.click('.worker-actions [aria-label="Details"]')
+  await page.click('.worker-details__bar [aria-label="Edit Ada"]')
   await page.find('.modal__title', { text: 'Edit Ada' })
-  await s.shot(page, 'edit-from-header')
+  await s.shot(page, 'edit-from-details')
   await page.fill('.worker-editor input.input[placeholder="Nova"]', 'Ada Two')
   await pickIn(page, '.worker-editor .ms__trigger', /two/i)
   await page.click('.btn--primary', { text: 'Save' })
@@ -68,7 +69,7 @@ scenario('a worker made on its own page starts on Auto (Chat’s model); its own
   assert.deepEqual(ada?.model, { providerId: 'lm-studio', modelId: 'fake-model-two' })
 
   // Its face winks at every click, not a random look each time.
-  const face = '.worker-profile svg.wf'
+  const face = '.worker-details__hero svg.wf'
   for (let i = 0; i < 3; i++) {
     await page.click(face)
     const look = await page.waitFor(
@@ -84,7 +85,7 @@ scenario('a worker made on its own page starts on Auto (Chat’s model); its own
   assert.deepEqual(app.pageErrors().filter((e) => /exception/i.test(e)), [])
 })
 
-scenario('a long purpose wraps inside its card, two lines at most, and a long name is cut short', { timeout: 90_000 }, async (s) => {
+scenario('a long purpose wraps inside its row of the team table, two lines at most, and a long name is cut short', { timeout: 90_000 }, async (s) => {
   const app = await s.launch()
   const page = app.page
   await page.eval(() =>
@@ -97,18 +98,19 @@ scenario('a long purpose wraps inside its card, two lines at most, and a long na
     })
   )
   await page.click('.mode-switch__option', { text: 'Workers' })
-  await page.find('.worker-card__purpose', { text: /Here is your task/ })
+  await page.find('.team-row__purpose', { text: /Here is your task/ })
   const fit = await page.eval(() => {
-    const card = [...document.querySelectorAll('.worker-card')].find((c) => c.textContent?.includes('Here is your task'))
+    const row = [...document.querySelectorAll('.team-row')].find((c) => c.textContent?.includes('Here is your task'))
+    // Inside its own column: the worker's cell, left of what it's doing.
+    const cell = row.querySelector('.team-row__who').getBoundingClientRect()
     const inside = (el) => {
       const a = el.getBoundingClientRect()
-      const b = card.getBoundingClientRect()
-      return a.left >= b.left - 0.5 && a.right <= b.right + 0.5
+      return a.left >= cell.left - 0.5 && a.right <= cell.right + 0.5
     }
-    const purpose = card.querySelector('.worker-card__purpose')
+    const purpose = row.querySelector('.team-row__purpose')
     const lines = Math.round(purpose.getBoundingClientRect().height / parseFloat(getComputedStyle(purpose).lineHeight))
-    return { purpose: inside(purpose), name: inside(card.querySelector('.worker-card__name')), lines }
+    return { purpose: inside(purpose), name: inside(row.querySelector('.team-row__name')), lines }
   })
   assert.deepEqual(fit, { purpose: true, name: true, lines: 2 })
-  await s.shot(page, 'long-purpose-card')
+  await s.shot(page, 'long-purpose-row')
 })
