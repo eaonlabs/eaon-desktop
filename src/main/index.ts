@@ -74,6 +74,7 @@ import { versionLabel } from '@shared/version'
 import { effectiveBinding, toAccelerator } from '@shared/keybindings'
 import { withPersonalInstructions } from './features/personalize'
 import { instructionsWithRules } from './features/chatContext'
+import { installMemoryGuard } from './memoryGuard'
 
 const here = join(fileURLToPath(import.meta.url), '..')
 app.setName('Eaon')
@@ -1090,6 +1091,8 @@ app.commandLine.appendSwitch('force-webrtc-ip-handling-policy', 'disable_non_pro
 
 app.whenReady().then(async () => {
   if (!primaryInstance) return
+  // Stops a runaway command before it takes the Mac down; see memoryGuard.ts.
+  installMemoryGuard()
   audit('app.started', { version: app.getVersion(), packaged: app.isPackaged }, { via: 'system' })
   // A Dock-launched app has almost no PATH, and asking the login shell takes
   // half a second or more (nvm, oh-my-zsh). That used to hold up the window;
