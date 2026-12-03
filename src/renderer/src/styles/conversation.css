@@ -1132,6 +1132,16 @@ button.wl-row:not([data-static]):hover,
   height: 20px;
   color: var(--text-4);
 }
+/* The app a plugin call used, by its logo; a second app sits beside the first. */
+.wl-row__apps {
+  display: inline-flex;
+  gap: 4px;
+  width: auto;
+  min-width: 20px;
+}
+.wl-row__apps > .plugin-logo {
+  border-radius: 5px;
+}
 .wl-row__label {
   min-width: 0;
   overflow: hidden;

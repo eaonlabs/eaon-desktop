@@ -1,4 +1,4 @@
-import { memo, useState, type JSX } from 'react'
+import { memo, useMemo, useState, type JSX } from 'react'
 import {
   BookOpen,
   FilePenLine,
@@ -44,6 +44,8 @@ import { SwarmCard, ToolImages } from './WorkBits'
 import { workerApp } from '@shared/workerApps'
 import { ToolCallCard, type ToolCallStatus } from '../ui/affect/tool-call-card-clean'
 import { isPatchCall, patchChanges } from '../chatCode/changes/patch'
+import { livePhrase, pluginSteps, renderPhrase } from '../chat/pluginSteps'
+import { PluginLogo } from '../plugins/PluginLogo'
 
 /**
  * One tool call in the transcript.
@@ -349,11 +351,17 @@ const ToolRow = memo(function ToolRow({ part }: { part: ChatToolPart }): JSX.Ele
   const [open, setOpen] = useState(false)
   const Icon = ICONS[part.name] ?? SquareTerminal
   const running = part.status === 'running'
+  // A plugin call reads as what it did in its app, under that app's logo and its tool's own name.
+  const plugin = useMemo(() => pluginSteps(part.name, part.input), [part.name, part.input])
+  const step = plugin?.find((s) => !s.lookup) ?? plugin?.[0]
   const label = (running ? LIVE[part.name] : PAST[part.name]) ?? LABELS[part.name] ?? part.name
   const detail = summarise(part.name, part.input)
   const shown = PATH_DETAIL.has(part.name) ? splitPath(detail).name || detail : detail
   const range = lineRange(part)
-  const summary = [`${label}${shown ? ` ${shown}` : ''}`, range].filter(Boolean).join(' · ')
+  const summary = step
+    ? [plugin!.length > 1 ? plugin!.map((s) => renderPhrase(s.phrase, 1)).join(', ') : running ? livePhrase(step.phrase) : renderPhrase(step.phrase, 1), step.detail].filter(Boolean).join(' · ')
+    : [`${label}${shown ? ` ${shown}` : ''}`, range].filter(Boolean).join(' · ')
+  const icon = step?.app ? <PluginLogo logo={step.app.logo} name={step.app.name} size={16} /> : <Icon size={16} strokeWidth={1.75} />
 
   const before = typeof part.input.old_text === 'string' ? part.input.old_text : null
   const after = typeof part.input.new_text === 'string' ? part.input.new_text : typeof part.input.content === 'string' ? part.input.content : null
@@ -364,9 +372,9 @@ const ToolRow = memo(function ToolRow({ part }: { part: ChatToolPart }): JSX.Ele
   return (
     <div className="tool-card" data-status={part.status}>
       <ToolCallCard
-        name={part.name}
+        name={step ? step.tool : part.name}
         summary={summary}
-        icon={<Icon size={16} strokeWidth={1.75} />}
+        icon={icon}
         status={CARD_STATUS[part.status]}
         args={Object.keys(part.input).length > 0 ? part.input : undefined}
         result={failed ? undefined : result}

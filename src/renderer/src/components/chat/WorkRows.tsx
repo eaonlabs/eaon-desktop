@@ -7,7 +7,9 @@ import { isGitHubCommand } from '../agent/githubLink'
 import { Octicon } from '../pullRequests/octicons'
 import { DiffStat } from '../chatCode/diff/DiffCard'
 import { AgentPlan } from '../ui/eaon/AgentPlan'
+import { PluginLogo } from '../plugins/PluginLogo'
 import { liveStep, runLines, stepKind, stepSummary, thoughtLine, thoughtRest, type StepCall, type StepKind } from './workLog'
+import { pluginSteps, type PluginApp } from './pluginSteps'
 
 /**
  * A reply's work, line by line: each run of calls as one quiet line of what
@@ -35,7 +37,18 @@ const gh = (part: ChatToolPart): boolean => part.name === 'run_command' && isGit
 
 const toCall = (part: ChatToolPart): StepCall => {
   const described = describeToolPart(part)
-  return { name: part.name, status: part.status, target: described.detail, label: described.label }
+  return { name: part.name, status: part.status, target: described.detail, label: described.label, plugin: pluginSteps(part.name, part.input) }
+}
+
+/** The apps a run of plugin calls used, as their logos: two at most, the second tucked behind the first. */
+function AppLogos({ apps }: { apps: PluginApp[] }): JSX.Element {
+  return (
+    <span className="wl-row__icon wl-row__apps" aria-hidden>
+      {apps.slice(0, 2).map((app) => (
+        <PluginLogo key={app.name} logo={app.logo} name={app.name} size={18} />
+      ))}
+    </span>
+  )
 }
 
 /** A run of calls: "Changed 2 files and ran 1 command +100 −6", opening into each call's own row. */
@@ -51,12 +64,21 @@ export const ToolRun = memo(function ToolRun({ parts }: { parts: ChatToolPart[] 
   // Commands that worked on GitHub (`gh pr create`) show its mark, as its links in the reply do.
   const github = running ? gh(parts[at]) : summary.kind === 'command' && parts.some(gh)
   const label = running ? liveStep(running) : summary.text
+  // A plugin call shows its app's logo: the one running now, or every app the finished run used.
+  const runningApp = running?.plugin?.find((s) => !s.lookup && s.app)?.app ?? running?.plugin?.find((s) => s.app)?.app
+  const apps: PluginApp[] = running ? (runningApp ? [runningApp] : []) : summary.apps
+  // Plugin calls with no app to show (looking the plugins up) get the plugin mark, not a wrench.
+  const plugged = running ? Boolean(running.plugin?.length) : calls.every((c) => c.plugin && c.plugin.length > 0)
   return (
     <div className="wl" data-open={open || undefined}>
       <button type="button" className="wl-row" aria-expanded={open} onClick={() => setOpen(!open)} title={open ? 'Hide the steps' : 'Show the steps'}>
-        <span className="wl-row__icon" aria-hidden>
-          {github ? <Octicon name="mark-github" size={15} /> : <Icon size={16} strokeWidth={1.8} />}
-        </span>
+        {apps.length > 0 ? (
+          <AppLogos apps={apps} />
+        ) : (
+          <span className="wl-row__icon" aria-hidden>
+            {github ? <Octicon name="mark-github" size={15} /> : plugged ? <Puzzle size={16} strokeWidth={1.8} /> : <Icon size={16} strokeWidth={1.8} />}
+          </span>
+        )}
         <span className={`wl-row__label${running ? ' step-shimmer' : ''}`}>{label}</span>
         {!running && <DiffStat added={lines.added} removed={lines.removed} className="wl-row__stat" />}
         {!running && summary.failed > 0 && <span className="wl-row__failed">{summary.failed} failed</span>}
