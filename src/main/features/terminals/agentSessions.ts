@@ -106,6 +106,18 @@ function eaonAgentDir(): string {
   return !fs.existsSync(own) && fs.existsSync(legacy) ? legacy : own
 }
 
+/** pi's own config folder: `PI_CODING_AGENT_DIR`, else ~/.pi/agent (pi's docs/cli.md, --agent-dir). */
+function piAgentDir(): string {
+  const set = env().PI_CODING_AGENT_DIR
+  return set ? set.replace(/^~(?=$|[/\\])/, home()) : path.join(home(), '.pi', 'agent')
+}
+
+/** Where pi files its sessions: `PI_CODING_AGENT_SESSION_DIR`, else its config folder's sessions. */
+function piSessionsRoot(): string {
+  const set = env().PI_CODING_AGENT_SESSION_DIR
+  return set ? set.replace(/^~(?=$|[/\\])/, home()) : path.join(piAgentDir(), 'sessions')
+}
+
 /* ------------------------------------------------------------------ helpers */
 
 const UUID = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
@@ -380,7 +392,15 @@ const eaonCli = openCodeKind('eaon-cli', ['eaon-cli'], 'eaon-cli')
 
 /** The folder Eaon Code files a working directory's sessions under. */
 export function eaonSessionDir(cwd: string): string {
-  return path.join(eaonAgentDir(), 'sessions', `--${cwd.replace(/^[/\\]/, '').replace(/[/\\:]/g, '-')}--`)
+  return path.join(eaonAgentDir(), 'sessions', sessionFolder(cwd))
+}
+
+/** The folder name pi (and Eaon Code, its fork) files a working directory under. */
+const sessionFolder = (cwd: string): string => `--${cwd.replace(/^[/\\]/, '').replace(/[/\\:]/g, '-')}--`
+
+/** The folder pi files a working directory's sessions under. */
+export function piSessionDir(cwd: string): string {
+  return path.join(piSessionsRoot(), sessionFolder(cwd))
 }
 
 const EAON_FILE_RE = new RegExp(`^[^_]+_(${UUID})\\.jsonl$`)
@@ -392,6 +412,23 @@ const eaonCode: AgentKind = {
   // Written once the first reply lands, so a file here always holds a turn.
   conversations: (cwd) => (cwd ? filesIn(eaonSessionDir(cwd), (n) => EAON_FILE_RE.exec(n)?.[1] ?? null) : Promise.resolve(new Map())),
   resumable: async (cwd, id) => (await eaonCode.conversations(cwd)).has(id),
+  resume: (command, id) => `${command} --session ${id}`,
+  continueLatest: (command) => `${command} --continue`
+}
+
+/* ------------------------------------------------------------------ pi */
+
+/**
+ * pi files its sessions as Eaon Code does (Eaon Code is a fork of it), under
+ * its own folder, and reopens one with the same `--session <id>`. The chats
+ * Eaon runs on pi (engines/pi) are these same sessions.
+ */
+const pi: AgentKind = {
+  id: 'pi',
+  bins: ['pi'],
+  named: named(new RegExp(`--session(?:-id)?(?:\\s+|=)(${UUID})`)),
+  conversations: (cwd) => (cwd ? filesIn(piSessionDir(cwd), (n) => EAON_FILE_RE.exec(n)?.[1] ?? null) : Promise.resolve(new Map())),
+  resumable: async (cwd, id) => (await pi.conversations(cwd)).has(id),
   resume: (command, id) => `${command} --session ${id}`,
   continueLatest: (command) => `${command} --continue`
 }
@@ -450,7 +487,8 @@ const OTHER_KINDS: Record<OtherAgentId, AgentKind> = {
   continue: otherKind('continue', ['cn']),
   plandex: otherKind('plandex', ['plandex', 'pdx']),
   jules: otherKind('jules', ['jules']),
-  qodo: otherKind('qodo', ['qodo'])
+  qodo: otherKind('qodo', ['qodo']),
+  pi
 }
 
 /* ------------------------------------------------------------------ lookup */

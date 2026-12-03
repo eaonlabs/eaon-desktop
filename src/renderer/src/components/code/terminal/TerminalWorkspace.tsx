@@ -28,6 +28,7 @@ import mistralLogo from '../../../assets/providers/mistral.svg'
 import hermesLogo from '../../../assets/providers/hermes.svg'
 import openClawLogo from '../../../assets/providers/openclaw.svg'
 import ollamaLogo from '../../../assets/providers/ollama.png'
+import piLogo from '../../../assets/apps/pi.svg'
 import { useApp } from '../../../state/store'
 import { HandoffDialog } from './HandoffDialog'
 import { ContextMenu } from '../../Sidebar'
@@ -893,7 +894,8 @@ const AGENT_LOGOS: Record<Exclude<TerminalAgentId, 'shell'>, string | { letter: 
   continue: { letter: 'C' },
   plandex: { letter: 'P' },
   jules: { letter: 'J' },
-  qodo: { letter: 'Q' }
+  qodo: { letter: 'Q' },
+  pi: piLogo
 }
 
 /** Programs that are no agent but have a logo of their own, by the name a pane shows. */
