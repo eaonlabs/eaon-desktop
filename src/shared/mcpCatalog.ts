@@ -69,6 +69,10 @@ export interface McpCatalogEntry {
   manualClientNeedsSecret?: boolean;
   /** The header a pasted token goes in, when it isn't `Authorization: <scheme> <token>` (Tradier's `API_KEY`). */
   tokenHeader?: string;
+  /** The MCP address is a session opened with the token when it connects
+   *  (Composio, main/composio.ts); `endpoint` is where sessions are made,
+   *  and answers 401 to an anonymous request, which is what the verifier checks. */
+  sessionEndpoint?: boolean;
   category?: McpCategory;
   /** Brokers: what an agent can actually do there, in one line, shown wherever the broker is offered. */
   tradingNote?: string;
@@ -131,6 +135,18 @@ const oauth = (id: string, displayName: string, summary: string, endpoint: strin
 });
 
 export const MCP_CATALOG: McpCatalogEntry[] = [
+  {
+    // One key, then each app signs in through Composio's own OAuth apps: the
+    // way Gmail and Google Calendar reach Eaon (Google runs no MCP server Eaon
+    // can register with). Verified live 2026-12-03. See shared/composio.ts.
+    id: "composio", displayName: "Composio",
+    summary: "Gmail, Google Calendar, Drive, Outlook and 1,000+ more apps through one connection.",
+    endpoint: "https://backend.composio.dev/api/v3.1/tool_router/session", authMode: "pastedToken", authScheme: "",
+    extraHeaders: {}, tokenHeader: "x-api-key", sessionEndpoint: true,
+    tokenCreationURL: "https://dashboard.composio.dev/", tokenCreationURLIsPrefilled: false,
+    tokenFieldPlaceholder: "Paste a Composio project API key",
+    tokenHint: "At dashboard.composio.dev open your project → API Keys → Create API key. Then connect Gmail and the other apps below; each opens Composio’s sign-in in your browser.",
+  },
   {
     id: "github", displayName: "GitHub", summary: "Repos, issues, and pull requests.",
     endpoint: "https://api.githubcopilot.com/mcp/", authMode: "pastedToken", authScheme: "Bearer",

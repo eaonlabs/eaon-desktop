@@ -7,6 +7,7 @@ import type { McpServerStatus } from '@shared/types'
 import { PluginLogo } from './PluginLogo'
 import { pluginServerId, refreshServers, useConnectedPlugins, useMcpStatuses } from './usePlugins'
 import { AppConnections } from './AppConnections'
+import { ComposioApps } from './ComposioApps'
 
 /**
  * The built-in plugin catalog: each entry is a hosted MCP server the model can
@@ -194,6 +195,7 @@ export function PluginConnect({
         <TokenPanel entry={entry} connected={connected} />
       )}
       {connected && status?.state === 'error' && status.error && <ErrorNote text={status.error} />}
+      {connected && entry.sessionEndpoint && <ComposioApps />}
     </>
   )
 }

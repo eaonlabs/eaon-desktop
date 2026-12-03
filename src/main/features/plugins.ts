@@ -1,10 +1,13 @@
+import { shell } from 'electron'
 import type { McpServer, McpServerStatus } from '@shared/types'
 import type { PluginSignInResult } from '@shared/plugins'
+import type { ComposioLinkResult, ComposioState } from '@shared/composio'
 import { MCP_CATALOG, mcpCatalogEntry, type McpCatalogEntry } from '@shared/mcpCatalog'
 import { store } from '../store'
 import { secrets } from '../secrets'
 import { getStatuses, reconnectMcpServer, syncMcpServers } from '../mcp'
 import { cancelSignIn, ClientIdRequiredError, signIn, signOut, storedClientId } from '../mcpOAuth'
+import { composioState, connectComposio, disconnectComposio, linkComposioApp, unlinkComposioApp, type ComposioDeps, type ComposioSaved } from '../composio'
 import type { Feature } from './types'
 
 /**
@@ -23,8 +26,19 @@ function catalogEntry(pluginId: string): McpCatalogEntry {
   return entry
 }
 
-/** Writes (or replaces) the server row for a catalog plugin. */
-function upsertRow(entry: McpCatalogEntry): void {
+/** Composio's key in the vault, and the session it opened (composio.json, nothing secret). */
+const composioDeps: ComposioDeps = {
+  key: () => secrets.get('plugin:composio') || undefined,
+  setKey: (key) => secrets.set('plugin:composio', key),
+  load: () => store.getJson<ComposioSaved>('composio.json', {}),
+  save: (saved) => store.setJson('composio.json', saved)
+}
+
+/** Sign-ins to Composio apps waiting on the browser, by toolkit, so Cancel can stop the wait. */
+const composioLinks = new Map<string, AbortController>()
+
+/** Writes (or replaces) the server row for a catalog plugin. `url` is a session's address for one that opens sessions. */
+function upsertRow(entry: McpCatalogEntry, url = entry.endpoint): void {
   const servers = store.getMcpServers().filter((server) => server.pluginId !== entry.id)
   servers.push({
     id: serverIdFor(entry.id),
@@ -33,7 +47,7 @@ function upsertRow(entry: McpCatalogEntry): void {
     command: '',
     args: [],
     env: {},
-    url: entry.endpoint,
+    url,
     enabled: true,
     official: true,
     pluginId: entry.id
@@ -101,6 +115,7 @@ async function signInTo(
 async function disconnectPlugin(pluginId: string): Promise<McpServerStatus[]> {
   const entry = catalogEntry(pluginId)
   if (entry.authMode === 'oauth') await signOut(serverIdFor(pluginId), entry.endpoint)
+  if (entry.sessionEndpoint) await disconnectComposio(composioDeps)
   secrets.set(`plugin:${pluginId}`, '')
   removeRow(pluginId)
   await syncMcpServers()
@@ -118,6 +133,12 @@ export const pluginsFeature: Feature = {
     ipcMain.handle('plugins:connect', async (_e, pluginId: string, token: string) => {
       const entry = catalogEntry(pluginId)
       if (!token) return disconnectPlugin(pluginId)
+      if (entry.sessionEndpoint) {
+        // Composio: the key is checked by opening a session with it, and only kept if that works.
+        upsertRow(entry, await connectComposio(composioDeps, token))
+        await reconnectMcpServer(serverIdFor(pluginId))
+        return getStatuses()
+      }
       if (entry.authMode === 'pastedToken') secrets.set(`plugin:${pluginId}`, token)
       upsertRow(entry)
       await reconnectMcpServer(serverIdFor(pluginId))
@@ -153,6 +174,39 @@ export const pluginsFeature: Feature = {
       if (server?.url) await signOut(serverId, server.url)
       await reconnectMcpServer(serverId)
       return getStatuses()
+    })
+
+    /** Composio's apps: which are connected. Never the key. */
+    ipcMain.handle('composio:state', (): Promise<ComposioState> => composioState(composioDeps))
+
+    /** Connects one Composio app: opens its sign-in in the browser and resolves when that finishes, fails or is cancelled. */
+    ipcMain.handle('composio:link', async (_e, toolkit: string): Promise<ComposioLinkResult> => {
+      if (typeof toolkit !== 'string' || !/^[a-z0-9_-]{1,64}$/i.test(toolkit)) throw new Error('Unknown app')
+      composioLinks.get(toolkit)?.abort()
+      const controller = new AbortController()
+      composioLinks.set(toolkit, controller)
+      try {
+        const result = await linkComposioApp(composioDeps, toolkit.toLowerCase(), {
+          open: (url) => shell.openExternal(url),
+          signal: controller.signal
+        })
+        return { ...result, state: await composioState(composioDeps) }
+      } catch (error) {
+        return { ok: false, status: 'FAILED', error: error instanceof Error ? error.message : String(error), state: await composioState(composioDeps) }
+      } finally {
+        if (composioLinks.get(toolkit) === controller) composioLinks.delete(toolkit)
+      }
+    })
+
+    ipcMain.handle('composio:cancel-link', (_e, toolkit: string) => {
+      composioLinks.get(String(toolkit))?.abort()
+    })
+
+    /** Disconnects one app at Composio (its account there is deleted). */
+    ipcMain.handle('composio:unlink', async (_e, accountId: string): Promise<ComposioState> => {
+      if (typeof accountId !== 'string' || !accountId) throw new Error('Unknown account')
+      await unlinkComposioApp(composioDeps, accountId)
+      return composioState(composioDeps)
     })
 
     /** The client id previously typed for a plugin, to pre-fill the form. */

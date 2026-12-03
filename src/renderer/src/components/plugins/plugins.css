@@ -245,3 +245,32 @@
   grid-template-columns: repeat(3, 24px);
   gap: 5px;
 }
+
+/* Composio's apps (ComposioApps.tsx), inside the Composio row's panel. */
+.composio-apps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+.composio-apps__list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.composio-app {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  min-width: 0;
+}
+.composio-app + .composio-app {
+  border-top: 1px solid var(--border);
+}
+.composio-app .plugin-row__body {
+  flex: 1;
+  min-width: 0;
+}
