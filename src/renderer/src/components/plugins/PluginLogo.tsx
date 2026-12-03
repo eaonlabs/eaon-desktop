@@ -54,7 +54,8 @@ export function PluginLogo({
   // black marks (GitHub, Notion) would vanish on the dark one.
   if (art && logo?.endsWith('.svg')) {
     return (
-      <span className="plugin-logo plugin-logo--color" style={{ width: size, height: size }} aria-hidden="true">
+      // Padding in px: a percentage would be of the row's width, not the tile's.
+      <span className="plugin-logo plugin-logo--color" style={{ width: size, height: size, padding: Math.round(size * 0.17) }} aria-hidden="true">
         <img src={art} alt="" draggable={false} />
       </span>
     )
