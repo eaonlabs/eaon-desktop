@@ -6,6 +6,9 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-07-01",
   "routes": [{ "pattern": "connect.eaon.dev", "custom_domain": true }],
+  // Only connect.eaon.dev answers: no *.workers.dev or preview second origin.
+  "workers_dev": false,
+  "preview_urls": false,
   "vars": { "PUBLIC_URL": "https://connect.eaon.dev" },
   // Per install (its Composio user): sign-in polling plus a busy agent fit well inside this.
   "ratelimits": [{ "name": "LIMITER", "namespace_id": "4207", "simple": { "limit": 300, "period": 60 } }],
