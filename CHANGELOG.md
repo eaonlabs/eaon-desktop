@@ -5,6 +5,10 @@ All notable changes to Eaon are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Added
+- **pi's usage in Settings → Usage.** What pi used, in Eaon or in its own terminal, is read from pi's own sessions and shown as pi, per day and model, as Claude Code's and Codex's are.
+- **Handing a pi conversation to another agent reads the conversation itself.** In the ADE, handing off from pi now passes on what was said and done, from pi's session (the branch pi is on), rather than the terminal's text.
+
 ## [2026.7.9-beta.3] — 2026-12-03
 
 A beta, for those who turned on beta updates (Settings → General → Software update).

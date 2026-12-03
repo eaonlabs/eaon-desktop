@@ -340,7 +340,7 @@ export function dailyTotals(days: LedgerDays, pricing: ToknPricing, billingOf: B
 export const cliProvider = (tool: CliUsageTool): string => `cli:${tool}`
 
 const CLI_TOOLS = new Set<string>([
-  'claude-code', 'claude-desktop', 'codex', 'cursor', 'gemini-cli', 'grok', 'qwen-code', 'copilot-cli', 'opencode', 'amp', 'droid', 'kimi-cli'
+  'claude-code', 'claude-desktop', 'codex', 'cursor', 'gemini-cli', 'grok', 'qwen-code', 'copilot-cli', 'opencode', 'amp', 'droid', 'kimi-cli', 'pi'
 ] satisfies CliUsageTool[])
 
 export function toolOf(providerId: string): UsageTool {

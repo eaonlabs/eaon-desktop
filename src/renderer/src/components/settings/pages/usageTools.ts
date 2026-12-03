@@ -15,7 +15,8 @@ export const TOOL_LABEL: Record<UsageTool, string> = {
   opencode: 'opencode',
   amp: 'Amp',
   droid: 'Droid',
-  'kimi-cli': 'Kimi CLI'
+  'kimi-cli': 'Kimi CLI',
+  pi: 'pi'
 }
 /** Bottom to top in a bar, and the legend's order. */
 export const TOOL_ORDER: UsageTool[] = [
@@ -31,7 +32,8 @@ export const TOOL_ORDER: UsageTool[] = [
   'opencode',
   'amp',
   'droid',
-  'kimi-cli'
+  'kimi-cli',
+  'pi'
 ]
 
 /** Each tool's colour in the chart and the legend: the tool's own where it has one. */
@@ -48,7 +50,9 @@ export const TOOL_COLOR: Record<UsageTool, string> = {
   opencode: '#f0b429',
   amp: '#f97316',
   droid: '#ec4899',
-  'kimi-cli': '#22d3ee'
+  'kimi-cli': '#22d3ee',
+  // pi's own blue, from its logo.
+  pi: '#4d9abf'
 }
 
 /** The tool a model row's use came from: a CLI's rows have `cli:<tool>` as their provider. */

@@ -303,4 +303,4 @@ export const PROMPT_ARG: Partial<Record<TerminalAgentId, 'positional' | '--promp
 }
 
 /** Agents whose own transcript Eaon reads for a handoff; any other hands over its terminal's text. */
-export const HANDOFF_TRANSCRIPT_AGENTS: readonly TerminalAgentId[] = ['claude', 'codex']
+export const HANDOFF_TRANSCRIPT_AGENTS: readonly TerminalAgentId[] = ['claude', 'codex', 'pi']

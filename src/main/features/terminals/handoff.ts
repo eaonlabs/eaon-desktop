@@ -72,6 +72,7 @@ export function describeAction(name: string, input: Record<string, unknown>): st
   const file = str('file_path') || str('path') || str('notebook_path')
   switch (name) {
     case 'Bash':
+    case 'bash':
     case 'shell':
     case 'exec_command':
     case 'local_shell': {
@@ -82,8 +83,10 @@ export function describeAction(name: string, input: Record<string, unknown>): st
     case 'Edit':
     case 'MultiEdit':
     case 'NotebookEdit':
+    case 'edit':
       return file ? `edited ${clip(file, ACTION_MAX)}` : null
     case 'Write':
+    case 'write':
       return file ? `wrote ${clip(file, ACTION_MAX)}` : null
     case 'apply_patch': {
       const patch = typeof input.input === 'string' ? input.input : typeof input.patch === 'string' ? input.patch : ''
@@ -103,6 +106,11 @@ export function describeAction(name: string, input: Record<string, unknown>): st
     case 'LS':
     case 'TodoWrite':
     case 'update_plan':
+    // pi's read-only tools.
+    case 'read':
+    case 'grep':
+    case 'find':
+    case 'ls':
       return null
     default:
       return `used ${name}`
@@ -216,10 +224,48 @@ export function codexTurns(jsonl: string): HandoffTurn[] {
   return turns
 }
 
+/**
+ * The conversation in a pi session (`~/.pi/agent/sessions/--<cwd>--/<ts>_<id>.jsonl`,
+ * pi's docs/session-format.md). A session is a tree: going back and editing
+ * an earlier message starts a branch, so this follows the latest entry back
+ * to the start through `parentId`, the branch pi itself is on.
+ */
+export function piTurns(jsonl: string): HandoffTurn[] {
+  const entries = lines(jsonl).filter((e) => typeof e.id === 'string')
+  const byId = new Map(entries.map((e) => [e.id as string, e]))
+  const path: Record<string, unknown>[] = []
+  let at: Record<string, unknown> | undefined = [...entries].reverse().find((e) => e.type === 'message')
+  const seen = new Set<string>()
+  while (at && !seen.has(at.id as string)) {
+    seen.add(at.id as string)
+    path.push(at)
+    at = typeof at.parentId === 'string' ? byId.get(at.parentId) : undefined
+  }
+  const turns: HandoffTurn[] = []
+  for (const entry of path.reverse()) {
+    if (entry.type !== 'message') continue
+    const message = (entry.message ?? {}) as { role?: string; content?: unknown }
+    const blocks = Array.isArray(message.content) ? (message.content as { type?: string; text?: string; name?: string; arguments?: Record<string, unknown> }[]) : []
+    const text = typeof message.content === 'string' ? message.content : blocks.filter((b) => b.type === 'text' && typeof b.text === 'string').map((b) => b.text!.trim()).filter(Boolean).join('\n\n')
+    if (message.role === 'user') {
+      const said = stripNotes(text)
+      if (said && !harnessText(said)) push(turns, 'user', said)
+    } else if (message.role === 'assistant') {
+      const actions = blocks
+        .filter((b) => b.type === 'toolCall' && b.name)
+        .map((b) => describeAction(b.name!, b.arguments ?? {}))
+        .filter((a): a is string => Boolean(a))
+      push(turns, 'assistant', text, actions)
+    }
+  }
+  return turns
+}
+
 /** Readers for the agents whose transcripts Eaon understands. */
 const READERS: Partial<Record<TerminalAgentId, (jsonl: string) => HandoffTurn[]>> = {
   claude: claudeTurns,
-  codex: codexTurns
+  codex: codexTurns,
+  pi: piTurns
 }
 
 export const readsTranscript = (agent: TerminalAgentId): boolean => Boolean(READERS[agent])
