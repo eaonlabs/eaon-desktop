@@ -20,6 +20,7 @@ import { addTo, count, listFiles, listJsonl, num, readLines, type CliDays } from
  *   Amp          ~/.local/share/amp/threads/T-*.json               per reply
  *   Droid        ~/.factory/sessions/**\/*.settings.json            per session
  *   Kimi CLI     ~/.kimi/sessions/<group>/<session>/wire.jsonl     per reply
+ *   pi           ~/.pi/agent/sessions/--<cwd>--/<ts>_<id>.jsonl    per reply
  *
  * Cursor keeps no counts on this computer at all (its chats hold the text
  * and nothing about tokens), so its usage comes from the CSV its dashboard
@@ -543,8 +544,49 @@ export const kimiSource: FileSource = {
   read: (file, root) => readKimi(file, root)
 }
 
+/* ------------------------------------------------------------------- pi */
+
+/**
+ * A pi session (pi's docs/session-format.md): each assistant message carries
+ * its provider's usage, with input, cache reads and cache writes apart and
+ * reasoning already in output; `usage` entries are model work outside the
+ * conversation (cache warming) and count too. Chats Eaon runs on pi are pi
+ * sessions as well, so they show here as pi's, as Codex's do under Codex.
+ */
+export async function readPi(file: string): Promise<CliDays> {
+  const days: CliDays = {}
+  const fallback = await mtimeDay(file)
+  await readLines(
+    file,
+    0,
+    has('"usage"'),
+    (line) => {
+      const entry = obj(parse(line))
+      if (!entry) return
+      const message = obj(entry.message)
+      const usage = entry.type === 'usage' ? obj(entry.usage) : message?.role === 'assistant' ? obj(message.usage) : undefined
+      if (!usage) return
+      const input = num(usage.input)
+      const output = num(usage.output)
+      const cacheRead = num(usage.cacheRead)
+      const cacheWrite = num(usage.cacheWrite)
+      if (input + output + cacheRead + cacheWrite === 0) return
+      const model = str(entry.type === 'usage' ? entry.model : message?.model) || 'unknown'
+      addTo(days, dayOf(entry.timestamp, fallback), model, { input, output, cacheRead, cacheWrite })
+    },
+    true
+  )
+  return days
+}
+
+export const piSource: FileSource = {
+  tool: 'pi',
+  files: (root) => listJsonl(root),
+  read: (file) => readPi(file)
+}
+
 /** Every tool read file by file, in the order the scanner reads them. */
-export const FILE_SOURCES: FileSource[] = [geminiSource, qwenSource, grokSource, copilotSource, opencodeSource, ampSource, droidSource, kimiSource]
+export const FILE_SOURCES: FileSource[] = [geminiSource, qwenSource, grokSource, copilotSource, opencodeSource, ampSource, droidSource, kimiSource, piSource]
 
 /** Each file-read tool's folder: where it keeps its usage, following the tool's own overrides. */
 export function sourceRoots(env: NodeJS.ProcessEnv = process.env, home: string = os.homedir()): Record<FileTool, string> {
@@ -557,7 +599,9 @@ export function sourceRoots(env: NodeJS.ProcessEnv = process.env, home: string =
     opencode: path.join(dataHome, 'opencode'),
     amp: path.join(dataHome, 'amp'),
     droid: path.join(home, '.factory'),
-    'kimi-cli': env.KIMI_SHARE_DIR || path.join(home, '.kimi')
+    'kimi-cli': env.KIMI_SHARE_DIR || path.join(home, '.kimi'),
+    // pi's sessions folder: its own override, else under its config folder.
+    pi: env.PI_CODING_AGENT_SESSION_DIR || path.join(env.PI_CODING_AGENT_DIR || path.join(home, '.pi', 'agent'), 'sessions')
   }
 }
 

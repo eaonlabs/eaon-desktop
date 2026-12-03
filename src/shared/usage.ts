@@ -135,6 +135,7 @@ export type UsageTool =
   | 'amp'
   | 'droid'
   | 'kimi-cli'
+  | 'pi'
 
 /** The coding CLIs whose own usage Settings → Usage reads, as Tokn names them. */
 export type CliUsageTool = Exclude<UsageTool, 'eaon'>
