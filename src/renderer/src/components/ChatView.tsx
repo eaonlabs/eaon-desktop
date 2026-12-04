@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, memo, useMemo } from 'react'
+import { Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, memo, useMemo } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import { useShallow } from 'zustand/react/shallow'
 import {
@@ -58,7 +58,7 @@ import { TemporaryHint, TemporaryLabel, TemporaryNote, TemporaryPill, TemporaryT
 import { exportChatToFile } from './chat/exportChat'
 import { ArchivedNote } from './chat/ArchivedNote'
 import { WorkerFace } from './workers/WorkerFace'
-import { ChatCardContext, WorkerCardRow, WorkerEventLine } from './workers/WorkerCards'
+import { ChatCardContext, WorkerCardRow, WorkerEventLine, WorkerThreadContext } from './workers/WorkerCards'
 import { CardDeckContext, StockCards, useCardDeck } from './workers/WorkerUi'
 import { useWorkers } from './workers/workersStore'
 import { ChannelLogo } from './channels/ChannelLogo'
@@ -1116,13 +1116,26 @@ function ReplyActions({
   const { setMessageFeedback, retryReply, forkChat, setComposerDraft } = useApp(
     useShallow((s) => ({ setMessageFeedback: s.setMessageFeedback, retryReply: s.retryReply, forkChat: s.forkChat, setComposerDraft: s.setComposerDraft }))
   )
-  const quote = (): void => {
+  // In a worker's thread: an emoji kept on the worker's reply, and Reply quoting it into the worker's message box.
+  const inWorker = useContext(WorkerThreadContext)
+  const quoted = (): string => {
     const selection = window.getSelection()
     const picked = selection && !selection.isCollapsed && row.current?.contains(selection.anchorNode) ? selection.toString().trim() : ''
     const source = picked || text.trim()
     const excerpt = source.length > 280 ? `${source.slice(0, 280).trimEnd()}…` : source
-    setComposerDraft(`${excerpt.split('\n').map((line) => `> ${line}`).join('\n')}\n\n`)
+    return `${excerpt.split('\n').map((line) => `> ${line}`).join('\n')}\n\n`
   }
+  const quote = (): void => setComposerDraft(quoted())
+  const workerActions =
+    !chatActions && inWorker
+      ? {
+          onReact: (reaction: string | null) =>
+            void window.api.workers
+              .feedback(inWorker.workerId, message.id, reaction, inWorker.threadId)
+              .catch((error: unknown) => notify(`Couldn't keep that reaction: ${errorText(error)}`, 'error')),
+          onReply: () => useWorkers.getState().prefillComposer(inWorker.workerId, quoted())
+        }
+      : {}
   return (
     <MessageActions
       text={text}
@@ -1137,7 +1150,7 @@ function ReplyActions({
             onFork: () => forkChat(message.id),
             ...(canRetry ? { onRetry: () => retryReply(message.id) } : {})
           }
-        : {})}
+        : workerActions)}
     >
       {message.routed && (
         <span className="usage-line routed-line" title={`Adaptive chose ${message.routed.label} for this reply: ${message.routed.reason}`}>

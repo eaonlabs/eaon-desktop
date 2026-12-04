@@ -47,6 +47,9 @@ import { connectApp } from './WorkerDetails'
 import { plainLine } from './WorkersSidebar'
 import { openConnect, WorkerConnectSheet } from './WorkerConnect'
 import { WorkerCreate } from './WorkerCreate'
+import { greeting } from './greeting'
+import { useConnectedPlugins } from '../plugins/usePlugins'
+import { useFirstName } from './firstName'
 import { TeamDecisions } from './TeamDecisions'
 import { VaultPage } from './WorkerVault'
 import { SignInSheet, WorkerThreadContext } from './WorkerCards'
@@ -617,12 +620,17 @@ function WorkerStarter({ worker, now }: { worker: Worker; now: number }): JSX.El
     useShallow((s) => ({ prefillComposer: s.prefillComposer, startTeaching: s.startTeaching, teaching: s.teaching }))
   )
   const stamp = timeStamp(worker.createdAt, null, now)
+  const user = useFirstName()
+  const connected = useConnectedPlugins()
+  // The apps it can use: every connected one, or the ones switched on for it.
+  const apps = connected.filter((c) => c.server.enabled && (worker.plugins === null || worker.plugins.includes(c.server.id))).map((c) => c.entry.displayName)
+  const { hello, offer } = greeting({ name: worker.name, purpose: worker.purpose, access: worker.access, user, at: worker.createdAt, apps, platform: document.body.dataset.platform ?? '' })
   return (
     <div className="wk-starter">
       {stamp && <div className="thread-time">{stamp}</div>}
       <div className="msg--assistant wk-starter__hello">
-        <div className="msg-bubble">Hi! I’m {worker.name}. Hand me a real job and I’ll get it done.</div>
-        {worker.purpose && <div className="msg-bubble">You set me up for this: “{worker.purpose}”</div>}
+        <div className="msg-bubble">{hello}</div>
+        <div className="msg-bubble">{offer}</div>
       </div>
       <section className="ask-card wk-starter__card" aria-labelledby={`start-${worker.id}`}>
         <header className="ask-card__head">

@@ -3671,6 +3671,24 @@ export class WorkersEngine {
     this.deps.onMessage?.(id, clone(last), key)
   }
 
+  /**
+   * The user's reaction to one of the worker's replies (an emoji, or null to
+   * take it back), kept on that message as a chat keeps it on a reply. The
+   * worker isn't told: it is the user's note, not a message.
+   */
+  setFeedback(id: string, messageId: string, reaction: string | null, threadId: string = MAIN_THREAD): ChatMessage {
+    if (reaction !== null && (typeof reaction !== 'string' || reaction.length === 0 || reaction.length > 16)) throw new Error('A reaction is one emoji.')
+    this.require(id)
+    const key = threadId === MAIN_THREAD || this.info(this.require(id), threadId) ? threadId : MAIN_THREAD
+    const thread = this.thread(id, key)
+    const message = thread.messages.find((m) => m.id === messageId)
+    if (!message || message.role !== 'assistant') throw new Error('That reply is no longer here.')
+    message.feedback = { ...(message.feedback ?? {}), reaction }
+    this.deps.saveThread(thread)
+    this.deps.onMessage?.(id, clone(message), key)
+    return clone(message)
+  }
+
   /** The apps linked to a worker. */
   appsOf(id: string): WorkerAppLink[] {
     return clone(this.require(id).apps)

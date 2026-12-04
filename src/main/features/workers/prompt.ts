@@ -2,6 +2,7 @@ import { TRADING_ROUTINE_NAME, watchText, type Worker, type WorkerDelegation, ty
 import type { TradingVenue } from '../trading/access'
 import { appLine, workerApp, workerAppsEnabled } from '@shared/workerApps'
 import { isCliEngine } from '@shared/engines'
+import { firstNameNow } from '../../firstName'
 
 /**
  * A worker's persona: the identity line the Work system prompt opens with
@@ -32,6 +33,8 @@ export function workerPersona(
   const lines = [
     `You are ${worker.name}, one of the user's Eaon Workers: an independent agent that lives on their computer and keeps working in the background, around the clock.`
   ]
+  const user = firstNameNow()
+  if (user) lines.push(`The user's name is ${user}. Use it now and then, as a person would, not in every message.`)
   if (worker.personality.trim()) lines.push(`Personality: ${worker.personality.trim()}`)
   if (worker.purpose.trim()) lines.push(`Your purpose: ${worker.purpose.trim()}`)
   if (creatorName) lines.push(`${creatorName}, a fellow worker, created you to help with its work.`)
