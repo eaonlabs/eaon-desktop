@@ -23,6 +23,7 @@ import { CommandSandbox } from './CommandSandbox'
 import { updateLabel, versionLabel } from '@shared/version'
 import { shownTabs, TAB_LABEL } from '@shared/tabs'
 import { TabsPicker } from '../TabsPicker'
+import { openUpdateNotes } from '../../whatsNew/UpdateNotes'
 
 export function GeneralPage(): JSX.Element {
   const { settings, patchSettings } = useApp(useShallow((s) => ({ settings: s.settings, patchSettings: s.patchSettings })))
@@ -260,9 +261,8 @@ export function GeneralPage(): JSX.Element {
             </button>
           </Row>
           <Row title="Release notes" description={version ? `What changed in Eaon ${version}` : "What's new in Eaon"}>
-            <button type="button" className="btn btn--ghost btn--sm" onClick={() => void window.api.app.openReleaseNotes()}>
-              View release notes
-              <ExternalLink size={13} strokeWidth={1.9} aria-hidden />
+            <button type="button" className="btn btn--ghost btn--sm" onClick={() => void openUpdateNotes()}>
+              What’s new
             </button>
           </Row>
         </Card>

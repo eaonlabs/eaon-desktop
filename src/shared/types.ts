@@ -751,6 +751,14 @@ export interface Settings {
      * it's answered. Unset: not yet.
      */
     placeAsked?: boolean
+    /**
+     * The version (`app.getVersion()`) whose "Here's what's new" popup this
+     * install has had (components/whatsNew/UpdateNotes.tsx). A fresh install
+     * starts on its own version; an update finds an older one here, and the
+     * popup shows what changed since. Unset: an install from before the
+     * popup, which gets the version it updated to.
+     */
+    notesSeen?: string
   }
   /** The tokn command, which ships inside Eaon (main/features/toknCli.ts). */
   toknCli: {

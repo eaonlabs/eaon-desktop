@@ -22,18 +22,21 @@ interface OnboardingState {
   /** "Where should your tabs go?" after updating (PlacePrompt) is up. */
   placeOpen: boolean
   setPlaceOpen: (open: boolean) => void
+  /** "Here's what's new" after an update (whatsNew/UpdateNotes) is up. */
+  notesOpen: boolean
+  setNotesOpen: (open: boolean) => void
 }
 
 /**
- * The setup, a tour or "Pick your tabs" is on screen. The star popup in the
- * corner doesn't count that time, so a fresh install meets it after the
- * setup, not on top of it.
+ * The setup, a tour, "Pick your tabs" or what's new is on screen. The star
+ * popup in the corner doesn't count that time, so a fresh install meets it
+ * after the setup, not on top of it.
  */
 export function onboardingShowing(): boolean {
   // Before settings load, whether the setup is coming isn't known yet: counted as showing.
   const setup = useApp.getState().settings?.onboarding.setup
-  const { tourOpen, tabsOpen, placeOpen } = useOnboarding.getState()
-  return setup === undefined || setup === 'pending' || tourOpen || tabsOpen || placeOpen
+  const { tourOpen, tabsOpen, placeOpen, notesOpen } = useOnboarding.getState()
+  return setup === undefined || setup === 'pending' || tourOpen || tabsOpen || placeOpen || notesOpen
 }
 
 /** onboardingShowing as a hook: a corner card steps aside while the setup, a tour or "Pick your tabs" is up, and comes back after. */
@@ -42,7 +45,8 @@ export function useOnboardingShowing(): boolean {
   const tour = useOnboarding((s) => s.tourOpen)
   const tabs = useOnboarding((s) => s.tabsOpen)
   const place = useOnboarding((s) => s.placeOpen)
-  return setup === undefined || setup === 'pending' || tour || tabs || place
+  const notes = useOnboarding((s) => s.notesOpen)
+  return setup === undefined || setup === 'pending' || tour || tabs || place || notes
 }
 
 export const useOnboarding = create<OnboardingState>((set, get) => ({
@@ -65,5 +69,7 @@ export const useOnboarding = create<OnboardingState>((set, get) => ({
   tabsOpen: false,
   setTabsOpen: (tabsOpen) => set({ tabsOpen }),
   placeOpen: false,
-  setPlaceOpen: (placeOpen) => set({ placeOpen })
+  setPlaceOpen: (placeOpen) => set({ placeOpen }),
+  notesOpen: false,
+  setNotesOpen: (notesOpen) => set({ notesOpen })
 }))

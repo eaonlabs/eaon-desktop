@@ -7,6 +7,9 @@ import { docPath, storeDir } from '../src/main/storeFiles'
 import { noteFirstRun } from '../src/main/features/onboarding'
 import { WHATS_NEW_RELEASE } from '@shared/whatsNew'
 
+/** The version the test build of Electron says it is (test/stubs/electron.ts). */
+const VERSION = '0.0.0-test'
+
 /**
  * Which installs get the first-run setup and which tour, decided at startup
  * from what's on disk (main/features/onboarding.ts).
@@ -30,43 +33,43 @@ test('a fresh install gets the setup and the tour of the app, and nothing is new
   await profile({})
   noteFirstRun()
   // `fresh`: the star card may welcome it to Eaon; an updated install is never marked.
-  assert.deepEqual(onboarding(), { setup: 'pending', tour: 'pending', whatsNew: WHATS_NEW_RELEASE, fresh: true, finished: false })
+  assert.deepEqual(onboarding(), { setup: 'pending', tour: 'pending', whatsNew: WHATS_NEW_RELEASE, fresh: true, notesSeen: VERSION, finished: false })
   // Quitting halfway: the next launch sees its own settings, and changes nothing.
   noteFirstRun()
-  assert.deepEqual(onboarding(), { setup: 'pending', tour: 'pending', whatsNew: WHATS_NEW_RELEASE, fresh: true, finished: false })
+  assert.deepEqual(onboarding(), { setup: 'pending', tour: 'pending', whatsNew: WHATS_NEW_RELEASE, fresh: true, notesSeen: VERSION, finished: false })
 })
 
 test('an install updated from 2026.6 gets the setup, then what’s new', async () => {
   delete process.env.EAON_ONBOARDING
   await profile({ 'settings.json': { activeWorkspaceId: 'work', appearance: { mode: 'dark' } }, 'chats.json': [] })
   noteFirstRun()
-  assert.deepEqual(onboarding(), { setup: 'pending', tour: 'done', whatsNew: null, finished: false })
+  assert.deepEqual(onboarding(), { setup: 'pending', tour: 'done', whatsNew: null, notesSeen: VERSION, finished: false })
   // Its own settings are untouched.
   assert.equal(store.getSettings().appearance.mode, 'dark')
   // The next launch, before it's been through the setup, leaves it due.
   noteFirstRun()
-  assert.deepEqual(onboarding(), { setup: 'pending', tour: 'done', whatsNew: null, finished: false })
+  assert.deepEqual(onboarding(), { setup: 'pending', tour: 'done', whatsNew: null, notesSeen: VERSION, finished: false })
 })
 
 test('an install with chats but no settings counts as updated, not fresh', async () => {
   delete process.env.EAON_ONBOARDING
   await profile({ 'chats.json': [] })
   noteFirstRun()
-  assert.deepEqual(onboarding(), { setup: 'pending', tour: 'done', whatsNew: null, finished: false })
+  assert.deepEqual(onboarding(), { setup: 'pending', tour: 'done', whatsNew: null, notesSeen: VERSION, finished: false })
 })
 
 test('a 2026.7 beta that marked the setup done without showing it gets the setup now', async () => {
   delete process.env.EAON_ONBOARDING
   await profile({ 'settings.json': { onboarding: { setup: 'done', tour: 'done', finishedAt: null } } })
   noteFirstRun()
-  assert.deepEqual(onboarding(), { setup: 'pending', tour: 'done', whatsNew: null, finished: false })
+  assert.deepEqual(onboarding(), { setup: 'pending', tour: 'done', whatsNew: null, notesSeen: VERSION, finished: false })
 })
 
 test('a 2026.7 beta that went through the setup gets only what’s new', async () => {
   delete process.env.EAON_ONBOARDING
   await profile({ 'settings.json': { onboarding: { setup: 'skipped', tour: 'skipped', finishedAt: 1_760_000_000_000 } } })
   noteFirstRun()
-  assert.deepEqual(onboarding(), { setup: 'skipped', tour: 'skipped', whatsNew: null, finished: true })
+  assert.deepEqual(onboarding(), { setup: 'skipped', tour: 'skipped', whatsNew: null, notesSeen: VERSION, finished: true })
 })
 
 test('an install that has seen this release’s what’s new isn’t shown it again; one from an earlier release’s is', async () => {
@@ -77,7 +80,19 @@ test('an install that has seen this release’s what’s new isn’t shown it ag
 
   await profile({ 'settings.json': { onboarding: { setup: 'done', tour: 'done', finishedAt: 1_760_000_000_000, whatsNew: '2026.1' } } })
   noteFirstRun()
-  assert.deepEqual(onboarding(), { setup: 'done', tour: 'done', whatsNew: null, finished: true })
+  assert.deepEqual(onboarding(), { setup: 'done', tour: 'done', whatsNew: null, notesSeen: VERSION, finished: true })
+})
+
+test('the popup of what changed: an update keeps the version it last saw, so the popup shows what changed since', async () => {
+  delete process.env.EAON_ONBOARDING
+  // Updated from an earlier version that had the popup: left as it was, for the popup to compare with this one.
+  await profile({ 'settings.json': { onboarding: { setup: 'done', tour: 'done', finishedAt: 1_760_000_000_000, whatsNew: WHATS_NEW_RELEASE, notesSeen: '0.0.0-older' } } })
+  noteFirstRun()
+  assert.equal(store.getSettings().onboarding.notesSeen, '0.0.0-older')
+  // From before the popup: nothing recorded, so it shows this version's.
+  await profile({ 'settings.json': { onboarding: { setup: 'done', tour: 'done', finishedAt: 1_760_000_000_000, whatsNew: WHATS_NEW_RELEASE } } })
+  noteFirstRun()
+  assert.equal(store.getSettings().onboarding.notesSeen, undefined)
 })
 
 test('EAON_ONBOARDING=off skips the setup, both tours, Pick your tabs and where they go, even on an updated install', async () => {
@@ -85,10 +100,10 @@ test('EAON_ONBOARDING=off skips the setup, both tours, Pick your tabs and where 
   try {
     await profile({ 'settings.json': { activeWorkspaceId: 'work' } })
     noteFirstRun()
-    assert.deepEqual(onboarding(), { setup: 'done', tour: 'done', whatsNew: WHATS_NEW_RELEASE, tabsAsked: true, placeAsked: true, finished: false })
+    assert.deepEqual(onboarding(), { setup: 'done', tour: 'done', whatsNew: WHATS_NEW_RELEASE, tabsAsked: true, placeAsked: true, notesSeen: VERSION, finished: false })
     await profile({ 'settings.json': { onboarding: { setup: 'done', tour: 'done', finishedAt: 1_760_000_000_000 } } })
     noteFirstRun()
-    assert.deepEqual(onboarding(), { setup: 'done', tour: 'done', whatsNew: WHATS_NEW_RELEASE, tabsAsked: true, placeAsked: true, finished: true })
+    assert.deepEqual(onboarding(), { setup: 'done', tour: 'done', whatsNew: WHATS_NEW_RELEASE, tabsAsked: true, placeAsked: true, notesSeen: VERSION, finished: true })
   } finally {
     delete process.env.EAON_ONBOARDING
     await store.flushWrites()

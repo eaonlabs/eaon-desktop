@@ -193,6 +193,8 @@ scenario('a beta build can go back to the stable version, after asking; a stable
     app.getVersion = () => '2026.6.2-beta.3'
     return true
   })
+  // A beta that has had its "Here's what's new" (whatsNew.e2e.mjs is about that popup).
+  await page.eval(() => window.api.settings.patch({ onboarding: { notesSeen: '2026.6.2-beta.3' } }))
   await page.reload()
   await openSettings(page, 'General')
   await page.click('.settings__inner button', { text: /^Switch to stable$/ })

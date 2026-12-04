@@ -143,8 +143,12 @@ scenario('first run: the setup signs in with Tokn, links tokn, picks dark, and t
     }
     assert.deepEqual(titles, ['Your tabs', 'Ask, or hand over a task', 'Pick a model', 'Your chats', 'Workers', 'Code in a project', ...(total === 8 ? ['Your plan’s limits'] : []), 'Settings'])
     await page.waitFor(() => !document.querySelector('.tour'), { message: 'the tour to close' })
-    // A fresh install starts on this release, so its what's new never shows on top of the tour.
-    assert.deepEqual({ ...(await onboarding(page)), finishedAt: null }, { setup: 'done', tour: 'done', finishedAt: null, whatsNew: '2026.7', fresh: true, tabsAsked: true, placeAsked: true })
+    // A fresh install starts on this release, so its what's new never shows on top of the tour, nor does the popup of what changed.
+    const version = await page.eval(() => window.api.app.version())
+    assert.deepEqual(
+      { ...(await onboarding(page)), finishedAt: null },
+      { setup: 'done', tour: 'done', finishedAt: null, whatsNew: '2026.7', fresh: true, tabsAsked: true, placeAsked: true, notesSeen: version }
+    )
     assert.equal(await page.eval(() => document.querySelector('.mode-switch__option[aria-selected="true"]')?.textContent?.trim()), 'Chat')
 
     // Not again on the next launch.
