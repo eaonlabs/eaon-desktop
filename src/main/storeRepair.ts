@@ -2,6 +2,7 @@ import type { AppIcon, ApprovalMode, Chat, ChatMessage, EffortLevel, LaunchMode,
 import type { Repaired } from './storeFiles'
 import type { AgentPermission } from '@shared/agentPermissions'
 import { cleanToolRules } from '@shared/mcpTools'
+import { isModelPick } from '@shared/chatModel'
 
 /**
  * Checks for each of the store's own documents, run on every read of the file
@@ -229,6 +230,11 @@ export function repairChats(raw: unknown, now = Date.now()): Repaired<Chat[]> | 
       }
       if (chat.modelId !== null && typeof chat.modelId !== 'string') {
         chat.modelId = null
+        counts.fixed++
+      }
+      // A chat's own model that isn't well formed: the chat runs on the default instead.
+      if (chat.modelPick != null && !isModelPick(chat.modelPick)) {
+        delete chat.modelPick
         counts.fixed++
       }
       if (!EFFORTS.has(chat.effort)) {

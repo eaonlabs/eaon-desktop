@@ -15,6 +15,9 @@ All notable changes to Eaon are documented here. Format loosely follows
 - **Current logos, drawn sharp.** The apps, model providers, agent CLIs and cloud providers across Eaon (Plugins, Model providers, the model picker, Connect apps, the ADE's terminals, Environments) show each brand's own mark as an SVG, so they stay sharp at any size. Codex shows its own mark rather than OpenAI's, Zoom its current one, and Google Cloud its colours. The marks drawn in black (GitHub, Vercel, Render, Prisma, Netlify and others) switch to their own light versions on the dark theme, so GitHub's and Render's no longer sit on a white square there.
 - **No outline when you click into a field.** The message box and the text fields in Settings no longer draw a ring or a brighter edge when you click into them; the caret shows where you're typing.
 
+### Fixed
+- **Each chat keeps its own model.** Switching models in one chat, or one session in a project, used to switch every other chat with it. Now the model you pick applies to that chat only, and new chats start on the one you picked last. Chats from before keep the model they were on.
+
 ## [2026.7.9] — 2026-12-06
 
 ### Added

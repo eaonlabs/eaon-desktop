@@ -64,7 +64,7 @@ export function WorkerComposer({ worker, threadId = MAIN_THREAD }: { worker: Wor
     }))
   )
   // What Auto (no model of its own) runs on: the model picked in Chat.
-  const chatModel = useApp((s) => s.currentModel()?.label)
+  const chatModel = useApp((s) => s.defaultModel()?.label)
   const statuses = useMcpStatuses()
   const { skills } = useSkills()
   const [text, setText] = useState('')

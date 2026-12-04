@@ -75,7 +75,7 @@ export function WorkerEditor({ workerId }: { workerId: string | null }): JSX.Ele
   const existing = workerId ? workers.find((w) => w.id === workerId) ?? null : null
   const models = useApp((s) => s.availableModels())
   // What Auto (no model of its own) runs on: the model picked in Chat.
-  const chatModel = useApp((s) => s.currentModel()?.label)
+  const chatModel = useApp((s) => s.defaultModel()?.label)
 
   const [name, setName] = useState(existing?.name ?? '')
   const [color, setColor] = useState(existing?.color ?? pickColor(workers.map((w) => w.color)))

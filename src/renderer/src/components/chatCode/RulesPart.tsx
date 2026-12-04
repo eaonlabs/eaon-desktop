@@ -17,7 +17,7 @@ const size = (chars: number): string => (chars >= 1000 ? `${(chars / 1000).toFix
 export function RulesPart(): JSX.Element | null {
   const folder = useChatCode((s) => s.folder)
   // A Codex model reads its own AGENTS.md; what Eaon would add isn't what it is given.
-  const onEngine = useApp((s) => Boolean(s.settings?.selectedEngine))
+  const onEngine = useApp((s) => Boolean(s.chatPick(s.activeChatId).engine))
   const [rules, setRules] = useState<Pick<ProjectRules, 'files' | 'skipped'> | null>(null)
   useEffect(() => {
     setRules(null)

@@ -32,7 +32,7 @@ export function TaskEditor({
 }): JSX.Element | null {
   const { current, workCwd } = useApp(
     useShallow((s) => ({
-      current: s.currentModel(),
+      current: s.defaultModel(),
       workCwd: agentWorkspace(s.workspaces)?.cwd ?? null
     }))
   )

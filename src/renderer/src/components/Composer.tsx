@@ -215,7 +215,7 @@ export const Composer = memo(function Composer({ variant = 'home' }: { variant?:
   // says why before anything is typed, and sending waits with the draft kept.
   const chosenUnusable = engineChoice ? !engineChoice.ready : selection.status === 'none' || selection.status === 'unavailable'
   // Adaptive picks a model per message: it waits only when none it could pick, nor the chosen one, can run.
-  const adaptive = Boolean(settings?.adaptiveModel)
+  const adaptive = useApp((s) => s.chatPick(s.activeChatId).adaptive)
   const providers = useApp((s) => s.providers)
   const adaptiveReady = useMemo(() => adaptive && candidates(nativeOptions(providers), providers).length > 0, [adaptive, providers])
   const noModel = adaptive ? !adaptiveReady && chosenUnusable : chosenUnusable
@@ -757,7 +757,7 @@ export const Composer = memo(function Composer({ variant = 'home' }: { variant?:
     if (signedIn === 'claude') {
       const models = useApp.getState().providers.find((p) => p.id === 'claude-agent')?.models ?? []
       useApp.getState().selectModel(models.find((m) => m.id === 'default')?.id ?? models[0]?.id ?? 'default', 'claude-agent')
-    } else void useApp.getState().patchSettings({ selectedEngine: signedIn, selectedEngineModel: '' })
+    } else useApp.getState().setChatModel({ engine: signedIn, engineModel: '' })
   }
   const modelButton = needsConnect ? (
     signedIn ? (

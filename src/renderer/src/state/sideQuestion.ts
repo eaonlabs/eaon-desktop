@@ -38,9 +38,8 @@ export const useSideQuestion = create<SideState>((set, get) => {
       if (!question) return
       get().close()
       const app = useApp.getState()
-      const settings = app.settings
       // A Codex model runs in Codex, not through a provider Eaon can send a one-off request to.
-      if (settings?.selectedEngine) {
+      if (app.chatPick(app.activeChatId).engine) {
         fail(question, 'Side questions need a model from a provider. This chat is on a Codex model, which can’t answer one. Choose another model in the model menu to ask one.')
         return
       }
