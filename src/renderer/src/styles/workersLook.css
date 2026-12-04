@@ -1384,3 +1384,258 @@ body[data-see-through='on'] .app[data-look='workers'] .worker-pill {
 body[data-reduce-motion='on'] :is(.wc-choice, .wc-note) {
   animation: none;
 }
+
+/* ================================================================ Settings (WorkerSettings, the Details panel's second tab)
+ * Every setting in the panel's own grammar: grouped cards of 30px rows, the
+ * label on the left, what it is now on the right, and a chevron (right when
+ * it goes somewhere, down when it opens in place). Pickers are small pills.
+ */
+.ws {
+  display: flex;
+  flex-direction: column;
+}
+.ws-error {
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  color: var(--danger);
+}
+
+.app[data-look='workers'] .ws-row {
+  width: 100%;
+  text-align: left;
+  color: var(--text);
+  transition: background 140ms var(--ease);
+}
+.app[data-look='workers'] button.ws-row:hover {
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+}
+.app[data-look='workers'] .ws-row[data-danger] .ws-row__label {
+  color: var(--danger);
+}
+.ws-row__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.ws-row__label > svg {
+  color: var(--text-2);
+}
+.ws-row[data-danger] .ws-row__label > svg {
+  color: inherit;
+}
+.app[data-look='workers'] .ws-row__value {
+  min-width: 0;
+  max-width: 62%;
+  gap: 6px;
+  white-space: nowrap;
+}
+.ws-row__value > :not(svg):last-of-type,
+.ws-row__value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ws-row__value > svg {
+  flex: none;
+  color: var(--text-3);
+}
+.ws-row__value > .wf {
+  flex: none;
+}
+.ws-row__chev {
+  transition: transform 200ms var(--ease);
+}
+.ws-row__chev[data-open] {
+  transform: rotate(180deg);
+}
+
+/* Renaming in place. */
+.ws-inline {
+  min-width: 0;
+  width: 60%;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  outline: none;
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 20%, transparent);
+  font: inherit;
+  font-size: var(--fs-sm);
+  color: var(--text);
+  text-align: right;
+}
+.ws-inline[aria-invalid] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 70%, transparent);
+}
+
+/* What opens under a row: a look, a personality, instructions, plugins. */
+.ws-expand {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 2px 4px 6px;
+  padding: 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+  animation: ws-open 260ms var(--spring-moderate) both;
+  transform-origin: top center;
+}
+.ws-text {
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  outline: none;
+  resize: vertical;
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+  font: inherit;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  color: var(--text);
+  transition: box-shadow 160ms var(--ease);
+}
+.ws-text:focus {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 20%, transparent);
+}
+.ws-text::placeholder {
+  color: var(--text-3);
+}
+.ws-chips {
+  gap: 4px;
+}
+.ws-chips .persona-chip {
+  height: 24px;
+  padding: 0 9px;
+  font-size: var(--fs-xs);
+}
+
+/* The look, in place: the dialog's shape grid and swatches, smaller. */
+.ws-look {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wc-shapes.ws-shapes .wc-choice {
+  height: 42px;
+  border-radius: 10px;
+}
+.wc-colors-wrap.ws-colors {
+  width: calc(6 * 30px + 5 * 6px);
+  gap: 2px 6px;
+}
+.ws-colors .wc-choice {
+  width: 30px;
+  height: 30px;
+}
+.ws-colors .wc-swatch {
+  width: 20px;
+  height: 20px;
+}
+.ws-colors .wc-choice[data-on] .wc-swatch {
+  box-shadow:
+    0 0 0 2.5px color-mix(in srgb, var(--bg), var(--fg) 8%),
+    0 0 0 4px color-mix(in srgb, var(--fg) 60%, transparent);
+}
+
+/* The panel's pickers: small pills, as Dusk's "Pick a voice ⌄". */
+.app[data-look='workers'] .wd-row .select {
+  width: auto !important;
+  max-width: 60%;
+  height: 24px;
+  padding: 0 4px 0 8px;
+  gap: 4px;
+  border-radius: 8px;
+  background: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 8%, transparent);
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+.app[data-look='workers'] .wd-row .select:hover,
+.app[data-look='workers'] .wd-row .select[data-open='true'] {
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+}
+.app[data-look='workers'] .wd-row .select__chevron {
+  color: var(--text-3);
+}
+
+.ws-hint {
+  margin: -2px 8px 6px;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  color: var(--text-3);
+}
+.ws-note {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0 8px 6px;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  color: var(--text-2);
+}
+.ws-note[data-warning] {
+  color: var(--wk-wait);
+}
+
+/* Limits and trading keep their own forms, set into the card. */
+.ws-form {
+  padding: 6px 8px 8px;
+  font-size: var(--fs-sm);
+}
+.ws-form .worker-limits {
+  margin: 0;
+  border: 0;
+  background: none;
+  padding: 0;
+}
+.ws-form .worker-limits__summary {
+  padding: 4px 0;
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+.ws-form :is(input, select, textarea).input,
+.ws-form .input {
+  font-size: var(--fs-sm);
+}
+.ws-form__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 8px;
+  animation: ws-open 220ms var(--ease) both;
+}
+.app[data-look='workers'] .wd-btn--go {
+  background: var(--text);
+  color: var(--bg);
+}
+.app[data-look='workers'] .wd-btn--go:hover {
+  background: color-mix(in srgb, var(--text) 88%, var(--bg));
+}
+
+@keyframes ws-open {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scaleY(0.97);
+  }
+}
+body[data-reduce-motion='on'] :is(.ws-expand, .ws-form__foot) {
+  animation: none;
+}
+/* The model picker in the panel is the same small pill as the others. */
+.app[data-look='workers'] .wd-row .chip--model.ms__trigger {
+  height: 24px;
+  padding: 0 4px 0 8px;
+  gap: 4px;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 8%, transparent);
+  font-size: var(--fs-sm);
+}
+.app[data-look='workers'] .wd-row .chip--model.ms__trigger:hover {
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+}

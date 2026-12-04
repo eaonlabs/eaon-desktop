@@ -1,13 +1,17 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUpRight, Check, ChevronDown, ChevronRight, ExternalLink, Plug, Plus, Search, TriangleAlert, X } from 'lucide-react'
 import { useApp } from '../../state/store'
-import { MenuItem, Popover, Section, useDisclosure } from '../ui'
+import { MenuItem, Popover, Section, Switch, useDisclosure } from '../ui'
 import { MCP_CATALOG, MCP_OAUTH_REDIRECT_URI, type McpCatalogEntry } from '@shared/mcpCatalog'
 import type { McpServerStatus } from '@shared/types'
 import { PluginLogo } from './PluginLogo'
 import { pluginServerId, refreshServers, useConnectedPlugins, useMcpStatuses } from './usePlugins'
 import { AppConnections } from './AppConnections'
 import { COMPOSIO_PLUGIN_ID, EAON_CONNECT_URL } from '@shared/composio'
+import type { McpServer } from '@shared/types'
+import type { Worker } from '@shared/workers'
+import { notify } from '../Notice'
+import { useWorkers } from '../workers/workersStore'
 
 /**
  * The built-in plugin catalog: each entry is a hosted MCP server the model can
@@ -69,8 +73,17 @@ const AUTH_LABEL: Record<McpCatalogEntry['authMode'], string> = {
 const cleanError = (err: unknown): string =>
   (err instanceof Error ? err.message : String(err)).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
 
-export function PluginCatalog({ variant = 'page', onLeave }: { variant?: 'page' | 'dialog'; onLeave?: () => void }): JSX.Element {
+/** For one worker (its Connect dialog): whether it may use each app, set right on the app. */
+interface UseSwitch {
+  on: boolean
+  disabled: boolean
+  onChange: (on: boolean) => void
+}
+
+export function PluginCatalog({ variant = 'page', onLeave, worker }: { variant?: 'page' | 'dialog'; onLeave?: () => void; worker?: Worker }): JSX.Element {
   const setView = useApp((s) => s.setView)
+  const servers = useApp((s) => s.mcpServers)
+  const saveWorker = useWorkers((s) => s.save)
   const connected = useConnectedPlugins()
   const statuses = useMcpStatuses()
   const [open, setOpen] = useState<string | null>(null)
@@ -97,6 +110,39 @@ export function PluginCatalog({ variant = 'page', onLeave }: { variant?: 'page' 
   const moreGroups = MORE_GROUPS.filter((g) => MCP_CATALOG.some((entry) => groupOf(entry) === g))
   const moreActive = (MORE_GROUPS as Filter[]).includes(filter)
 
+  // For a worker: every app it is connected to, or only the ones switched on for it.
+  const everything = !worker || worker.plugins === null
+  const allowed = useMemo(() => new Set(worker?.plugins ?? []), [worker?.plugins])
+  const setPlugins = (plugins: string[] | null): void => {
+    if (!worker) return
+    void saveWorker({ id: worker.id, name: worker.name, color: worker.color, personality: worker.personality, purpose: worker.purpose, plugins }).catch((e: unknown) =>
+      notify(cleanError(e), 'error')
+    )
+  }
+  const useFor = (server: McpServer | undefined): UseSwitch | undefined =>
+    worker && server
+      ? {
+          on: server.enabled && (everything || allowed.has(server.id)),
+          disabled: !server.enabled,
+          onChange: (on) => {
+            if (everything) setPlugins(on ? null : servers.filter((s) => s.enabled && s.id !== server.id).map((s) => s.id))
+            else setPlugins(on ? [...allowed, server.id] : [...allowed].filter((id) => id !== server.id))
+          }
+        }
+      : undefined
+  const custom = worker ? servers.filter((s) => !s.pluginId && (!q || s.name.toLowerCase().includes(q)) && (filter === 'all' || filter === 'connected')) : []
+  // Connected from here: the worker's at once, when it only uses the ones switched on.
+  const [started, setStarted] = useState<ReadonlySet<string>>(() => new Set())
+  const start = (id: string): void => setStarted((current) => (current.has(id) ? current : new Set(current).add(id)))
+  useEffect(() => {
+    if (!worker || worker.plugins === null) return
+    const fresh = [...started].filter((id) => connectedIds.has(id)).map(pluginServerId).filter((serverId) => !worker.plugins!.includes(serverId))
+    if (fresh.length === 0) return
+    setStarted(new Set())
+    setPlugins([...worker.plugins, ...fresh])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [connectedIds, started, worker])
+
   // A filter that no longer has anything to show (the last one disconnected) goes back to everything.
   useEffect(() => {
     if (filter === 'connected' && connected.length === 0) setFilter('all')
@@ -106,7 +152,10 @@ export function PluginCatalog({ variant = 'page', onLeave }: { variant?: 'page' 
     onLeave?.()
     go()
   }
-  const toggle = (id: string): void => setOpen((current) => (current === id ? null : id))
+  const toggle = (id: string): void => {
+    if (!connectedIds.has(id)) start(id)
+    setOpen((current) => (current === id ? null : id))
+  }
   // Another item's details (Composio's, for an app that needs it first), with everything in view.
   const openPlugin = (id: string): void => {
     setQuery('')
@@ -140,6 +189,9 @@ export function PluginCatalog({ variant = 'page', onLeave }: { variant?: 'page' 
               onOpen={() => setOpen(entry.id)}
               onNeedsClient={() => needsClient(entry.id)}
               onOpenPlugin={openPlugin}
+              onStart={() => start(entry.id)}
+              use={useFor(connected.find((c) => c.entry.id === entry.id)?.server)}
+              workerName={worker?.name}
             />
             {open === entry.id && (
               <div className="apps-panel" role="region" aria-label={`${entry.displayName} details`}>
@@ -170,7 +222,27 @@ export function PluginCatalog({ variant = 'page', onLeave }: { variant?: 'page' 
   )
 
   return (
-    <div className="apps" data-variant={variant}>
+    <div className="apps" data-variant={variant} data-worker={worker ? true : undefined}>
+      {worker ? (
+        <div className="apps-mode" role="radiogroup" aria-label={`Which apps ${worker.name} may use`}>
+          <span className="apps-mode__label">{worker.name} can use</span>
+          <span className="apps-mode__pills">
+            <button type="button" role="radio" aria-checked={everything} className="apps-chip" aria-pressed={everything} onClick={() => setPlugins(null)}>
+              Every app you connect
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={!everything}
+              className="apps-chip"
+              aria-pressed={!everything}
+              onClick={() => setPlugins(servers.filter((s) => s.enabled).map((s) => s.id))}
+            >
+              Only the ones switched on
+            </button>
+          </span>
+        </div>
+      ) : (
       <header className="apps-head">
         {variant === 'page' ? (
           <h1 className="apps-head__title">Plugins</h1>
@@ -198,6 +270,7 @@ export function PluginCatalog({ variant = 'page', onLeave }: { variant?: 'page' 
           </button>
         )}
       </header>
+      )}
       {variant === 'page' && (
         <p className="apps-lede">Connect outside services so models can read and act on your behalf, with your consent. Chat and Workers can use them.</p>
       )}
@@ -252,10 +325,17 @@ export function PluginCatalog({ variant = 'page', onLeave }: { variant?: 'page' 
         )}
       </div>
 
-      {mine.length > 0 && (
+      {(mine.length > 0 || custom.length > 0) && (
         <section className="apps-section">
           <h3 className="apps-section__title">Connected</h3>
           {grid(mine)}
+          {custom.length > 0 && (
+            <div className="apps-grid apps-grid--custom">
+              {custom.map((server, i) => (
+                <ServerItem key={server.id} server={server} order={i} use={useFor(server)!} workerName={worker!.name} />
+              ))}
+            </div>
+          )}
         </section>
       )}
 
@@ -273,7 +353,7 @@ export function PluginCatalog({ variant = 'page', onLeave }: { variant?: 'page' 
         </section>
       )}
 
-      {mine.length === 0 && apps.length === 0 && brokers.length === 0 && (
+      {mine.length === 0 && custom.length === 0 && apps.length === 0 && brokers.length === 0 && (
         <div className="apps-empty">
           {q ? `No apps match “${query.trim()}”` : filter === 'connected' ? 'Nothing is connected yet' : 'Every app here is connected'}
           {(q || filter !== 'all') && (
@@ -396,6 +476,24 @@ function useQuickConnect(entry: McpCatalogEntry): {
   return { phase, error, enable, signIn: async (onNeedsClient) => { setRoute('direct'); await signIn(onNeedsClient) }, viaComposio, cancel }
 }
 
+/** A server the person added themselves, in a worker's dialog: its name and whether the worker may use it. */
+function ServerItem({ server, order, use, workerName }: { server: McpServer; order: number; use: UseSwitch; workerName: string }): JSX.Element {
+  return (
+    <div className="apps-item" data-connected style={{ ['--i' as string]: Math.min(order, 14) }}>
+      <span className="apps-item__main">
+        <PluginLogo name={server.name} size={36} />
+        <span className="apps-item__text">
+          <span className="apps-item__name">{server.name}</span>
+          <span className="apps-item__desc">{server.enabled ? 'Your own server' : 'Your own server, switched off everywhere'}</span>
+        </span>
+      </span>
+      <span className="apps-item__end">
+        <Switch checked={use.on} disabled={use.disabled} onChange={use.onChange} label={`${workerName} may use ${server.name}`} />
+      </span>
+    </div>
+  )
+}
+
 function AppItem({
   entry,
   connected,
@@ -407,7 +505,10 @@ function AppItem({
   onToggle,
   onOpen,
   onNeedsClient,
-  onOpenPlugin
+  onOpenPlugin,
+  onStart,
+  use,
+  workerName
 }: {
   entry: McpCatalogEntry
   connected: boolean
@@ -420,6 +521,11 @@ function AppItem({
   onOpen: () => void
   onNeedsClient: () => void
   onOpenPlugin: (pluginId: string) => void
+  /** The person set out to connect it (a worker's dialog makes it the worker's once it is). */
+  onStart: () => void
+  /** In a worker's dialog: whether the worker may use it, once it is connected. */
+  use?: UseSwitch
+  workerName?: string
 }): JSX.Element {
   const quick = useQuickConnect(entry)
   // One click wherever it can be: Composio's sign-in for the apps it covers, the
@@ -429,6 +535,7 @@ function AppItem({
   const needsComposio = entry.authMode === 'composio' && !composioOn
   const oneClick = !needsComposio && (composioRoute || entry.authMode === 'none' || (entry.authMode === 'oauth' && !entry.noDynamicRegistration))
   const connect = (): void => {
+    onStart()
     if (needsComposio) onOpenPlugin(COMPOSIO_PLUGIN_ID)
     else if (composioRoute) void quick.viaComposio()
     else if (entry.authMode === 'none') void quick.enable()
@@ -453,6 +560,18 @@ function AppItem({
       <span className="apps-btn" data-busy aria-live="polite">
         <span className="apps-shimmer">Connecting…</span>
       </span>
+    )
+  } else if (connected && use) {
+    const state = describe(status)
+    end = (
+      <>
+        {state.tone !== 'ok' && (
+          <span className="apps-state" data-tone={state.tone}>
+            {state.text}
+          </span>
+        )}
+        <Switch checked={use.on} disabled={use.disabled} onChange={use.onChange} label={`${workerName ?? 'This worker'} may use ${entry.displayName}`} />
+      </>
     )
   } else if (connected) {
     const state = describe(status)

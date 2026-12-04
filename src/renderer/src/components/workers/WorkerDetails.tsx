@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { AlarmClock, CandlestickChart, HeartPulse, LayoutGrid, Pause, PencilLine, Play, X } from 'lucide-react'
+import { AlarmClock, CandlestickChart, HeartPulse, LayoutGrid, Pause, Play, SlidersHorizontal, X } from 'lucide-react'
 import { resolveSelection } from '@shared/modelSelection'
 import { ENGINE_LABEL } from '@shared/engines'
 import { CHANNEL_LABEL } from '@shared/channels'
@@ -19,24 +19,30 @@ import { WorkerBrowserFact, WorkerMemory, WorkerTeachFact } from './WorkerAutono
 import { ConnectionFacts } from './WorkerConnect'
 import { AppFacts } from './WorkerApps'
 import { useWorkers } from './workersStore'
+import { WorkerSettingsTab } from './WorkerSettings'
 
 /**
  * The Details panel beside a worker's page: who it is, what it is doing, the
  * routines that wake it, the model it thinks with, what it is connected to,
- * and (on its second tab) its memory. This was the profile at the top of the
- * thread; moving it out lets the conversation start at the top, as in a chat.
+ * every setting it has (Settings: change any of it right here), and its
+ * memory. This was the profile at the top of the thread; moving it out lets
+ * the conversation start at the top, as in a chat.
  */
 export function WorkerDetailsPanel({ worker }: { worker: Worker }): JSX.Element {
-  const { now, setDetailsOpen, openEditor } = useWorkers(
-    useShallow((s) => ({ now: s.now, setDetailsOpen: s.setDetailsOpen, openEditor: s.openEditor }))
-  )
-  const [tab, setTab] = useState<'details' | 'memory'>('details')
+  const { now, setDetailsOpen } = useWorkers(useShallow((s) => ({ now: s.now, setDetailsOpen: s.setDetailsOpen })))
+  const [tab, setTab] = useState<'details' | 'settings' | 'memory'>('details')
   const mood = workerMood(worker, now)
   return (
     <aside className="browser worker-details" aria-label={`${worker.name}’s details`} style={{ ['--worker' as string]: worker.color }}>
       <div className="worker-details__bar">
-        <button className="wk-round" onClick={() => openEditor(worker.id)} aria-label={`Edit ${worker.name}`} title={`Change ${worker.name}’s name, look, purpose, model or freedom`}>
-          <PencilLine size={15} strokeWidth={1.9} />
+        <button
+          className="wk-round"
+          data-active={tab === 'settings' || undefined}
+          onClick={() => setTab(tab === 'settings' ? 'details' : 'settings')}
+          aria-label={`${worker.name}’s settings`}
+          title={`Change anything about ${worker.name}: name, look, instructions, model, engine, freedom, plugins, limits`}
+        >
+          <SlidersHorizontal size={15} strokeWidth={1.9} />
         </button>
         <button className="wk-round" onClick={() => setDetailsOpen(false)} aria-label="Close details" title="Close details">
           <X size={16} strokeWidth={1.9} />
@@ -64,11 +70,12 @@ export function WorkerDetailsPanel({ worker }: { worker: Worker }): JSX.Element 
             onChange={setTab}
             options={[
               { value: 'details', label: 'Details' },
+              { value: 'settings', label: 'Settings' },
               { value: 'memory', label: 'Memory' }
             ]}
           />
         </div>
-        {tab === 'details' ? <DetailsTab worker={worker} now={now} /> : <MemoryTab worker={worker} now={now} />}
+        {tab === 'details' ? <DetailsTab worker={worker} now={now} /> : tab === 'settings' ? <WorkerSettingsTab worker={worker} /> : <MemoryTab worker={worker} now={now} />}
       </div>
     </aside>
   )

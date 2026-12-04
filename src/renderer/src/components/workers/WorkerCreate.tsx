@@ -152,7 +152,7 @@ export function WorkerCreate(): JSX.Element {
  * A row of choices that acts as one control: Tab lands on the picked one, the
  * arrow keys move the pick, and the pointer previews one before it is clicked.
  */
-function Choices<T extends string>({
+export function Choices<T extends string>({
   label,
   className,
   items,
@@ -214,7 +214,7 @@ function Choices<T extends string>({
 }
 
 /** Any colour at all: the dropper at the end of the swatches, ringed when the colour is its own. */
-function CustomColor({ value, onPick }: { value: string; onPick: (color: string) => void }): JSX.Element {
+export function CustomColor({ value, onPick }: { value: string; onPick: (color: string) => void }): JSX.Element {
   const custom = !WORKER_COLORS.some((c) => c.toLowerCase() === value.toLowerCase())
   return (
     <label className="wc-choice wc-custom" data-on={custom || undefined} title="Any colour">

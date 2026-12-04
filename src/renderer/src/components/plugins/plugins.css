@@ -773,3 +773,103 @@ body[data-reduce-motion='on'] .apps-shimmer {
   color: var(--text-2);
   background-image: none;
 }
+
+/* ---------------- A worker's Connect dialog (WorkerConnectSheet) ----------------
+ * Its face and name, then one thing at a time in tabs; the Apps tab is the
+ * Connect apps grid, with "may use" switches on what is connected.
+ */
+.wconnect2 {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  font-family: 'Geist Variable', var(--font-ui);
+  font-weight: 425;
+  letter-spacing: 0.01em;
+}
+.wconnect2__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 36px;
+  padding-right: 40px;
+}
+.wconnect2__title {
+  font-size: 19px;
+  line-height: 26px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--text);
+}
+.wconnect2__tabs {
+  display: flex;
+  gap: 4px;
+  margin-top: 18px;
+  padding: 3px;
+  align-self: flex-start;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+}
+.wconnect2__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 13px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-base);
+  color: var(--text-2);
+  transition:
+    background 180ms var(--ease),
+    color 180ms var(--ease);
+}
+.wconnect2__tab:hover {
+  color: var(--text);
+}
+.wconnect2__tab[aria-selected='true'] {
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+  color: var(--text);
+}
+.wconnect2__count {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--fg) 12%, transparent);
+  font-size: var(--fs-xs);
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.wconnect2__body {
+  animation: apps-in 260ms var(--ease) both;
+}
+.wconnect2__body > .wconnect {
+  margin-top: 22px;
+  max-width: 640px;
+}
+.wconnect2__body > .apps .apps-bar {
+  margin-top: 18px;
+}
+
+/* Every app it connects, or only the ones switched on: said once, above the list. */
+.apps-mode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 20px;
+}
+.apps-mode__label {
+  font-size: var(--fs-base);
+  color: var(--text-2);
+}
+.apps-mode__pills {
+  display: inline-flex;
+  gap: 6px;
+}
+.apps-grid--custom {
+  margin-top: 4px;
+}
+.apps[data-worker] .apps-item__end .switch {
+  margin-right: 6px;
+}
