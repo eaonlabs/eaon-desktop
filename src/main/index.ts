@@ -4,6 +4,7 @@ import './toknJobStart'
 import { app, BrowserWindow, ipcMain, shell, nativeTheme, dialog, Menu, Notification, protocol, screen } from 'electron'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
+import { firstName, primeFirstName } from './firstName'
 import { extname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import type { Chat, McpServer, Project, Provider, Settings, StreamEvent, StreamRequest, ThemePalette, UpdateStatus, Workspace } from '@shared/types'
@@ -944,6 +945,8 @@ function registerIpc(): void {
   // default folder is displayed as ~/Eaon until the first task creates it.
   // False when there's nothing there: showItemInFolder does nothing at all
   // for a missing path, so the renderer says so instead.
+  // The person's first name, for a new worker's hello (main/firstName.ts).
+  ipcMain.handle('app:first-name', () => firstName())
   ipcMain.handle('app:show-item', (_e, path: string) => {
     const resolved = String(path).replace(/^~(?=\/|$)/, homedir())
     if (!existsSync(resolved)) return false
@@ -1090,6 +1093,7 @@ app.commandLine.appendSwitch('disable-quic')
 app.commandLine.appendSwitch('force-webrtc-ip-handling-policy', 'disable_non_proxied_udp')
 
 app.whenReady().then(async () => {
+  primeFirstName()
   if (!primaryInstance) return
   // Stops a runaway command before it takes the Mac down; see memoryGuard.ts.
   installMemoryGuard()

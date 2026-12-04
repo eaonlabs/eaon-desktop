@@ -30,7 +30,9 @@
 // real brokerage account, so `agent/pluginTools.ts` holds them to stricter
 // rules than other plugins — see `tradingNote` and the trading-access gate.
 
-export type McpAuthMode = "pastedToken" | "oauth" | "none";
+/** "composio": no server of the vendor's own; the app is reached only through
+ *  Composio (shared/composio.ts), once the Composio key is connected. */
+export type McpAuthMode = "pastedToken" | "oauth" | "none" | "composio";
 
 /** Catalog groups the plugins page and the worker editor sort by. Untagged entries are general tools. */
 export type McpCategory = "trading";
@@ -69,6 +71,16 @@ export interface McpCatalogEntry {
   manualClientNeedsSecret?: boolean;
   /** The header a pasted token goes in, when it isn't `Authorization: <scheme> <token>` (Tradier's `API_KEY`). */
   tokenHeader?: string;
+  /** Composio's toolkit slug for this app. While the Composio key is
+   *  connected, the app is connected through Composio (one-click sign-in, its
+   *  own session); the entry's own endpoint and auth stay as the fallback.
+   *  Required for authMode "composio". Every slug is checked live by
+   *  test/composio-live.test.ts to have Composio-managed sign-in. */
+  composio?: string;
+  /** The MCP address is a session opened with the token when it connects
+   *  (Composio, main/composio.ts); `endpoint` is where sessions are made,
+   *  and answers 401 to an anonymous request, which is what the verifier checks. */
+  sessionEndpoint?: boolean;
   category?: McpCategory;
   /** Brokers: what an agent can actually do there, in one line, shown wherever the broker is offered. */
   tradingNote?: string;
@@ -124,13 +136,55 @@ const open = (id: string, displayName: string, summary: string, endpoint: string
   tokenCreationURLIsPrefilled: false, tokenFieldPlaceholder: "", logoAssetName,
 });
 
+/** An app reached only through Composio. `endpoint` is where its session is made (it answers 401 without a key). */
+const viaComposio = (id: string, displayName: string, summary: string, composio: string, logoAssetName?: string): McpCatalogEntry => ({
+  id, displayName, summary, endpoint: "https://backend.composio.dev/api/v3.1/tool_router/session", authMode: "composio",
+  authScheme: "", extraHeaders: {}, tokenCreationURLIsPrefilled: false, tokenFieldPlaceholder: "", composio, logoAssetName,
+});
+
 /** Shorthand for browser sign-in entries whose server self-registers clients. */
 const oauth = (id: string, displayName: string, summary: string, endpoint: string, logoAssetName?: string): McpCatalogEntry => ({
   id, displayName, summary, endpoint, authMode: "oauth", authScheme: "Bearer", extraHeaders: {},
   tokenCreationURLIsPrefilled: false, tokenFieldPlaceholder: "", logoAssetName,
 });
 
-export const MCP_CATALOG: McpCatalogEntry[] = [
+const ENTRIES: McpCatalogEntry[] = [
+  // Reached only through Composio: Google runs no MCP server Eaon can register
+  // with, and Microsoft's needs an Azure app per user. Checked live 2026-12-03.
+  viaComposio("gmail", "Gmail", "Read, search, label, draft and send email.", "gmail"),
+  viaComposio("googlecalendar", "Google Calendar", "Events, free time, and invites.", "googlecalendar", "googlecalendar.png"),
+  viaComposio("googledrive", "Google Drive", "Find, read and upload files.", "googledrive"),
+  viaComposio("googledocs", "Google Docs", "Read and write documents.", "googledocs"),
+  viaComposio("googlesheets", "Google Sheets", "Read and update spreadsheets.", "googlesheets"),
+  viaComposio("googleslides", "Google Slides", "Read and build presentations.", "googleslides"),
+  viaComposio("googletasks", "Google Tasks", "Task lists and to-dos.", "googletasks"),
+  viaComposio("googlemeet", "Google Meet", "Meetings and their recordings.", "googlemeet"),
+  viaComposio("outlook", "Outlook", "Microsoft mail, calendar and contacts.", "outlook"),
+  viaComposio("onedrive", "OneDrive", "Microsoft files and folders.", "one_drive"),
+  viaComposio("excel", "Excel", "Microsoft workbooks and sheets.", "excel"),
+  viaComposio("microsoft-teams", "Microsoft Teams", "Chats, channels and meetings.", "microsoft_teams"),
+  viaComposio("sharepoint", "SharePoint", "Sites, lists and documents.", "share_point"),
+  viaComposio("zoom", "Zoom", "Meetings, recordings and transcripts.", "zoom"),
+  viaComposio("discord", "Discord", "Servers, channels and messages.", "discord"),
+  viaComposio("figma", "Figma", "Files, comments and components.", "figma"),
+  viaComposio("calendly", "Calendly", "Event types, bookings and invitees.", "calendly"),
+  viaComposio("youtube", "YouTube", "Videos, playlists and channels.", "youtube"),
+  viaComposio("salesforce", "Salesforce", "Accounts, contacts, leads and opportunities.", "salesforce"),
+  viaComposio("zendesk", "Zendesk", "Tickets, users and help center.", "zendesk"),
+  viaComposio("typeform", "Typeform", "Forms and their responses.", "typeform"),
+  viaComposio("mailchimp", "Mailchimp", "Audiences, campaigns and reports.", "mailchimp"),
+  {
+    // Optional: the user's own Composio project instead of Eaon's (Eaon
+    // Connect, shared/composio.ts). Its key also opens an "any app" session,
+    // so the agent can reach apps with no row here. Verified live 2026-12-03.
+    id: "composio", displayName: "Composio (your own project)",
+    summary: "Connect apps through your own Composio project instead of Eaon’s, with its API key.",
+    endpoint: "https://backend.composio.dev/api/v3.1/tool_router/session", authMode: "pastedToken", authScheme: "",
+    extraHeaders: {}, tokenHeader: "x-api-key", sessionEndpoint: true,
+    tokenCreationURL: "https://dashboard.composio.dev/", tokenCreationURLIsPrefilled: false,
+    tokenFieldPlaceholder: "Paste a Composio project API key",
+    tokenHint: "Not needed: apps here sign in through Eaon’s Composio already. Use this to keep their sign-ins in your own Composio project (dashboard.composio.dev → API Keys → Create API key); apps you connect from then on go through it.",
+  },
   {
     id: "github", displayName: "GitHub", summary: "Repos, issues, and pull requests.",
     endpoint: "https://api.githubcopilot.com/mcp/", authMode: "pastedToken", authScheme: "Bearer",
@@ -407,6 +461,53 @@ export const MCP_CATALOG: McpCatalogEntry[] = [
     tradingNote: "Places orders in Tradier's sandbox account: real order handling, pretend money.",
   },
 ];
+
+/**
+ * Plugins with a direct server of their own that Composio also signs in with
+ * a click, by Composio toolkit slug. Checked live 2026-12-03: each has
+ * Composio-managed sign-in (Slack's direct route needs an app of your own,
+ * GitHub's a pasted token). Composio has the rest of the catalog only with a
+ * key of the user's own, or not at all, so they stay direct.
+ */
+const COMPOSIO_TOOLKITS: Record<string, string> = {
+  github: "github", stripe: "stripe", sentry: "sentry", linear: "linear", supabase: "supabase", resend: "resend",
+  notion: "notion", slack: "slack", clickup: "clickup", trello: "trello", airtable: "airtable", monday: "monday",
+  asana: "asana", hubspot: "hubspot", intercom: "intercom", attio: "attio", gitlab: "gitlab", pagerduty: "pagerduty",
+  dropbox: "dropbox", canva: "canva", square: "square", miro: "miro", todoist: "todoist", prisma: "prisma", box: "box",
+};
+
+/**
+ * Plugins with a full-colour logo, `renderer/src/assets/app-logos/<id>.svg`:
+ * each vendor's own mark, from logos.composio.dev (2026-12-03), with the
+ * doctype and comments stripped and checked free of scripts and outside links
+ * (test/pluginLogos.test.ts keeps it that way). Every plugin has one. The 14
+ * Composio's logo service had none for (2026-12-04): LaunchDarkly,
+ * DigitalOcean, Hugging Face and Granola under Composio's own slugs; Semgrep,
+ * Mercury (its light-mode mark) and Tradier from their sites' SVG icons; AWS
+ * from Wikimedia Commons' copy of its logo; Zapier's, Webull's and Interactive
+ * Brokers' (its red mark, cut from the dark tile) from their sites' app icons
+ * and Honeycomb's from its GitHub organisation's, each a PNG embedded in the
+ * SVG; Microsoft's four squares drawn to its published colours.
+ */
+export const COLOR_LOGOS: ReadonlySet<string> = new Set([
+  "gmail", "googlecalendar", "googledrive", "googledocs", "googlesheets", "googleslides", "googletasks",
+  "googlemeet", "outlook", "onedrive", "excel", "microsoft-teams", "sharepoint", "zoom", "discord", "figma",
+  "calendly", "youtube", "salesforce", "zendesk", "typeform", "mailchimp", "composio", "github", "stripe",
+  "sentry", "cloudflare", "posthog", "semrush", "linear", "supabase", "render", "neon", "datadog", "resend",
+  "notion", "vercel", "slack", "clickup", "trello", "airtable", "monday", "asana", "hubspot", "intercom",
+  "attio", "gitlab", "pagerduty", "exa", "apify", "dropbox", "context7", "deepwiki", "cloudflare-docs",
+  "atlassian", "canva", "netlify", "webflow", "wix", "paypal", "square", "cloudinary", "miro", "todoist",
+  "fireflies", "jam", "close", "prisma", "amplitude", "mixpanel", "sanity", "lucid", "buildkite", "postman",
+  "klaviyo", "railway", "shortcut", "mapbox", "ramp", "box", "robinhood",
+  "launchdarkly", "digitalocean", "huggingface", "granola", "semgrep", "mercury", "tradier", "tradier-paper",
+  "aws-knowledge", "microsoft-learn", "zapier", "webull", "ibkr", "honeycomb"
+]);
+
+export const MCP_CATALOG: McpCatalogEntry[] = ENTRIES.map((entry) => ({
+  ...entry,
+  ...(COMPOSIO_TOOLKITS[entry.id] && !entry.composio ? { composio: COMPOSIO_TOOLKITS[entry.id] } : {}),
+  ...(COLOR_LOGOS.has(entry.id) ? { logoAssetName: `${entry.id}.svg` } : {}),
+}));
 
 /** The brokers in the catalog. */
 export const BROKER_PLUGINS = (): McpCatalogEntry[] => MCP_CATALOG.filter((e) => e.category === "trading");

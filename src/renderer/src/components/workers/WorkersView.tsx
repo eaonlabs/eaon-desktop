@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import {
-  CandlestickChart,
   AlarmClock,
   ArrowLeft,
   Clock,
@@ -11,26 +10,25 @@ import {
   FileText,
   FileUp,
   FolderOpen,
-  HeartPulse,
+  GraduationCap,
   History,
   LayoutGrid,
   MessagesSquare,
   MonitorPlay,
   MoreHorizontal,
+  PanelRight,
   Pause,
   PencilLine,
   Play,
   Plus,
+  Smartphone,
   Trash2,
   Users,
   X,
   Zap
 } from 'lucide-react'
-import { resolveSelection } from '@shared/modelSelection'
-import { ENGINE_LABEL } from '@shared/engines'
 import { useApp } from '../../state/store'
 import { setVeil } from '../../lib/veil'
-import { useTradingOn } from '../trading/useTradingOn'
 import { TopBar } from '../TopBar'
 import { MessageRow } from '../ChatView'
 import { RowBoundary } from '../ErrorBoundary'
@@ -38,20 +36,20 @@ import { ContextMenu } from '../Sidebar'
 import { Modal } from '../ui'
 import { WorkerFace } from './WorkerFace'
 import { WorkerEditor } from './WorkerEditor'
-import { WorkerAsks, WorkerBrowserFact, WorkerGoalBanner, WorkerMemory, WorkerTeachFact } from './WorkerAutonomy'
+import { WorkerAsks, WorkerGoalBanner } from './WorkerAutonomy'
 import { WorkerComposer } from './WorkerComposer'
 import { RoomEditor, RoomPage, TeamDialog } from './WorkerRooms'
 import { ThreadTabs } from './WorkerThreads'
 import { useWorkers } from './workersStore'
-import { useComputerLease, workerComputerStatus } from '../computer/useComputerLease'
 import { fileName, fileUrl, isImagePath } from '../../lib/files'
-import { MAIN_THREAD, MAX_WORKERS, TRADING_DESK, describeWorker, relativeTime, runningThreads, threadKey, workerMood, type Worker, type WorkerThreadInfo } from '@shared/workers'
-import type { McpServer } from '@shared/types'
-import { CHANNEL_LABEL } from '@shared/channels'
-import { ChannelLogo } from '../channels/ChannelLogo'
-import { useChannels } from '../channels/channelsStore'
-import { ConnectionFacts, openConnect, WorkerConnectSheet } from './WorkerConnect'
+import { MAIN_THREAD, MAX_WORKERS, describeWorker, threadKey, workerMood, type Worker, type WorkerThreadInfo } from '@shared/workers'
+import { connectApp } from './WorkerDetails'
+import { plainLine } from './WorkersSidebar'
+import { openConnect, WorkerConnectSheet } from './WorkerConnect'
 import { WorkerCreate } from './WorkerCreate'
+import { greeting } from './greeting'
+import { useConnectedPlugins } from '../plugins/usePlugins'
+import { useFirstName } from './firstName'
 import { TeamDecisions } from './TeamDecisions'
 import { VaultPage } from './WorkerVault'
 import { SignInSheet, WorkerThreadContext } from './WorkerCards'
@@ -59,7 +57,7 @@ import { CardDeckContext, useCardDeck } from './WorkerUi'
 import { WorkerHoldBanner } from './WorkerLimits'
 import { duplicateWorker, exportWorker, WorkerImport } from './WorkerTransfer'
 import { WorkerVersions } from './WorkerVersions'
-import { AppFacts, WorkerAppsSheet } from './WorkerApps'
+import { WorkerAppsSheet } from './WorkerApps'
 import { MentionContext, mentionValue } from '../agent/Markdown'
 import { workerAppsEnabled } from '@shared/workerApps'
 import { AgentInbox } from '../agentUi/AgentInbox'
@@ -88,8 +86,9 @@ export function WorkersView(): JSX.Element {
   const room = rooms.find((r) => r.id === selectedRoomId) ?? null
   return (
     <>
-      {room ? <RoomPage key={room.id} room={room} /> : worker ? <WorkerPage key={worker.id} worker={worker} /> : creating ? <WorkerCreate /> : vaultOpen && workerAppsEnabled() ? <VaultPage /> : inboxOpen ? <AgentInbox /> : <Team />}
+      {room ? <RoomPage key={room.id} room={room} /> : worker ? <WorkerPage key={worker.id} worker={worker} /> : vaultOpen && workerAppsEnabled() ? <VaultPage /> : inboxOpen ? <AgentInbox /> : <Team />}
       {editing && <WorkerEditor workerId={editing.workerId} />}
+      {creating && <WorkerCreate />}
       <SignInSheet />
       <WorkerAppsSheet />
       <WorkerConnectSheet />
@@ -116,7 +115,6 @@ function Team(): JSX.Element {
       setImportOpen: s.setImportOpen
     }))
   )
-  const working = workers.filter((w) => w.status === 'working').length
 
   return (
     <div className="page">
@@ -159,28 +157,34 @@ function Team(): JSX.Element {
           ) : (
             <>
               <h1 className="page__title">Your team</h1>
-              <p className="page__subtitle">
-                {working > 0
-                  ? `${working} of ${workers.length} working right now.`
-                  : `${workers.length} worker${workers.length === 1 ? '' : 's'}, standing by.`}{' '}
-                Each keeps its own conversation with you plus a thread per routine and task, wakes itself up when something needs checking, and hands work to the others. Up to 4 tasks run at the same time; the rest wait their turn and say so.
+              <p className="page__subtitle" title="Each keeps its own conversation with you plus a thread per routine and task, wakes itself up when something needs checking, and hands work to the others. Up to 4 tasks run at the same time; the rest wait their turn and say so.">
+                {teamLine(workers)}
               </p>
               <BackgroundHint />
               <TeamDecisions workers={workers} />
-              <div className="team__grid">
+              {/* The team at a glance, as one table: who, what it's doing, and whether it needs you. */}
+              {/* Each row is a button that reads out whole, so the column names are for the eye only. */}
+              <section className="team-table" aria-label="Your team">
+                <div className="team-table__head" aria-hidden="true">
+                  <span>Worker</span>
+                  <span>Doing</span>
+                  <span>Needs you</span>
+                </div>
                 {workers.map((worker, index) => (
                   <WorkerCard key={worker.id} worker={worker} now={now} index={index} onOpen={() => select(worker.id)} />
                 ))}
-                {workers.length < MAX_WORKERS && (
-                  <button className="worker-card worker-card--new" onClick={() => openEditor(null)} style={{ ['--i' as string]: workers.length }}>
-                    <span className="worker-card__new-ring">
-                      <Plus size={22} strokeWidth={1.8} />
-                    </span>
-                    <span className="worker-card__name">New worker</span>
-                    <span className="worker-card__purpose">Give it a name, a colour, a personality and a job.</span>
-                  </button>
-                )}
-              </div>
+              </section>
+              {workers.length < MAX_WORKERS && (
+                <button className="team-table__new" onClick={() => openEditor(null)}>
+                  <span className="team-table__new-ring">
+                    <Plus size={16} strokeWidth={2} />
+                  </span>
+                  <span>
+                    <span className="team-table__new-title">New worker</span>
+                    <span className="team-table__new-sub">Give it a name, a look, a personality and a job.</span>
+                  </span>
+                </button>
+              )}
             </>
           )}
         </div>
@@ -277,29 +281,49 @@ function BackgroundHint(): JSX.Element | null {
   )
 }
 
+/** "4 workers · 1 working · 2 need you" over the table. */
+function teamLine(workers: Worker[]): string {
+  const working = workers.filter((w) => w.status === 'working').length
+  const waiting = workers.filter((w) => w.asks.length > 0).length
+  return [
+    `${workers.length} worker${workers.length === 1 ? '' : 's'}`,
+    working > 0 ? `${working} working` : 'all standing by',
+    ...(waiting > 0 ? [`${waiting} need${waiting === 1 ? 's' : ''} you`] : [])
+  ].join(' · ')
+}
+
+/** One worker in the team table: its face, name and job; what it's doing; and what it needs from the user. */
 function WorkerCard({ worker, now, index, onOpen }: { worker: Worker; now: number; index: number; onOpen: () => void }): JSX.Element {
   const mood = workerMood(worker, now)
+  const asks = worker.asks.length
+  const needs = asks > 1 ? `${asks} questions for you` : asks === 1 ? plainLine(worker.asks[0].question) : worker.unread > 0 ? `${worker.unread} new message${worker.unread === 1 ? '' : 's'}` : 'No'
   return (
-    <button className="worker-card" data-status={worker.status} onClick={onOpen} style={{ ['--i' as string]: index }}>
-      <span className="worker-card__face">
-        <WorkerFace
-          color={worker.color} shape={worker.shape}
-          mood={mood}
-          size={72}
-          follow
-          enter
-          busy={worker.status === 'working'}
-          attention={worker.asks.length > 0}
-          nudge={worker.inbox.length}
-          title={`${worker.name} looks ${mood}`}
-        />
-        {worker.unread > 0 && <span className="unread-badge worker-card__badge">{worker.unread > 9 ? '9+' : worker.unread}</span>}
+    <button className="team-row" data-status={worker.paused ? 'paused' : worker.status} onClick={onOpen} style={{ ['--i' as string]: index }}>
+      <span className="team-row__who">
+        <span className="team-row__face">
+          <WorkerFace
+            color={worker.color}
+            shape={worker.shape}
+            mood={mood}
+            size={40}
+            enter
+            busy={worker.status === 'working'}
+            attention={asks > 0}
+            nudge={worker.inbox.length}
+            title={`${worker.name} looks ${mood}`}
+          />
+        </span>
+        <span className="team-row__text">
+          <span className="team-row__name">{worker.name}</span>
+          <span className="team-row__purpose">{worker.purpose || 'No purpose yet'}</span>
+        </span>
       </span>
-      <span className="worker-card__name">{worker.name}</span>
-      <span className="worker-card__purpose">{worker.purpose || 'No purpose yet'}</span>
-      <span className="worker-card__status" data-status={worker.paused ? 'paused' : worker.status}>
+      <span className="team-row__doing" data-status={worker.paused ? 'paused' : worker.status}>
         <span className="status-dot" />
-        <span className="worker-card__status-text">{describeWorker(worker, now)}</span>
+        <span className="team-row__clip">{describeWorker(worker, now)}</span>
+      </span>
+      <span className="team-row__needs" data-waiting={asks > 0 || undefined} data-unread={(asks === 0 && worker.unread > 0) || undefined}>
+        <span className="team-row__clip">{needs}</span>
       </span>
     </button>
   )
@@ -311,6 +335,7 @@ function WorkerPage({ worker }: { worker: Worker }): JSX.Element {
   const { threads, select, now, markRead, openThread } = useWorkers(
     useShallow((s) => ({ threads: s.threads, select: s.select, now: s.now, markRead: s.markRead, openThread: s.openThread[worker.id] }))
   )
+  const sidebarOpen = useApp((s) => s.sidebarOpen)
   // The thread on screen: the main one, a side thread, or a new task being written.
   const info = openThread && openThread !== MAIN_THREAD && openThread !== 'new' ? worker.threads.find((t) => t.id === openThread) : undefined
   const active = openThread === 'new' ? 'new' : info ? info.id : MAIN_THREAD
@@ -386,12 +411,13 @@ function WorkerPage({ worker }: { worker: Worker }): JSX.Element {
       <TopBar
         className="chat-header--float"
         left={
-          <>
+          // The sidebar lists the team; with it hidden, this is the way back.
+          sidebarOpen ? undefined : (
             <button className="header-btn worker-back" onClick={() => select(null)} title="Back to the team" aria-label="Back to the team">
               <ArrowLeft size={14} strokeWidth={2} />
               <span>Team</span>
             </button>
-          </>
+          )
         }
         right={<WorkerActions worker={worker} />}
       />
@@ -420,17 +446,16 @@ function WorkerPage({ worker }: { worker: Worker }): JSX.Element {
         <CardDeckContext.Provider value={cardDeck}>
         <MentionContext.Provider value={mentions}>
         <div className="thread__inner thread__inner--worker" style={{ ['--worker' as string]: worker.color }}>
-          {isMain ? <WorkerProfile worker={worker} now={now} mood={mood} /> : <ThreadHeader worker={worker} info={info} />}
+          {/* The main conversation starts at the top, as a chat does; who the worker is and what it's
+              doing are in the Details panel beside it. A side thread says what it is for. */}
+          {isMain ? <WorkerHoldBanner worker={worker} /> : <ThreadHeader worker={worker} info={info} />}
           {thread?.summary && (
             <div className="worker-compacted">
               <span>Earlier messages were summarised to keep {worker.name}’s thread light.</span>
             </div>
           )}
-          {isMain && thread && thread.messages.length === 0 && worker.inbox.length === 0 && (
-            <p className="worker-first-job">
-              Send {worker.name} its first job below. It takes it from there — scheduling its own check-ins and asking the team
-              for help when it needs to.
-            </p>
+          {isMain && thread && thread.messages.length === 0 && worker.inbox.length === 0 && worker.asks.length === 0 && (
+            <WorkerStarter worker={worker} now={now} />
           )}
           {thread?.messages.map((message, index) => {
             const stamp = timeStamp(message.createdAt, index > 0 ? thread.messages[index - 1].createdAt : null, now)
@@ -578,162 +603,83 @@ function timeStamp(at: number | undefined, before: number | null | undefined, no
   return `${day}, ${time}`
 }
 
-/** "the trading desk", "Robinhood", or the name of a server the user added. */
-function tradingAccountName(via: string, servers: McpServer[]): string {
-  if (via === TRADING_DESK) return 'the trading desk'
-  return servers.find((s) => s.id === via)?.name ?? 'a removed account'
-}
+/** Ways to start an empty conversation. Each fills the box below, to edit and send; none is sent by itself. */
+const STARTS: { label: string; text: string }[] = [
+  { label: 'Start on your job now', text: 'Start on your job now, and tell me what you find.' },
+  { label: 'Check in with me every morning', text: 'Every weekday at 8 AM, check in and tell me what needs my attention.' },
+  { label: 'Ask me a few questions first', text: 'Before you start, ask me a few questions about how I like this done.' }
+]
+const LETTERS = 'ABCD'
 
-/** The face, the job and the pulse — at the top of the thread, where a chat has nothing. */
-function WorkerProfile({ worker, now, mood }: { worker: Worker; now: number; mood: ReturnType<typeof workerMood> }): JSX.Element {
-  const providers = useApp((s) => s.providers)
-  // A pinned model that's gone says so; it used to read "Uses your selected model", which it doesn't.
-  const pinned = worker.model ? resolveSelection(worker.model, providers) : null
-  // Without one of its own it's on Auto: the model picked in Chat, named here.
-  const chatModel = useApp((s) => s.currentModel()?.label)
-  const creator = useWorkers((s) => (worker.createdBy ? s.workers.find((w) => w.id === worker.createdBy) : null))
-  const servers = useApp((s) => s.mcpServers)
-  const { on: tradingOn } = useTradingOn()
+/**
+ * An empty conversation, begun the way a new colleague would begin it: a
+ * hello, a few ways to start, and the connections that make it useful.
+ */
+function WorkerStarter({ worker, now }: { worker: Worker; now: number }): JSX.Element {
+  const { prefillComposer, startTeaching, teaching } = useWorkers(
+    useShallow((s) => ({ prefillComposer: s.prefillComposer, startTeaching: s.startTeaching, teaching: s.teaching }))
+  )
+  const stamp = timeStamp(worker.createdAt, null, now)
+  const user = useFirstName()
+  const connected = useConnectedPlugins()
+  // The apps it can use: every connected one, or the ones switched on for it.
+  const apps = connected.filter((c) => c.server.enabled && (worker.plugins === null || worker.plugins.includes(c.server.id))).map((c) => c.entry.displayName)
+  const { hello, offer } = greeting({ name: worker.name, purpose: worker.purpose, access: worker.access, user, at: worker.createdAt, apps, platform: document.body.dataset.platform ?? '' })
   return (
-    <div className="worker-profile">
-      <WorkerFace
-        color={worker.color} shape={worker.shape}
-        mood={mood}
-        size={96}
-        follow
-        reactOnClick
-        busy={worker.status === 'working'}
-        attention={worker.asks.length > 0}
-        nudge={worker.inbox.length}
-      />
-      <h1 className="worker-profile__name">{worker.name}</h1>
-      <p className="worker-profile__purpose">{worker.purpose}</p>
-      <WorkerHoldBanner worker={worker} />
-      <div className="worker-profile__facts">
-        <span className="worker-fact" data-status={worker.paused ? 'paused' : worker.status} title={statusLine(worker)}>
-          <span className="status-dot" />
-          <span className="worker-fact__text">{statusLine(worker)}</span>
-        </span>
-        <ComputerFact workerId={worker.id} />
-        {worker.heartbeat.nextAt !== null && !worker.paused && (
-          <span className="worker-fact" title={worker.heartbeat.note || undefined}>
-            <HeartPulse size={13} strokeWidth={2} />
-            <span className="worker-fact__text">
-              {worker.heartbeat.everyMs
-                ? `Every ${Math.round(worker.heartbeat.everyMs / 60_000)} min, next ${relativeTime(worker.heartbeat.nextAt, now)}`
-                : `Wakes ${relativeTime(worker.heartbeat.nextAt, now)}`}
-              {worker.heartbeat.note ? ` · ${worker.heartbeat.note}` : ''}
-            </span>
-          </span>
-        )}
-        <span className="worker-fact" title={pinned?.reason ?? undefined}>
-          <span className="worker-fact__text">
-            {!pinned
-              ? worker.engine && worker.engine !== 'native'
-                ? `${ENGINE_LABEL[worker.engine]}’s default`
-                : chatModel
-                  ? `Auto · ${chatModel}`
-                  : 'Auto'
-              : pinned.model ? pinned.model.label : `${pinned.wanted?.label ?? worker.model!.modelId} · unavailable`}
-          </span>
-        </span>
-        {worker.trading && tradingOn && (
-          <span className="worker-fact" title={worker.trading.strategy || undefined}>
-            <CandlestickChart size={13} strokeWidth={2} />
-            <span className="worker-fact__text">
-              Trades on {tradingAccountName(worker.trading.via, servers)} · every {worker.trading.everyMinutes} min while the market is open ·{' '}
-              {worker.trading.autoPlace ? 'places orders itself' : 'asks before each order'}
-            </span>
-          </span>
-        )}
-        {worker.access !== 'autonomous' && (
-          <span className="worker-fact">{worker.access === 'read-only' ? 'Look only' : 'Careful'}</span>
-        )}
-        {creator && (
-          <span className="worker-fact">
-            <WorkerFace color={creator.color} shape={creator.shape} size={14} />
-            Created by {creator.name}
-          </span>
-        )}
-        <ConnectedApps worker={worker} />
-        <ConnectionFacts worker={worker} />
-        <AppFacts worker={worker} />
-        <WorkerBrowserFact worker={worker} />
-        <WorkerTeachFact worker={worker} />
+    <div className="wk-starter">
+      {stamp && <div className="thread-time">{stamp}</div>}
+      <div className="msg--assistant wk-starter__hello">
+        <div className="msg-bubble">{hello}</div>
+        <div className="msg-bubble">{offer}</div>
       </div>
-      {worker.personality && <p className="worker-profile__personality">“{worker.personality}”</p>}
-      <WorkerMemory worker={worker} now={now} />
+      <section className="ask-card wk-starter__card" aria-labelledby={`start-${worker.id}`}>
+        <header className="ask-card__head">
+          <h2 id={`start-${worker.id}`} className="ask-card__title">
+            What should we start with?
+          </h2>
+        </header>
+        <div className="ask-card__options" role="group" aria-labelledby={`start-${worker.id}`}>
+          {STARTS.map((start, index) => (
+            <button key={start.label} type="button" className="ask-option" onClick={() => prefillComposer(worker.id, start.text)}>
+              <span className="ask-option__key" aria-hidden="true">
+                {LETTERS[index]}
+              </span>
+              <span className="ask-option__label">{start.label}</span>
+            </button>
+          ))}
+          <button type="button" className="ask-option wk-starter__else" onClick={() => prefillComposer(worker.id, '')}>
+            <span className="ask-option__key" aria-hidden="true">
+              {LETTERS[STARTS.length]}
+            </span>
+            <span className="ask-option__label">Something else</span>
+          </button>
+        </div>
+      </section>
+      <div className="wk-starter__chips">
+        <button className="wk-chip" onClick={() => openConnect(worker.id)} title={`What ${worker.name} can use, and what wakes it`}>
+          <Zap size={15} strokeWidth={1.9} />
+          Connect plugins
+        </button>
+        <button className="wk-chip" onClick={() => connectApp(worker.id)} title={`Talk to ${worker.name} from WhatsApp, Telegram and other chat apps`}>
+          <Smartphone size={15} strokeWidth={1.9} />
+          Message it from your phone
+        </button>
+        <button
+          className="wk-chip"
+          disabled={teaching === worker.id}
+          onClick={() => void startTeaching(worker.id)}
+          title={`Show ${worker.name} how to do something in its browser; it learns the steps`}
+        >
+          <GraduationCap size={15} strokeWidth={1.9} />
+          {teaching === worker.id ? 'Teaching…' : 'Teach it a task'}
+        </button>
+      </div>
     </div>
   )
 }
 
-/** "Using the computer" or "Waiting for the computer — Nova is using it", while that is so: the computer has one pointer, and one run holds it at a time. */
-function ComputerFact({ workerId }: { workerId: string }): JSX.Element | null {
-  const lease = useComputerLease()
-  const status = workerComputerStatus(lease, workerId)
-  if (!status) return null
-  return (
-    <span className="worker-fact" data-status={status.kind === 'using' ? 'working' : 'paused'} title={status.text}>
-      <span className="status-dot" />
-      <span className="worker-fact__text">{status.text}</span>
-    </span>
-  )
-}
-
-/** Settings → Chat apps, with this worker chosen for the next connection. */
-function connectApp(workerId: string): void {
-  useChannels.getState().focusWorker(workerId)
-  useApp.getState().setSettingsPage('chat-apps')
-}
-
-/** The chat apps this worker answers in, as facts on its profile. */
-function ConnectedApps({ worker }: { worker: Worker }): JSX.Element | null {
-  const { links, statuses, init } = useChannels(useShallow((s) => ({ links: s.links, statuses: s.statuses, init: s.init })))
-  useEffect(() => {
-    void init()
-  }, [init])
-  const mine = links.filter((l) => l.workerId === worker.id && l.enabled)
-  if (mine.length === 0) return null
-  return (
-    <>
-      {mine.map((link) => (
-        <button
-          key={link.id}
-          className="worker-fact worker-fact--app"
-          title={statuses[link.id]?.state === 'connected' ? `Answers in ${CHANNEL_LABEL[link.kind]}` : `${CHANNEL_LABEL[link.kind]} isn’t connected right now`}
-          onClick={() => connectApp(worker.id)}
-        >
-          <ChannelLogo kind={link.kind} size={14} />
-          {link.account ?? CHANNEL_LABEL[link.kind]}
-          {statuses[link.id]?.state === 'scan' ? ' · scan to link' : statuses[link.id]?.state !== 'connected' ? ' · offline' : ''}
-        </button>
-      ))}
-    </>
-  )
-}
-
-/**
- * What the worker is doing, for the profile — the heartbeat has its own fact
- * beside it, so unlike `describeWorker` this never falls back to the schedule.
- */
-function statusLine(worker: Worker): string {
-  if (worker.paused) return worker.budgetHold ? 'Paused: spend cap reached' : 'Paused'
-  if (worker.status === 'working') return runningThreads(worker) > 1 ? `${worker.activity || 'Working…'} · ${runningThreads(worker)} tasks running` : worker.activity || 'Working…'
-  if (worker.queued) return `Queued — ${worker.queued}`
-  if (worker.status === 'failed') return worker.lastError ? `Stopped: ${worker.lastError}` : 'Last task failed'
-  if (worker.inbox.length > 0) return `${worker.inbox.length} message${worker.inbox.length === 1 ? '' : 's'} waiting`
-  if (worker.lastRunAt === null) return 'Ready for its first job'
-  if (worker.activity) return worker.activity
-  // A job or a watch wakes it, so it isn't asleep until the user writes.
-  const jobs = (worker.jobs ?? []).filter((j) => j.endedAt === null)
-  if (jobs.length > 0) return jobs.length === 1 ? `Waiting on ${jobs[0].name}` : `Waiting on ${jobs.length} jobs`
-  const watches = worker.watches ?? []
-  if (watches.length > 0) return watches.length === 1 ? `Watching ${watches[0].name}` : `Watching ${watches.length} things`
-  return worker.heartbeat.nextAt === null ? 'Asleep until you write' : 'Waiting for its next heartbeat'
-}
-
 function WorkerActions({ worker }: { worker: Worker }): JSX.Element {
-  const { setPaused, wake, clear, remove, openEditor, browserOpen, setBrowser, activityOpen, setActivityOpen, openThread, setAppsFor } = useWorkers(
+  const { setPaused, wake, clear, remove, openEditor, browserOpen, setBrowser, activityOpen, setActivityOpen, openThread, setAppsFor, detailsShown, setDetailsOpen } = useWorkers(
     useShallow((s) => ({
       setAppsFor: s.setAppsFor,
       setPaused: s.setPaused,
@@ -745,7 +691,10 @@ function WorkerActions({ worker }: { worker: Worker }): JSX.Element {
       setBrowser: s.setBrowser,
       activityOpen: s.activityOpen,
       setActivityOpen: s.setActivityOpen,
-      openThread: s.openThread[worker.id]
+      openThread: s.openThread[worker.id],
+      // Shown, not only wanted: Activity and the browser take the side over from it.
+      detailsShown: s.detailsOpen && !s.activityOpen && s.browserFor !== worker.id,
+      setDetailsOpen: s.setDetailsOpen
     }))
   )
   const viewing = openThread && openThread !== 'new' && worker.threads.some((t) => t.id === openThread) ? openThread : MAIN_THREAD
@@ -778,31 +727,17 @@ function WorkerActions({ worker }: { worker: Worker }): JSX.Element {
         <MonitorPlay size={14} strokeWidth={1.9} />
         <span>Browser</span>
       </button>
-      {workerAppsEnabled() && (
-        <button className="header-btn" aria-label="Apps" onClick={() => setAppsFor(worker.id)} title={`The apps ${worker.name} handles for you: link, sign in, unlink`}>
-          <LayoutGrid size={14} strokeWidth={1.9} />
-          <span>Apps</span>
-        </button>
-      )}
-      {!worker.paused && !worker.runningMessageId && (
-        <button className="header-btn" aria-label="Check in" onClick={() => void wake(worker.id)} title={`Wake ${worker.name} now and have it check in`}>
-          <AlarmClock size={14} strokeWidth={1.9} />
-          <span>Check in</span>
-        </button>
-      )}
+      {/* Who it is, what it's doing, its routines, model and memory: pause, check in and edit live there too. */}
       <button
         className="header-btn"
-        aria-label={worker.paused ? 'Resume' : 'Pause'}
-        onClick={() => (worker.budgetHold ? openEditor(worker.id) : void setPaused(worker.id, !worker.paused))}
-        title={worker.budgetHold ? `${worker.name} reached its spend cap: raise it to let it work again` : worker.paused ? `Let ${worker.name} work again` : `Pause ${worker.name}: no heartbeats, mail waits`}
+        aria-label="Details"
+        data-active={detailsShown || undefined}
+        aria-pressed={detailsShown}
+        onClick={() => setDetailsOpen(!detailsShown)}
+        title={detailsShown ? 'Hide details' : `${worker.name}’s details: status, routines, model and memory`}
       >
-        {worker.paused ? <Play size={14} strokeWidth={1.9} /> : <Pause size={14} strokeWidth={1.9} />}
-        <span>{worker.paused ? 'Resume' : 'Pause'}</span>
-      </button>
-      {/* Editing was only in the More menu, where people didn't find it: its name, look, purpose, model and freedom. */}
-      <button className="header-btn" aria-label="Edit" onClick={() => openEditor(worker.id)} title={`Change ${worker.name}’s name, look, purpose, model or freedom`}>
-        <PencilLine size={14} strokeWidth={1.9} />
-        <span>Edit</span>
+        <PanelRight size={14} strokeWidth={1.9} />
+        <span>Details</span>
       </button>
       <button
         className="icon-btn"
@@ -822,6 +757,15 @@ function WorkerActions({ worker }: { worker: Worker }): JSX.Element {
           onClose={() => setMenu(null)}
           items={[
             { icon: <PencilLine size={15} strokeWidth={1.9} />, label: 'Edit worker', action: () => openEditor(worker.id) },
+            ...(!worker.paused && !worker.runningMessageId
+              ? [{ icon: <AlarmClock size={15} strokeWidth={1.9} />, label: 'Check in now', action: () => void wake(worker.id) }]
+              : []),
+            {
+              icon: worker.paused ? <Play size={15} strokeWidth={1.9} /> : <Pause size={15} strokeWidth={1.9} />,
+              label: worker.budgetHold ? 'Raise its spend cap' : worker.paused ? 'Resume' : 'Pause',
+              action: () => (worker.budgetHold ? openEditor(worker.id) : void setPaused(worker.id, !worker.paused))
+            },
+            ...(workerAppsEnabled() ? [{ icon: <LayoutGrid size={15} strokeWidth={1.9} />, label: 'Apps', action: () => setAppsFor(worker.id) }] : []),
             { icon: <Copy size={15} strokeWidth={1.9} />, label: 'Duplicate worker', action: () => void duplicateWorker(worker) },
             { icon: <FileDown size={15} strokeWidth={1.9} />, label: 'Export setup…', action: () => void exportWorker(worker) },
             { icon: <History size={15} strokeWidth={1.9} />, label: 'Earlier versions', action: () => setHistory(true) },

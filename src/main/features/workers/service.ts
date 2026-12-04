@@ -588,6 +588,10 @@ export function createWorkersService(ctx: FeatureContext, overrides: WorkersOver
     ipcMain.handle('workers:remove', (_e, id: unknown) => remove(idOf(id)))
     // Duplicate, export and import (shared/workerSetup.ts). The file dialogs are the desktop's own (files.ts).
     ipcMain.handle('workers:duplicate', (_e, id: unknown) => engine.duplicate(idOf(id)))
+    // The user's emoji on a worker's reply; null takes it back.
+    ipcMain.handle('workers:feedback', (_e, id: unknown, messageId: unknown, reaction: unknown, threadId: unknown) =>
+      engine.setFeedback(idOf(id), str(messageId), typeof reaction === 'string' ? reaction : null, optionalThread(threadId))
+    )
     ipcMain.handle('workers:export-setup', (_e, id: unknown) => {
       const worker = engine.list().find((w) => w.id === idOf(id))
       if (!worker) throw new Error('That worker no longer exists.')
