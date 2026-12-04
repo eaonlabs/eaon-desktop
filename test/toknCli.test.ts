@@ -120,7 +120,8 @@ test('first run: a fresh install gets the setup, and so does one from before 202
 
     freshStore({ 'settings.json': { appearance: { mode: 'dark' } } })
     noteFirstRun()
-    assert.deepEqual(store.getSettings().onboarding, { setup: 'pending', tour: 'done', finishedAt: null, whatsNew: null }, 'settings from an older Eaon: the setup, then what’s new')
+    // notesSeen: the version it updated to (the test build's), so the popup of what changed waits for the next update.
+    assert.deepEqual(store.getSettings().onboarding, { setup: 'pending', tour: 'done', finishedAt: null, whatsNew: null, notesSeen: '0.0.0-test' }, 'settings from an older Eaon: the setup, then what’s new')
 
     freshStore({ 'chats.json': [] })
     noteFirstRun()

@@ -393,7 +393,8 @@ export function Modal({
   showClose = true,
   width,
   className,
-  hideTitle = false
+  hideTitle = false,
+  header
 }: {
   open: boolean
   onClose: () => void
@@ -402,10 +403,12 @@ export function Modal({
   actions?: ReactNode
   showClose?: boolean
   width?: number
-  /** A dialog with its own layout (Connect apps) styles itself from here. */
+  /** A dialog with its own layout (Connect apps, What's new) styles itself from here. */
   className?: string
   /** The body draws its own heading; the title stays for screen readers. */
   hideTitle?: boolean
+  /** Above the title: a banner, or a line that leads into it. */
+  header?: ReactNode
 }): JSX.Element | null {
   const dialog = useRef<HTMLDivElement>(null)
   const titleId = useRef(`modal-title-${Math.random().toString(36).slice(2)}`).current
@@ -471,6 +474,7 @@ export function Modal({
         aria-labelledby={titleId}
         tabIndex={-1}
       >
+        {header}
         {showClose && (
           <button type="button" className="modal__close" onClick={onClose} aria-label="Close">
             <X size={16} strokeWidth={2} />

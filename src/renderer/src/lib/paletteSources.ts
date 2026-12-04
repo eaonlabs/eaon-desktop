@@ -2,6 +2,7 @@ import { SETTINGS_PAGES } from '@shared/settingsIndex'
 import { isAgentKind, useApp, type WorkspaceKind } from '../state/store'
 import { activeTab, shownTabs, TAB_LABEL, type AppTab } from '@shared/tabs'
 import { useOnboarding } from '../components/onboarding/onboardingStore'
+import { openUpdateNotes } from '../components/whatsNew/UpdateNotes'
 import { KEYWORDS } from '../components/settings/SettingsShell'
 import { registerPaletteSource, type PaletteAction } from './commands'
 import { THEMES, releaseAde, themePatch } from './themes'
@@ -90,6 +91,13 @@ function placesSource(): PaletteAction[] {
       run: () => {
         if (app().settings?.onboarding.setup !== 'pending') useOnboarding.getState().startTour()
       }
+    },
+    {
+      id: 'app:whats-new',
+      title: 'What’s new in this version',
+      group: 'App',
+      keywords: 'release notes changelog update changes',
+      run: () => void openUpdateNotes()
     }
   )
   return out

@@ -5,11 +5,16 @@ All notable changes to Eaon are documented here. Format loosely follows
 
 ## [Unreleased]
 
+## [2026.7.9-beta.5] — 2026-12-04
+
+A beta, for those who turned on beta updates (Settings → General → Software update).
+
 ### Added
 - **Gmail, Google Calendar, Outlook and 20 more apps, with one click.** Gmail, Google Calendar, Drive, Docs, Sheets, Slides, Tasks and Meet, Outlook, OneDrive, Excel, Teams and SharePoint, Zoom, Discord, Figma, Calendly, YouTube, Salesforce, Zendesk, Typeform and Mailchimp are on the Plugins page: press Sign in, approve in your browser, done. No account to make and no key to paste: sign-ins go through Composio by way of Eaon Connect (connect.eaon.dev), which keeps each install to its own sign-ins. Each app is a plugin of its own, so workers, the on/off switches and per-tool approvals work as for any other: reading mail runs straight away, sending asks first.
 - **Your own Composio project, if you'd rather.** Plugins → Composio (your own project) takes a Composio API key; apps you connect from then on keep their sign-ins there.
 - **Workers greet you by name.** A new worker's conversation opens the way a new colleague would: hello by your first name, who it is, the apps it can already use, and what it can do on your Mac as far as its freedom goes. The name is your account's own, read once on this computer.
 - **React to a worker's reply, or reply to it.** Each reply has a reaction, kept on the message, and Reply, which quotes it (or the part you selected) into the message box.
+- **Here's what's new, after every update.** The first time Eaon opens after updating, a popup shows what changed: New, Better and Fixed, each change with its icon, opening to say more. Updates you skipped are in it too. See all lists every change, and All releases opens them on GitHub. It comes up once per update, never on a fresh install, and Help → Release Notes, Settings → General or the command palette brings it back.
 
 ### Changed
 - **One-click sign-in for 25 plugins that used to need a token or an app of your own.** GitHub, Slack, Notion, Linear, Stripe, Sentry, Supabase, Asana, HubSpot, Dropbox, Box and 14 more now sign in through Composio. Their direct connection is still there ("Connect directly instead"), and plugins already connected keep working.

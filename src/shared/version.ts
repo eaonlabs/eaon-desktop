@@ -17,7 +17,8 @@ const RELEASE_NAMES: Record<string, string> = {
   '2026.7.12-beta.1': '2026.7.9-beta.1',
   '2026.7.12-beta.2': '2026.7.9-beta.2',
   '2026.7.12-beta.3': '2026.7.9-beta.3',
-  '2026.7.12-beta.4': '2026.7.9-beta.4'
+  '2026.7.12-beta.4': '2026.7.9-beta.4',
+  '2026.7.12-beta.5': '2026.7.9-beta.5'
 }
 
 export function versionLabel(version: string): string {

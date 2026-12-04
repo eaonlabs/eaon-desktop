@@ -44,6 +44,8 @@ test('2026.7.3 is called 2026.7.2.1, as on GitHub, and its release notes open on
   assert.equal(releaseTagUrl('2026.7.9-beta.3'), `${RELEASES_URL}/tag/v2026.7.9-beta.3`)
   assert.equal(versionLabel('2026.7.12-beta.4'), '2026.7.9-beta.4')
   assert.equal(releaseTagUrl('2026.7.9-beta.4'), `${RELEASES_URL}/tag/v2026.7.9-beta.4`)
+  assert.equal(versionLabel('2026.7.12-beta.5'), '2026.7.9-beta.5')
+  assert.equal(releaseTagUrl('2026.7.9-beta.5'), `${RELEASES_URL}/tag/v2026.7.9-beta.5`)
   assert.equal(releaseTagUrl('2026.7.8.2'), `${RELEASES_URL}/tag/v2026.7.8.2`)
   assert.equal(releaseTagUrl('2026.7.8.1'), `${RELEASES_URL}/tag/v2026.7.8.1`)
   assert.equal(releaseTagUrl('2026.7.8'), `${RELEASES_URL}/tag/v2026.7.8`)

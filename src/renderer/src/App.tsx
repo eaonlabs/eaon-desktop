@@ -58,6 +58,7 @@ import { Onboarding } from './components/onboarding/Onboarding'
 import { Tour } from './components/onboarding/Tour'
 import { TabsPrompt } from './components/onboarding/TabsPrompt'
 import { PlacePrompt } from './components/onboarding/PlacePrompt'
+import { UpdateNotes, openUpdateNotes } from './components/whatsNew/UpdateNotes'
 import { onboardingShowing, useOnboarding } from './components/onboarding/onboardingStore'
 import { startProviderLogos } from './state/providerLogos'
 import { PurchaseDialog } from './components/purchase/PurchaseDialog'
@@ -193,6 +194,9 @@ export default function App(): JSX.Element {
         // Not over the setup, which ends in its own tour.
         case 'whats-new':
           if (app.settings?.onboarding.setup !== 'pending') useOnboarding.getState().startTour('whatsNew')
+          break
+        case 'release-notes':
+          void openUpdateNotes()
           break
         case 'tour':
           if (app.settings?.onboarding.setup !== 'pending') useOnboarding.getState().startTour()
@@ -336,6 +340,7 @@ export default function App(): JSX.Element {
       <Tour />
       <TabsPrompt />
       <PlacePrompt />
+      <UpdateNotes />
     </>
   )
 }

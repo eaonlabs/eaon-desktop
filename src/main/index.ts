@@ -529,7 +529,8 @@ function buildMenu(bare = false): void {
         { label: 'Take the Tour', click: () => sendOrOpen('menu:tour') },
         { type: 'separator' },
         { label: 'Eaon Documentation', click: () => void shell.openExternal(DOCS_URL) },
-        { label: 'Release Notes', click: () => void openReleaseNotes() },
+        // What changed in this version, in the app (components/whatsNew); its GitHub page from there.
+        { label: 'Release Notes', click: () => sendOrOpen('menu:release-notes') },
         { label: 'Report an Issue…', click: () => void shell.openExternal(ISSUES_URL) },
         { type: 'separator' },
         {
