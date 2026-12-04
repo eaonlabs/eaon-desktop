@@ -5,6 +5,10 @@ All notable changes to Eaon are documented here. Format loosely follows
 
 ## [Unreleased]
 
+## [2026.7.9-beta.5] — 2026-12-04
+
+A beta, for those who turned on beta updates (Settings → General → Software update).
+
 ### Added
 - **Gmail, Google Calendar, Outlook and 20 more apps, with one click.** Gmail, Google Calendar, Drive, Docs, Sheets, Slides, Tasks and Meet, Outlook, OneDrive, Excel, Teams and SharePoint, Zoom, Discord, Figma, Calendly, YouTube, Salesforce, Zendesk, Typeform and Mailchimp are on the Plugins page: press Sign in, approve in your browser, done. No account to make and no key to paste: sign-ins go through Composio by way of Eaon Connect (connect.eaon.dev), which keeps each install to its own sign-ins. Each app is a plugin of its own, so workers, the on/off switches and per-tool approvals work as for any other: reading mail runs straight away, sending asks first.
 - **Your own Composio project, if you'd rather.** Plugins → Composio (your own project) takes a Composio API key; apps you connect from then on keep their sign-ins there.
