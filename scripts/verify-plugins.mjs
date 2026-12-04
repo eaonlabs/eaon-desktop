@@ -205,9 +205,11 @@ async function verify(entry, clientMetadata, redirectUri) {
     }
     return row
   }
-  if (entry.authMode === 'pastedToken') {
+  if (entry.authMode === 'pastedToken' || entry.authMode === 'composio') {
     // A token server is alive when it refuses an anonymous request as
-    // unauthorised rather than 404ing or erroring.
+    // unauthorised rather than 404ing or erroring. An app reached through
+    // Composio is checked the same way at Composio's session endpoint; that
+    // its toolkit has Composio-managed sign-in is test/composio-live.test.ts.
     row.verdict = res.status === 401 || res.status === 403 || res.status === 400 ? 'OK' : 'FAIL'
     row.note += `token auth (anonymous → ${res.status})`
     return row
