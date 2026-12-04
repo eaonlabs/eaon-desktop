@@ -1126,3 +1126,261 @@ body[data-see-through='on'] .app[data-look='workers'] .worker-pill {
   line-height: 18px;
   color: var(--text-2);
 }
+
+/* ================================================================ New worker (WorkerCreate)
+ * One small dialog: the face, big and live; a name in a well; every shape
+ * and every colour in view on soft cards; Create. In the Workers tab's face
+ * (it opens over the tab, outside .app[data-look]).
+ */
+.modal.modal--create {
+  --wc-bg: color-mix(in srgb, var(--bg), var(--fg) 3%);
+  --wc-soft: color-mix(in srgb, var(--fg) 4%, transparent);
+  --wc-raised: color-mix(in srgb, var(--fg) 8%, transparent);
+  width: min(420px, calc(100vw - 48px));
+  padding: 26px 24px 20px;
+  border-radius: 26px;
+  background: var(--wc-bg);
+  box-shadow:
+    inset 0 0 0 1px var(--border-soft),
+    0 30px 80px -20px rgb(0 0 0 / 0.6),
+    0 8px 24px -10px rgb(0 0 0 / 0.4);
+  font-family: 'Geist Variable', var(--font-ui);
+  font-weight: 425;
+  letter-spacing: 0.01em;
+  color: var(--text);
+}
+.modal--create > .modal__close {
+  top: 18px;
+  right: 18px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+}
+.modal--create > .modal__title {
+  margin: 0 0 0 8px;
+  font-size: calc(var(--fs-base) + 2px);
+  line-height: 24px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.modal--create > .modal__body {
+  margin: 0 -4px 18px;
+  font-size: var(--fs-base);
+  line-height: normal;
+  color: var(--text);
+}
+.modal--create > .modal__actions {
+  gap: 8px;
+}
+
+.wc {
+  display: flex;
+  flex-direction: column;
+}
+.wc-preview {
+  display: grid;
+  place-items: center;
+  height: 140px;
+}
+
+/* The name, in a well like a field set into the card. */
+.wc-name {
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--wc-soft);
+}
+.modal--create .worker-create__input {
+  display: block;
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  outline: none;
+  background: var(--wc-raised);
+  font: inherit;
+  font-size: calc(var(--fs-base) + 1px);
+  letter-spacing: inherit;
+  color: var(--text);
+  transition: box-shadow 160ms var(--ease);
+}
+.modal--create .worker-create__input::placeholder {
+  color: var(--text-3);
+}
+.modal--create .worker-create__input:focus {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 22%, transparent);
+}
+.modal--create .worker-create__input[aria-invalid] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 70%, transparent);
+}
+.wc-note {
+  margin: 8px 8px 0;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  color: var(--danger);
+  animation: wc-in 220ms var(--ease) both;
+}
+
+.wc-label {
+  margin: 20px 0 8px 8px;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  font-weight: 400;
+  color: var(--text-2);
+}
+.wc-card {
+  padding: 10px;
+  border-radius: 18px;
+  background: var(--wc-soft);
+}
+
+.wc-choice {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  transition:
+    background 160ms var(--ease),
+    box-shadow 200ms var(--ease),
+    transform 160ms var(--ease);
+  animation: wc-in 360ms var(--ease) both;
+  animation-delay: calc(80ms + var(--i, 0) * 18ms);
+}
+.wc-choice:active {
+  transform: scale(0.94);
+}
+.wc-choice:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+/* Shapes: two rows of five, each face in the colour being picked. */
+.wc-shapes {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2px;
+}
+.wc-shapes .wc-choice {
+  height: 54px;
+}
+.wc-shapes .wc-choice:hover {
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+}
+.wc-shapes .wc-choice[data-on] {
+  background: color-mix(in srgb, var(--fg) 9%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--fg) 24%, transparent);
+}
+.wc-shapes .wc-choice > * {
+  transition: transform 280ms var(--spring-moderate);
+}
+.wc-shapes .wc-choice:hover > * {
+  transform: translateY(-2px) scale(1.06);
+}
+
+/* Colours: six to a row, the last row centred, any colour at the end. */
+.wc-colors-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 8px;
+  width: calc(6 * 34px + 5 * 8px);
+  margin: 2px auto;
+}
+.wc-colors {
+  display: contents;
+}
+.wc-colors-wrap .wc-choice {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+}
+.wc-swatch {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: #ffffff;
+  transition:
+    transform 240ms var(--spring-moderate),
+    box-shadow 200ms var(--ease);
+}
+.wc-colors-wrap .wc-choice:hover .wc-swatch {
+  transform: scale(1.12);
+}
+.wc-colors-wrap .wc-choice[data-on] .wc-swatch {
+  box-shadow:
+    0 0 0 3px var(--wc-bg),
+    0 0 0 4.5px color-mix(in srgb, var(--fg) 60%, transparent);
+}
+.wc-swatch--any {
+  background: conic-gradient(from 200deg, #ff5a5f, #ffc23d, #3fd17a, #33b5ff, #7a5cff, #ff4fb8, #ff5a5f);
+}
+.wc-swatch--any > svg {
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.45));
+}
+.wc-custom {
+  cursor: pointer;
+}
+.wc-custom > input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* The foot: the way to a whole team, then Cancel and Create. */
+.wc-team {
+  margin-right: auto;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: var(--fs-base);
+  color: var(--text-2);
+  transition: color 160ms var(--ease);
+}
+.wc-team:hover {
+  color: var(--text);
+}
+.wc-btn {
+  height: 32px;
+  padding: 0 15px;
+  border-radius: var(--r-pill);
+  background: var(--wc-raised);
+  font-size: var(--fs-base);
+  color: var(--text);
+  transition:
+    background 160ms var(--ease),
+    color 160ms var(--ease),
+    transform 160ms var(--ease);
+}
+.wc-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--fg) 12%, transparent);
+}
+.wc-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+.wc-btn--go {
+  background: var(--text);
+  color: var(--bg);
+  font-weight: 500;
+}
+.wc-btn--go:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 88%, var(--bg));
+}
+.wc-btn--go:disabled {
+  background: var(--wc-raised);
+  color: var(--text-3);
+  cursor: default;
+}
+
+@keyframes wc-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.94);
+  }
+}
+body[data-reduce-motion='on'] :is(.wc-choice, .wc-note) {
+  animation: none;
+}

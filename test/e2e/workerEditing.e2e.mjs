@@ -22,12 +22,11 @@ scenario('a worker made on its own page starts on Auto (Chat’s model); its own
   const page = app.page
   await useFakeModel(page, fake)
 
-  // Made on its own page (a name and what it's for): on Auto, Chat's model, until it is given one.
+  // Made in the new-worker dialog (a name is all it asks): on Auto, Chat's model, until it is given one.
   await page.click('.mode-switch__option', { text: 'Workers' })
   await page.click('[aria-label="New worker"]')
-  await page.fill('.worker-create__input[placeholder="New worker"]', 'Ada')
-  await page.fill('.worker-create__input--area', 'Checks the edit flow')
-  await page.click('.worker-create__go', { text: 'Get started' })
+  await page.fill('.worker-create__input[placeholder="Name your worker"]', 'Ada')
+  await page.click('.wc-btn--go', { text: 'Create' })
   await page.waitFor(() => document.querySelector('.worker-pill__name')?.textContent?.trim() === 'Ada', { message: "the new worker's page" })
   let ada = (await workers(page)).find((w) => w.name === 'Ada')
   assert.equal(ada?.model, null, 'Auto until it is given one')

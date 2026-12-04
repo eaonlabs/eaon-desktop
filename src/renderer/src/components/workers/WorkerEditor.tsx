@@ -111,8 +111,8 @@ export function WorkerEditor({ workerId }: { workerId: string | null }): JSX.Ele
   }, [model, engine, engines.models, models])
   const note = engine === 'native' ? null : engineNote(engines.statuses.find((e) => e.id === engine), ENGINE_LABEL[engine])
 
-  // A trading worker's strategy can stand in for its purpose.
-  const valid = name.trim().length > 0 && (purpose.trim().length > 0 || Boolean(trading?.strategy.trim()))
+  // A name is all it needs: a worker made without a purpose is given its job in its first message.
+  const valid = name.trim().length > 0
 
   const submit = async (): Promise<void> => {
     if (!valid || saving) return

@@ -83,8 +83,9 @@ export function WorkersView(): JSX.Element {
   const room = rooms.find((r) => r.id === selectedRoomId) ?? null
   return (
     <>
-      {room ? <RoomPage key={room.id} room={room} /> : worker ? <WorkerPage key={worker.id} worker={worker} /> : creating ? <WorkerCreate /> : vaultOpen && workerAppsEnabled() ? <VaultPage /> : inboxOpen ? <AgentInbox /> : <Team />}
+      {room ? <RoomPage key={room.id} room={room} /> : worker ? <WorkerPage key={worker.id} worker={worker} /> : vaultOpen && workerAppsEnabled() ? <VaultPage /> : inboxOpen ? <AgentInbox /> : <Team />}
       {editing && <WorkerEditor workerId={editing.workerId} />}
+      {creating && <WorkerCreate />}
       <SignInSheet />
       <WorkerAppsSheet />
       <WorkerConnectSheet />

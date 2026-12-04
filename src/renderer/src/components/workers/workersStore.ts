@@ -298,12 +298,12 @@ export const useWorkers = create<WorkersState>((set, get) => ({
     return room
   },
   openEditor(workerId = null) {
-    // A new worker is made on its own page; editing one stays a dialog.
-    if (workerId === null) set({ creating: true, selectedId: null, selectedRoomId: null, vaultOpen: false, inboxOpen: false })
+    // A new worker is made in a small dialog over whatever is open; editing one is the editor dialog.
+    if (workerId === null) set({ creating: true })
     else set({ editing: { workerId } })
   },
   setCreating(open) {
-    set({ creating: open, ...(open ? { selectedId: null, selectedRoomId: null, vaultOpen: false, inboxOpen: false } : {}) })
+    set({ creating: open })
   },
   setAppsFor(workerId) {
     set({ appsFor: workerId })

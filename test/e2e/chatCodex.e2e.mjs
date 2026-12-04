@@ -133,11 +133,11 @@ scenario('Chat runs on Codex: picked in the model picker, a reply, the same conv
   await page2.click('.settings__back')
 
   // A worker can run on Codex too: its editor offers it, and signs in right there. A new worker
-  // is made on a page of its own (name and purpose); its engine is chosen in Edit.
+  // is made in a small dialog (a name, a shape, a colour); its engine is chosen in Edit.
   await page2.click('.mode-switch__option', { text: 'Workers' })
   await page2.click('[aria-label="New worker"]')
-  await page2.fill('.worker-create__input[placeholder="New worker"]', 'Kit')
-  await page2.click('.worker-create__go', { text: 'Get started' })
+  await page2.fill('.worker-create__input[placeholder="Name your worker"]', 'Kit')
+  await page2.click('.wc-btn--go', { text: 'Create' })
   await page2.waitFor(() => document.querySelector('.worker-pill__name')?.textContent?.trim() === 'Kit', { message: "the new worker's page" })
   await page2.click('.worker-actions [aria-label="More"]')
   await page2.click('[role="menuitem"]', { text: 'Edit worker' })
