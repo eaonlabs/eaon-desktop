@@ -28,6 +28,8 @@ import './styles/appControl.css'
 import './styles/models.css'
 import './styles/workers.css'
 import './styles/workerLimits.css'
+// Geist (SIL OFL 1.1), the Workers tab's face; only that tab names it, so nothing else loads it.
+import '@fontsource-variable/geist/wght.css'
 import './styles/workersLook.css'
 import '@xterm/xterm/css/xterm.css'
 import './styles/terminal.css'

@@ -728,3 +728,401 @@ body[data-reduce-motion='on'] .wk-starter,
 body[data-reduce-motion='on'] .team-row {
   animation: none;
 }
+
+/* ================================================================ Type, scale and tone
+ * The Workers tab sets its own type and a denser scale than the rest of Eaon:
+ * Geist, a touch over regular weight and opened up 1%; names at the base size,
+ * everything secondary a step under it, and what a worker says and you write
+ * one step over. Surfaces are quieter too: buttons, cards, chips and the
+ * message box are one raised step with a hairline edge, and a selected row is
+ * a tint rather than a card. Sizes follow --fs-base, so Appearance → UI font
+ * size still scales the tab; the pixel notes are at the default 14px.
+ */
+.app[data-look='workers'] {
+  --font-ui: 'Geist Variable', ui-sans-serif, -apple-system, system-ui, 'Segoe UI', Helvetica, 'Apple Color Emoji', Arial, sans-serif;
+  --wk-edge: color-mix(in srgb, var(--fg) 8%, transparent);
+  --wk-hair: color-mix(in srgb, var(--fg) 6%, transparent);
+  --wk-tint: color-mix(in srgb, var(--fg) 8%, transparent);
+  font-family: var(--font-ui);
+  font-weight: 425;
+  letter-spacing: 0.01em;
+  font-synthesis: none;
+}
+.app[data-look='workers'] :is(.worker-row__name, .worker-row__preview, .msg-bubble, .msg--user, .worker-details__name, .ask-card__title) {
+  letter-spacing: 0.01em;
+}
+/* Bold in what a worker writes reads as bold, not as a heading, at this weight. */
+.app[data-look='workers'] .msg-bubble :is(strong, b) {
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------------- Sidebar */
+
+.app[data-look='workers'] .wk-places {
+  gap: 8px;
+}
+.app[data-look='workers'] .wk-round {
+  width: 40px;
+  height: 40px;
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--wk-edge);
+  color: color-mix(in srgb, var(--text) 92%, transparent);
+}
+.app[data-look='workers'] .wk-round:hover {
+  background: color-mix(in srgb, var(--surface-1), var(--fg) 6%);
+}
+/* New worker sits with the others rather than shouting over them. */
+.app[data-look='workers'] .wk-place[data-primary] {
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--wk-edge);
+  color: color-mix(in srgb, var(--text) 92%, transparent);
+}
+.app[data-look='workers'] .wk-round[data-active] {
+  background: var(--wk-tint);
+  box-shadow: inset 0 0 0 1px var(--wk-edge);
+}
+.app[data-look='workers'] .sidebar__section {
+  margin: 16px 0 6px;
+  padding: 0 10px;
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  color: var(--text-2);
+}
+
+.app[data-look='workers'] .nav-item.worker-row {
+  min-height: 58px;
+  padding: 8px;
+  gap: 10px;
+  border-radius: 12px;
+}
+.app[data-look='workers'] .nav-item.worker-row:hover {
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+}
+.app[data-look='workers'] .nav-item.worker-row[data-active='true'] {
+  background: var(--wk-tint);
+  box-shadow: none;
+}
+.app[data-look='workers'] .worker-row__face {
+  width: 40px;
+  height: 40px;
+}
+.app[data-look='workers'] .worker-row__text {
+  gap: 1px;
+}
+.app[data-look='workers'] .worker-row__name {
+  font-size: var(--fs-base);
+  line-height: 20px;
+  font-weight: 500;
+}
+.app[data-look='workers'] .worker-row__preview {
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  color: var(--text-2);
+}
+.app[data-look='workers'] .worker-row[data-unread] .worker-row__preview {
+  color: var(--text);
+}
+.app[data-look='workers'] .worker-row[data-waiting] .worker-row__preview {
+  color: var(--wk-wait);
+}
+.app[data-look='workers'] .worker-row__dot {
+  width: 8px;
+  height: 8px;
+}
+
+.app[data-look='workers'] .wk-foot {
+  padding: 8px 12px 12px;
+}
+.app[data-look='workers'] .wk-foot__settings {
+  width: 36px;
+  height: 36px;
+}
+.app[data-look='workers'] .wk-connect {
+  height: 36px;
+  padding: 0 12px 0 14px;
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--wk-edge);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+
+/* ---------------------------------------------------------------- Top bar and name pill */
+
+.app[data-look='workers'] .worker-actions {
+  gap: 8px;
+}
+.app[data-look='workers'] .worker-actions :is(.header-btn, .icon-btn) {
+  width: 36px;
+  height: 36px;
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--wk-hair);
+  color: color-mix(in srgb, var(--text) 92%, transparent);
+}
+.app[data-look='workers'] .worker-actions .header-btn[data-active] {
+  background: var(--wk-tint);
+  box-shadow: inset 0 0 0 1px var(--wk-edge);
+}
+.app[data-look='workers'] .worker-pill {
+  height: 40px;
+  gap: 8px;
+  padding: 0 14px 0 8px;
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--wk-hair);
+  font-size: var(--fs-base);
+  font-weight: 500;
+}
+/* Over a picture the pill keeps its frost, as before. */
+body[data-see-through='on'] .app[data-look='workers'] .worker-pill {
+  background: var(--glass-float);
+}
+
+/* With room for it, the pill joins the top bar's row, centred, and the thread
+   starts right under that one row instead of under two. Narrower, the bar's
+   buttons would run into it, so it stays a row lower. */
+@container main (min-width: 960px) {
+  /* Level with the bar's buttons: they sit the gutter down and are 36px tall. */
+  .app[data-look='workers'] .main > .worker-pill-bar {
+    top: var(--sidebar-gap);
+  }
+  .app[data-look='workers'] .worker-pill {
+    height: 36px;
+    max-width: 240px;
+  }
+  .app[data-look='workers'] .main:has(> .chat-header--float) > .thread--worker {
+    padding-top: calc(var(--titlebar-h) + var(--sidebar-gap) + 18px);
+    scroll-padding-top: calc(var(--titlebar-h) + var(--sidebar-gap) + 8px);
+    --veil-fade-from: calc(var(--titlebar-h) + var(--sidebar-gap));
+  }
+  .app[data-look='workers'] .main > .scroll-veil--worker {
+    --veil-h: calc(var(--titlebar-h) + var(--sidebar-gap) + 36px + var(--veil-over));
+  }
+  .app[data-look='workers'] .main:has(> .chat-header--float) > .worker-threads {
+    top: calc(var(--titlebar-h) + var(--sidebar-gap) + 4px);
+  }
+  .app[data-look='workers'] .main:has(> .chat-header--float):has(> .worker-threads) > .thread--worker {
+    padding-top: calc(var(--titlebar-h) + var(--sidebar-gap) + 56px);
+    --veil-fade-from: calc(var(--titlebar-h) + var(--sidebar-gap) + 40px);
+  }
+  .app[data-look='workers'] .main:has(> .worker-threads) > .scroll-veil--worker {
+    --veil-h: calc(var(--titlebar-h) + var(--sidebar-gap) + 84px + var(--veil-over));
+  }
+}
+
+/* ---------------------------------------------------------------- The conversation */
+
+.app[data-look='workers'] .thread--worker {
+  --wk-fs: calc(var(--fs-base) + 1px);
+}
+.app[data-look='workers'] .thread__inner--worker {
+  gap: 12px;
+}
+.app[data-look='workers'] .thread-time {
+  margin: 8px 0 -2px;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  color: var(--text-2);
+}
+/* Bubbles: tight, with the corner nearest the speaker tucked in. */
+.app[data-look='workers'] .msg-bubble {
+  padding: 8px 13px;
+  border-radius: 18px 18px 18px 6px;
+  font-size: var(--wk-fs);
+  line-height: 1.42;
+}
+.app[data-look='workers'] .thread--worker .msg--user {
+  padding: 8px 13px;
+  border-radius: 18px 18px 6px 18px;
+  font-size: var(--wk-fs);
+  line-height: 1.42;
+}
+.app[data-look='workers'] .thread--worker .msg--assistant {
+  gap: 6px;
+}
+/* What it did between replies: quiet, a step under the words. */
+.app[data-look='workers'] .thread--worker .wl-row {
+  font-size: var(--fs-sm);
+  line-height: 20px;
+}
+.app[data-look='workers'] .thread--worker .msg__actions {
+  font-size: var(--fs-xs);
+}
+
+/* Questions and ways to start: one raised card, rows that light up under the pointer. */
+.app[data-look='workers'] .ask-card {
+  padding: 14px 16px 8px;
+  border-radius: 24px;
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--wk-hair);
+}
+.app[data-look='workers'] .ask-card__title {
+  font-size: var(--wk-fs);
+  line-height: 22px;
+  font-weight: 600;
+}
+.app[data-look='workers'] .ask-card__options {
+  gap: 1px;
+  margin: 10px -9px 0;
+}
+.app[data-look='workers'] .ask-option {
+  min-height: 40px;
+  padding: 7px 12px 7px 7px;
+  gap: 10px;
+  border-radius: 16px;
+  font-size: var(--fs-base);
+}
+.app[data-look='workers'] .ask-option__key {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.app[data-look='workers'] .wk-starter__card .ask-card__title {
+  font-size: var(--wk-fs);
+}
+.app[data-look='workers'] .wk-chip,
+.app[data-look='workers'] .thread--worker .wk-chip {
+  height: 32px;
+  padding: 0 12px;
+  gap: 8px;
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--wk-hair);
+  font-size: var(--fs-base);
+}
+
+/* The message box: one pill, a soft + at one end and a filled disc at the other. */
+.app[data-look='workers'] .composer--worker {
+  padding: 8px 8px 8px 9px;
+  border-radius: 22px;
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--wk-hair);
+}
+.app[data-look='workers'] .composer--worker:focus-within {
+  box-shadow: inset 0 0 0 1px var(--wk-edge);
+}
+.app[data-look='workers'] .composer--worker .composer__row {
+  align-items: flex-end;
+  gap: 8px;
+}
+.app[data-look='workers'] .composer--worker .composer__row .composer__input {
+  min-height: 28px;
+  padding: 4px 2px;
+  font-size: var(--fs-base);
+  line-height: 20px;
+}
+.app[data-look='workers'] .composer--worker .composer__row > :is(.composer__round, .send) {
+  width: 28px;
+  height: 28px;
+  margin: 0;
+}
+.app[data-look='workers'] .composer--worker .composer__round:not(.composer__mic) {
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+  color: var(--text-2);
+}
+
+/* ---------------------------------------------------------------- Details panel */
+
+.app[data-look='workers'] .worker-details {
+  width: 320px;
+  min-width: 288px;
+  box-shadow: inset 1px 0 0 var(--wk-hair);
+}
+.app[data-look='workers'] .worker-details__bar {
+  gap: 8px;
+  padding-right: 12px;
+}
+.app[data-look='workers'] .worker-details__bar .wk-round {
+  width: 36px;
+  height: 36px;
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--wk-hair);
+}
+.app[data-look='workers'] .worker-details__hero {
+  gap: 2px;
+  padding: 4px 8px 12px;
+}
+.app[data-look='workers'] .worker-details__hero > .wf {
+  margin-bottom: 12px;
+}
+.app[data-look='workers'] .worker-details__name {
+  font-size: calc(var(--fs-base) + 3px);
+  line-height: 24px;
+  font-weight: 500;
+}
+.app[data-look='workers'] .worker-details__purpose {
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  color: var(--text-2);
+}
+.app[data-look='workers'] .worker-details__tabs {
+  margin-bottom: 16px;
+}
+.app[data-look='workers'] .worker-details__tabs .segment__item {
+  height: 26px;
+  padding: 0 9px;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.app[data-look='workers'] .worker-details__tabs .segment__item[data-active='true'] {
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+  box-shadow: none;
+  color: var(--text);
+}
+.app[data-look='workers'] .wd-section + .wd-section {
+  margin-top: 20px;
+}
+.app[data-look='workers'] .wd-section__title {
+  margin: 0 0 8px 12px;
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  color: var(--text-2);
+}
+.app[data-look='workers'] .wd-card {
+  gap: 0;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--wk-hair);
+}
+.app[data-look='workers'] .wd-row {
+  min-height: 30px;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+}
+.app[data-look='workers'] :is(.wd-row__title, .wd-row__value, .wd-quote) {
+  font-size: var(--fs-sm);
+  line-height: 18px;
+}
+.app[data-look='workers'] .wd-row__value {
+  color: var(--text-2);
+}
+.app[data-look='workers'] .wd-row__sub {
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  color: var(--text-2);
+}
+.app[data-look='workers'] .wd-row :is(.toggle, .switch) {
+  transform: scale(0.86);
+  transform-origin: right center;
+}
+.app[data-look='workers'] .wd-actions,
+.app[data-look='workers'] .wd-facts {
+  gap: 6px;
+  padding: 4px 4px 4px;
+}
+.app[data-look='workers'] .wd-btn {
+  height: 28px;
+  padding: 0 11px 0 9px;
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+  box-shadow: none;
+  font-size: var(--fs-sm);
+}
+.app[data-look='workers'] .wd-btn:hover {
+  background: var(--wk-tint);
+}
+.app[data-look='workers'] .wd-empty {
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  color: var(--text-2);
+}

@@ -235,7 +235,8 @@ export default function App(): JSX.Element {
           <SettingsShell />
         </ErrorBoundary>
       ) : (
-        <div className="app" data-browser-expanded={browserExpanded || undefined}>
+        // data-look: the Workers tab has its own type and spacing (workersLook.css).
+        <div className="app" data-browser-expanded={browserExpanded || undefined} data-look={view === 'chat' && kind === 'workers' ? 'workers' : undefined}>
           <ErrorBoundary area="sidebar" fallback={(_, retry) => <SidebarError retry={retry} />}>
             <Sidebar />
           </ErrorBoundary>
