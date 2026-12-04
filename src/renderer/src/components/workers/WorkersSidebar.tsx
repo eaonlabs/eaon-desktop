@@ -6,6 +6,7 @@ import { useApp } from '../../state/store'
 import { useWorkers } from './workersStore'
 import { WorkerFace } from './WorkerFace'
 import { PluginLogo } from '../plugins/PluginLogo'
+import { openConnectApps, useConnectApps } from '../plugins/ConnectAppsDialog'
 import { COMPUTERS_IN_SIDEBAR } from '../computers/ComputersPage'
 import { MAX_WORKERS, describeWorker, workerMood, type Worker } from '@shared/workers'
 import type { WorkerHostState } from '@shared/workerHost'
@@ -292,7 +293,8 @@ function WorkersList(): JSX.Element {
 
 /** The foot of the sidebar: Settings, and the apps and plugins the workers can use. */
 function WorkersFoot(): JSX.Element {
-  const { view, setView, setSettingsPage } = useApp(useShallow((s) => ({ view: s.view, setView: s.setView, setSettingsPage: s.setSettingsPage })))
+  const { view, setSettingsPage } = useApp(useShallow((s) => ({ view: s.view, setSettingsPage: s.setSettingsPage })))
+  const connecting = useConnectApps((s) => s.open)
   return (
     <div className="wk-foot">
       <button className="wk-round wk-foot__settings" onClick={() => setSettingsPage('general')} aria-label="Settings" title="Settings">
@@ -301,9 +303,9 @@ function WorkersFoot(): JSX.Element {
       </button>
       <button
         className="wk-connect"
-        data-active={view === 'plugins' || view === 'integrations' || undefined}
-        onClick={() => setView('plugins')}
-        title="Plugins: the apps your workers can use, like Slack, Notion and GitHub"
+        data-active={connecting || view === 'plugins' || view === 'integrations' || undefined}
+        onClick={openConnectApps}
+        title="Connect apps: the services your workers can use, like Slack, Linear and GitHub"
       >
         <span className="wk-connect__label">Connect apps</span>
         <span className="wk-connect__logos" aria-hidden="true">

@@ -480,8 +480,14 @@ const COMPOSIO_TOOLKITS: Record<string, string> = {
  * Plugins with a full-colour logo, `renderer/src/assets/app-logos/<id>.svg`:
  * each vendor's own mark, from logos.composio.dev (2026-12-03), with the
  * doctype and comments stripped and checked free of scripts and outside links
- * (test/pluginLogos.test.ts keeps it that way). The rest keep their
- * single-colour mark or monogram.
+ * (test/pluginLogos.test.ts keeps it that way). Every plugin has one. The 14
+ * Composio's logo service had none for (2026-12-04): LaunchDarkly,
+ * DigitalOcean, Hugging Face and Granola under Composio's own slugs; Semgrep,
+ * Mercury (its light-mode mark) and Tradier from their sites' SVG icons; AWS
+ * from Wikimedia Commons' copy of its logo; Zapier's, Webull's and Interactive
+ * Brokers' (its red mark, cut from the dark tile) from their sites' app icons
+ * and Honeycomb's from its GitHub organisation's, each a PNG embedded in the
+ * SVG; Microsoft's four squares drawn to its published colours.
  */
 export const COLOR_LOGOS: ReadonlySet<string> = new Set([
   "gmail", "googlecalendar", "googledrive", "googledocs", "googlesheets", "googleslides", "googletasks",
@@ -492,7 +498,9 @@ export const COLOR_LOGOS: ReadonlySet<string> = new Set([
   "attio", "gitlab", "pagerduty", "exa", "apify", "dropbox", "context7", "deepwiki", "cloudflare-docs",
   "atlassian", "canva", "netlify", "webflow", "wix", "paypal", "square", "cloudinary", "miro", "todoist",
   "fireflies", "jam", "close", "prisma", "amplitude", "mixpanel", "sanity", "lucid", "buildkite", "postman",
-  "klaviyo", "railway", "shortcut", "mapbox", "ramp", "box", "robinhood"
+  "klaviyo", "railway", "shortcut", "mapbox", "ramp", "box", "robinhood",
+  "launchdarkly", "digitalocean", "huggingface", "granola", "semgrep", "mercury", "tradier", "tradier-paper",
+  "aws-knowledge", "microsoft-learn", "zapier", "webull", "ibkr", "honeycomb"
 ]);
 
 export const MCP_CATALOG: McpCatalogEntry[] = ENTRIES.map((entry) => ({

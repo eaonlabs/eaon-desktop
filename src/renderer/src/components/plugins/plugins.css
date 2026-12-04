@@ -259,3 +259,517 @@
   gap: 5px;
 }
 
+/* ---------------- Bare colour marks (PluginLogo look="bare") ----------------
+ * The vendor's mark on its own, as an app icon reads, the way Connect apps
+ * lists them. Marks with a ground of their own keep it, rounded like an icon;
+ * the few too dark to read bare on a dark page get the white tile there.
+ */
+.plugin-logo--bare {
+  border-radius: 22.5%;
+  background: none;
+  box-shadow: none;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.plugin-logo--bare > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.plugin-logo--bare[data-dark] {
+  padding: var(--inset, 6px);
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1px oklch(0 0 0 / 0.08);
+}
+[data-theme='light'] .plugin-logo--bare[data-dark] {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+
+/* ---------------- Connect apps (PluginCatalog, on its page and in its dialog) ----------------
+ * A title with what is connected beside it, a search with a way out to
+ * custom servers, kinds of app as chips, then the apps two to a row: a mark,
+ * a name and a line about it, and at the end Connect or where it stands.
+ * Set in the Workers tab's face (Geist) wherever it shows.
+ */
+
+.apps {
+  container: apps / inline-size;
+  font-family: 'Geist Variable', var(--font-ui);
+  font-weight: 425;
+  letter-spacing: 0.01em;
+  color: var(--text);
+  --apps-raised: color-mix(in srgb, var(--fg) 7%, transparent);
+  --apps-raised-hover: color-mix(in srgb, var(--fg) 11%, transparent);
+  --apps-hair: color-mix(in srgb, var(--fg) 6%, transparent);
+}
+
+.apps-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 36px;
+}
+.apps-head__title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 19px;
+  line-height: 26px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.apps[data-variant='page'] .apps-head__title {
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.apps-lede {
+  margin: 6px 0 0;
+  max-width: 60ch;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--text-2);
+}
+/* "2 connected ›": the connected apps' marks in a little tray, the count, and a way to see only them. */
+.apps-count {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 8px 0 4px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-base);
+  color: var(--text-2);
+  transition:
+    background var(--dur) var(--ease),
+    color var(--dur) var(--ease);
+}
+.apps-count:hover,
+.apps-count[aria-pressed='true'] {
+  background: var(--apps-raised);
+  color: var(--text);
+}
+.apps-count__logos {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 5px;
+  border-radius: 8px;
+  background: var(--apps-raised);
+}
+.apps-count__logos > .plugin-logo {
+  border-radius: 4px !important;
+}
+
+/* The search, and beside it the way to a server that isn't in the list. */
+.apps-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 22px;
+}
+.apps-search {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  padding: 0 8px 0 13px;
+  border-radius: var(--r-pill);
+  background: var(--apps-raised);
+  color: var(--text-2);
+  cursor: text;
+  transition: box-shadow var(--dur) var(--ease);
+}
+.apps-search:focus-within {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 16%, transparent);
+}
+.apps-search > input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: none;
+  background: none;
+  font: inherit;
+  font-size: var(--fs-base);
+  letter-spacing: inherit;
+  color: var(--text);
+}
+.apps-search > input::placeholder {
+  color: var(--text-3);
+}
+.apps-search__clear {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--apps-raised);
+  color: var(--text-2);
+}
+.apps-search__clear:hover {
+  color: var(--text);
+}
+.apps-side {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 12px 0 13px;
+  border-radius: var(--r-pill);
+  background: var(--apps-raised);
+  font-size: var(--fs-base);
+  color: var(--text);
+  transition:
+    background var(--dur) var(--ease),
+    transform var(--dur) var(--ease);
+}
+.apps-side:hover {
+  background: var(--apps-raised-hover);
+}
+.apps-side:active {
+  transform: scale(0.97);
+}
+.apps-side > svg:last-child {
+  color: var(--text-3);
+  transition: transform var(--dur) var(--ease);
+}
+.apps-side:hover > svg:last-child {
+  transform: translate(1px, -1px);
+}
+
+/* Kinds of app: the one picked is filled with the text colour. */
+.apps-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.apps-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: var(--r-pill);
+  background: var(--apps-raised);
+  font-size: var(--fs-base);
+  color: var(--text);
+  transition:
+    background 180ms var(--ease),
+    color 180ms var(--ease),
+    transform var(--dur) var(--ease);
+}
+.apps-chip:hover {
+  background: var(--apps-raised-hover);
+}
+.apps-chip:active {
+  transform: scale(0.96);
+}
+.apps-chip[aria-pressed='true'] {
+  background: var(--text);
+  color: var(--bg);
+}
+.apps-chip--more {
+  padding-right: 8px;
+}
+.apps-chip--more > svg {
+  transition: transform 200ms var(--ease);
+}
+.apps-chip--more[aria-expanded='true'] > svg {
+  transform: rotate(180deg);
+}
+
+.apps-section {
+  margin-top: 30px;
+}
+.apps-section__title {
+  margin: 0 0 8px;
+  font-size: calc(var(--fs-base) + 1px);
+  line-height: 22px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+/* Two to a row; densely packed so an item's details, a whole row under it, leave its neighbour beside it. */
+.apps-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: row dense;
+  column-gap: 32px;
+  row-gap: 4px;
+}
+@container apps (max-width: 620px) {
+  .apps-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .apps-bar {
+    flex-wrap: wrap;
+  }
+}
+
+.apps-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  margin: 0 -8px;
+  padding: 0 8px 0 0;
+  border-radius: 16px;
+  transition: background 180ms var(--ease);
+  animation: apps-in 380ms var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 16ms);
+}
+.apps-item:hover,
+.apps-item[data-open] {
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+}
+.apps-item__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0 12px 8px;
+  border-radius: 16px 0 0 16px;
+  text-align: left;
+}
+.apps-item__main:focus-visible {
+  outline-offset: -2px;
+}
+.apps-item__main > .plugin-logo {
+  transition: transform 260ms var(--spring-moderate);
+}
+.apps-item:hover .apps-item__main > .plugin-logo {
+  transform: scale(1.04);
+}
+.apps-item__text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.apps-item__name {
+  font-size: var(--fs-base);
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.apps-item__desc {
+  font-size: var(--fs-base);
+  line-height: 20px;
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.apps-item__desc[data-tone='error'] {
+  color: var(--danger);
+}
+.apps-item__end {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.apps-btn {
+  display: inline-grid;
+  place-items: center;
+  min-width: 92px;
+  height: 30px;
+  padding: 0 16px;
+  border-radius: var(--r-pill);
+  background: var(--apps-raised);
+  font-size: var(--fs-base);
+  color: var(--text);
+  white-space: nowrap;
+  transition:
+    background var(--dur) var(--ease),
+    transform var(--dur) var(--ease);
+}
+button.apps-btn:hover {
+  background: var(--apps-raised-hover);
+}
+button.apps-btn:active {
+  transform: scale(0.96);
+}
+/* Waiting on the browser: the label shimmers rather than a spinner. */
+.apps-btn[data-busy] {
+  min-width: 118px;
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+}
+.apps-shimmer {
+  color: transparent;
+  background-image: linear-gradient(100deg, var(--text-3) 0%, var(--text-3) 38%, var(--text) 50%, var(--text-3) 62%, var(--text-3) 100%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: apps-shimmer 1.6s linear infinite;
+}
+.apps-cancel {
+  font-size: var(--fs-base);
+  color: var(--text-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, var(--fg) 30%, transparent);
+}
+.apps-cancel:hover {
+  color: var(--text);
+}
+.apps-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 8px;
+  font-size: var(--fs-base);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.apps-state[data-tone='ok'] > svg {
+  animation: apps-check 520ms var(--spring-slow) both;
+}
+.apps-state[data-tone='error'],
+.apps-state[data-tone='warn'] {
+  color: var(--danger);
+}
+
+/* An item's details: under it, the width of the row. */
+.apps-panel {
+  grid-column: 1 / -1;
+  padding: 4px 0 10px;
+}
+.apps-panel__inner {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+  box-shadow: inset 0 0 0 1px var(--apps-hair);
+  animation: apps-open 300ms var(--spring-moderate) both;
+  transform-origin: top center;
+}
+.apps-panel__inner .plugin-row__hint {
+  color: var(--text-2);
+}
+.apps-panel__inner .input {
+  height: 34px;
+  border-radius: 10px;
+}
+.apps-panel__inner .btn {
+  border-radius: var(--r-pill);
+}
+
+.apps-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 40px;
+  padding: 32px 16px;
+  font-size: var(--fs-base);
+  color: var(--text-2);
+}
+.apps-empty__reset {
+  height: 30px;
+  padding: 0 14px;
+  border-radius: var(--r-pill);
+  background: var(--apps-raised);
+  color: var(--text);
+}
+.apps-empty__reset:hover {
+  background: var(--apps-raised-hover);
+}
+
+/* On its page: wide enough for two to a row; the page's own sections follow at its width. */
+.page__inner:has(> .apps) {
+  width: min(880px, 100%);
+}
+.apps[data-variant='page'] .apps-section:first-of-type {
+  margin-top: 28px;
+}
+
+/* In its dialog: nearly the window, the list scrolling under the dialog's edge. */
+.modal.modal--apps {
+  width: min(900px, calc(100vw - 64px));
+  height: min(780px, calc(100vh - 56px));
+  padding: 30px 0 0;
+  border-radius: 26px;
+  background: color-mix(in srgb, var(--bg), var(--fg) 2.5%);
+  box-shadow:
+    inset 0 0 0 1px var(--border-soft),
+    0 30px 80px -20px rgb(0 0 0 / 0.6),
+    0 8px 24px -10px rgb(0 0 0 / 0.4);
+}
+.modal--apps > .modal__close {
+  top: 22px;
+  right: 22px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: var(--text-2);
+  z-index: 2;
+}
+.modal--apps > .modal__body {
+  flex: 1;
+  margin: 0;
+  padding: 0 34px 34px;
+  font-size: var(--fs-base);
+  color: var(--text);
+  line-height: normal;
+}
+.modal--apps > .modal__actions {
+  display: none;
+}
+/* The title row leaves room for the close button. */
+.modal--apps .apps-head {
+  padding-right: 34px;
+}
+
+@keyframes apps-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes apps-open {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scaleY(0.96);
+  }
+}
+@keyframes apps-shimmer {
+  from {
+    background-position: 110% 0;
+  }
+  to {
+    background-position: -110% 0;
+  }
+}
+@keyframes apps-check {
+  from {
+    opacity: 0;
+    transform: scale(0.4) rotate(-20deg);
+  }
+}
+
+body[data-reduce-motion='on'] :is(.apps-item, .apps-panel__inner, .apps-state > svg) {
+  animation: none;
+}
+body[data-reduce-motion='on'] .apps-shimmer {
+  animation: none;
+  color: var(--text-2);
+  background-image: none;
+}

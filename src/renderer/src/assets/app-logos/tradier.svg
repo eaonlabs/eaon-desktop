@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" xmlns:xlink="http://www.w3.org/1999/xlink" id="Layer_1" viewBox="-42.5 -42.6 690 690" width="690" height="690"><defs>
+    <style>
+      .st0 {
+        fill: url(#linear-gradient);
+      }
+    </style>
+    <linearGradient id="linear-gradient" x1="-258.6" y1="1515.4" x2="-260.3" y2="1511.7" gradientTransform="translate(40843.5 236721.8) scale(156.2 -156.2)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2b4dd0"></stop>
+      <stop offset="1" stop-color="#bbf49c"></stop>
+    </linearGradient>
+  </defs><path id="Path_151" class="st0" d="M169.3,0h0L0,168.8H0c0,0,302.9,0,302.9,0L5.9,466.6l66.4,66.2,66.7,66.4,296.7-297.6v303.2h0s169.2-168.8,169.2-168.8V0H169.3Z"></path></svg>

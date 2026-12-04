@@ -13,6 +13,7 @@ import { isLocalUrl, openInBrowser, useBrowser } from './components/browser/brow
 import { terminals } from './components/code/terminal/registry'
 import { PluginsPage } from './components/plugins/PluginsPage'
 import { IntegrationsPage } from './components/plugins/IntegrationsPage'
+import { ConnectAppsDialog } from './components/plugins/ConnectAppsDialog'
 import { ScheduledPage } from './components/ScheduledPage'
 import { PullRequestsPage } from './components/PullRequestsPage'
 import { IssuesPage } from './components/IssuesPage'
@@ -217,6 +218,7 @@ export default function App(): JSX.Element {
   return (
     <>
       <SeeThrough />
+      <ConnectAppsDialog />
       {view === 'settings' ? (
         // Settings pages render inside SettingsShell, so one failing takes the
         // shell with it; this keeps it to Settings rather than the window.

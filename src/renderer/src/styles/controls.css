@@ -296,6 +296,17 @@
   letter-spacing: -0.01em;
   margin: 8px 0 8px;
 }
+/* Kept for screen readers when the body draws its own heading (Modal hideTitle). */
+.modal__title--hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
 .modal__body {
   font-size: var(--fs-sm);
   color: var(--text-2);

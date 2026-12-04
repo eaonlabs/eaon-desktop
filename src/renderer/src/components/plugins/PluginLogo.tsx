@@ -22,6 +22,23 @@ const APP_LOGOS = import.meta.glob('../../assets/app-logos/*', {
   import: 'default'
 }) as Record<string, string>
 
+/**
+ * Colour marks drawn mostly in black or a deep shade, on a clear ground: bare
+ * on a dark page they would all but vanish, so there they keep a white tile.
+ * Measured from the files (average luminance of the drawn pixels under 0.36,
+ * little colour, no background of their own); re-measure when a logo changes.
+ */
+const DARK_MARKS: ReadonlySet<string> = new Set([
+  'github.svg',
+  'render.svg',
+  'launchdarkly.svg',
+  'intercom.svg',
+  'mercury.svg',
+  'datadog.svg',
+  'aws-knowledge.svg',
+  'honeycomb.svg'
+])
+
 /** An app's own icon (WorkerApp.logo), drawn as it is rather than as a mask. */
 export function appLogoFor(name: string | undefined): string | undefined {
   if (!name) return undefined
@@ -41,15 +58,35 @@ export function PluginLogo({
   logo,
   name,
   size = 34,
-  icon
+  icon,
+  look = 'tile'
 }: {
   logo?: string
   name: string
   size?: number
   /** Drawn when there is no mark, instead of the monogram (a bank's building). */
   icon?: ReactNode
+  /**
+   * tile: a vendor's colour mark on a white tile in both themes. bare: the mark
+   * on its own, as an app icon reads (Connect apps), except the few too dark
+   * to read bare on a dark page, which keep the white tile there.
+   */
+  look?: 'tile' | 'bare'
 }): JSX.Element {
   const art = appLogoFor(logo)
+  if (art && logo?.endsWith('.svg') && look === 'bare') {
+    return (
+      // The white tile's inset in px (a percentage would be of the row's width, not the tile's).
+      <span
+        className="plugin-logo plugin-logo--bare"
+        data-dark={DARK_MARKS.has(logo) || undefined}
+        style={{ width: size, height: size, '--inset': `${Math.round(size * 0.17)}px` } as CSSProperties}
+        aria-hidden="true"
+      >
+        <img src={art} alt="" draggable={false} />
+      </span>
+    )
+  }
   // A vendor's colour mark (an SVG with no background of its own) sits on a white tile, padded, in both themes:
   // black marks (GitHub, Notion) would vanish on the dark one.
   if (art && logo?.endsWith('.svg')) {
