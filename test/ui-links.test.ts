@@ -81,5 +81,6 @@ test('Settings → General takes its links from shared/links.ts', () => {
   const general = readFileSync(join(root, 'src/renderer/src/components/settings/pages/General.tsx'), 'utf8')
   assert.doesNotMatch(general, /https:\/\/github\.com/, 'a hard-coded GitHub URL drifts when the repository moves')
   for (const name of ['DOCS_URL', 'ISSUES_URL', 'REPO_URL']) assert.match(general, new RegExp(name))
-  assert.match(general, /openReleaseNotes\(\)/)
+  // Release notes open the What's new popup, which links to every release from RELEASES_URL.
+  assert.match(general, /openUpdateNotes\(\)/)
 })
