@@ -1,6 +1,6 @@
 /**
  * A worker's model and settings, where people look for them: the model
- * picked when it is made, an Edit button on its page, and a model chip on its
+ * picked when it is made, a Settings tab in its Details panel, and a model chip on its
  * message box as in Chat. And its face: a click winks, the same every time.
  * Reported in 2026.6.2 Beta 2 as "you can't choose a model per worker" and
  * "you can't edit workers" (both were only in the More menu), and "worker
@@ -15,7 +15,7 @@ async function pickIn(page, trigger, label) {
   await page.click('.ms__row[role="option"]', { text: label })
 }
 
-scenario('a worker made on its own page starts on Auto (Chat’s model); its own is chosen from its message box and from Edit; a click on its face always winks', { timeout: 150_000 }, async (s) => {
+scenario('a new worker starts on Auto (Chat’s model); its own is chosen from its message box and from its settings; a click on its face always winks', { timeout: 150_000 }, async (s) => {
   const fake = await s.fake()
   fake.setModels(['fake-model', 'fake-model-two'])
   const app = await s.launch()
@@ -54,15 +54,16 @@ scenario('a worker made on its own page starts on Auto (Chat’s model); its own
   })
   s.t.diagnostic(`header actions on screen: ${JSON.stringify(reach)}`)
   assert.deepEqual([reach.details, reach.more, reach.activity, reach.browser], [true, true, true, true])
-  // Edit sits at the top of its Details panel, which opens from the header when it is closed.
+  // Its settings are a tab of its Details panel (which opens from the header when it is closed),
+  // changed in place and saved as they change.
   if (!(await page.eval(() => Boolean(document.querySelector('.worker-details'))))) await page.click('.worker-actions [aria-label="Details"]')
-  await page.click('.worker-details__bar [aria-label="Edit Ada"]')
-  await page.find('.modal__title', { text: 'Edit Ada' })
-  await s.shot(page, 'edit-from-details')
-  await page.fill('.worker-editor input.input[placeholder="Nova"]', 'Ada Two')
-  await pickIn(page, '.worker-editor .ms__trigger', /two/i)
-  await page.click('.btn--primary', { text: 'Save' })
-  await page.waitFor(() => !document.querySelector('.modal'), { message: 'the editor to close' })
+  await page.click('.worker-details__bar [aria-label="Ada’s settings"]')
+  await page.fill('.worker-details button[title="Rename Ada"]', 'Ada Two')
+  await page.press('Enter')
+  await page.waitFor(async () => (await window.api.workers.list()).some((w) => w.name === 'Ada Two'), { message: 'the new name to be saved' })
+  await s.shot(page, 'settings-in-details')
+  await pickIn(page, '.worker-details .ms__trigger[aria-label^="Ada Two’s model"]', /two/i)
+  await page.waitFor(async () => (await window.api.workers.list()).find((w) => w.name === 'Ada Two')?.model?.modelId === 'fake-model-two', { message: 'the model chosen in Settings to be saved' })
   ada = (await workers(page)).find((w) => w.id === ada?.id)
   assert.equal(ada?.name, 'Ada Two')
   assert.deepEqual(ada?.model, { providerId: 'lm-studio', modelId: 'fake-model-two' })
