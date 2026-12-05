@@ -33,7 +33,7 @@ import { randomUUID } from 'node:crypto'
 import { gitSummary, handoffDocument, handoffFileName, handoffPrompt, transcriptTurns, writeHandoff } from './terminals/handoff'
 import type { GuestLaunch } from './terminals/guestSandbox'
 import { AgentBridge } from './terminals/agentBridge'
-import { createAgentTools, type AgentTool } from './terminals/agentTools'
+import { createAgentTools, type AgentTerminalsHost, type AgentTool } from './terminals/agentTools'
 
 /**
  * The ADE's terminal view: real shells in the project folder, each optionally
@@ -332,7 +332,14 @@ export interface TerminalsControl {
   running(paneId: string): boolean
 }
 
-export function createTerminals(options: TerminalsOptions = {}): Feature & { tick: () => Promise<void>; control: TerminalsControl } {
+export function createTerminals(options: TerminalsOptions = {}): Feature & {
+  tick: () => Promise<void>
+  control: TerminalsControl
+  /** The terminals as an agent drives them: the panes' agents' own tools, and a worker's coding sessions (workers/sessions.ts). */
+  agentHost: AgentTerminalsHost
+  /** The coding agent the session watch sees running in a pane (one typed into a plain shell), if any. */
+  agentIn: (paneId: string) => TerminalAgentId | null
+} {
   const manager = new PtyManager(options.settleMs)
   const listAgents = options.agents ?? agents
   let records: PaneRecords | null = null
@@ -688,7 +695,7 @@ export function createTerminals(options: TerminalsOptions = {}): Feature & { tic
   }
 
   /** The agents' side of the terminals (terminals/agentTools.ts). */
-  const agentTools: AgentTool[] = createAgentTools({
+  const agentHost: AgentTerminalsHost = {
     layout: readLayout,
     agents: () => listAgents(),
     status: (paneId) => control.status(paneId),
@@ -716,11 +723,17 @@ export function createTerminals(options: TerminalsOptions = {}): Feature & { tic
       bridge?.forget(paneId)
     },
     touched: (paneId, by, what) => send('terminal:touched', { paneId, by, what })
-  })
+  }
+  const agentTools: AgentTool[] = createAgentTools(agentHost)
 
   return {
     id: 'terminals',
     control,
+    agentHost,
+    agentIn: (paneId) => {
+      const agent = watch?.snapshot()[paneId]?.agent
+      return agent && agent !== 'shell' ? agent : null
+    },
     tick: () => watch?.tick() ?? Promise.resolve(),
     register: ({ ipcMain, send: sendToWindow }) => {
       send = sendToWindow

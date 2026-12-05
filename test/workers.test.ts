@@ -202,7 +202,10 @@ test('a message from the user runs one turn on the worker’s thread, as the wor
   assert.equal(request.chatId, `worker:${nova.id}`)
   assert.match(request.persona!, /^You are Nova, one of the user's Eaon Workers/)
   assert.match(request.persona!, /Personality: Calm/)
-  assert.deepEqual(request.work, { swarm: false, plan: false })
+  // Sub-agents of its own for the parts of a big job (agent/swarm.ts), held to its limits; never plan mode, which nobody could approve.
+  assert.deepEqual(request.work, { swarm: true, plan: false })
+  assert.match(request.persona!, /spawn_agents runs 2–6 sub-agents/)
+  assert.match(request.persona!, /list_sessions, read_session the one on that project, then ask_session it/)
   const asked = request.history[request.history.length - 1]
   assert.equal(text(asked), '[From the user] Find sources on tidal power')
   assert.match(asked.parts[0].type === 'text' ? asked.parts[0].text : '', /^\[\w{3}, \w{3} \d+, \d+:\d{2}\s?[AP]M\]\n/, 'each turn tells the worker the time')

@@ -38,6 +38,8 @@ import { useAdeSessions } from '../sessionsStore'
 import { ageLabel, sessionTitle, type AdeConversation, type AdeSession } from '@shared/adeSessions'
 import { terminals, type PaneStatus } from './registry'
 import { folderTabs, shownTab, useTerminals } from './terminalStore'
+import { workerOfRef } from '@shared/workerSessions'
+import { useWorkers } from '../../workers/workersStore'
 import { FIRST_TAB, minimizedPanes, openPanes, paneTab, type TerminalAgent, type TerminalAgentId, type TerminalPaneSpec } from '@shared/terminals'
 import { ThemePicker } from './ThemePicker'
 import { closeTerminals } from './CloseTerminal'
@@ -247,8 +249,10 @@ export function useAdeTheme(): { theme: ReturnType<typeof findTheme>; themed: CS
   return { theme, themed }
 }
 
-/** A pane's name, wherever in the layout it is. */
+/** A pane's name, wherever in the layout it is; a worker's, when one opened or typed into the pane (main/features/workers/sessions.ts). */
 function paneName(layout: Record<string, TerminalPaneSpec[]>, paneId: string): string | null {
+  const worker = workerOfRef(paneId)
+  if (worker) return useWorkers.getState().workers.find((w) => w.id === worker)?.name ?? 'a worker'
   for (const panes of Object.values(layout)) {
     const found = panes.find((p) => p.id === paneId)
     if (found) return found.name
@@ -775,7 +779,7 @@ const TerminalPane = memo(function TerminalPane({
         )}
         <span className="term-pane__dot motion" role="img" aria-label={STATUS_LABEL[status]} title={STATUS_LABEL[status]} />
         {via && !touchedBy && (
-          <span className="term-pane__via" title={`Opened by the agent in ${via}`}>
+          <span className="term-pane__via" title={workerOfRef(pane.openedBy) ? `Opened by ${via}, one of your workers` : `Opened by the agent in ${via}`}>
             via {via}
           </span>
         )}

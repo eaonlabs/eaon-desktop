@@ -5,6 +5,7 @@ import { app, BrowserWindow, ipcMain, shell, nativeTheme, dialog, Menu, Notifica
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { firstName, primeFirstName } from './firstName'
+import { chatRunEnded, chatRunStarted } from './chatRuns'
 import { extname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import type { Chat, McpServer, Project, Provider, Settings, StreamEvent, StreamRequest, ThemePalette, UpdateStatus, Workspace } from '@shared/types'
@@ -873,6 +874,7 @@ function registerIpc(): void {
     // found nothing to stop, and the reply carried on behind the user's back.
     const stopped = new AbortController()
     chatStreams.set(request.messageId, stopped)
+    chatRunStarted(request.chatId, request.messageId)
     try {
       // Tools spawn processes; a reply sent in the first moments after launch
       // waits for the login shell's PATH.
@@ -888,6 +890,7 @@ function registerIpc(): void {
       await streamChat(event, { ...request, projectInstructions: instructions }, stopped.signal)
     } finally {
       if (chatStreams.get(request.messageId) === stopped) chatStreams.delete(request.messageId)
+      chatRunEnded(request.chatId, request.messageId)
     }
   })
   const streamChat = async (event: Electron.IpcMainInvokeEvent, request: StreamRequest, signal: AbortSignal): Promise<void> => {

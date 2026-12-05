@@ -26,6 +26,7 @@ import type { WorkerVersion } from '@shared/workerVersions'
 import type { WorkerTable } from '@shared/workerTables'
 import type { TriggerEvent, TriggerSource, WorkerTrigger } from '@shared/workerTriggers'
 import type { ChatHandoffUpdate } from '@shared/types'
+import type { ChatAskReply, ChatAskRequest } from '@shared/workerSessions'
 
 /**
  * Renderer bridge for Eaon Workers. Exposed as `window.api.workers`. Main owns
@@ -127,6 +128,9 @@ export const workersApi = {
   /** The latest of each recent hand-off, for a window that opens after one changed. */
   chatHandoffs: (): Promise<ChatHandoffUpdate[]> => ipcRenderer.invoke('workers:chat-handoffs'),
   onChatHandoff: (handler: (update: ChatHandoffUpdate) => void): (() => void) => subscribe('workers:chat-handoff', handler),
+  /** A worker asks one of the user's project chats something (main/features/workers/sessions.ts): this window sends it, then answers with the reply. */
+  onAskChat: (handler: (ask: ChatAskRequest) => void): (() => void) => subscribe('workers:ask-chat', handler),
+  chatAsked: (reply: ChatAskReply): Promise<void> => ipcRenderer.invoke('workers:chat-asked', reply),
   /** What in the user's tools wakes it: a pull request opened, an issue assigned (shared/workerTriggers.ts). */
   addTrigger: (id: string, draft: { source: TriggerSource; target: string; events: TriggerEvent[]; note: string }): Promise<WorkerTrigger> =>
     ipcRenderer.invoke('workers:add-trigger', id, draft),

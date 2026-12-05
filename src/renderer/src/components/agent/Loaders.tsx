@@ -169,6 +169,8 @@ const TOOL_MOTION: Record<string, Motion> = {
   message_worker: 'orbit',
   check_worker: 'orbit',
   create_worker: 'orbit',
+  ask_session: 'orbit',
+  open_session: 'orbit',
   ask_user: 'wait',
   wait: 'wait'
 }

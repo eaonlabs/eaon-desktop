@@ -141,7 +141,12 @@ const TITLES: Record<string, string> = {
   trading_cancel: 'Cancelled an order',
   trading_session: 'Checked the market',
   send_chat_message: 'Posted in a chat',
-  generate_image: 'Made an image'
+  generate_image: 'Made an image',
+  list_sessions: 'Looked at your coding sessions',
+  read_session: 'Read a coding session',
+  ask_session: 'Asked a coding session',
+  open_session: 'Opened a coding session',
+  close_session: 'Closed a coding session'
 }
 
 export function toolTitle(name: string): string {

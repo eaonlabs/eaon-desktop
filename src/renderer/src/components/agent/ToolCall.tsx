@@ -100,7 +100,12 @@ const ICONS: Record<string, typeof Search> = {
   trading_cancel: Receipt,
   trading_session: CalendarClock,
   send_chat_message: MessagesSquare,
-  generate_image: ImagePlus
+  generate_image: ImagePlus,
+  list_sessions: SquareTerminal,
+  read_session: Eye,
+  ask_session: MessagesSquare,
+  open_session: SquareTerminal,
+  close_session: SquareTerminal
 }
 
 /** Tools whose detail is a sentence, not a path or a command — set in the UI face, not mono. */
@@ -121,7 +126,8 @@ const PROSE = new Set([
   'trading_order',
   'trading_session',
   'send_chat_message',
-  'generate_image'
+  'generate_image',
+  'ask_session'
 ])
 
 /** The single argument worth putting next to the tool's name. */
@@ -158,6 +164,10 @@ function summarise(name: string, input: Record<string, unknown>): string {
   }
   if (name === 'trading_session') return first('action')
   if (name === 'send_chat_message') return first('chat')
+  // The user's coding sessions (main/features/workers/sessions.ts): what was asked, the project a new one opened in.
+  if (name === 'ask_session') return first('message')
+  if (name === 'open_session') return first('project')
+  if (name === 'list_sessions') return first('project')
   // A linked app by its name ("DoorDash"), not its id.
   if (name === 'open_app' || name === 'app_signed_in' || name === 'request_sign_in') return workerApp(first('app'))?.name ?? first('app')
   if (name === 'sign_in_saved') return first('site')

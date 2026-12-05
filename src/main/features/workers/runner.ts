@@ -11,7 +11,7 @@ import { ENGINE_LABEL } from '@shared/engines'
 import { isCatastrophicCommand, isRiskyCommand } from '@shared/commandRisk'
 import { resolveModel, STALL_MS } from '../scheduler/runner'
 import { applyStreamEvent } from '../scheduler/transcript'
-import { guestGate, guestNote, guestPolicy } from './guests'
+import { closeSessions, guestGate, guestNote, guestPolicy } from './guests'
 import { claudeCodeStatus } from '../../engines/claude/status'
 import { listProviders } from '../../providers'
 import { hideEaonAddress } from '../../eaonAddress'
@@ -357,10 +357,11 @@ export async function runWorkerTurn(input: TurnInput): Promise<TurnOutcome> {
     summary: thread.summary?.text ?? null,
     projectInstructions: '',
     cwd: worker.folder,
-    // Swarm sub-agents build their own approval gate, which knows nothing of
-    // the unattended policy, and plan mode would stop at a plan nobody can
-    // approve — the same reasons scheduled runs use neither.
-    work: { swarm: false, plan: false },
+    // Sub-agents (spawn_agents) split a big job into parts that run at once,
+    // each held to exactly the worker's own limits (agent/swarm.ts hands the
+    // run's policy on). Not on a guest's turn: a guest doesn't get to multiply
+    // the user's spend. Plan mode would stop at a plan nobody can approve.
+    work: { swarm: !hasGuest(input), plan: false },
     goal: input.goal ?? null,
     workerId: worker.id,
     ...(threadId ? { workerThreadId: threadId } : {}),
@@ -369,7 +370,8 @@ export async function runWorkerTurn(input: TurnInput): Promise<TurnOutcome> {
 
   // A guest's message holds the whole turn to what that guest may do.
   const access = input.guestCap ? guestPolicy(input.guestCap) : worker.access
-  const guest = input.guestCap ? guestGate(input.guestCap) : undefined
+  // At any level, a guest's turn can't reach the user's coding sessions.
+  const guest = hasGuest(input) ? closeSessions(input.guestCap ? guestGate(input.guestCap) : undefined) : undefined
   const own = input.toolGate
   const gate: ToolGate | undefined = guest && own ? (tool, args) => guest(tool, args) ?? own(tool, args) : (guest ?? own)
   const stallMs = input.stallMs ?? STALL_MS
