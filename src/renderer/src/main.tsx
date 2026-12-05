@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import { CrashScreen, reportRendererErrors } from './components/CrashScreen'
 import { Splash } from './components/Splash'
+import { startMotionClock } from './lib/motionClock'
 import './styles/tokens.css'
 import './styles/app.css'
 import './styles/chat.css'
@@ -49,6 +50,9 @@ import './styles/agentUi.css'
 import './styles/windows.css'
 
 reportRendererErrors()
+
+// Working indicators step on one slow clock instead of animating at the screen's rate (lib/motionClock.ts).
+startMotionClock()
 
 // The window itself never scrolls: every list scrolls in its own box. If
 // anything does move the page (a focus or scrollIntoView reaching for

@@ -119,6 +119,30 @@ export interface TerminalPaneSpec {
   tab?: string
   /** The pane whose agent opened this one (terminals/agentTools.ts); agents may close only panes an agent opened. */
   openedBy?: string
+  /**
+   * Put away under the grid, as a chip, so the others have its room. What
+   * runs in it carries on; the chip brings it back. Saved, so a minimized
+   * terminal stays put away when Eaon starts again.
+   */
+  minimized?: boolean
+}
+
+/** The panes the grid shows (not minimized), in their order. */
+export const openPanes = <T extends Pick<TerminalPaneSpec, 'minimized'>>(panes: readonly T[]): T[] => panes.filter((p) => !p.minimized)
+
+/** The panes put away under the grid, in their order. */
+export const minimizedPanes = <T extends Pick<TerminalPaneSpec, 'minimized'>>(panes: readonly T[]): T[] => panes.filter((p) => p.minimized)
+
+/** The panes with one minimized or brought back; the same array when it already was. */
+export function withMinimized<T extends Pick<TerminalPaneSpec, 'id' | 'minimized'>>(panes: readonly T[], paneId: string, minimized: boolean): T[] {
+  const pane = panes.find((p) => p.id === paneId)
+  if (!pane || Boolean(pane.minimized) === minimized) return panes as T[]
+  return panes.map((p) => {
+    if (p.id !== paneId) return p
+    if (minimized) return { ...p, minimized: true }
+    const { minimized: _gone, ...rest } = p
+    return rest as T
+  })
 }
 
 /** The tab a pane is in: its own, or the first. */

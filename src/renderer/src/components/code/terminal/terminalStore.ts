@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { useApp } from '../../../state/store'
 import { useCode } from '../codeStore'
-import { FIRST_TAB, PANE_NAMES, nextTabName, paneTab, tabsOf, type TerminalAgent, type TerminalAgentId, type TerminalLayout, type TerminalPaneSpec, type TerminalRunning } from '@shared/terminals'
+import { FIRST_TAB, PANE_NAMES, nextTabName, paneTab, tabsOf, withMinimized, type TerminalAgent, type TerminalAgentId, type TerminalLayout, type TerminalPaneSpec, type TerminalRunning } from '@shared/terminals'
 import type { Settings } from '@shared/types'
 import { terminals } from './registry'
 import { swapped } from './gridLayout'
@@ -43,6 +43,8 @@ interface TerminalsState {
   /** What runs in a pane changed under it — its logo and label follow. */
   setAgent: (paneId: string, agent: TerminalAgentId, program?: string) => void
   toggleMaximized: (paneId: string) => void
+  /** Puts a pane away under the grid (it keeps running), or brings it back. */
+  setMinimized: (cwd: string, paneId: string, minimized: boolean) => void
   /**
    * A session was archived: its shells end, but its panes stay in the layout,
    * each marked to reopen the conversation it was in (`conversations`, by pane
@@ -240,6 +242,16 @@ export const useTerminals = create<TerminalsState>((set, get) => ({
     set((s) => ({ maximized: s.maximized === paneId ? null : paneId }))
   },
 
+  setMinimized(cwd, paneId, minimized) {
+    const panes = get().layout[cwd] ?? []
+    const next = withMinimized(panes, paneId, minimized)
+    if (next === panes) return
+    const layout = { ...get().layout, [cwd]: next }
+    // A terminal filling the view that is put away leaves the grid to the rest.
+    set((s) => ({ layout, maximized: minimized && s.maximized === paneId ? null : s.maximized }))
+    persist(layout)
+  },
+
   park(cwd, conversations) {
     const panes = get().layout[cwd] ?? []
     if (panes.length === 0) return
@@ -366,13 +378,16 @@ async function loadLayout(): Promise<void> {
           set({ touched })
         }, 4000)
       })
-      // A pane focused from elsewhere (the sidebar, a notification) in a tab not on screen: that tab.
+      // A pane focused from elsewhere (the sidebar, a notification) in a tab not
+      // on screen, or put away under the grid: that tab, and the pane back in it.
       terminals.setRevealer((paneId) => {
         for (const [cwd, panes] of Object.entries(get().layout)) {
           const pane = panes.find((p) => p.id === paneId)
           if (!pane) continue
-          if (shownTab(get(), cwd) === paneTab(pane)) return false
-          get().setTab(cwd, paneTab(pane))
+          const otherTab = shownTab(get(), cwd) !== paneTab(pane)
+          if (!otherTab && !pane.minimized) return false
+          if (pane.minimized) get().setMinimized(cwd, paneId, false)
+          if (otherTab) get().setTab(cwd, paneTab(pane))
           return true
         }
         return false

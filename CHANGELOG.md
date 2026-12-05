@@ -5,8 +5,14 @@ All notable changes to Eaon are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Added
+- **Minimize a terminal in the ADE.** The new – on a terminal's title bar (or Minimize in its menu) puts it away under the grid as a chip, and the other terminals take its room. What runs in it keeps running: the chip's dot is green while it works, and lights up when another agent types into it. Click the chip to bring it back, or right-click it to close it. A minimized terminal stays minimized when Eaon starts again.
+
 ### Changed
 - **Dictation writes your words as you say them, out of a glow of pixels.** While the mic listens, a band of small white lights along the bottom of the message box rises and falls with your voice, and at the end of each sentence (when you pause) what you said flies up out of it and settles into words, while the mic keeps listening. The box stays as it is, saying "Listening…" until the first words come. A few seconds of quiet after you finish ends it by itself (so does the mic or Enter), and ✕ or Esc takes back everything that dictation wrote. The same in a worker's message box. With reduced motion, the words simply appear.
+
+### Fixed
+- **The ADE is a lot lighter while agents work.** The spinners and pulsing dots that show an agent is working kept the whole window redrawing 60 times a second, every terminal with it. They now move in small steps ten times a second. With six agents on screen, Eaon's own drawing takes about half the CPU and less than half the graphics work it did, so typing, scrolling and switching sessions have more room. The same goes for the working dots on the Workers page and the chat list's working ring.
 
 ## [2026.7.9-beta.5] — 2026-12-04
 

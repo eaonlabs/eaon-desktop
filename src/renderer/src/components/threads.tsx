@@ -140,7 +140,7 @@ export function WorkingFor({ since, label = 'Working' }: { since: number; label?
   }, [])
   return (
     <span className="thread-status thread-status--working">
-      <span className="thread-status__ring" aria-hidden="true" />
+      <span className="thread-status__ring motion" aria-hidden="true" />
       {label} {since > 0 ? workingFor(now - since) : ''}
     </span>
   )

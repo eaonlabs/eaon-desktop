@@ -134,6 +134,15 @@ body[data-platform='win32'] .code-stage[data-look='squared'] {
 .term-workspace[data-look='squared'] {
   padding: 0;
 }
+/* The minimized terminals: a row along the bottom of the surface, under a hairline like the terminals'. */
+.term-workspace[data-look='squared'] .term-dock {
+  padding: 7px 10px 8px;
+  border-top: 1px solid var(--border-soft);
+}
+.term-workspace[data-look='squared'] .term-dock__chip {
+  border-radius: 6px;
+  background: transparent;
+}
 .term-workspace[data-look='squared'] .term-pane {
   border-radius: 0;
   box-shadow: none;
@@ -243,13 +252,13 @@ body[data-platform='win32'] .code-stage[data-look='squared'] {
   margin-left: 2px;
   background: transparent;
 }
-.term-workspace[data-look='squared'] .term-pane[data-status='working'] .term-pane__dot {
+.term-workspace[data-look='squared'] :is(.term-pane, .term-dock__chip)[data-status='working'] .term-pane__dot {
   background: #f5a623;
 }
-.term-workspace[data-look='squared'] .term-pane[data-status='starting'] .term-pane__dot {
+.term-workspace[data-look='squared'] :is(.term-pane, .term-dock__chip)[data-status='starting'] .term-pane__dot {
   background: var(--text-4);
 }
-.term-workspace[data-look='squared'] .term-pane[data-status='exited'] .term-pane__dot {
+.term-workspace[data-look='squared'] :is(.term-pane, .term-dock__chip)[data-status='exited'] .term-pane__dot {
   background: var(--danger);
 }
 .term-workspace[data-look='squared'] .term-pane__btn {
