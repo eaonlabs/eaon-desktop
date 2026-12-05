@@ -24,10 +24,10 @@ import { trackAgentRun } from '../usage/agentRuns'
 import { setLeaseNames } from '../computer/tool'
 import { EngineError } from '../../engines/types'
 import { pauseGoal, runAgent } from '../../agent/loop'
-import { registerToolSource, safeToolName } from '../../agent/tools'
+import { registerToolSource, safeToolName, setWorkerSourceFilter } from '../../agent/tools'
 import { BROKERS } from '@shared/trading'
 import { mcpCatalogEntry } from '@shared/mcpCatalog'
-import { TRADING_DESK } from '@shared/workers'
+import { CONTROL_SOURCES, TRADING_DESK } from '@shared/workers'
 import { getStatuses, serverName } from '../../mcp'
 import { tradingEngine } from '../trading'
 import { setWorkerTradingLookup, type TradingVenue } from '../trading/access'
@@ -953,6 +953,11 @@ export function createWorkersService(ctx: FeatureContext, overrides: WorkersOver
       registerToolSource(appsToolSource({ engine, browsers, hue, lists, household, connectors, vault, shortcuts: createShortcuts() }))
       // Each worker's own choice of plugins (Edit → Plugins).
       setWorkerPluginFilter((id) => engine.pluginsOf(id))
+      // The user's own browsers and whole computer, only for the workers they switched them on for (Settings tab → Where it works).
+      setWorkerSourceFilter((id, source) => {
+        const needs = CONTROL_SOURCES[source]
+        return !needs || engine.mayControl(id, needs)
+      })
       // The chat agent's way to start a team and talk to it.
       registerToolSource(teamToolSource(engine, (roomId) => ctx.send('workers:open-room', roomId), handOffFromChat))
       // Live view and take-over for each worker's browser (features/agentBrowser.ts).

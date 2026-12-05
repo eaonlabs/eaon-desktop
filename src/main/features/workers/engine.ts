@@ -67,7 +67,9 @@ import {
   type WorkerThreadInfo,
   type WorkerExecution,
   type ExecutionTrigger,
-  type WorkerDelegation
+  type WorkerDelegation,
+  type WorkerControl,
+  normalizeControl
 } from '@shared/workers'
 import type { GuestAccess } from '@shared/channels'
 import type { ToolGate, TurnOrigin } from '../../agent/policy'
@@ -583,6 +585,7 @@ function normalize(raw: Partial<Worker> & { id: string; name: string; handoffs?:
     access: raw.access === 'read-only' || raw.access === 'autonomous' ? raw.access : 'safe',
     trading: normalizeTrading(raw.trading),
     ...limitsOf(raw, raw.paused === true),
+    control: normalizeControl(raw.control),
     versions: normalizeVersions(raw.versions),
     heartbeat,
     routines: Array.isArray(raw.routines)
@@ -1074,6 +1077,8 @@ export class WorkersEngine {
     const retry = draft.retry === undefined ? (existing?.retry ?? null) : normalizeRetry(draft.retry)
     const sites = draft.sites === undefined ? (existing?.sites ?? null) : normalizeSites(draft.sites)
     const toolRules = draft.toolRules === undefined ? (existing?.toolRules ?? null) : normalizeToolRules(draft.toolRules)
+    // The user's own browsers and computer: only what the user switched on for this worker.
+    const control = draft.control === undefined ? (existing?.control ?? null) : normalizeControl(draft.control)
     // Linking keeps what an app already knew (its sign-in); unlinking drops it.
     const apps =
       draft.apps === undefined
@@ -1092,7 +1097,7 @@ export class WorkersEngine {
       const rewired = existing.engine !== engine || existing.model?.providerId !== model?.providerId || existing.model?.modelId !== model?.modelId
       const budgetBefore = existing.budget
       const settingsBefore = settingsOf(existing)
-      Object.assign(existing, { name, color, shape, apps, plugins, personality, purpose, model, engine, effort, access, trading, budget, retry, sites, toolRules })
+      Object.assign(existing, { name, color, shape, apps, plugins, personality, purpose, model, engine, effort, access, trading, budget, retry, sites, toolRules, control })
       existing.versions = withVersion(existing.versions, settingsBefore, existing, randomUUID(), this.now())
       // A cap just set counts what the worker already used in the period; one removed forgets the count.
       if (!budget) existing.spend = null
@@ -1144,6 +1149,7 @@ export class WorkersEngine {
       retry,
       sites,
       toolRules,
+      control,
       heartbeat: { nextAt: null, everyMs: null, note: '' },
       routines: [],
       goal: '',
@@ -3651,6 +3657,11 @@ export class WorkersEngine {
     const worker = this.workers.find((w) => w.id === id)
     if (!worker || worker.plugins === null) return null
     return worker.trading && this.tradingOn() && worker.trading.via !== TRADING_DESK ? [...worker.plugins, worker.trading.via] : [...worker.plugins]
+  }
+
+  /** Whether the user let this worker use their own browsers or their whole computer; read on every tool listing, so not cloned. */
+  mayControl(id: string, what: keyof WorkerControl): boolean {
+    return this.workers.find((w) => w.id === id)?.control?.[what] === true
   }
 
   /**

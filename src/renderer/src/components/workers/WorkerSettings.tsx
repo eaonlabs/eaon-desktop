@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from 'react'
 import { ChevronDown, ChevronRight, Copy, FileDown, FolderOpen, LayoutGrid, Trash2 } from '../icons'
 import { useShallow } from 'zustand/react/shallow'
-import { WORKER_ACCESS, WORKER_COLORS, WORKER_PERSONALITIES, type Worker, type WorkerAccess, type WorkerDraft, type WorkerTrading } from '@shared/workers'
+import { WORKER_ACCESS, WORKER_COLORS, WORKER_PERSONALITIES, type Worker, type WorkerAccess, type WorkerControl, type WorkerDraft, type WorkerTrading } from '@shared/workers'
+import type { BrowserControlStatus } from '@shared/browserUse'
+import type { ComputerUseStatus, PermissionState } from '@shared/computerUse'
 import { WORKER_SHAPES, shapeSpec } from '@shared/workerLook'
 import { ENGINE_LABEL, type EngineId } from '@shared/engines'
 import { EFFORT_LABEL, orderEfforts } from '@shared/effort'
@@ -9,7 +11,7 @@ import type { EffortLevel } from '@shared/types'
 import type { WorkerHostState } from '@shared/workerHost'
 import { workerAppsEnabled } from '@shared/workerApps'
 import { useApp } from '../../state/store'
-import { ConfirmDialog, Select } from '../ui'
+import { ConfirmDialog, Select, Switch } from '../ui'
 import { ModelSelect } from '../composer/ModelSelect'
 import { useTradingOn } from '../trading/useTradingOn'
 import { WorkerFace } from './WorkerFace'
@@ -270,6 +272,7 @@ function Workplace({ worker, patch }: { worker: Worker; patch: Patch }): JSX.Ele
         />
       </div>
       {access && <p className="ws-hint">{access.description}</p>}
+      <YourComputer worker={worker} patch={patch} away={onHost ? where : null} />
       <Row label="Plugins" open={plugins} onClick={() => setPlugins(!plugins)} value={pluginCount} />
       {plugins && (
         <Expand>
@@ -289,6 +292,89 @@ function Workplace({ worker, patch }: { worker: Worker; patch: Patch }): JSX.Ele
         />
       )}
     </Section>
+  )
+}
+
+const permitted = (p: PermissionState | undefined): boolean => p === undefined || p === 'granted' || p === 'not-needed'
+
+/**
+ * The user's own browsers and whole computer, beyond the browser the worker
+ * has of its own: off until switched on here, for this worker alone
+ * (shared/workers.ts WorkerControl). The app's own switch in Settings has to
+ * be on too, so switching a worker on turns it on; what else it needs (Browser
+ * Use set up, macOS's permissions) is a link to its Settings page.
+ */
+function YourComputer({ worker, patch, away }: { worker: Worker; patch: Patch; away: string | null }): JSX.Element {
+  const { settings, patchSettings, setSettingsPage } = useApp(
+    useShallow((s) => ({ settings: s.settings, patchSettings: s.patchSettings, setSettingsPage: s.setSettingsPage }))
+  )
+  const [browser, setBrowser] = useState<BrowserControlStatus | null>(null)
+  const [computer, setComputer] = useState<ComputerUseStatus | null>(null)
+  const browserOn = settings?.browserUse.enabled ?? false
+  const computerOn = settings?.computerUse.enabled ?? false
+  useEffect(() => {
+    let live = true
+    void window.api.browserControl
+      .status()
+      .then((s) => live && setBrowser(s))
+      .catch(() => {})
+    void window.api.computerUse
+      .status()
+      .then((s) => live && setComputer(s))
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [browserOn, computerOn])
+
+  const control = worker.control ?? { browsers: false, computer: false }
+  const set = (what: keyof WorkerControl, on: boolean): void => {
+    void patch({ control: { ...control, [what]: on } })
+    if (!on || !settings) return
+    if (what === 'browsers' && !settings.browserUse.enabled) void patchSettings({ browserUse: { ...settings.browserUse, enabled: true } })
+    if (what === 'computer' && !settings.computerUse.enabled) void patchSettings({ computerUse: { enabled: true } })
+  }
+  const browserReady = browser === null || browser.installed
+  const computerReady = computer === null || (permitted(computer.screen) && permitted(computer.accessibility))
+  const asksEachStep = worker.access !== 'autonomous' && (settings?.computerUse.confirmEachAction ?? true)
+
+  return (
+    <>
+      <div className="wd-row wd-row--split">
+        <span className="wd-row__title" title="Chrome and your other browsers, signed in as you. Its own browser is there either way.">
+          Your browsers
+        </span>
+        <Switch label={`${worker.name} may use your browsers`} checked={control.browsers} disabled={Boolean(away)} onChange={(on) => set('browsers', on)} />
+      </div>
+      {control.browsers && !away && !browserReady && (
+        <p className="ws-hint ws-hint--act">
+          Browser control isn’t set up yet.
+          <button type="button" className="wd-btn" onClick={() => setSettingsPage('browser-control')}>
+            Set up
+          </button>
+        </p>
+      )}
+      <div className="wd-row wd-row--split">
+        <span className="wd-row__title" title="Its screen, mouse and keyboard, and the apps on it, as you use them">
+          Your whole computer
+        </span>
+        <Switch label={`${worker.name} may use your whole computer`} checked={control.computer} disabled={Boolean(away)} onChange={(on) => set('computer', on)} />
+      </div>
+      {control.computer && !away && !computerReady && (
+        <p className="ws-hint ws-hint--act">
+          Eaon needs Screen Recording and Accessibility first.
+          <button type="button" className="wd-btn" onClick={() => setSettingsPage('computer-use')}>
+            Set up
+          </button>
+        </p>
+      )}
+      {control.computer && !away && computerReady && asksEachStep && (
+        <p className="ws-hint">Each click asks first, and nobody’s there to answer it: set Freedom to Autonomous for {worker.name} to use the computer on its own.</p>
+      )}
+      {away && (control.browsers || control.computer) && (
+        <p className="ws-hint">Your workers run on {away}, so they can’t reach this computer’s browsers or screen until they’re back here.</p>
+      )}
+    </>
   )
 }
 

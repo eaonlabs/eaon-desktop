@@ -1566,6 +1566,16 @@ body[data-reduce-motion='on'] :is(.wc-choice, .wc-note) {
   line-height: 16px;
   color: var(--text-3);
 }
+/* A hint with the one thing to do about it (Set up), on the same line. */
+.ws-hint--act {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ws-hint--act .wd-btn {
+  flex: none;
+}
 .ws-note {
   display: flex;
   flex-direction: column;

@@ -836,7 +836,7 @@ export const WORKER_ACCESS: { id: WorkerAccess; label: string; description: stri
     id: 'autonomous',
     label: 'Autonomous',
     description:
-      'Acts on its own: files, commands, plugins, its own browser and your computer. It never spends money, types card numbers or passwords, uses sudo or force-pushes; it asks you instead.'
+      'Acts on its own: files, commands, plugins, its own browser, and your browsers and computer if you let it. It never spends money, types card numbers or passwords, uses sudo or force-pushes; it asks you instead.'
   },
   { id: 'safe', label: 'Careful', description: 'Makes ordinary changes on its own; anything risky is refused and reported to you.' },
   { id: 'read-only', label: 'Look only', description: 'Reads, searches and reports; it never changes anything.' }
@@ -1050,6 +1050,36 @@ export interface Worker {
   sites?: SiteRules | null
   /** Tools it has to ask about, or never gets. Null or absent: its freedom level decides. */
   toolRules?: ToolRules | null
+  /** What of the user's own computer it may use beyond its own browser. Null or absent: none of it. */
+  control?: WorkerControl | null
+}
+
+/**
+ * What of the user's own computer a worker may use, beyond the browser it has
+ * of its own (its Settings tab, "Where it works"). Each is off until the user
+ * switches it on for that worker; the app's own switch (Settings → Browser
+ * control, Computer use, App control) has to be on too.
+ */
+export interface WorkerControl {
+  /** The user's own browsers, signed in as them (Browser control, through Browser Use). */
+  browsers: boolean
+  /** The whole computer: its screen, mouse and keyboard (Computer use) and its apps (App control). */
+  computer: boolean
+}
+
+/** The tool sources each switch opens to a worker (main/agent/tools.ts source ids); the rest aren't held back. */
+export const CONTROL_SOURCES: Readonly<Record<string, keyof WorkerControl>> = {
+  'browser-use': 'browsers',
+  computer: 'computer',
+  'app-control': 'computer'
+}
+
+/** A saved or sent `control`, repaired: null when nothing is switched on. */
+export function normalizeControl(raw: unknown): WorkerControl | null {
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as Partial<Record<keyof WorkerControl, unknown>>
+  const out: WorkerControl = { browsers: r.browsers === true, computer: r.computer === true }
+  return out.browsers || out.computer ? out : null
 }
 
 export interface WorkerThread {
@@ -1089,6 +1119,8 @@ export interface WorkerDraft {
   sites?: SiteRules | null
   /** Undefined keeps what is set; null clears every rule. */
   toolRules?: ToolRules | null
+  /** Undefined keeps what is set; null switches it all off. */
+  control?: WorkerControl | null
 }
 
 /** `workers:event` — a stream event from one worker's running turn. */
