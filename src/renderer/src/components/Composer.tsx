@@ -58,8 +58,8 @@ import { useChatEngine } from './composer/chatEngine'
 import { EngineNotice } from './composer/EngineNotice'
 import { ENGINE_MARK, ProviderMark } from './composer/ProviderMark'
 import { ElsewhereAsk } from './agent/ElsewhereAsk'
-import { joinTranscript, useDictation } from './composer/useDictation'
-import { VoiceBar } from './composer/VoiceBar'
+import { useDictation } from './composer/useDictation'
+import { VoiceField, useVoiceWriting } from './composer/VoiceField'
 import { PermissionPicker, ProjectPicker } from './composer/ComposerBits'
 import { EnvironmentPicker } from './environments/EnvironmentPicker'
 import { BranchPicker } from './chatCode/BranchPicker'
@@ -174,16 +174,14 @@ export const Composer = memo(function Composer({ variant = 'home' }: { variant?:
   const coding = useCoding()
   // A conversation outside a project: its tray has no project or branch to show.
   const compact = variant === 'chat' && !(coding && isAgent)
-  // Dictation: what is said lands at the end of the message, ready to edit, never sent by itself.
-  const dictation = useDictation((spoken) => {
-    setText((current) => joinTranscript(current, spoken))
-    requestAnimationFrame(() => {
-      const node = textarea.current
-      node?.focus()
-      node?.setSelectionRange(node.value.length, node.value.length)
-    })
-  })
+  // Dictation: what is said is written into the message as it's said, a pause at a time,
+  // ready to edit and never sent by itself. Esc takes it all back out.
+  const voice = useVoiceWriting(text, setText, textarea)
+  const dictation = useDictation(voice.onText, { live: true, onDiscard: voice.onDiscard })
   const dictating = dictation.state !== 'idle'
+  useEffect(() => {
+    if (!dictating) voice.done()
+  }, [dictating, voice.done])
   // A temporary chat, or the start page about to make one: the box is dashed.
   const temporary = useApp((s) => (variant === 'home' ? s.pendingTemporary : Boolean(s.activeChat()?.temporary)))
   // Hold to talk, as in the ADE: while this box is on screen and nobody is typing in another field.
@@ -617,14 +615,18 @@ export const Composer = memo(function Composer({ variant = 'home' }: { variant?:
   // The box's parts, laid out per variant below: on the home screen the text
   // sits over a toolbar; in a conversation it is one line between + and send,
   // with the permission and the model on a quiet row under the box.
-  const input = dictating ? (
-    <VoiceBar dictation={dictation} />
-  ) : (
+  // While dictating it stays, read-only, saying it's listening until the first words come.
+  const input = (
     <textarea aria-label="Message"
       ref={textarea}
       className="composer__input"
+      readOnly={dictating}
       placeholder={
-        editing
+        dictating
+          ? dictation.state === 'transcribing'
+            ? 'Writing out what you said…'
+            : 'Listening…'
+          : editing
           ? 'Edit your message'
           : goalArmed
           ? 'Describe the goal — Eaon keeps working until it is done'
@@ -647,6 +649,8 @@ export const Composer = memo(function Composer({ variant = 'home' }: { variant?:
       onSelect={suggest.onCaret}
       onPaste={onPaste}
       onKeyDown={(e) => {
+        // Enter and Esc belong to dictation while it listens (VoiceField).
+        if (dictating) return
         if (suggest.onKeyDown(e)) return
         const mod = isMac ? e.metaKey : e.ctrlKey
         if (mod && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'v') pasteInline.current = true
@@ -787,15 +791,21 @@ export const Composer = memo(function Composer({ variant = 'home' }: { variant?:
     <button
       className="composer__round composer__mic"
       data-active={dictating || undefined}
-      // While recording, the mic finishes: what was said is written out,
-      // as the voice bar's own Done does. Throwing it away is the bar's
-      // Discard (or Esc); only a recording still starting is cancelled.
+      // While recording, the mic finishes: the rest of what was said is
+      // written out, as Enter does. Throwing it all away is the ✕ beside it
+      // (or Esc); only a recording still starting is cancelled.
       onClick={() =>
         dictation.state === 'recording' ? dictation.finish() : dictating ? dictation.cancel() : void dictation.start()
       }
       disabled={dictation.state === 'transcribing'}
       aria-label={dictating ? 'Stop dictating' : 'Dictate'}
-      title={dictating ? 'Stop dictating' : hold.enabled ? `Dictate a message (or hold ${holdKeyLabel(hold.key, isMac)})` : 'Dictate a message'}
+      title={
+        dictating
+          ? 'Done: write out the rest (⏎)'
+          : hold.enabled
+            ? `Dictate a message (or hold ${holdKeyLabel(hold.key, isMac)})`
+            : 'Dictate a message'
+      }
     >
       <Mic size={16} strokeWidth={1.9} />
     </button>
@@ -810,6 +820,17 @@ export const Composer = memo(function Composer({ variant = 'home' }: { variant?:
       title="Queue — sent when Eaon finishes (⏎)"
     >
       <ListPlus size={17} strokeWidth={1.9} />
+    </button>
+  )
+  // While dictating, in send's place: throw away the recording and the words it wrote.
+  const discardButton = (
+    <button
+      className="composer__round composer__voice-discard"
+      onClick={dictation.cancel}
+      aria-label="Discard dictation"
+      title="Discard what was said (Esc)"
+    >
+      <X size={16} strokeWidth={2} />
     </button>
   )
   const sendButton = (
@@ -914,6 +935,7 @@ export const Composer = memo(function Composer({ variant = 'home' }: { variant?:
       )}
       <div className="composer" data-shape="box" data-variant={variant} data-compact={compact || undefined} data-temporary={temporary || undefined} data-goal={goalArmed || undefined} data-editing={editing ? true : undefined}>
         <div ref={stashAnchor} className="composer__stash-anchor" aria-hidden />
+        <VoiceField dictation={dictation} input={textarea} landing={voice.landing} />
         {attachments.length > 0 && (
           <div className="composer__attachments">
             {attachments.map((path) => (
@@ -959,7 +981,9 @@ export const Composer = memo(function Composer({ variant = 'home' }: { variant?:
           {plusButton}
           {queueButton}
           {micButton}
-          {sendButton}
+          {dictating && discardButton}
+          {/* Send waits while dictating (the ✕ is in its place); Stop stays for a reply under way. */}
+          {(!dictating || streaming) && sendButton}
         </div>
       </div>
 

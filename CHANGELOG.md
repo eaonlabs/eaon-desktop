@@ -5,6 +5,9 @@ All notable changes to Eaon are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Changed
+- **Dictation writes your words as you say them, out of a glow of pixels.** While the mic listens, a band of small white lights along the bottom of the message box rises and falls with your voice, and at the end of each sentence (when you pause) what you said flies up out of it and settles into words, while the mic keeps listening. The box stays as it is, saying "Listening…" until the first words come. A few seconds of quiet after you finish ends it by itself (so does the mic or Enter), and ✕ or Esc takes back everything that dictation wrote. The same in a worker's message box. With reduced motion, the words simply appear.
+
 ## [2026.7.9-beta.5] — 2026-12-04
 
 A beta, for those who turned on beta updates (Settings → General → Software update).

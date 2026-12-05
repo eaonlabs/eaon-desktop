@@ -1,84 +1,78 @@
-/* Dictation: the mic button and the bar that takes the text box's place while recording. */
+/* Dictation: the mic button, the pixels along the bottom of the message box
+   while it listens (VoiceField.tsx), and the ADE's waveform (VoiceWave.tsx). */
 
 .composer__mic[data-active='true'] {
   color: var(--accent);
 }
 
-.voice-bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  /* The text box's own height and inset, so nothing jumps when it swaps in. */
-  min-height: 46px;
-  padding: 8px 6px 4px;
+/* Over the whole box, clipped to its corners, under its buttons. Its
+   colour is the pixels': white on a dark box, the text's on a light one. */
+.voice-field {
+  color: #ffffff;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
 }
-
-.voice-bar__btn {
-  width: 28px;
-  height: 28px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: var(--r-pill);
-  color: var(--text-2);
-  transition: background var(--dur) var(--ease), color var(--dur) var(--ease), opacity var(--dur) var(--ease);
-}
-.voice-bar__btn:hover:not(:disabled) {
-  background: var(--surface-4);
+[data-theme='light'] .voice-field {
   color: var(--text);
 }
-.voice-bar__btn:disabled {
-  opacity: 0.4;
+.voice-field__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
-.voice-bar__btn--done {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-.voice-bar__btn--done:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent), #000000 12%);
-  color: var(--on-accent);
+.composer[data-voice] .composer__toolbar,
+.composer[data-voice] .composer__row {
+  position: relative;
+  z-index: 2;
 }
 
+/* While the text box listens it can't be typed in: the words are coming. */
+.composer[data-voice] .composer__input[readonly] {
+  cursor: default;
+}
+.composer[data-voice] .composer__input::placeholder {
+  color: var(--text-3);
+}
+
+/* The newest words, written out of the pixels: a copy of the text box laid
+   exactly over it (whose own text steps aside meanwhile), each word showing
+   as its pixels arrive. */
+.voice-ink {
+  position: absolute;
+  margin: 0;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  pointer-events: none;
+  border-style: solid;
+  border-color: transparent;
+}
+.voice-ink__word {
+  opacity: 0;
+  filter: blur(2px);
+  transition:
+    opacity 280ms var(--ease),
+    filter 380ms var(--ease);
+}
+.voice-ink__word--in {
+  opacity: 1;
+  filter: none;
+}
+.composer__input.voice-inked {
+  color: transparent;
+}
+
+/* The ADE's hold-to-talk waveform. */
 .voice-wave {
   flex: 1;
   min-width: 0;
   height: 30px;
   /* Older bars fade out at the left edge rather than being cut off. */
   mask-image: linear-gradient(90deg, transparent, #000000 22%);
-}
-
-.voice-bar__time {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-  min-width: 44px;
-  font-size: var(--fs-sm);
-  font-variant-numeric: tabular-nums;
-  color: var(--text-2);
-}
-.voice-bar[data-state='transcribing'] .voice-bar__time {
-  min-width: 0;
-}
-
-/* The recording light: a slow breath, not a blink. */
-.voice-bar__dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--danger);
-  animation: voice-breath 1.6s ease-in-out infinite;
-}
-@keyframes voice-breath {
-  0%,
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.45;
-    transform: scale(0.82);
-  }
 }
 
 /* Something went wrong: what and why, above the toolbar, until dismissed. */
@@ -100,7 +94,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .voice-bar__dot {
-    animation: none;
+  .voice-ink__word {
+    filter: none;
+    transition: opacity 120ms linear;
   }
 }

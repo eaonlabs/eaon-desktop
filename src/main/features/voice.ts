@@ -13,7 +13,8 @@ import {
   localSpeechLabel,
   localSpeechState,
   onLocalSpeechChange,
-  transcribeLocally
+  transcribeLocally,
+  warmLocalSpeech
 } from './voice/localWhisper'
 import { searchSpeechHub } from './voice/speechHub'
 import type { Feature } from './types'
@@ -32,6 +33,12 @@ export const voiceFeature: Feature = {
       const local = localChoice(wanted)
       if (local) return (await localSpeechState()).downloaded.includes(local) ? `${localSpeechLabel(local)} on this computer` : null
       return pickTranscriber((id) => secrets.get(id), speechChoice(wanted))?.transcriber.label ?? null
+    })
+
+    // The mic is open: a model on this computer starts loading now, not at the first pause.
+    ipcMain.handle('voice:warm', async (_e, pick?: unknown) => {
+      const local = localChoice(pickOf(pick))
+      if (local) await warmLocalSpeech(local).catch(() => undefined)
     })
 
     // Models that run on this computer (voice/localWhisper.ts).

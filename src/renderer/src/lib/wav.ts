@@ -5,13 +5,9 @@
  */
 export async function toSpeechWav(recording: Blob): Promise<Uint8Array> {
   const RATE = 16_000
-  const context = new AudioContext()
-  let decoded: AudioBuffer
-  try {
-    decoded = await context.decodeAudioData(await recording.arrayBuffer())
-  } finally {
-    void context.close()
-  }
+  // Decoded offline, at the rate it's wanted: no audio device is opened,
+  // which matters when live dictation does this a couple of times a second.
+  const decoded = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await recording.arrayBuffer())
   const length = Math.max(1, Math.ceil(decoded.duration * RATE))
   const offline = new OfflineAudioContext(1, length, RATE)
   const source = offline.createBufferSource()

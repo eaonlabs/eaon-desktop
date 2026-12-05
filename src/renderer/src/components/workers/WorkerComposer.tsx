@@ -11,8 +11,8 @@ import { useMcpStatuses, useSkills } from '../plugins/usePlugins'
 import { useSuggest, type SuggestItem, type SuggestSources } from '../composer/SuggestMenu'
 import { liveMentions, permissionItems, pluginItems, skillItems, toolMentionItems, type Mention } from '../composer/sources'
 import { removeMention } from '../composer/suggest'
-import { joinTranscript, useDictation } from '../composer/useDictation'
-import { VoiceBar } from '../composer/VoiceBar'
+import { useDictation } from '../composer/useDictation'
+import { VoiceField, useVoiceWriting } from '../composer/VoiceField'
 import { ModelSelect } from '../composer/ModelSelect'
 import { ENGINE_LABEL } from '@shared/engines'
 import { fileName, fileUrl, isImagePath } from '../../lib/files'
@@ -90,18 +90,16 @@ export function WorkerComposer({ worker, threadId = MAIN_THREAD }: { worker: Wor
       node?.setSelectionRange(node.value.length, node.value.length)
     })
   }, [prefill?.at])
-  // Dictation: what is said lands at the end of the message, ready to edit, never sent by itself.
-  const dictation = useDictation((spoken) => {
-    setText((current) => joinTranscript(current, spoken))
-    requestAnimationFrame(() => {
-      const node = box.current
-      node?.focus()
-      node?.setSelectionRange(node.value.length, node.value.length)
-    })
-  })
+  // Dictation: what is said is written into the message as it's said, a pause at a time,
+  // ready to edit and never sent by itself. Esc takes it all back out.
+  const voice = useVoiceWriting(text, setText, box)
+  const dictation = useDictation(voice.onText, { live: true, onDiscard: voice.onDiscard })
   const dictating = dictation.state !== 'idle'
+  useEffect(() => {
+    if (!dictating) voice.done()
+  }, [dictating, voice.done])
   // Text that wraps takes the whole box, with + and send under it.
-  const stacked = useFitInput(box, text, 260, !dictating) && !dictating
+  const stacked = useFitInput(box, text, 260)
   // Hold to talk, as in Chat and the ADE: while this box is on screen and nobody is typing in another field.
   const hold = useHoldToTalk(dictation, {
     ready: () => {
@@ -289,6 +287,7 @@ export function WorkerComposer({ worker, threadId = MAIN_THREAD }: { worker: Wor
         />
       )}
       <div className="composer composer--worker" data-variant="chat" data-stacked={stacked || undefined} data-goal={goalArmed || undefined}>
+        <VoiceField dictation={dictation} input={box} landing={voice.landing} />
         {files.length > 0 && (
           <div className="composer__attachments">
             {files.map((path) => (
@@ -331,39 +330,43 @@ export function WorkerComposer({ worker, threadId = MAIN_THREAD }: { worker: Wor
           >
             <Plus size={18} strokeWidth={1.9} />
           </button>
-          {dictating ? (
-            <VoiceBar dictation={dictation} />
-          ) : (
-            <textarea aria-label={`Message ${worker.name}`}
-              ref={box}
-              className="composer__input"
-              rows={1}
-              value={text}
-              placeholder={
-                worker.paused
-                  ? `${worker.name} is paused — messages wait until you resume it`
-                  : threadId === 'new'
-                    ? `Describe a task for ${worker.name} — it runs beside everything else`
-                    : goalArmed
-                      ? `Describe ${worker.name}'s goal`
-                      : info
-                        ? `Message ${worker.name} in “${info.title}”`
-                        : `Message ${worker.name}`
+          {/* While dictating it stays, read-only, saying it's listening until the first words come. */}
+          <textarea aria-label={`Message ${worker.name}`}
+            ref={box}
+            className="composer__input"
+            rows={1}
+            value={text}
+            readOnly={dictating}
+            placeholder={
+              dictating
+                ? dictation.state === 'transcribing'
+                  ? 'Writing out what you said…'
+                  : 'Listening…'
+                : worker.paused
+                ? `${worker.name} is paused — messages wait until you resume it`
+                : threadId === 'new'
+                  ? `Describe a task for ${worker.name} — it runs beside everything else`
+                  : goalArmed
+                    ? `Describe ${worker.name}'s goal`
+                    : info
+                      ? `Message ${worker.name} in “${info.title}”`
+                      : `Message ${worker.name}`
+            }
+            onChange={(e) => {
+              setText(e.target.value)
+              suggest.onCaret()
+            }}
+            onSelect={suggest.onCaret}
+            onKeyDown={(e) => {
+              // Enter and Esc belong to dictation while it listens (VoiceField).
+              if (dictating) return
+              if (suggest.onKeyDown(e)) return
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault()
+                void submit()
               }
-              onChange={(e) => {
-                setText(e.target.value)
-                suggest.onCaret()
-              }}
-              onSelect={suggest.onCaret}
-              onKeyDown={(e) => {
-                if (suggest.onKeyDown(e)) return
-                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault()
-                  void submit()
-                }
-              }}
-            />
-          )}
+            }}
+          />
           {working && (hasContent || dictating) && (
             <button
               className="composer__round worker-stop"
@@ -375,16 +378,22 @@ export function WorkerComposer({ worker, threadId = MAIN_THREAD }: { worker: Wor
             </button>
           )}
           {dictating ? (
-            <button
-              className="composer__round composer__mic"
-              data-active
-              onClick={() => dictation.cancel()}
-              disabled={dictation.state === 'transcribing'}
-              aria-label="Stop dictating"
-              title="Stop dictating"
-            >
-              <Mic size={16} strokeWidth={1.9} />
-            </button>
+            <>
+              {/* The mic finishes (the rest of what was said is written out); ✕ throws it all away. */}
+              <button
+                className="composer__round composer__mic"
+                data-active
+                onClick={() => (dictation.state === 'recording' ? dictation.finish() : dictation.cancel())}
+                disabled={dictation.state === 'transcribing'}
+                aria-label="Stop dictating"
+                title="Done: write out the rest (⏎)"
+              >
+                <Mic size={16} strokeWidth={1.9} />
+              </button>
+              <button className="composer__round composer__voice-discard" onClick={dictation.cancel} aria-label="Discard dictation" title="Discard what was said (Esc)">
+                <X size={16} strokeWidth={2} />
+              </button>
+            </>
           ) : hasContent ? (
             <button
               key="send"
