@@ -79,6 +79,8 @@ scenario('pictures: a terminal minimized under the grid, and the file tree', { s
   plainShell(s.homeDir)
   project(s.homeDir)
   const page = app.page
+  // A window of a laptop's size, so a picture of it holds what it's about and not a lot of empty terminal.
+  await page.resize(1180, 620)
   await openAde(page, { eaonCode: { lastCwd: root } })
   await page.waitFor(() => document.querySelectorAll('.term-pane .xterm').length === 3, { message: 'three terminals' })
   const type = async (pane, line) => {
@@ -97,16 +99,7 @@ scenario('pictures: a terminal minimized under the grid, and the file tree', { s
   await page.click('.term-pane:has(.term-pane__title[title$="· Shell"]) .term-pane__btn--minimize')
   await page.find('.term-dock__chip', { text: /Shell/ })
   await new Promise((r) => setTimeout(r, 600))
-  // The bottom of the grid and the row under it, where the chip is: the picture is about that.
-  await page.eval(() => {
-    const dock = document.querySelector('.term-dock').getBoundingClientRect()
-    const mark = document.createElement('div')
-    mark.id = 'shot-minimize'
-    Object.assign(mark.style, { position: 'fixed', left: `${dock.left}px`, top: `${dock.top - 260}px`, width: `${Math.min(dock.width, 1100)}px`, height: `${dock.height + 268}px`, pointerEvents: 'none' })
-    document.body.append(mark)
-  })
-  await crop(page, 'minimize', ['#shot-minimize'])
-  await page.eval(() => document.getElementById('shot-minimize')?.remove())
+  await crop(page, 'minimize', ['.term-workspace'])
 
   await page.click('button[aria-label="Dock"]')
   await page.click('.dock-choice__main', { text: /^Files/ })
@@ -121,7 +114,7 @@ scenario('pictures: a terminal minimized under the grid, and the file tree', { s
   await page.press('ArrowDown')
   await new Promise((r) => setTimeout(r, 800))
   await page.eval(() => document.activeElement?.blur())
-  await crop(page, 'file-tree', ['.files-view__tree'], 0)
+  await crop(page, 'file-tree', ['.files-view__rows'], 10)
 })
 
 const FAKE_CODEX = fileURLToPath(new URL('../fixtures/fake-codex.mjs', import.meta.url))
