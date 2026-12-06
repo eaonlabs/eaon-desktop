@@ -46,7 +46,9 @@ export const OTHER_AGENT_IDS = [
   'continue',
   'plandex',
   'jules',
-  'qodo'
+  'qodo',
+  // Followed into its conversations, as Eaon Code is (it files them the same way): features/terminals/agentSessions.ts.
+  'pi'
 ] as const
 
 export const TERMINAL_AGENT_IDS = ['shell', ...LAUNCH_AGENT_IDS, ...OTHER_AGENT_IDS] as const
@@ -117,6 +119,30 @@ export interface TerminalPaneSpec {
   tab?: string
   /** The pane whose agent opened this one (terminals/agentTools.ts); agents may close only panes an agent opened. */
   openedBy?: string
+  /**
+   * Put away under the grid, as a chip, so the others have its room. What
+   * runs in it carries on; the chip brings it back. Saved, so a minimized
+   * terminal stays put away when Eaon starts again.
+   */
+  minimized?: boolean
+}
+
+/** The panes the grid shows (not minimized), in their order. */
+export const openPanes = <T extends Pick<TerminalPaneSpec, 'minimized'>>(panes: readonly T[]): T[] => panes.filter((p) => !p.minimized)
+
+/** The panes put away under the grid, in their order. */
+export const minimizedPanes = <T extends Pick<TerminalPaneSpec, 'minimized'>>(panes: readonly T[]): T[] => panes.filter((p) => p.minimized)
+
+/** The panes with one minimized or brought back; the same array when it already was. */
+export function withMinimized<T extends Pick<TerminalPaneSpec, 'id' | 'minimized'>>(panes: readonly T[], paneId: string, minimized: boolean): T[] {
+  const pane = panes.find((p) => p.id === paneId)
+  if (!pane || Boolean(pane.minimized) === minimized) return panes as T[]
+  return panes.map((p) => {
+    if (p.id !== paneId) return p
+    if (minimized) return { ...p, minimized: true }
+    const { minimized: _gone, ...rest } = p
+    return rest as T
+  })
 }
 
 /** The tab a pane is in: its own, or the first. */
@@ -292,6 +318,7 @@ export const PROMPT_ARG: Partial<Record<TerminalAgentId, 'positional' | '--promp
   codex: 'positional',
   cursor: 'positional',
   'eaon-code': 'positional',
+  pi: 'positional',
   opencode: '--prompt',
   'eaon-cli': '--prompt',
   copilot: '-i',
@@ -300,4 +327,4 @@ export const PROMPT_ARG: Partial<Record<TerminalAgentId, 'positional' | '--promp
 }
 
 /** Agents whose own transcript Eaon reads for a handoff; any other hands over its terminal's text. */
-export const HANDOFF_TRANSCRIPT_AGENTS: readonly TerminalAgentId[] = ['claude', 'codex']
+export const HANDOFF_TRANSCRIPT_AGENTS: readonly TerminalAgentId[] = ['claude', 'codex', 'pi']

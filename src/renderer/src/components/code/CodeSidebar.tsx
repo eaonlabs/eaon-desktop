@@ -564,7 +564,7 @@ function SessionLogo({ session, state }: { session: AdeSession; state: SessionSt
           <Moon size={7} strokeWidth={2.6} />
         </span>
       ) : (
-        (state === 'live' || state === 'working') && <span className={`ade-logo__state${state === 'working' ? ' ade-spinner' : ''}`} />
+        (state === 'live' || state === 'working') && <span className={`ade-logo__state${state === 'working' ? ' ade-spinner motion' : ''}`} />
       )}
     </span>
   )
@@ -918,7 +918,7 @@ const KIND_LABEL: Record<PaneKind, string> = {
 }
 
 function AgentStatus({ kind }: { kind: PaneKind }): JSX.Element {
-  if (kind === 'working') return <span className="ade-agent__status ade-spinner" role="img" aria-label={KIND_LABEL[kind]} />
+  if (kind === 'working') return <span className="ade-agent__status ade-spinner motion" role="img" aria-label={KIND_LABEL[kind]} />
   if (kind === 'exited') return <CircleDashed className="ade-agent__status" size={14} strokeWidth={2} role="img" aria-label={KIND_LABEL[kind]} />
   return <CircleCheck className="ade-agent__status" size={14} strokeWidth={2} role="img" aria-label={KIND_LABEL[kind]} />
 }
@@ -990,7 +990,7 @@ function AgentTray({ panes, open, controls, onToggle }: { panes: readonly Termin
 }
 
 function TrayStatus({ kind }: { kind: PaneKind }): JSX.Element {
-  if (kind === 'working') return <span className="ade-tray__status ade-spinner" aria-hidden="true" />
+  if (kind === 'working') return <span className="ade-tray__status ade-spinner motion" aria-hidden="true" />
   if (kind === 'live') return <CircleCheck className="ade-tray__status" size={13} strokeWidth={2.2} aria-hidden="true" />
   if (kind === 'exited') return <CircleDashed className="ade-tray__status" size={13} strokeWidth={2.2} aria-hidden="true" />
   return <span className="ade-tray__status ade-tray__dot" aria-hidden="true" />

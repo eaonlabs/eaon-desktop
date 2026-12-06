@@ -57,6 +57,23 @@ export function tabsPromptDue(settings: (Pick<Settings, 'onboarding'> & { genera
   return onboarding.setup !== 'pending' && onboarding.whatsNew !== null && !onboarding.tabsAsked && settings.general?.tabs === undefined
 }
 
+/**
+ * An install from before the tabs could sit in the sidebar keeps them in the
+ * top bar (main/features/onboarding.ts) and is asked once where it wants them
+ * (components/onboarding/PlacePrompt.tsx): after the setup, the what's-new
+ * tour and "Pick your tabs", and only with two tabs or more, since one tab
+ * has no switch to place.
+ */
+export function placePromptDue(
+  settings: (Pick<Settings, 'onboarding'> & { general?: { tabs?: unknown; tabsPlace?: unknown } }) | null | undefined
+): boolean {
+  if (!settings) return false
+  const { onboarding } = settings
+  if (onboarding.setup === 'pending' || onboarding.whatsNew === null || onboarding.placeAsked || tabsPromptDue(settings)) return false
+  const tabs = Array.isArray(settings.general?.tabs) ? settings.general.tabs : undefined
+  return shownTabs(tabs).length > 1
+}
+
 /** The tab in front: the active workspace's. */
 export function activeTab(kind: Workspace['kind'] | undefined): AppTab {
   if (kind === 'workers') return 'workers'

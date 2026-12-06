@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import { CrashScreen, reportRendererErrors } from './components/CrashScreen'
 import { Splash } from './components/Splash'
+import { startMotionClock } from './lib/motionClock'
 import './styles/tokens.css'
 import './styles/app.css'
 import './styles/chat.css'
@@ -28,6 +29,9 @@ import './styles/appControl.css'
 import './styles/models.css'
 import './styles/workers.css'
 import './styles/workerLimits.css'
+// Geist (SIL OFL 1.1), the Workers tab's face; only that tab names it, so nothing else loads it.
+import '@fontsource-variable/geist/wght.css'
+import './styles/workersLook.css'
 import '@xterm/xterm/css/xterm.css'
 import './styles/terminal.css'
 import './styles/adeSquared.css'
@@ -46,6 +50,9 @@ import './styles/agentUi.css'
 import './styles/windows.css'
 
 reportRendererErrors()
+
+// Working indicators step on one slow clock instead of animating at the screen's rate (lib/motionClock.ts).
+startMotionClock()
 
 // The window itself never scrolls: every list scrolls in its own box. If
 // anything does move the page (a focus or scrollIntoView reaching for

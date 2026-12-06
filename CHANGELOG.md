@@ -7,6 +7,58 @@ All notable changes to Eaon are documented here. Format loosely follows
 
 ### Added
 - Morse added to the CLI's provider directory (Inference hosts).
+- **Minimize a terminal in the ADE.** The new – on a terminal's title bar (or Minimize in its menu) puts it away under the grid as a chip, and the other terminals take its room. What runs in it keeps running: the chip's dot is green while it works, and lights up when another agent types into it. Click the chip to bring it back, or right-click it to close it. A minimized terminal stays minimized when Eaon starts again.
+
+### Changed
+- **Dictation writes your words as you say them, out of a glow of pixels.** While the mic listens, a band of small white lights along the bottom of the message box rises and falls with your voice, and at the end of each sentence (when you pause) what you said flies up out of it and settles into words, while the mic keeps listening. The box stays as it is, saying "Listening…" until the first words come. A few seconds of quiet after you finish ends it by itself (so does the mic or Enter), and ✕ or Esc takes back everything that dictation wrote. The same in a worker's message box. With reduced motion, the words simply appear.
+
+### Fixed
+- **The ADE is a lot lighter while agents work.** The spinners and pulsing dots that show an agent is working kept the whole window redrawing 60 times a second, every terminal with it. They now move in small steps ten times a second. With six agents on screen, Eaon's own drawing takes about half the CPU and less than half the graphics work it did, so typing, scrolling and switching sessions have more room. The same goes for the working dots on the Workers page and the chat list's working ring.
+
+## [2026.7.9-beta.5] — 2026-12-04
+
+A beta, for those who turned on beta updates (Settings → General → Software update).
+
+### Added
+- **Gmail, Google Calendar, Outlook and 20 more apps, with one click.** Gmail, Google Calendar, Drive, Docs, Sheets, Slides, Tasks and Meet, Outlook, OneDrive, Excel, Teams and SharePoint, Zoom, Discord, Figma, Calendly, YouTube, Salesforce, Zendesk, Typeform and Mailchimp are on the Plugins page: press Sign in, approve in your browser, done. No account to make and no key to paste: sign-ins go through Composio by way of Eaon Connect (connect.eaon.dev), which keeps each install to its own sign-ins. Each app is a plugin of its own, so workers, the on/off switches and per-tool approvals work as for any other: reading mail runs straight away, sending asks first.
+- **Your own Composio project, if you'd rather.** Plugins → Composio (your own project) takes a Composio API key; apps you connect from then on keep their sign-ins there.
+- **Workers greet you by name.** A new worker's conversation opens the way a new colleague would: hello by your first name, who it is, the apps it can already use, and what it can do on your Mac as far as its freedom goes. The name is your account's own, read once on this computer.
+- **React to a worker's reply, or reply to it.** Each reply has a reaction, kept on the message, and Reply, which quotes it (or the part you selected) into the message box.
+- **Here's what's new, after every update.** The first time Eaon opens after updating, a popup shows what changed: New, Better and Fixed, each change with its icon, opening to say more. Updates you skipped are in it too. See all lists every change, and All releases opens them on GitHub. It comes up once per update, never on a fresh install, and Help → Release Notes, Settings → General or the command palette brings it back.
+
+### Changed
+- **One-click sign-in for 25 plugins that used to need a token or an app of your own.** GitHub, Slack, Notion, Linear, Stripe, Sentry, Supabase, Asana, HubSpot, Dropbox, Box and 14 more now sign in through Composio. Their direct connection is still there ("Connect directly instead"), and plugins already connected keep working.
+- **Workers, redesigned to feel like a messenger.** The sidebar is your team: one row per worker with the last thing it said, or "Waiting for you" while it has a question. A conversation starts at the top, the Team page is one table of who is doing what, and the tab has its own type (Geist) and spacing, which Appearance → UI font size still scales.
+- **Every setting of a worker in its Details panel.** Name, look, personality, instructions, engine and model, where it runs, its folder, freedom, plugins, limits and trading are changed in place and saved as you go, next to the conversation.
+- **A new worker in one small dialog.** Pick a face, a colour and a name, then Create. Its job comes in the conversation it opens on.
+- **Connect apps, laid out like a store.** The Plugins page and a new Connect apps dialog list apps by kind with a search, two to a row, with one-click Connect wherever it can be. A worker's Connect has tabs for Apps, Triggers, Chat apps and This Mac.
+- **A full-colour logo for every plugin.** Each app shows its own mark, on the Plugins page and in chat.
+- **Plugin steps in chat say what they did.** "Used 1 plugin tool" becomes "Searched Gmail" or "Added an event", with the app's logo.
+
+## [2026.7.9-beta.4] — 2026-12-03
+
+A beta, for those who turned on beta updates (Settings → General → Software update).
+
+### Added
+- **pi's usage in Settings → Usage.** What pi used, in Eaon or in its own terminal, is read from pi's own sessions and shown as pi, per day and model, as Claude Code's and Codex's are.
+- **Handing a pi conversation to another agent reads the conversation itself.** In the ADE, handing off from pi now passes on what was said and done, from pi's session (the branch pi is on), rather than the terminal's text.
+
+## [2026.7.9-beta.3] — 2026-12-03
+
+A beta, for those who turned on beta updates (Settings → General → Software update).
+
+### Added
+- **Chats and workers can run on pi.** pi, the minimal coding agent, is an agent engine next to Codex, Claude, GitHub Copilot and Gemini CLI. Install it and sign in once in pi (`/login`), and a pi tab in the model picker lists every model pi can use, with its thinking levels. Eaon runs your own pi through the RPC mode pi documents for other apps, and pi makes each request with your own sign-ins and keys. Each step that can change something (a command, a write, an edit) is put to Eaon's approvals first, through one small pi extension of Eaon's; read-only workers get pi's read-only tools only. A chat on pi is pi's own session, so it opens in pi's terminal too (`pi --session`). Settings → Agent engines shows pi's version, sign-in and models.
+- **pi in the ADE.** New terminal offers pi (with how to install it until it's there), its panes show pi's logo, and a pane left running pi comes back to the same conversation after a quit.
+
+### Changed
+- **A hidden sidebar takes its tabs with it.** With the sidebar hidden, the top-left keeps Downloads, Show sidebar and New chat; the tab icons no longer crowd in beside them. They come back with the sidebar, and ⌘1–⌘3 switch tabs while it's hidden.
+- **No Thinking pill in the IDE.** A project chat's reply on its way says so in the turn's "Working for…" line alone.
+
+### Fixed
+- **The agent's question over the ADE is readable.** Floating over the terminals, its card kept the tint meant for under a message box, which See-through made nearly clear, so the terminals' text showed through. It is a frosted card of its own now.
+- **Agents are told not to detach commands, and to cap huge builds.** run_command now says never to use nohup, setsid or a trailing &, and to keep a very large build (Chromium, LLVM) to about one job per 2 GB of memory.
+- **A runaway command can't take the Mac down any more.** An agent started a Chromium build with `nohup … &`; the command returned at once, Eaon forgot it, and the build grew to 27.7 GB on a 24 GB Mac until it froze. Eaon now keeps watching every command, worker job and background process it starts, even once it has left Eaon behind. If they pass three quarters of the Mac's memory, or macOS runs critically short while they hold a large share, the largest one is stopped and a notification says what and why. Eaon itself and your terminals' shells are never stopped.
 
 ## [2026.7.9-beta.2] — 2026-12-01
 
@@ -21,6 +73,8 @@ A beta, for those who turned on beta updates (Settings → General → Software 
 - **An Inbox for Workers.** Workers' sidebar has an Inbox: everything your workers are waiting on in one place, to answer without opening each one.
 - **Decisions over the team.** The Workers page lists what the team is waiting on that one click answers (approvals and two-answer questions) above the workers' cards.
 - **Where the tabs go, in the setup.** The first-run setup asks whether the tabs go in the sidebar or the top bar, with a small window of each showing your tabs. It applies at once.
+- **Your tabs stay where they were, until you pick.** Updating no longer moves your tabs into the sidebar on its own: they stay in the top bar, and a popup asks once where you want them, with a small window of each place showing your own tabs. Done or Escape keeps what's picked; Settings → General changes it any time.
+- **Tabs that glide.** Moving the tabs between the sidebar and the top bar is one motion: the switch travels to its new place, each tab flies to its spot (growing its name on the way to the top bar), and the sidebar's list slides to make room.
 - **Eaon on Arch, Fedora and openSUSE.** Releases now include an Arch package (`sudo pacman -U eaon-desktop-<version>-<arch>.pacman`, for Arch, Omarchy, EndeavourOS and Manjaro) and an .rpm (`sudo dnf install ./eaon-desktop-<version>.<arch>.rpm`, for Fedora and openSUSE), for x64 and arm64. Each brings in the libraries Eaon needs from its own distribution, and removes cleanly with the same package manager. Until now Arch had only the AppImage, which needs FUSE (a fresh Arch install has none) and pulled in none of those libraries, so it didn't open.
 - **Hand work to a worker from Chat.** Type @ and pick a worker (or write @Nova) in any chat's message box, and the message goes to that worker instead of the chat's model, with a "To Nova" chip saying so. It works on it in a task thread of its own, with the chat so far and, in a project chat, the project's folder; its reply comes back into the chat as a card that changes in place as it writes back, and Open goes to its thread. The chat's model reads the reply too, so you can carry on from it. When the chat's agent hands a worker something with its team tool, the reply comes back the same way. It works while a reply is running, and when your workers live on a worker computer.
 - **Triggers: what wakes a worker in your tools.** On a worker's page, Connect sets up what should wake it: a pull request opened on a repository, your review requested, a mention, an issue opened or a check run failing on GitHub (through your own GitHub CLI, every 2 minutes), or a Linear issue assigned to you or created in a team. Each new one becomes a task of its own, with what you said to do with it. Only what happens after you set one up counts, a failed look says why on the trigger, and a trigger can be switched off or removed.

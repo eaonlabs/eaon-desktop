@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { accessSync, constants, createReadStream, createWriteStream, existsSync, readFileSync } from 'node:fs'
 import { mkdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
-import { availableParallelism } from 'node:os'
+import { availableParallelism, setPriority } from 'node:os'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -309,6 +309,12 @@ async function serverFor(model: LocalSpeechModel): Promise<Server> {
   const port = await freePort()
   const args = ['--model', modelPath(model), '--host', '127.0.0.1', '--port', String(port), '--threads', String(THREADS), '--language', model.englishOnly ? 'en' : 'auto']
   const child = spawn(binary, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
+  // Below the app itself: words written a moment later beat a stutter while you talk.
+  try {
+    if (child.pid) setPriority(child.pid, 10)
+  } catch {
+    /* left at its usual priority */
+  }
   const log: string[] = []
   const keep = (data: Buffer): void => {
     log.push(...data.toString().split('\n').filter(Boolean))
@@ -350,7 +356,24 @@ export async function transcribeLocally(wav: Uint8Array, modelId: string): Promi
     if (typeof body.error === 'string') throw new Error(body.error)
     return typeof body.text === 'string' ? body.text.replace(/\s+/g, ' ').trim() : ''
   } finally {
-    // Kept loaded for the next dictation; let go of the memory once it's been quiet a while.
-    if (server === running) running.idle = setTimeout(() => server === running && stopServer(), IDLE_MS)
+    letGoLater(running)
   }
+}
+
+/**
+ * Kept loaded for the next dictation; let go of the memory once it's been
+ * quiet a while. One timer at a time: live dictation transcribes stretches
+ * side by side, and an older timer must not stop the model under a newer one.
+ */
+function letGoLater(running: Server): void {
+  if (server !== running) return
+  if (running.idle) clearTimeout(running.idle)
+  running.idle = setTimeout(() => server === running && stopServer(), IDLE_MS)
+}
+
+/** Loads `modelId` when the mic opens, so the first pause isn't kept waiting while it loads. */
+export async function warmLocalSpeech(modelId: string): Promise<void> {
+  const model = modelById(modelId)
+  if (!model) return
+  letGoLater(await serverFor(model))
 }

@@ -26,9 +26,20 @@ scenario('closing a terminal that is running something asks first', { timeout: 1
   await openAde(page, { eaonCode: { lastCwd: project } })
   await page.waitFor(() => document.querySelectorAll('.term-pane .xterm').length === 2, { message: 'both terminals up' })
 
-  // Ana runs something; the watch names it.
-  await page.eval(() => window.api.terminals.write('pane-busy', 'sleep 300\r'))
-  await page.waitFor(async () => (await window.api.terminals.running(true))['pane-busy']?.program === 'sleep', { timeout: 20_000, message: 'sleep seen running' })
+  // Ana runs something; the watch names it. Her terminal can be on screen
+  // before her shell is (slow CI), and keys sent before it is are dropped
+  // (ptyManager write), so it's sent again until it runs.
+  await page.waitFor(
+    async () => {
+      if ((await window.api.terminals.running(true))['pane-busy']?.program === 'sleep') return true
+      if (!(Date.now() - (window.__anaTyped ?? 0) < 4000)) {
+        window.__anaTyped = Date.now()
+        window.api.terminals.write('pane-busy', 'sleep 300\r')
+      }
+      return false
+    },
+    { timeout: 30_000, message: 'sleep seen running' }
+  )
 
   const pane = (name) => `.term-pane:has(.term-pane__title[title$="· ${name}"])`
   const panes = () => page.eval(() => [...document.querySelectorAll('.term-pane__name')].map((n) => n.textContent))

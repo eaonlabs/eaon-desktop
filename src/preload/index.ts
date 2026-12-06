@@ -91,7 +91,7 @@ function on<T>(channel: string, handler: (payload: T) => void): () => void {
   return () => ipcRenderer.removeListener(channel, listener)
 }
 
-const MENU_CHANNELS = ['menu:settings', 'menu:new-chat', 'menu:archive-chat', 'menu:toggle-sidebar', 'menu:toggle-panel', 'menu:whats-new', 'menu:tour']
+const MENU_CHANNELS = ['menu:settings', 'menu:new-chat', 'menu:archive-chat', 'menu:toggle-sidebar', 'menu:toggle-panel', 'menu:whats-new', 'menu:tour', 'menu:release-notes']
 let menuHandler: ((command: string) => void) | null = null
 const menuQueue: string[] = []
 for (const channel of MENU_CHANNELS) {
@@ -284,6 +284,8 @@ const api = {
     openFolderPrivacy: (): Promise<void> => ipcRenderer.invoke('app:open-folder-privacy'),
     /** Shows the file or folder in Finder/Explorer; false when it doesn't exist. */
     showItem: (path: string): Promise<boolean> => ipcRenderer.invoke('app:show-item', path),
+    /** The person's first name from their account (macOS, Linux), for greetings; null when there isn't one. */
+    firstName: (): Promise<string | null> => ipcRenderer.invoke('app:first-name'),
     /** Brings this window to the front, e.g. when its notification is clicked. */
     focusWindow: (): Promise<void> => ipcRenderer.invoke('app:focus-window'),
     /** Settings → Keyboard shortcuts is waiting for a key: the menu stops taking its own keys until it is done. */

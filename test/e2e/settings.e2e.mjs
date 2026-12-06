@@ -85,6 +85,9 @@ scenario('Settings → General: every control does something', { timeout: 150_00
         return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
       }, control.label)
     if (clicked === 'gone') continue
+    // An earlier click may have set something moving in a view transition (Where the tabs go
+    // glides the tabs, ModeSwitch.tsx moveTabsTo); until it lands, a click lands on its pictures.
+    await page.waitFor(() => !document.activeViewTransition, { message: 'a transition to end before the next click' })
     await page.mouse(clicked.x, clicked.y)
     // Up to 1.5 s for anything to happen: an IPC call, a link, a DOM change.
     let effect = null
@@ -190,6 +193,8 @@ scenario('a beta build can go back to the stable version, after asking; a stable
     app.getVersion = () => '2026.6.2-beta.3'
     return true
   })
+  // A beta that has had its "Here's what's new" (whatsNew.e2e.mjs is about that popup).
+  await page.eval(() => window.api.settings.patch({ onboarding: { notesSeen: '2026.6.2-beta.3' } }))
   await page.reload()
   await openSettings(page, 'General')
   await page.click('.settings__inner button', { text: /^Switch to stable$/ })

@@ -256,10 +256,18 @@ test('the Inbox is one of the Workers tab’s pages: opening it closes the other
   assert.equal(s().selectedId, 'w1')
   assert.ok(threadLoads.includes('w1#main'), 'opening the worker loads its thread as before')
 
-  for (const leave of [() => s().select(null), () => s().setCreating(true), () => s().openEditor(null), () => s().setVaultOpen(true), () => s().selectRoom('r1')]) {
+  for (const leave of [() => s().select(null), () => s().setVaultOpen(true), () => s().selectRoom('r1')]) {
     s().setInboxOpen(true)
     leave()
     assert.equal(s().inboxOpen, false)
+  }
+
+  // New worker is a dialog over whatever page is open, the Inbox too.
+  for (const create of [() => s().setCreating(true), () => s().openEditor(null)]) {
+    s().setInboxOpen(true)
+    create()
+    assert.deepEqual([s().inboxOpen, s().creating], [true, true])
+    s().setCreating(false)
   }
 
   // Closing it on purpose leaves the rest as they were.

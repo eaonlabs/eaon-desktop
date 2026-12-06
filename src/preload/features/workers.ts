@@ -17,6 +17,7 @@ import type {
   WorkerAccess,
   WorkerRoutine
 } from '@shared/workers'
+import type { ChatMessage } from '@shared/types'
 import type { WorkerAppLink } from '@shared/workerApps'
 import type { HouseholdList } from '@shared/workerLists'
 import type { ConnectorId, ConnectorStatus, ConnectorStatuses } from '@shared/workerConnectors'
@@ -48,6 +49,9 @@ export const workersApi = {
   remove: (id: string): Promise<void> => ipcRenderer.invoke('workers:remove', id),
   /** A copy under a new name: its settings, routines and playbooks, and none of its sign-ins, notes or messages. */
   duplicate: (id: string): Promise<Worker> => ipcRenderer.invoke('workers:duplicate', id),
+  /** The user's emoji on one of the worker's replies (null takes it back). */
+  feedback: (id: string, messageId: string, reaction: string | null, threadId?: string): Promise<ChatMessage> =>
+    ipcRenderer.invoke('workers:feedback', id, messageId, reaction, threadId),
   /** The text of a worker's setup file (settings, routines, playbooks; never a secret or a message), ready to save. */
   exportSetup: (id: string): Promise<{ fileName: string; text: string; routines: number; playbooks: number }> => ipcRenderer.invoke('workers:export-setup', id),
   /** Makes a worker from a setup file's text. Read again in main through a whitelist; sign-ins never come with it. */

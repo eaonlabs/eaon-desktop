@@ -747,10 +747,10 @@ body[data-idle] .wf .wf-attention {
   border-radius: 50%;
   background: var(--text-4);
 }
+/* Working: green, pulsing on the motion clock (app.css, .pulse-ring). */
 [data-status='working'] > .status-dot {
+  position: relative;
   background: #34c759;
-  box-shadow: 0 0 0 0 rgba(52, 199, 89, 0.55);
-  animation: dot-pulse 1.8s ease-out infinite;
 }
 [data-status='asleep'] > .status-dot {
   background: #8e8cf0;
@@ -760,17 +760,6 @@ body[data-idle] .wf .wf-attention {
 }
 [data-status='paused'] > .status-dot {
   background: #e7a627;
-}
-body[data-reduce-motion='on'] .status-dot {
-  animation: none !important;
-}
-@keyframes dot-pulse {
-  70% {
-    box-shadow: 0 0 0 6px rgba(52, 199, 89, 0);
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgba(52, 199, 89, 0);
-  }
 }
 
 .team-hint {
@@ -3943,144 +3932,6 @@ body[data-reduce-motion='on'] .wcard {
   filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.4));
 }
 
-/* ================================================================ New worker page */
-.worker-create__inner {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 26px;
-  width: min(100%, 720px);
-  margin: 0 auto;
-  padding: 8px 24px 64px;
-}
-.worker-create__title {
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-size: calc(var(--fs-base) + 3px);
-  font-weight: 600;
-}
-.worker-create__form {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  width: min(100%, 460px);
-}
-.worker-create__field {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  color: var(--text-2);
-  font-size: var(--fs-sm);
-}
-.worker-create__field em {
-  margin-left: 6px;
-  font-style: normal;
-  color: var(--text-4);
-}
-.worker-create__input {
-  height: 48px;
-  padding: 0 16px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--surface-1);
-  color: var(--text);
-  font-size: calc(var(--fs-base) + 2px);
-  transition: border-color var(--dur) var(--ease);
-}
-.worker-create__input:focus {
-  outline: none;
-  border-color: var(--border-strong);
-  box-shadow: 0 0 0 3px var(--focus-ring);
-}
-.worker-create__input--area {
-  height: auto;
-  min-height: 64px;
-  padding: 12px 16px;
-  resize: vertical;
-  line-height: 1.45;
-  font-size: var(--fs-base);
-}
-.worker-create__go {
-  align-self: center;
-  min-width: 180px;
-  height: 48px;
-  padding: 0 28px;
-  border-radius: 16px;
-  background: var(--fg);
-  color: var(--bg);
-  font-size: calc(var(--fs-base) + 2px);
-  font-weight: 560;
-  transition:
-    opacity var(--dur) var(--ease),
-    transform var(--dur) var(--ease);
-}
-.worker-create__go:disabled {
-  opacity: 0.3;
-}
-.worker-create__go:active:not(:disabled) {
-  transform: scale(0.97);
-}
-.worker-create__suggest {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  width: 100%;
-  margin-top: 18px;
-}
-.worker-create__suggest-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--text-2);
-  font-weight: 560;
-}
-.suggest-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-  gap: 12px;
-}
-.suggest-card {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 18px;
-  border-radius: 22px;
-  background: var(--surface-1);
-  box-shadow: inset 0 0 0 1px var(--border-soft);
-  text-align: left;
-  animation: wcard-in 420ms var(--spring-moderate) both;
-  animation-delay: calc(var(--i, 0) * 40ms);
-  transition:
-    background var(--dur) var(--ease),
-    box-shadow var(--dur) var(--ease),
-    transform var(--dur) var(--ease);
-}
-.suggest-card:hover {
-  background: var(--surface-2);
-}
-.suggest-card:active {
-  transform: scale(0.985);
-}
-.suggest-card[data-on] {
-  box-shadow: inset 0 0 0 2px var(--text);
-}
-.suggest-card__text {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-.suggest-card__name {
-  font-size: calc(var(--fs-base) + 3px);
-  font-weight: 600;
-}
-.suggest-card__blurb {
-  color: var(--text-3);
-  line-height: 1.4;
-}
-
 /* ================================================================ Apps */
 .app-picker {
   display: flex;
@@ -4290,7 +4141,6 @@ body[data-reduce-motion='on'] .wcard {
   gap: 10px;
 }
 
-body[data-reduce-motion='on'] .suggest-card,
 body[data-reduce-motion='on'] .look-carousel__main {
   animation: none;
 }
@@ -4317,30 +4167,6 @@ body[data-reduce-motion='on'] .look-carousel__main {
 /* Colleagues' messages sit in the middle of the thread, whoever's side the mail row is on. */
 .msg-row--mail > .msg-from {
   align-self: stretch;
-}
-.worker-create__apps {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 8px 14px;
-  border-radius: 14px;
-  border: 1px dashed var(--border-strong);
-  color: var(--text-2);
-  font-size: var(--fs-base);
-  text-align: left;
-  transition: background var(--dur) var(--ease);
-}
-.worker-create__apps:hover {
-  background: var(--hover);
-}
-.worker-create__marks {
-  display: inline-flex;
-  flex: none;
-}
-.worker-create__marks .app-mark + .app-mark {
-  margin-left: -6px;
-  box-shadow: 0 0 0 2px var(--canvas);
 }
 /* Connections: the services behind the apps. */
 .app-row__conn {

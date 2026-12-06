@@ -46,6 +46,16 @@ interface WorkersState {
   delegations: WorkerDelegation[]
   /** The run history panel beside a worker's page. */
   activityOpen: boolean
+  /**
+   * The Details panel beside a worker's page (its look, status, routines,
+   * model and memory). A preference kept across launches: it steps aside
+   * while Activity or the worker's browser has the side, then comes back.
+   */
+  detailsOpen: boolean
+  setDetailsOpen: (open: boolean) => void
+  /** Text a starter on the worker's page put in its composer, for the composer to take. */
+  prefill: { workerId: string; text: string; at: number } | null
+  prefillComposer: (workerId: string, text: string) => void
   /** The create/edit dialog: closed, creating (`null`), or editing a worker. */
   editing: { workerId: string | null } | null
   /** The worker whose Connect sheet is open (WorkerConnect.tsx): what it can use, and what wakes it. */
@@ -132,6 +142,19 @@ let loading: Promise<void> | null = null
 let pushedWorkers = false
 let pushedRooms = false
 
+const DETAILS_KEY = 'eaon.workers.details'
+
+/** The Details panel's saved state, or, the first time, open where the window has room for it. */
+function detailsPreference(): boolean {
+  try {
+    const saved = localStorage.getItem(DETAILS_KEY)
+    if (saved) return saved === 'open'
+  } catch {
+    /* private storage */
+  }
+  return typeof window !== 'undefined' && window.innerWidth >= 1280
+}
+
 export const useWorkers = create<WorkersState>((set, get) => ({
   ready: false,
   error: null,
@@ -142,6 +165,18 @@ export const useWorkers = create<WorkersState>((set, get) => ({
   executions: {},
   delegations: [],
   activityOpen: false,
+  detailsOpen: detailsPreference(),
+  setDetailsOpen(open) {
+    try {
+      localStorage.setItem(DETAILS_KEY, open ? 'open' : 'closed')
+    } catch {
+      /* private storage: next time it opens by the window's width */
+    }
+    // Asking for Details while Activity or the browser has the side moves them out of its way.
+    set(open ? { detailsOpen: true, activityOpen: false, browserFor: null } : { detailsOpen: false })
+  },
+  prefill: null,
+  prefillComposer: (workerId, text) => set({ prefill: { workerId, text, at: Date.now() } }),
   editing: null,
   connectFor: null,
   connectDraft: null,
@@ -263,12 +298,12 @@ export const useWorkers = create<WorkersState>((set, get) => ({
     return room
   },
   openEditor(workerId = null) {
-    // A new worker is made on its own page; editing one stays a dialog.
-    if (workerId === null) set({ creating: true, selectedId: null, selectedRoomId: null, vaultOpen: false, inboxOpen: false })
+    // A new worker is made in a small dialog over whatever is open; editing one is the editor dialog.
+    if (workerId === null) set({ creating: true })
     else set({ editing: { workerId } })
   },
   setCreating(open) {
-    set({ creating: open, ...(open ? { selectedId: null, selectedRoomId: null, vaultOpen: false, inboxOpen: false } : {}) })
+    set({ creating: open })
   },
   setAppsFor(workerId) {
     set({ appsFor: workerId })

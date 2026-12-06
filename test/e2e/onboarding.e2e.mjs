@@ -143,8 +143,12 @@ scenario('first run: the setup signs in with Tokn, links tokn, picks dark, and t
     }
     assert.deepEqual(titles, ['Your tabs', 'Ask, or hand over a task', 'Pick a model', 'Your chats', 'Workers', 'Code in a project', ...(total === 8 ? ['Your plan’s limits'] : []), 'Settings'])
     await page.waitFor(() => !document.querySelector('.tour'), { message: 'the tour to close' })
-    // A fresh install starts on this release, so its what's new never shows on top of the tour.
-    assert.deepEqual({ ...(await onboarding(page)), finishedAt: null }, { setup: 'done', tour: 'done', finishedAt: null, whatsNew: '2026.7', fresh: true, tabsAsked: true })
+    // A fresh install starts on this release, so its what's new never shows on top of the tour, nor does the popup of what changed.
+    const version = await page.eval(() => window.api.app.version())
+    assert.deepEqual(
+      { ...(await onboarding(page)), finishedAt: null },
+      { setup: 'done', tour: 'done', finishedAt: null, whatsNew: '2026.7', fresh: true, tabsAsked: true, placeAsked: true, notesSeen: version }
+    )
     assert.equal(await page.eval(() => document.querySelector('.mode-switch__option[aria-selected="true"]')?.textContent?.trim()), 'Chat')
 
     // Not again on the next launch.
@@ -266,10 +270,16 @@ scenario('an update from a 2026.7 beta that went through the setup: only what’
   // Set up before Code (the IDE) had a tab: asked which tabs to have, after what's new. Escape keeps what's there.
   await page.find('.modal__title', { text: 'Pick your tabs' })
   await page.press('Escape')
-  await page.waitFor(() => !document.querySelector('.modal'), { message: 'Escape to close Pick your tabs' })
+  // Then where they go: the top bar kept until it picks. Escape keeps it there.
+  await page.find('.modal__title', { text: 'Where should your tabs go?' })
+  await page.find('.modal .onboarding__place[aria-checked="true"]', { text: 'In the top bar' })
+  await page.press('Escape')
+  await page.waitFor(() => !document.querySelector('.modal'), { message: 'Escape to close both' })
   const settings = await page.eval(() => window.api.settings.get())
   assert.equal(settings.onboarding.tabsAsked, true)
   assert.equal(settings.general.tabs, undefined, 'closed without a change: a new install’s tabs, the ADE left out as it was never used')
+  assert.equal(settings.onboarding.placeAsked, true)
+  assert.equal(settings.general.tabsPlace, 'top', 'where they were')
 
   await openSettings(page, 'General')
   await page.click('.settings button', { text: /^Show me$/ })
@@ -305,14 +315,34 @@ scenario('an update from 2026.7.8: asked once which tabs to have', { timeout: 90
   assert.deepEqual(await tabs(), ['ADE', 'Chat'])
   assert.equal(await page.eval(() => document.querySelector('.modal__title')?.textContent), 'Pick your tabs', 'still open after a change')
   await page.click('.modal .btn--primary', { text: 'Done' })
-  await page.waitFor(() => !document.querySelector('.modal'), { message: 'Done to close it' })
+  await page.find('.modal__title', { text: 'Where should your tabs go?' })
   assert.equal((await onboarding(page)).tabsAsked, true)
 
-  // Not again on the next launch.
+  // Where they go, next: the tabs not moved on their own, still the named switch in the top bar; a small window of each place, with these tabs.
+  assert.equal(await page.eval(async () => (await window.api.settings.get()).general.tabsPlace), 'top')
+  await page.find('.top-bar .mode-switch[data-place="top"], .mode-switch[data-place="top"]')
+  assert.equal(await page.eval(() => Boolean(document.querySelector('.sidebar .mode-switch'))), false, 'not in the sidebar yet')
+  await page.find('.modal .onboarding__place[aria-checked="true"]', { text: 'In the top bar' })
+  assert.deepEqual(await page.eval(() => [...document.querySelectorAll('.modal .onboarding__window-name')].map((n) => n.textContent)), ['ADE', 'Chat'])
+  assert.equal(await page.eval(() => document.querySelectorAll('.modal .onboarding__window-icon').length), 2)
+  await sleep(500)
+  await s.shot(page, 'place-prompt')
+  // The sidebar: at once, behind the popup too.
+  await page.click('.modal .onboarding__place', { text: 'In the sidebar' })
+  await page.waitFor(async () => (await window.api.settings.get()).general.tabsPlace === 'sidebar', { message: 'the tabs to the sidebar' })
+  await page.find('.sidebar .mode-switch')
+  await sleep(400)
+  await s.shot(page, 'place-prompt-sidebar')
+  await page.click('.modal .btn--primary', { text: 'Done' })
+  await page.waitFor(() => !document.querySelector('.modal'), { message: 'Done to close it' })
+  assert.equal((await onboarding(page)).placeAsked, true)
+
+  // Not again on the next launch, and both answers kept.
   await app.quit()
   const again = await s.relaunch(app)
   await again.page.find('.composer')
   await sleep(1_200)
   assert.equal(await again.page.eval(() => Boolean(document.querySelector('.modal, .onboarding, .tour'))), false)
   assert.deepEqual(await again.page.eval(() => [...document.querySelectorAll('.mode-switch__option')].map((tab) => tab.textContent?.trim())), ['ADE', 'Chat'])
+  assert.equal(await again.page.eval(() => Boolean(document.querySelector('.sidebar .mode-switch'))), true, 'the tabs in the sidebar')
 })

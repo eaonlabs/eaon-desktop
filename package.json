@@ -1,6 +1,6 @@
 {
   "name": "eaon-desktop",
-  "version": "2026.7.12-beta.2",
+  "version": "2026.7.12-beta.5",
   "description": "The Eaon desktop app — a bring-your-own-key AI chat client",
   "main": "./out/main/index.js",
   "desktopName": "eaon.desktop",
@@ -46,6 +46,7 @@
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "^0.3.314",
     "@anthropic-ai/sdk": "^0.120.0",
+    "@fontsource-variable/geist": "^5.3.0",
     "@modelcontextprotocol/sdk": "^1.32.1",
     "@novnc/novnc": "1.7.0",
     "baileys": "7.0.0-rc14",

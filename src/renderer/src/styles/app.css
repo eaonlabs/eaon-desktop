@@ -705,13 +705,110 @@ a:hover {
     transition: none;
   }
 }
+
+/* The tabs moving between the sidebar and the top bar (ModeSwitch.tsx
+   moveTabsTo), as one motion. Only while it runs are these lifted out on
+   their own, so nothing else that uses a view transition is touched: the
+   switch travels and reshapes (the sidebar's underlined row to the top bar's
+   pill and back), each tab flies to its new spot, keeping its size while the
+   icon gains or drops its name, and the sidebar's list slides down to make
+   room for the row or up into the room it leaves. Everything else is
+   swapped in place, with no fade, so the window doesn't flicker. */
+:root[data-tabs-move] .mode-switch {
+  view-transition-name: tabs;
+}
+:root[data-tabs-move] .mode-switch__option[data-tab='chat'] {
+  view-transition-name: tab-chat;
+}
+:root[data-tabs-move] .mode-switch__option[data-tab='workers'] {
+  view-transition-name: tab-workers;
+}
+:root[data-tabs-move] .mode-switch__option[data-tab='ade'] {
+  view-transition-name: tab-ade;
+}
+:root[data-tabs-move] .sidebar__menu {
+  view-transition-name: tabs-sidebar-menu;
+}
+:root[data-tabs-move] .sidebar__body {
+  view-transition-name: tabs-sidebar-list;
+}
+:root[data-tabs-move]::view-transition-old(root),
+:root[data-tabs-move]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+/* The pictures in flight don't take clicks: a click made while the tabs move lands on the app under them. */
+:root[data-tabs-move]::view-transition {
+  pointer-events: none;
+}
+:root[data-tabs-move]::view-transition-group(tabs),
+:root[data-tabs-move]::view-transition-group(tab-chat),
+:root[data-tabs-move]::view-transition-group(tab-workers),
+:root[data-tabs-move]::view-transition-group(tab-ade),
+:root[data-tabs-move]::view-transition-group(tabs-sidebar-menu),
+:root[data-tabs-move]::view-transition-group(tabs-sidebar-list) {
+  animation-duration: 520ms;
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+/* Each tab: its picture at its own size, centred, crossfading as the box
+   around it changes shape, never stretched. */
+:root[data-tabs-move]::view-transition-old(tab-chat),
+:root[data-tabs-move]::view-transition-new(tab-chat),
+:root[data-tabs-move]::view-transition-old(tab-workers),
+:root[data-tabs-move]::view-transition-new(tab-workers),
+:root[data-tabs-move]::view-transition-old(tab-ade),
+:root[data-tabs-move]::view-transition-new(tab-ade) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+  animation-duration: 300ms;
+  animation-timing-function: ease-out;
+}
+/* The switch's own frame (the pill, or the row's hairline) fades across a little sooner than the tabs land. */
+:root[data-tabs-move]::view-transition-old(tabs),
+:root[data-tabs-move]::view-transition-new(tabs) {
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  animation-duration: 360ms;
+  animation-timing-function: ease-out;
+}
+/* The sidebar's list keeps its top edge where it is and is cut at the bottom while it slides. */
+:root[data-tabs-move]::view-transition-group(tabs-sidebar-list) {
+  overflow: clip;
+}
+:root[data-tabs-move]::view-transition-old(tabs-sidebar-menu),
+:root[data-tabs-move]::view-transition-new(tabs-sidebar-menu),
+:root[data-tabs-move]::view-transition-old(tabs-sidebar-list),
+:root[data-tabs-move]::view-transition-new(tabs-sidebar-list) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+  object-position: top;
+  animation: none;
+}
+:root[data-tabs-move]::view-transition-old(tabs-sidebar-menu),
+:root[data-tabs-move]::view-transition-old(tabs-sidebar-list) {
+  display: none;
+}
+/* Moved from a popup ("Where should your tabs go?"): the popup stays part of
+   the page, so it keeps its frosted glass (a popup lifted into the transition
+   would be drawn as a flat picture and turn see-through for the moment it
+   runs). What moves is drawn over everything, so it is dimmed as the
+   backdrop dims the app (controls.css .layer--scrim, black at 42%) and reads
+   as under it. */
+:root[data-tabs-move][data-tabs-move-dimmed]::view-transition-group(tabs),
+:root[data-tabs-move][data-tabs-move-dimmed]::view-transition-group(tab-chat),
+:root[data-tabs-move][data-tabs-move-dimmed]::view-transition-group(tab-workers),
+:root[data-tabs-move][data-tabs-move-dimmed]::view-transition-group(tab-ade),
+:root[data-tabs-move][data-tabs-move-dimmed]::view-transition-group(tabs-sidebar-menu),
+:root[data-tabs-move][data-tabs-move-dimmed]::view-transition-group(tabs-sidebar-list) {
+  filter: brightness(0.58);
+}
 .sidebar .mode-switch__dot {
   top: 7px;
   right: calc(50% - 13px);
   box-shadow: none;
-}
-.collapsed-nav .mode-switch {
-  margin-left: 6px;
 }
 
 /* In the top bar's middle, named, as before the sidebar row (Settings →
@@ -1285,6 +1382,36 @@ body[data-reduce-motion='on'] .dotm__layer i {
   to {
     transform: rotate(360deg);
   }
+}
+
+/* A working agent's green dot (a terminal's, a worker's): a ring grows out of
+   it and fades, over the first 60% of each cycle of the motion clock
+   (lib/motionClock.ts sets --motion on the dot, 0 to 1). It used to be a CSS
+   animation of box-shadow, which repainted the window at the screen's rate
+   for as long as any agent worked. */
+:is(.term-pane, .term-dock__chip)[data-status='working'] .term-pane__dot.motion::after,
+[data-status='working'] > .status-dot.motion::after {
+  --pulse: min(calc(var(--motion, 0) / 0.6), 1);
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  /* The dot's own colour (green, or amber in the ADE's squared look). */
+  background: inherit;
+  pointer-events: none;
+  /* Eased out: quick at first, settling as it fades; 6px out round a 7px dot at its widest. */
+  transform: scale(calc(1 + 1.7 * (1 - (1 - var(--pulse)) * (1 - var(--pulse)))));
+  opacity: calc(0.5 * (1 - var(--pulse)));
+}
+body[data-reduce-motion='on'] .motion::after {
+  display: none;
+}
+/* A blue "live" dot breathes instead: dim at the middle of each cycle. */
+:is(.dock-tab__live, .term-list__dot).motion {
+  opacity: calc(1 - 0.7 * min(calc(var(--motion, 0) * 2), calc(2 - var(--motion, 0) * 2)));
+}
+body[data-reduce-motion='on'] :is(.dock-tab__live, .term-list__dot).motion {
+  opacity: 1;
 }
 
 /* ---- Staggered list entrance ------------------------------------

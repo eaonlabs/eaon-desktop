@@ -246,10 +246,11 @@ img.thread-badge--picture {
   height: 11px;
   border-radius: 50%;
   border: 1.5px dashed currentColor;
-  animation: spin 2.4s linear infinite;
+  /* A turn a cycle of the motion clock (lib/motionClock.ts), not a CSS animation that redraws the window at the screen's rate. */
+  transform: rotate(calc(var(--motion, 0) * 1turn));
 }
 body[data-reduce-motion='on'] .thread-status__ring {
-  animation: none;
+  transform: none;
 }
 
 .sidebar {

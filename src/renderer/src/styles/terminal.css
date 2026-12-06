@@ -161,6 +161,7 @@ body[data-term-resizing] .term-pane {
   user-select: none;
 }
 .term-pane__dot {
+  position: relative;
   width: 7px;
   height: 7px;
   flex: none;
@@ -168,15 +169,12 @@ body[data-term-resizing] .term-pane {
   background: var(--text-4);
   transition: background var(--dur) var(--ease);
 }
-.term-pane[data-status='working'] .term-pane__dot {
+/* Working: green, pulsing on the motion clock (app.css, .pulse-ring). */
+:is(.term-pane, .term-dock__chip)[data-status='working'] .term-pane__dot {
   background: #34c759;
-  animation: dot-pulse 1.8s ease-out infinite;
 }
-.term-pane[data-status='exited'] .term-pane__dot {
+:is(.term-pane, .term-dock__chip)[data-status='exited'] .term-pane__dot {
   background: var(--danger);
-}
-body[data-reduce-motion='on'] .term-pane__dot {
-  animation: none !important;
 }
 .term-pane__name {
   min-width: 0;
@@ -225,6 +223,77 @@ body[data-reduce-motion='on'] .term-pane__dot {
 }
 .term-pane__btn--close:hover {
   color: var(--danger);
+}
+
+/* ---- Minimized terminals (TerminalWorkspace.tsx, MinimizedTerminals) ----
+   A row of chips under the grid, one per terminal put away: still running,
+   its dot says how it's doing, and a click brings it back. */
+.term-dock {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 8px;
+}
+.term-dock__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 220px;
+  height: 28px;
+  padding: 0 11px 0 9px;
+  border-radius: var(--r-pill);
+  background: var(--term-bg);
+  box-shadow: 0 0 0 1px var(--border-soft);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  transition: box-shadow var(--dur) var(--ease), color var(--dur) var(--ease);
+  animation: term-dock-in 180ms var(--ease) backwards;
+}
+.term-dock__chip:hover {
+  box-shadow: 0 0 0 1px var(--border-strong);
+  color: var(--text);
+}
+.term-dock__chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+/* An agent in another terminal just typed into this one, or opened it. */
+.term-dock__chip[data-touched] {
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+.term-dock__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@keyframes term-dock-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.term-workspace[data-themed] .term-dock__chip {
+  --text: var(--term-fg);
+  --text-2: color-mix(in srgb, var(--term-fg), var(--term-bg) 30%);
+  --text-4: color-mix(in srgb, var(--term-fg), var(--term-bg) 66%);
+  --border-soft: color-mix(in srgb, var(--term-fg) 11%, transparent);
+  --border-strong: color-mix(in srgb, var(--term-fg) 24%, transparent);
+}
+.term-workspace[data-glass] .term-dock__chip {
+  background: color-mix(in srgb, var(--term-bg) 46%, transparent);
+}
+/* Every terminal of the tab is minimized: the grid's room says where they went. */
+.term-grid--tucked {
+  place-items: center;
+}
+.term-grid__tucked {
+  max-width: 320px;
+  margin: 0;
+  text-align: center;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
 }
 
 .term-pane__screen {

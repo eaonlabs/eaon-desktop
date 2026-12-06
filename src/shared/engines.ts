@@ -15,7 +15,7 @@ import type { EffortLevel } from './types'
  * status and model lists defined here.
  */
 
-export type EngineId = 'native' | 'codex' | 'claude' | 'copilot' | 'gemini'
+export type EngineId = 'native' | 'codex' | 'claude' | 'copilot' | 'gemini' | 'pi'
 
 /** An installed agent CLI: every engine but Eaon's own loop. */
 export type CliEngineId = Exclude<EngineId, 'native'>
@@ -26,7 +26,8 @@ export const ENGINE_LABEL: Record<EngineId, string> = {
   // Shown as "Claude" in a menu, never "Claude Code".
   claude: 'Claude',
   copilot: 'GitHub Copilot',
-  gemini: 'Gemini CLI'
+  gemini: 'Gemini CLI',
+  pi: 'pi'
 }
 
 /**
@@ -34,9 +35,10 @@ export const ENGINE_LABEL: Record<EngineId, string> = {
  * the user's own install, signed in its own way, through the protocol its
  * maker documents for other apps: Codex's app-server, Anthropic's Agent SDK
  * for Claude Code (main/engines/claude), and the Agent Client Protocol for
- * GitHub Copilot CLI and Gemini CLI (main/engines/acp).
+ * GitHub Copilot CLI and Gemini CLI (main/engines/acp), and pi's RPC mode
+ * (main/engines/pi).
  */
-export const CLI_ENGINES: CliEngineId[] = ['codex', 'claude', 'copilot', 'gemini']
+export const CLI_ENGINES: CliEngineId[] = ['codex', 'claude', 'copilot', 'gemini', 'pi']
 
 export const isCliEngine = (value: unknown): value is CliEngineId => CLI_ENGINES.includes(value as CliEngineId)
 

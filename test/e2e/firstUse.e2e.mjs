@@ -42,8 +42,9 @@ scenario('Plugins: the everyday ones first, brokers after them', { timeout: 60_0
   const app = await s.launch()
   const page = app.page
   await page.click('.sidebar .nav-item', { text: 'Plugins' })
-  await page.find('.settings__section-label', { text: 'Available' })
-  const labels = await page.eval(() => [...document.querySelectorAll('.main .settings__section-label')].map((l) => l.textContent))
-  assert.ok(labels.indexOf('Available') < labels.indexOf('Brokers: let a worker trade for you'), labels.join(' / '))
+  await page.find('.apps-section__title', { text: 'Apps' })
+  const labels = await page.eval(() => [...document.querySelectorAll('.main .apps-section__title')].map((l) => l.textContent))
+  assert.ok(labels.includes('Brokers: let a worker trade for you'), labels.join(' / '))
+  assert.ok(labels.indexOf('Apps') < labels.indexOf('Brokers: let a worker trade for you'), labels.join(' / '))
   await s.shot(page, 'plugins')
 })

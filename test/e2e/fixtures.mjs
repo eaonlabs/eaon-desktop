@@ -298,8 +298,8 @@ export async function openAde(page, patch = {}) {
  * @param {Page} page
  */
 export async function openSettings(page, label) {
-  // The ADE's and Workers' places, or Chat's foot.
-  await page.click('.sidebar .nav-item, .sidebar .foot-bar__btn', { text: /^Settings$/ })
+  // The ADE's places, Chat's foot, or the Workers sidebar's foot.
+  await page.click('.sidebar .nav-item, .sidebar .foot-bar__btn, .sidebar .wk-foot__settings', { text: /^Settings$/ })
   await page.find('.settings__nav')
   if (label) {
     await page.click('.settings__nav .nav-item', { text: new RegExp(`^${label}$`) })

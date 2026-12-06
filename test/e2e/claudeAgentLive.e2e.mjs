@@ -79,7 +79,7 @@ scenario(
       assert.deepEqual(saved?.model, { providerId: 'claude-agent', modelId: MODEL }, 'the worker keeps its Claude Agent model')
       await page.click('.mode-switch__option', { text: 'Workers' })
       await page.click('.nav-item--worker', { text: WORKER })
-      await page.waitFor((name) => document.querySelector('.worker-profile__name')?.textContent?.trim() === name, { args: [WORKER], message: 'the worker’s page' })
+      await page.waitFor((name) => document.querySelector('.worker-pill__name')?.textContent?.trim() === name, { args: [WORKER], message: 'the worker’s page' })
       await page.click('.composer__input')
       await page.type(`Read ${file} with your read_file tool and reply with only the code word in it.`)
       await page.click('.send[aria-label="Send"]')

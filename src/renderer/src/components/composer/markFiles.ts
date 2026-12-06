@@ -105,5 +105,6 @@ export const MARK: Record<string, string> = {
   'cli:opencode': 'opencode',
   'cli:amp': 'amp',
   'cli:droid': 'droid',
-  'cli:kimi-cli': 'kimi'
+  'cli:kimi-cli': 'kimi',
+  'cli:pi': 'pi'
 }

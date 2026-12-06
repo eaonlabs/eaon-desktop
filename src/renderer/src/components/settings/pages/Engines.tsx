@@ -8,6 +8,7 @@ import codexLogo from '../../../assets/providers/codex.svg'
 import copilotLogo from '../../../assets/providers/githubcopilot.svg'
 import geminiCliLogo from '../../../assets/providers/geminicli.svg'
 import anthropicLogo from '../../../assets/providers/anthropic.png'
+import piLogo from '../../../assets/apps/pi.svg'
 import '../../../styles/engines.css'
 
 /**
@@ -318,6 +319,7 @@ export function EnginesPage(): JSX.Element {
       <AcpEngineSection id="claude" status={statuses?.find((s) => s.id === 'claude') ?? null} now={now} />
       <AcpEngineSection id="copilot" status={statuses?.find((s) => s.id === 'copilot') ?? null} now={now} />
       <AcpEngineSection id="gemini" status={statuses?.find((s) => s.id === 'gemini') ?? null} now={now} />
+      <AcpEngineSection id="pi" status={statuses?.find((s) => s.id === 'pi') ?? null} now={now} />
 
       <Section label="Eaon">
         <Card>
@@ -465,7 +467,7 @@ function Freshness({ models, now, checking }: { models: EngineModels | null; now
   return <>Updated {models.retrievedAt ? ago(models.retrievedAt, now) : 'just now'} &middot; from Codex itself</>
 }
 
-type SignInEngine = Extract<CliEngineId, 'claude' | 'copilot' | 'gemini'>
+type SignInEngine = Extract<CliEngineId, 'claude' | 'copilot' | 'gemini' | 'pi'>
 
 /** What sets each of these engines apart on this page: the rest is the same for all three. */
 const ACP_ENGINE: Record<SignInEngine, { logo: string; app: string; blurb: string; plan: string; signingIn: string; how: string; docs: string }> = {
@@ -496,6 +498,15 @@ const ACP_ENGINE: Record<SignInEngine, { logo: string; app: string; blurb: strin
     signingIn: 'Finish signing in in your browser: Gemini CLI opened Google’s sign-in page. This updates when you’re done.',
     how: 'Eaon runs Gemini CLI the way code editors do, through the mode it offers for them, and Gemini CLI makes every request itself with your sign-in. Eaon doesn’t read your account or tokens, or change what Gemini CLI is told.',
     docs: 'https://github.com/google-gemini/gemini-cli'
+  },
+  pi: {
+    logo: piLogo,
+    app: 'pi',
+    blurb: 'The minimal coding agent, run by Eaon through the pi you installed, on whichever providers you signed in to in pi.',
+    plan: 'the providers you signed in to in pi',
+    signingIn: 'Type /login in the pi window Eaon opened and pick a provider. This updates when you’re done.',
+    how: 'Eaon runs pi through the RPC mode pi documents for editors and other apps, and pi makes every request itself with your own sign-ins and keys. Eaon adds one small pi extension of its own, so each step that can change something is put to Eaon’s approvals first. Chats on pi are pi’s own sessions: open one in pi’s terminal with pi --session.',
+    docs: 'https://github.com/earendil-works/pi'
   }
 }
 

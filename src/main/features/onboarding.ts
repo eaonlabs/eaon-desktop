@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs'
+import { app } from 'electron'
 import { WHATS_NEW_RELEASE } from '@shared/whatsNew'
 import type { Settings } from '@shared/types'
 import { store } from '../store'
@@ -27,23 +28,49 @@ import { docPath } from '../storeFiles'
  */
 export function noteFirstRun(): void {
   const current = store.getSettings().onboarding
+  const version = app.getVersion()
   if (process.env.EAON_ONBOARDING === 'off') {
-    if (current.setup === 'pending') store.patchSettings({ onboarding: { setup: 'done', tour: 'done', finishedAt: null, whatsNew: WHATS_NEW_RELEASE, tabsAsked: true } })
-    else if (current.whatsNew !== WHATS_NEW_RELEASE || !current.tabsAsked) store.patchSettings({ onboarding: { ...current, whatsNew: WHATS_NEW_RELEASE, tabsAsked: true } })
+    if (current.setup === 'pending')
+      store.patchSettings({ onboarding: { setup: 'done', tour: 'done', finishedAt: null, whatsNew: WHATS_NEW_RELEASE, tabsAsked: true, placeAsked: true, notesSeen: version } })
+    else if (current.whatsNew !== WHATS_NEW_RELEASE || !current.tabsAsked || !current.placeAsked || current.notesSeen !== version)
+      store.patchSettings({ onboarding: { ...current, whatsNew: WHATS_NEW_RELEASE, tabsAsked: true, placeAsked: true, notesSeen: version } })
     return
   }
+  noteSetup(current)
+  keepTabsWhereTheyWere()
+}
+
+/**
+ * The tabs moved into the sidebar in 2026.7.9. An install set up before then
+ * had them in the top bar and never chose otherwise: they stay there, and it
+ * is asked once where it wants them (shared/tabs.ts placePromptDue) rather
+ * than finding them moved. A setup still to come asks in its own step, and an
+ * install that already picked a place keeps it.
+ */
+function keepTabsWhereTheyWere(): void {
+  const { onboarding, general } = store.getSettings()
+  if (onboarding.setup === 'pending' || onboarding.placeAsked || general.tabsPlace !== undefined) return
+  store.patchSettings({ general: { ...general, tabsPlace: 'top' } })
+}
+
+function noteSetup(current: Settings['onboarding']): void {
+  const version = app.getVersion()
+  // Nothing is new to a fresh install: the popup of what changed comes with its first update.
   if (!existsSync(docPath('settings.json')) && !existsSync(docPath('chats.json'))) {
-    store.patchSettings({ onboarding: { ...current, whatsNew: WHATS_NEW_RELEASE, fresh: true } })
+    store.patchSettings({ onboarding: { ...current, whatsNew: WHATS_NEW_RELEASE, fresh: true, notesSeen: version } })
     return
   }
+  // When the what's-new tour is due, it is what's new this time: the popup isn't shown on top of it.
   const saved = savedOnboarding()
   if (saved && 'whatsNew' in saved) {
     // Seen by a build that knows about the what's-new tour: due again only for a later release's.
-    if (saved.whatsNew !== null && saved.whatsNew !== WHATS_NEW_RELEASE) store.patchSettings({ onboarding: { ...current, whatsNew: null } })
+    if (saved.whatsNew !== null && saved.whatsNew !== WHATS_NEW_RELEASE) store.patchSettings({ onboarding: { ...current, whatsNew: null, notesSeen: version } })
     return
   }
   const setUp = typeof saved?.finishedAt === 'number'
-  store.patchSettings({ onboarding: setUp ? { ...current, whatsNew: null } : { setup: 'pending', tour: 'done', finishedAt: null, whatsNew: null } })
+  store.patchSettings({
+    onboarding: setUp ? { ...current, whatsNew: null, notesSeen: version } : { setup: 'pending', tour: 'done', finishedAt: null, whatsNew: null, notesSeen: version }
+  })
 }
 
 /** The setup's state as settings.json has it, or null if it says nothing about it. A file that can't be read counts as an older install's. */

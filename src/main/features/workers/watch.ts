@@ -7,6 +7,7 @@ import { homedir } from 'node:os'
 import type { WorkerWatch } from '@shared/workers'
 import { htmlToText } from '../../webSearch'
 import { killTree, shellEnv, shellLine, watchProcessExit } from '../../localTools'
+import { trackProcessGroup } from '../../memoryGuard'
 
 /**
  * What a sleeping worker can be woken by besides the clock: a process
@@ -170,6 +171,7 @@ function lookAtCommand(command: string, cwd: string, signal?: AbortSignal): Prom
       stdio: ['ignore', 'pipe', 'pipe'],
       env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1', ...shellEnv() }
     })
+    trackProcessGroup(child.pid, command)
     const finish = (reading: WatchReading): void => {
       if (settled) return
       settled = true

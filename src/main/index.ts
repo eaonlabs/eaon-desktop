@@ -4,6 +4,7 @@ import './toknJobStart'
 import { app, BrowserWindow, ipcMain, shell, nativeTheme, dialog, Menu, Notification, protocol, screen } from 'electron'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
+import { firstName, primeFirstName } from './firstName'
 import { extname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import type { Chat, McpServer, Project, Provider, Settings, StreamEvent, StreamRequest, ThemePalette, UpdateStatus, Workspace } from '@shared/types'
@@ -74,6 +75,7 @@ import { versionLabel } from '@shared/version'
 import { effectiveBinding, toAccelerator } from '@shared/keybindings'
 import { withPersonalInstructions } from './features/personalize'
 import { instructionsWithRules } from './features/chatContext'
+import { installMemoryGuard } from './memoryGuard'
 
 const here = join(fileURLToPath(import.meta.url), '..')
 app.setName('Eaon')
@@ -527,7 +529,8 @@ function buildMenu(bare = false): void {
         { label: 'Take the Tour', click: () => sendOrOpen('menu:tour') },
         { type: 'separator' },
         { label: 'Eaon Documentation', click: () => void shell.openExternal(DOCS_URL) },
-        { label: 'Release Notes', click: () => void openReleaseNotes() },
+        // What changed in this version, in the app (components/whatsNew); its GitHub page from there.
+        { label: 'Release Notes', click: () => sendOrOpen('menu:release-notes') },
         { label: 'Report an Issue…', click: () => void shell.openExternal(ISSUES_URL) },
         { type: 'separator' },
         {
@@ -943,6 +946,8 @@ function registerIpc(): void {
   // default folder is displayed as ~/Eaon until the first task creates it.
   // False when there's nothing there: showItemInFolder does nothing at all
   // for a missing path, so the renderer says so instead.
+  // The person's first name, for a new worker's hello (main/firstName.ts).
+  ipcMain.handle('app:first-name', () => firstName())
   ipcMain.handle('app:show-item', (_e, path: string) => {
     const resolved = String(path).replace(/^~(?=\/|$)/, homedir())
     if (!existsSync(resolved)) return false
@@ -1089,7 +1094,10 @@ app.commandLine.appendSwitch('disable-quic')
 app.commandLine.appendSwitch('force-webrtc-ip-handling-policy', 'disable_non_proxied_udp')
 
 app.whenReady().then(async () => {
+  primeFirstName()
   if (!primaryInstance) return
+  // Stops a runaway command before it takes the Mac down; see memoryGuard.ts.
+  installMemoryGuard()
   audit('app.started', { version: app.getVersion(), packaged: app.isPackaged }, { via: 'system' })
   // A Dock-launched app has almost no PATH, and asking the login shell takes
   // half a second or more (nvm, oh-my-zsh). That used to hold up the window;

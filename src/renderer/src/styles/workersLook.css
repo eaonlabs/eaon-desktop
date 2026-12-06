@@ -1,0 +1,1641 @@
+/*
+ * The Workers tab's look: a calmer, messenger-like layout. The sidebar is the
+ * team (round buttons for its places, then one row per worker with the last
+ * thing it said), a worker's conversation starts at the top, and who it is
+ * lives in the Details panel beside it. Loaded after workers.css, whose
+ * rules these refine.
+ */
+
+.app,
+.sidebar,
+.worker-details,
+.team {
+  /* Waiting on the user: warm, and distinct from unread's blue. */
+  --wk-wait: #f0a04b;
+  --wk-unread: #2f8cff;
+}
+[data-theme='light'] .app,
+[data-theme='light'] .sidebar,
+[data-theme='light'] .worker-details,
+[data-theme='light'] .team {
+  --wk-wait: #c2681a;
+  --wk-unread: #1f7aef;
+}
+
+/* Read by screen readers and by the tour (which finds its stops by their text), never seen. */
+.wk-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* A round icon button, as along the sidebar's top and foot and the Details panel's bar. */
+.wk-round {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  color: var(--text-2);
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+  -webkit-app-region: no-drag;
+  transition:
+    background var(--dur) var(--ease),
+    color var(--dur) var(--ease),
+    transform var(--dur) var(--ease);
+}
+.wk-round:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+.wk-round:active {
+  transform: scale(0.94);
+}
+.wk-round[data-active] {
+  background: var(--active);
+  color: var(--text);
+  box-shadow: none;
+}
+
+/* ================================================================ Sidebar */
+
+.sidebar__menu[data-kind='workers'] {
+  padding: 2px 12px 8px;
+}
+.wk-places {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.wk-places__gap {
+  flex: 1;
+}
+.wk-place[data-primary] {
+  background: var(--send-bg);
+  color: var(--send-fg);
+  box-shadow: none;
+}
+.wk-place[data-primary]:hover {
+  background: color-mix(in srgb, var(--send-bg) 88%, var(--bg));
+  color: var(--send-fg);
+}
+.wk-place__badge {
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: var(--r-pill);
+  background: var(--wk-wait);
+  box-shadow: 0 0 0 2px var(--sidebar);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 650;
+  line-height: 17px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.sidebar__menu[data-kind='workers'] .wh-where {
+  margin-top: 8px;
+}
+
+/* One row per worker: a face, its name, and the last thing it said, or what it waits for. */
+.nav-item.worker-row {
+  min-height: 62px;
+  padding: 8px 12px 8px 8px;
+  gap: 12px;
+  border-radius: 16px;
+}
+.nav-item.worker-row[data-active='true'] {
+  background: var(--surface-3);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+}
+.worker-row__face {
+  width: 42px;
+  height: 42px;
+}
+.worker-row__text {
+  gap: 2px;
+}
+.worker-row__text > .worker-row__name,
+.worker-row__text > .worker-row__preview {
+  flex: none;
+}
+.worker-row__name {
+  font-size: calc(var(--fs-base) + 1px);
+  font-weight: 560;
+  letter-spacing: -0.01em;
+}
+.worker-row__preview {
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+.worker-row[data-unread] .worker-row__preview {
+  color: var(--text-2);
+}
+.worker-row[data-waiting] .worker-row__preview {
+  color: var(--wk-wait);
+}
+.worker-row__dot {
+  flex: none;
+  align-self: center;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--wk-unread);
+}
+.worker-row__dot[data-tone='waiting'] {
+  background: var(--wk-wait);
+}
+.worker-row > .worker-row__trail {
+  align-self: center;
+}
+
+/* The foot: Settings, and the apps the workers can use. */
+.wk-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px 12px;
+}
+.wk-foot__settings {
+  width: 40px;
+  height: 40px;
+}
+.wk-connect {
+  container-type: inline-size;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+  font-size: var(--fs-base);
+  font-weight: 500;
+  color: var(--text);
+  transition:
+    background var(--dur) var(--ease),
+    transform var(--dur) var(--ease);
+}
+.wk-connect:hover,
+.wk-connect[data-active] {
+  background: var(--surface-3);
+}
+.wk-connect:active {
+  transform: scale(0.98);
+}
+.wk-connect__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Overlapping, like a little stack of app icons. */
+.wk-connect__logos {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+}
+.wk-connect__logos > * {
+  border-radius: 5px;
+  box-shadow: 0 0 0 1.5px var(--surface-1);
+}
+.wk-connect__logos > * + * {
+  margin-left: -3px;
+}
+/* A narrow sidebar keeps the words whole and drops the icons ("Connect apps" plus three icons is ~139px). */
+@container (max-width: 139px) {
+  .wk-connect__logos {
+    display: none;
+  }
+}
+
+/* ================================================================ A worker's page */
+
+/* The top bar's few buttons, round, like the sidebar's. */
+.worker-actions {
+  gap: 6px;
+}
+.worker-actions .header-btn,
+.worker-actions .icon-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+  color: var(--text-2);
+}
+.worker-actions .header-btn > span {
+  display: none;
+}
+.worker-actions .header-btn:hover,
+.worker-actions .icon-btn:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+.worker-actions .header-btn[data-active] {
+  background: var(--active);
+  box-shadow: none;
+  color: var(--text);
+}
+body[data-see-through='on'] .worker-actions :is(.header-btn, .icon-btn):not([data-active]),
+body[data-see-through='on'] .wk-round:not([data-primary], [data-active]),
+body[data-see-through='on'] .wk-connect {
+  background: var(--glass-float);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+.thread__inner--worker {
+  gap: 14px;
+}
+.thread--worker .msg--assistant {
+  gap: 8px;
+}
+.worker-pill {
+  height: 40px;
+  padding: 0 18px 0 9px;
+  font-size: calc(var(--fs-base) + 1px);
+  gap: 9px;
+}
+
+/* An empty conversation: a hello, ways to start, and connections. */
+.wk-starter {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  animation: wk-rise 320ms var(--ease) both;
+}
+.wk-starter > .thread-time {
+  align-self: center;
+  margin: 0 0 4px;
+}
+.wk-starter__hello {
+  align-self: stretch;
+}
+.wk-starter__card {
+  margin-top: 2px;
+}
+.wk-starter__card .ask-card__title {
+  font-size: calc(var(--fs-base) + 2px);
+}
+.wk-starter__else .ask-option__label {
+  color: var(--text-3);
+}
+.wk-starter__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+.wk-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 16px 0 13px;
+  border-radius: var(--r-pill);
+  background: var(--wk-bubble, var(--surface-2));
+  font-size: var(--fs-base);
+  color: var(--text);
+  transition:
+    background var(--dur) var(--ease),
+    transform var(--dur) var(--ease);
+}
+.thread--worker .wk-chip {
+  font-size: var(--wk-fs, var(--fs-base));
+}
+.wk-chip:hover:not(:disabled) {
+  background: var(--surface-3);
+}
+.wk-chip:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.wk-chip:disabled {
+  opacity: 0.6;
+}
+.wk-chip svg {
+  color: var(--text-2);
+}
+
+/* Questions and starters: a roomier card with square letter keys, as in the reference. */
+.ask-card {
+  border-radius: 26px;
+  padding: 22px 24px 18px;
+}
+.ask-card__options {
+  gap: 4px;
+  margin: 14px -12px 0;
+}
+.ask-option {
+  min-height: 46px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  font-size: var(--wk-fs, var(--fs-base));
+}
+.ask-option__key {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  font-size: var(--fs-sm);
+}
+
+/* The round button at the end of the box: a filled disc, so the way to talk or send is obvious. */
+.composer--worker .send.send--mic {
+  background: var(--send-bg);
+  color: var(--send-fg);
+}
+.composer--worker .send.send--mic:hover {
+  background: color-mix(in srgb, var(--send-bg) 88%, var(--bg));
+}
+
+/* ================================================================ Details panel */
+
+.worker-details {
+  width: 340px;
+  min-width: 300px;
+  max-width: 40%;
+}
+.worker-details__bar {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: calc(var(--titlebar-h, 44px) - 30px) 14px 0;
+  min-height: var(--titlebar-h, 44px);
+  -webkit-app-region: drag;
+}
+.worker-details__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 16px 28px;
+}
+.worker-details__hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px 16px;
+  text-align: center;
+}
+.worker-details__hero > .wf {
+  margin-bottom: 10px;
+}
+.worker-details__name {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 620;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+.worker-details__purpose {
+  margin: 2px 0 0;
+  font-size: var(--fs-base);
+  line-height: 1.45;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.worker-details__tabs {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 18px;
+}
+.worker-details__tabs .segment__item {
+  height: 32px;
+  padding: 0 16px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-base);
+}
+.worker-details__tabs .segment__item[data-active='true'] {
+  background: var(--surface-3);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+}
+
+.wd-section + .wd-section {
+  margin-top: 18px;
+}
+.wd-section__title {
+  margin: 0 0 8px 4px;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--text-3);
+}
+.wd-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+  border-radius: 18px;
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+}
+.wd-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 6px 8px;
+  border-radius: 12px;
+}
+.wd-row--split {
+  justify-content: space-between;
+}
+.wd-row__lead {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  color: var(--text-2);
+}
+.wd-row__text {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.wd-row__title {
+  font-size: var(--fs-base);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.wd-row--split > .wd-row__title {
+  flex: none;
+}
+.wd-row__sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+  overflow-wrap: anywhere;
+}
+.wd-row__sub svg {
+  flex: none;
+}
+.wd-row__value {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--fs-base);
+  color: var(--text-2);
+}
+.wd-row .model-chip,
+.wd-row .composer__model {
+  max-width: 190px;
+}
+.wd-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 4px 2px;
+}
+.wd-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 13px 0 11px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+  font-size: var(--fs-sm);
+  color: var(--text);
+  transition:
+    background var(--dur) var(--ease),
+    transform var(--dur) var(--ease);
+}
+.wd-btn:hover {
+  background: var(--active);
+}
+.wd-btn:active {
+  transform: scale(0.97);
+}
+.wd-btn svg {
+  color: var(--text-2);
+}
+.wd-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 4px 2px;
+}
+.wd-facts:empty {
+  display: none;
+}
+.wd-empty {
+  margin: 0;
+  padding: 8px 8px 6px;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--text-3);
+}
+.wd-quote {
+  margin: 0;
+  padding: 6px 8px;
+  font-size: var(--fs-base);
+  font-style: italic;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+/* The memory list keeps its own rows; inside a card it loses its own frame and centring. */
+.wd-card--memory .worker-memory {
+  margin: 0;
+  max-width: none;
+  width: 100%;
+  padding: 4px;
+  background: none;
+  box-shadow: none;
+  border: 0;
+  text-align: left;
+}
+
+/* ================================================================ Team */
+
+.team-table {
+  display: flex;
+  flex-direction: column;
+  margin-top: 18px;
+  padding: 6px;
+  border-radius: 22px;
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+}
+.team-table__head,
+.team-row {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.35fr) minmax(160px, 1fr) minmax(140px, 0.9fr);
+  align-items: center;
+  column-gap: 20px;
+}
+.team-table__head {
+  padding: 10px 16px 8px;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+.team-row {
+  min-height: 68px;
+  padding: 10px 16px;
+  border-radius: 16px;
+  text-align: left;
+  color: var(--text);
+  animation: card-in 380ms var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 40ms);
+  transition: background var(--dur) var(--ease);
+}
+.team-row:hover {
+  background: var(--hover);
+}
+.team-row + .team-row {
+  box-shadow: 0 -1px 0 var(--border-soft);
+}
+.team-row:hover,
+.team-row:hover + .team-row {
+  box-shadow: none;
+}
+.team-row__who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.team-row__face {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+}
+.team-row__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.team-row__name {
+  font-size: calc(var(--fs-base) + 1px);
+  font-weight: 560;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.team-row__purpose {
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+  color: var(--text-3);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.team-row__doing,
+.team-row__needs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: var(--fs-base);
+  color: var(--text-2);
+}
+.team-row__clip {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.team-row__needs[data-waiting] {
+  color: var(--wk-wait);
+  font-weight: 500;
+}
+.team-row__needs[data-unread] {
+  color: var(--wk-unread);
+}
+.team-table__new {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-top: 10px;
+  padding: 12px 22px;
+  border-radius: 18px;
+  text-align: left;
+  color: var(--text);
+  transition: background var(--dur) var(--ease);
+}
+.team-table__new:hover {
+  background: var(--hover);
+}
+.team-table__new-ring {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1.5px dashed var(--border-strong);
+  color: var(--text-2);
+}
+.team-table__new-title {
+  display: block;
+  font-weight: 560;
+}
+.team-table__new-sub {
+  display: block;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+@container main (max-width: 760px) {
+  .team-table__head {
+    display: none;
+  }
+  .team-row {
+    grid-template-columns: 1fr;
+    row-gap: 6px;
+  }
+  .team-row__doing,
+  .team-row__needs {
+    padding-left: 54px;
+  }
+  .team-row__needs:not([data-waiting]):not([data-unread]) {
+    display: none;
+  }
+}
+
+body[data-reduce-motion='on'] .wk-starter,
+body[data-reduce-motion='on'] .team-row {
+  animation: none;
+}
+
+/* ================================================================ Type, scale and tone
+ * The Workers tab sets its own type and a denser scale than the rest of Eaon:
+ * Geist, a touch over regular weight and opened up 1%; names at the base size,
+ * everything secondary a step under it, and what a worker says and you write
+ * one step over. Surfaces are quieter too: buttons, cards, chips and the
+ * message box are one raised step with a hairline edge, and a selected row is
+ * a tint rather than a card. Sizes follow --fs-base, so Appearance → UI font
+ * size still scales the tab; the pixel notes are at the default 14px.
+ */
+.app[data-look='workers'] {
+  --font-ui: 'Geist Variable', ui-sans-serif, -apple-system, system-ui, 'Segoe UI', Helvetica, 'Apple Color Emoji', Arial, sans-serif;
+  --wk-edge: color-mix(in srgb, var(--fg) 8%, transparent);
+  --wk-hair: color-mix(in srgb, var(--fg) 6%, transparent);
+  --wk-tint: color-mix(in srgb, var(--fg) 8%, transparent);
+  font-family: var(--font-ui);
+  font-weight: 425;
+  letter-spacing: 0.01em;
+  font-synthesis: none;
+}
+.app[data-look='workers'] :is(.worker-row__name, .worker-row__preview, .msg-bubble, .msg--user, .worker-details__name, .ask-card__title) {
+  letter-spacing: 0.01em;
+}
+/* Bold in what a worker writes reads as bold, not as a heading, at this weight. */
+.app[data-look='workers'] .msg-bubble :is(strong, b) {
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------------- Sidebar */
+
+.app[data-look='workers'] .wk-places {
+  gap: 8px;
+}
+.app[data-look='workers'] .wk-round {
+  width: 40px;
+  height: 40px;
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--wk-edge);
+  color: color-mix(in srgb, var(--text) 92%, transparent);
+}
+.app[data-look='workers'] .wk-round:hover {
+  background: color-mix(in srgb, var(--surface-1), var(--fg) 6%);
+}
+/* New worker sits with the others rather than shouting over them. */
+.app[data-look='workers'] .wk-place[data-primary] {
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--wk-edge);
+  color: color-mix(in srgb, var(--text) 92%, transparent);
+}
+.app[data-look='workers'] .wk-round[data-active] {
+  background: var(--wk-tint);
+  box-shadow: inset 0 0 0 1px var(--wk-edge);
+}
+.app[data-look='workers'] .sidebar__section {
+  margin: 16px 0 6px;
+  padding: 0 10px;
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  color: var(--text-2);
+}
+
+.app[data-look='workers'] .nav-item.worker-row {
+  min-height: 58px;
+  padding: 8px;
+  gap: 10px;
+  border-radius: 12px;
+}
+.app[data-look='workers'] .nav-item.worker-row:hover {
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+}
+.app[data-look='workers'] .nav-item.worker-row[data-active='true'] {
+  background: var(--wk-tint);
+  box-shadow: none;
+}
+.app[data-look='workers'] .worker-row__face {
+  width: 40px;
+  height: 40px;
+}
+.app[data-look='workers'] .worker-row__text {
+  gap: 1px;
+}
+.app[data-look='workers'] .worker-row__name {
+  font-size: var(--fs-base);
+  line-height: 20px;
+  font-weight: 500;
+}
+.app[data-look='workers'] .worker-row__preview {
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  color: var(--text-2);
+}
+.app[data-look='workers'] .worker-row[data-unread] .worker-row__preview {
+  color: var(--text);
+}
+.app[data-look='workers'] .worker-row[data-waiting] .worker-row__preview {
+  color: var(--wk-wait);
+}
+.app[data-look='workers'] .worker-row__dot {
+  width: 8px;
+  height: 8px;
+}
+
+.app[data-look='workers'] .wk-foot {
+  padding: 8px 12px 12px;
+}
+.app[data-look='workers'] .wk-foot__settings {
+  width: 36px;
+  height: 36px;
+}
+.app[data-look='workers'] .wk-connect {
+  height: 36px;
+  padding: 0 12px 0 14px;
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--wk-edge);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+
+/* ---------------------------------------------------------------- Top bar and name pill */
+
+.app[data-look='workers'] .worker-actions {
+  gap: 8px;
+}
+.app[data-look='workers'] .worker-actions :is(.header-btn, .icon-btn) {
+  width: 36px;
+  height: 36px;
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--wk-hair);
+  color: color-mix(in srgb, var(--text) 92%, transparent);
+}
+.app[data-look='workers'] .worker-actions .header-btn[data-active] {
+  background: var(--wk-tint);
+  box-shadow: inset 0 0 0 1px var(--wk-edge);
+}
+.app[data-look='workers'] .worker-pill {
+  height: 40px;
+  gap: 8px;
+  padding: 0 14px 0 8px;
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--wk-hair);
+  font-size: var(--fs-base);
+  font-weight: 500;
+}
+/* Over a picture the pill keeps its frost, as before. */
+body[data-see-through='on'] .app[data-look='workers'] .worker-pill {
+  background: var(--glass-float);
+}
+
+/* With room for it, the pill joins the top bar's row, centred, and the thread
+   starts right under that one row instead of under two. Narrower, the bar's
+   buttons would run into it, so it stays a row lower. */
+@container main (min-width: 960px) {
+  /* Level with the bar's buttons: they sit the gutter down and are 36px tall. */
+  .app[data-look='workers'] .main > .worker-pill-bar {
+    top: var(--sidebar-gap);
+  }
+  .app[data-look='workers'] .worker-pill {
+    height: 36px;
+    max-width: 240px;
+  }
+  .app[data-look='workers'] .main:has(> .chat-header--float) > .thread--worker {
+    padding-top: calc(var(--titlebar-h) + var(--sidebar-gap) + 18px);
+    scroll-padding-top: calc(var(--titlebar-h) + var(--sidebar-gap) + 8px);
+    --veil-fade-from: calc(var(--titlebar-h) + var(--sidebar-gap));
+  }
+  .app[data-look='workers'] .main > .scroll-veil--worker {
+    --veil-h: calc(var(--titlebar-h) + var(--sidebar-gap) + 36px + var(--veil-over));
+  }
+  .app[data-look='workers'] .main:has(> .chat-header--float) > .worker-threads {
+    top: calc(var(--titlebar-h) + var(--sidebar-gap) + 4px);
+  }
+  .app[data-look='workers'] .main:has(> .chat-header--float):has(> .worker-threads) > .thread--worker {
+    padding-top: calc(var(--titlebar-h) + var(--sidebar-gap) + 56px);
+    --veil-fade-from: calc(var(--titlebar-h) + var(--sidebar-gap) + 40px);
+  }
+  .app[data-look='workers'] .main:has(> .worker-threads) > .scroll-veil--worker {
+    --veil-h: calc(var(--titlebar-h) + var(--sidebar-gap) + 84px + var(--veil-over));
+  }
+}
+
+/* ---------------------------------------------------------------- The conversation */
+
+.app[data-look='workers'] .thread--worker {
+  --wk-fs: calc(var(--fs-base) + 1px);
+}
+.app[data-look='workers'] .thread__inner--worker {
+  gap: 12px;
+}
+.app[data-look='workers'] .thread-time {
+  margin: 8px 0 -2px;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  color: var(--text-2);
+}
+/* Bubbles: tight, with the corner nearest the speaker tucked in. */
+.app[data-look='workers'] .msg-bubble {
+  padding: 8px 13px;
+  border-radius: 18px 18px 18px 6px;
+  font-size: var(--wk-fs);
+  line-height: 1.42;
+}
+.app[data-look='workers'] .thread--worker .msg--user {
+  padding: 8px 13px;
+  border-radius: 18px 18px 6px 18px;
+  font-size: var(--wk-fs);
+  line-height: 1.42;
+}
+.app[data-look='workers'] .thread--worker .msg--assistant {
+  gap: 6px;
+}
+/* What it did between replies: quiet, a step under the words. */
+.app[data-look='workers'] .thread--worker .wl-row {
+  font-size: var(--fs-sm);
+  line-height: 20px;
+}
+.app[data-look='workers'] .thread--worker .msg__actions {
+  font-size: var(--fs-xs);
+}
+
+/* Questions and ways to start: one raised card, rows that light up under the pointer. */
+.app[data-look='workers'] .ask-card {
+  padding: 14px 16px 8px;
+  border-radius: 24px;
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--wk-hair);
+}
+.app[data-look='workers'] .ask-card__title {
+  font-size: var(--wk-fs);
+  line-height: 22px;
+  font-weight: 600;
+}
+.app[data-look='workers'] .ask-card__options {
+  gap: 1px;
+  margin: 10px -9px 0;
+}
+.app[data-look='workers'] .ask-option {
+  min-height: 40px;
+  padding: 7px 12px 7px 7px;
+  gap: 10px;
+  border-radius: 16px;
+  font-size: var(--fs-base);
+}
+.app[data-look='workers'] .ask-option__key {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.app[data-look='workers'] .wk-starter__card .ask-card__title {
+  font-size: var(--wk-fs);
+}
+.app[data-look='workers'] .wk-chip,
+.app[data-look='workers'] .thread--worker .wk-chip {
+  height: 32px;
+  padding: 0 12px;
+  gap: 8px;
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--wk-hair);
+  font-size: var(--fs-base);
+}
+
+/* The message box: one pill, a soft + at one end and a filled disc at the other. */
+.app[data-look='workers'] .composer--worker {
+  padding: 8px 8px 8px 9px;
+  border-radius: 22px;
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--wk-hair);
+}
+.app[data-look='workers'] .composer--worker:focus-within {
+  box-shadow: inset 0 0 0 1px var(--wk-edge);
+}
+.app[data-look='workers'] .composer--worker .composer__row {
+  align-items: flex-end;
+  gap: 8px;
+}
+.app[data-look='workers'] .composer--worker .composer__row .composer__input {
+  min-height: 28px;
+  padding: 4px 2px;
+  font-size: var(--fs-base);
+  line-height: 20px;
+}
+.app[data-look='workers'] .composer--worker .composer__row > :is(.composer__round, .send) {
+  width: 28px;
+  height: 28px;
+  margin: 0;
+}
+.app[data-look='workers'] .composer--worker .composer__round:not(.composer__mic) {
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+  color: var(--text-2);
+}
+
+/* ---------------------------------------------------------------- Details panel */
+
+.app[data-look='workers'] .worker-details {
+  width: 320px;
+  min-width: 288px;
+  box-shadow: inset 1px 0 0 var(--wk-hair);
+}
+.app[data-look='workers'] .worker-details__bar {
+  gap: 8px;
+  padding-right: 12px;
+}
+.app[data-look='workers'] .worker-details__bar .wk-round {
+  width: 36px;
+  height: 36px;
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--wk-hair);
+}
+.app[data-look='workers'] .worker-details__hero {
+  gap: 2px;
+  padding: 4px 8px 12px;
+}
+.app[data-look='workers'] .worker-details__hero > .wf {
+  margin-bottom: 12px;
+}
+.app[data-look='workers'] .worker-details__name {
+  font-size: calc(var(--fs-base) + 3px);
+  line-height: 24px;
+  font-weight: 500;
+}
+.app[data-look='workers'] .worker-details__purpose {
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  color: var(--text-2);
+}
+.app[data-look='workers'] .worker-details__tabs {
+  margin-bottom: 16px;
+}
+.app[data-look='workers'] .worker-details__tabs .segment__item {
+  height: 26px;
+  padding: 0 9px;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.app[data-look='workers'] .worker-details__tabs .segment__item[data-active='true'] {
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+  box-shadow: none;
+  color: var(--text);
+}
+.app[data-look='workers'] .wd-section + .wd-section {
+  margin-top: 20px;
+}
+.app[data-look='workers'] .wd-section__title {
+  margin: 0 0 8px 12px;
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  color: var(--text-2);
+}
+.app[data-look='workers'] .wd-card {
+  gap: 0;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--wk-hair);
+}
+.app[data-look='workers'] .wd-row {
+  min-height: 30px;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+}
+.app[data-look='workers'] :is(.wd-row__title, .wd-row__value, .wd-quote) {
+  font-size: var(--fs-sm);
+  line-height: 18px;
+}
+.app[data-look='workers'] .wd-row__value {
+  color: var(--text-2);
+}
+.app[data-look='workers'] .wd-row__sub {
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  color: var(--text-2);
+}
+.app[data-look='workers'] .wd-row :is(.toggle, .switch) {
+  transform: scale(0.86);
+  transform-origin: right center;
+}
+.app[data-look='workers'] .wd-actions,
+.app[data-look='workers'] .wd-facts {
+  gap: 6px;
+  padding: 4px 4px 4px;
+}
+.app[data-look='workers'] .wd-btn {
+  height: 28px;
+  padding: 0 11px 0 9px;
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+  box-shadow: none;
+  font-size: var(--fs-sm);
+}
+.app[data-look='workers'] .wd-btn:hover {
+  background: var(--wk-tint);
+}
+.app[data-look='workers'] .wd-empty {
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  color: var(--text-2);
+}
+
+/* ================================================================ New worker (WorkerCreate)
+ * One small dialog: the face, big and live; a name in a well; every shape
+ * and every colour in view on soft cards; Create. In the Workers tab's face
+ * (it opens over the tab, outside .app[data-look]).
+ */
+.modal.modal--create {
+  --wc-bg: color-mix(in srgb, var(--bg), var(--fg) 3%);
+  --wc-soft: color-mix(in srgb, var(--fg) 4%, transparent);
+  --wc-raised: color-mix(in srgb, var(--fg) 8%, transparent);
+  width: min(420px, calc(100vw - 48px));
+  padding: 26px 24px 20px;
+  border-radius: 26px;
+  background: var(--wc-bg);
+  box-shadow:
+    inset 0 0 0 1px var(--border-soft),
+    0 30px 80px -20px rgb(0 0 0 / 0.6),
+    0 8px 24px -10px rgb(0 0 0 / 0.4);
+  font-family: 'Geist Variable', var(--font-ui);
+  font-weight: 425;
+  letter-spacing: 0.01em;
+  color: var(--text);
+}
+.modal--create > .modal__close {
+  top: 18px;
+  right: 18px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+}
+.modal--create > .modal__title {
+  margin: 0 0 0 8px;
+  font-size: calc(var(--fs-base) + 2px);
+  line-height: 24px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.modal--create > .modal__body {
+  margin: 0 -4px 18px;
+  font-size: var(--fs-base);
+  line-height: normal;
+  color: var(--text);
+}
+.modal--create > .modal__actions {
+  gap: 8px;
+}
+
+.wc {
+  display: flex;
+  flex-direction: column;
+}
+.wc-preview {
+  display: grid;
+  place-items: center;
+  height: 140px;
+}
+
+/* The name, in a well like a field set into the card. */
+.wc-name {
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--wc-soft);
+}
+.modal--create .worker-create__input {
+  display: block;
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  outline: none;
+  background: var(--wc-raised);
+  font: inherit;
+  font-size: calc(var(--fs-base) + 1px);
+  letter-spacing: inherit;
+  color: var(--text);
+  transition: box-shadow 160ms var(--ease);
+}
+.modal--create .worker-create__input::placeholder {
+  color: var(--text-3);
+}
+.modal--create .worker-create__input:focus {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 22%, transparent);
+}
+.modal--create .worker-create__input[aria-invalid] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 70%, transparent);
+}
+.wc-note {
+  margin: 8px 8px 0;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  color: var(--danger);
+  animation: wc-in 220ms var(--ease) both;
+}
+
+.wc-label {
+  margin: 20px 0 8px 8px;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  font-weight: 400;
+  color: var(--text-2);
+}
+.wc-card {
+  padding: 10px;
+  border-radius: 18px;
+  background: var(--wc-soft);
+}
+
+.wc-choice {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  transition:
+    background 160ms var(--ease),
+    box-shadow 200ms var(--ease),
+    transform 160ms var(--ease);
+  animation: wc-in 360ms var(--ease) both;
+  animation-delay: calc(80ms + var(--i, 0) * 18ms);
+}
+.wc-choice:active {
+  transform: scale(0.94);
+}
+.wc-choice:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+/* Shapes: two rows of five, each face in the colour being picked. */
+.wc-shapes {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2px;
+}
+.wc-shapes .wc-choice {
+  height: 54px;
+}
+.wc-shapes .wc-choice:hover {
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+}
+.wc-shapes .wc-choice[data-on] {
+  background: color-mix(in srgb, var(--fg) 9%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--fg) 24%, transparent);
+}
+.wc-shapes .wc-choice > * {
+  transition: transform 280ms var(--spring-moderate);
+}
+.wc-shapes .wc-choice:hover > * {
+  transform: translateY(-2px) scale(1.06);
+}
+
+/* Colours: six to a row, the last row centred, any colour at the end. */
+.wc-colors-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 8px;
+  width: calc(6 * 34px + 5 * 8px);
+  margin: 2px auto;
+}
+.wc-colors {
+  display: contents;
+}
+.wc-colors-wrap .wc-choice {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+}
+.wc-swatch {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: #ffffff;
+  transition:
+    transform 240ms var(--spring-moderate),
+    box-shadow 200ms var(--ease);
+}
+.wc-colors-wrap .wc-choice:hover .wc-swatch {
+  transform: scale(1.12);
+}
+.wc-colors-wrap .wc-choice[data-on] .wc-swatch {
+  box-shadow:
+    0 0 0 3px var(--wc-bg),
+    0 0 0 4.5px color-mix(in srgb, var(--fg) 60%, transparent);
+}
+.wc-swatch--any {
+  background: conic-gradient(from 200deg, #ff5a5f, #ffc23d, #3fd17a, #33b5ff, #7a5cff, #ff4fb8, #ff5a5f);
+}
+.wc-swatch--any > svg {
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.45));
+}
+.wc-custom {
+  cursor: pointer;
+}
+.wc-custom > input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* The foot: the way to a whole team, then Cancel and Create. */
+.wc-team {
+  margin-right: auto;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: var(--fs-base);
+  color: var(--text-2);
+  transition: color 160ms var(--ease);
+}
+.wc-team:hover {
+  color: var(--text);
+}
+.wc-btn {
+  height: 32px;
+  padding: 0 15px;
+  border-radius: var(--r-pill);
+  background: var(--wc-raised);
+  font-size: var(--fs-base);
+  color: var(--text);
+  transition:
+    background 160ms var(--ease),
+    color 160ms var(--ease),
+    transform 160ms var(--ease);
+}
+.wc-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--fg) 12%, transparent);
+}
+.wc-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+.wc-btn--go {
+  background: var(--text);
+  color: var(--bg);
+  font-weight: 500;
+}
+.wc-btn--go:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 88%, var(--bg));
+}
+.wc-btn--go:disabled {
+  background: var(--wc-raised);
+  color: var(--text-3);
+  cursor: default;
+}
+
+@keyframes wc-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.94);
+  }
+}
+body[data-reduce-motion='on'] :is(.wc-choice, .wc-note) {
+  animation: none;
+}
+
+/* ================================================================ Settings (WorkerSettings, the Details panel's second tab)
+ * Every setting in the panel's own grammar: grouped cards of 30px rows, the
+ * label on the left, what it is now on the right, and a chevron (right when
+ * it goes somewhere, down when it opens in place). Pickers are small pills.
+ */
+.ws {
+  display: flex;
+  flex-direction: column;
+}
+.ws-error {
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  color: var(--danger);
+}
+
+.app[data-look='workers'] .ws-row {
+  width: 100%;
+  text-align: left;
+  color: var(--text);
+  transition: background 140ms var(--ease);
+}
+.app[data-look='workers'] button.ws-row:hover {
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+}
+.app[data-look='workers'] .ws-row[data-danger] .ws-row__label {
+  color: var(--danger);
+}
+.ws-row__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.ws-row__label > svg {
+  color: var(--text-2);
+}
+.ws-row[data-danger] .ws-row__label > svg {
+  color: inherit;
+}
+.app[data-look='workers'] .ws-row__value {
+  min-width: 0;
+  max-width: 62%;
+  gap: 6px;
+  white-space: nowrap;
+}
+.ws-row__value > :not(svg):last-of-type,
+.ws-row__value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ws-row__value > svg {
+  flex: none;
+  color: var(--text-3);
+}
+.ws-row__value > .wf {
+  flex: none;
+}
+.ws-row__chev {
+  transition: transform 200ms var(--ease);
+}
+.ws-row__chev[data-open] {
+  transform: rotate(180deg);
+}
+
+/* Renaming in place. */
+.ws-inline {
+  min-width: 0;
+  width: 60%;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  outline: none;
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 20%, transparent);
+  font: inherit;
+  font-size: var(--fs-sm);
+  color: var(--text);
+  text-align: right;
+}
+.ws-inline[aria-invalid] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 70%, transparent);
+}
+
+/* What opens under a row: a look, a personality, instructions, plugins. */
+.ws-expand {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 2px 4px 6px;
+  padding: 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+  animation: ws-open 260ms var(--spring-moderate) both;
+  transform-origin: top center;
+}
+.ws-text {
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  outline: none;
+  resize: vertical;
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+  font: inherit;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  color: var(--text);
+  transition: box-shadow 160ms var(--ease);
+}
+.ws-text:focus {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 20%, transparent);
+}
+.ws-text::placeholder {
+  color: var(--text-3);
+}
+.ws-chips {
+  gap: 4px;
+}
+.ws-chips .persona-chip {
+  height: 24px;
+  padding: 0 9px;
+  font-size: var(--fs-xs);
+}
+
+/* The look, in place: the dialog's shape grid and swatches, smaller. */
+.ws-look {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wc-shapes.ws-shapes .wc-choice {
+  height: 42px;
+  border-radius: 10px;
+}
+.wc-colors-wrap.ws-colors {
+  width: calc(6 * 30px + 5 * 6px);
+  gap: 2px 6px;
+}
+.ws-colors .wc-choice {
+  width: 30px;
+  height: 30px;
+}
+.ws-colors .wc-swatch {
+  width: 20px;
+  height: 20px;
+}
+.ws-colors .wc-choice[data-on] .wc-swatch {
+  box-shadow:
+    0 0 0 2.5px color-mix(in srgb, var(--bg), var(--fg) 8%),
+    0 0 0 4px color-mix(in srgb, var(--fg) 60%, transparent);
+}
+
+/* The panel's pickers: small pills, as Dusk's "Pick a voice ⌄". */
+.app[data-look='workers'] .wd-row .select {
+  width: auto !important;
+  max-width: 60%;
+  height: 24px;
+  padding: 0 4px 0 8px;
+  gap: 4px;
+  border-radius: 8px;
+  background: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 8%, transparent);
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+.app[data-look='workers'] .wd-row .select:hover,
+.app[data-look='workers'] .wd-row .select[data-open='true'] {
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+}
+.app[data-look='workers'] .wd-row .select__chevron {
+  color: var(--text-3);
+}
+
+.ws-hint {
+  margin: -2px 8px 6px;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  color: var(--text-3);
+}
+.ws-note {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0 8px 6px;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  color: var(--text-2);
+}
+.ws-note[data-warning] {
+  color: var(--wk-wait);
+}
+
+/* Limits and trading keep their own forms, set into the card. */
+.ws-form {
+  padding: 6px 8px 8px;
+  font-size: var(--fs-sm);
+}
+.ws-form .worker-limits {
+  margin: 0;
+  border: 0;
+  background: none;
+  padding: 0;
+}
+.ws-form .worker-limits__summary {
+  padding: 4px 0;
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+.ws-form :is(input, select, textarea).input,
+.ws-form .input {
+  font-size: var(--fs-sm);
+}
+.ws-form__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 8px;
+  animation: ws-open 220ms var(--ease) both;
+}
+.app[data-look='workers'] .wd-btn--go {
+  background: var(--text);
+  color: var(--bg);
+}
+.app[data-look='workers'] .wd-btn--go:hover {
+  background: color-mix(in srgb, var(--text) 88%, var(--bg));
+}
+
+@keyframes ws-open {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scaleY(0.97);
+  }
+}
+body[data-reduce-motion='on'] :is(.ws-expand, .ws-form__foot) {
+  animation: none;
+}
+/* The model picker in the panel is the same small pill as the others. */
+.app[data-look='workers'] .wd-row .chip--model.ms__trigger {
+  height: 24px;
+  padding: 0 4px 0 8px;
+  gap: 4px;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 8%, transparent);
+  font-size: var(--fs-sm);
+}
+.app[data-look='workers'] .wd-row .chip--model.ms__trigger:hover {
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+}

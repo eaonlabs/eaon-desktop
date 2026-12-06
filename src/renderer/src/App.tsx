@@ -13,6 +13,7 @@ import { isLocalUrl, openInBrowser, useBrowser } from './components/browser/brow
 import { terminals } from './components/code/terminal/registry'
 import { PluginsPage } from './components/plugins/PluginsPage'
 import { IntegrationsPage } from './components/plugins/IntegrationsPage'
+import { ConnectAppsDialog } from './components/plugins/ConnectAppsDialog'
 import { ScheduledPage } from './components/ScheduledPage'
 import { PullRequestsPage } from './components/PullRequestsPage'
 import { IssuesPage } from './components/IssuesPage'
@@ -29,6 +30,7 @@ import { LibraryPage } from './components/LibraryPage'
 import { WorkersView } from './components/workers/WorkersView'
 import { WorkerBrowserPanel } from './components/workers/WorkerAutonomy'
 import { WorkerActivityPanel } from './components/workers/WorkerThreads'
+import { WorkerDetailsPanel } from './components/workers/WorkerDetails'
 import { useWorkers } from './components/workers/workersStore'
 import { DiscordPresence } from './components/discord/DiscordPresence'
 import { TradingDesk } from './components/trading/TradingDesk'
@@ -55,6 +57,8 @@ import { StarPrompt } from './components/StarPrompt'
 import { Onboarding } from './components/onboarding/Onboarding'
 import { Tour } from './components/onboarding/Tour'
 import { TabsPrompt } from './components/onboarding/TabsPrompt'
+import { PlacePrompt } from './components/onboarding/PlacePrompt'
+import { UpdateNotes, openUpdateNotes } from './components/whatsNew/UpdateNotes'
 import { onboardingShowing, useOnboarding } from './components/onboarding/onboardingStore'
 import { startProviderLogos } from './state/providerLogos'
 import { PurchaseDialog } from './components/purchase/PurchaseDialog'
@@ -136,6 +140,10 @@ export default function App(): JSX.Element {
   const browserWorker = useWorkers((s) => (s.browserFor && s.selectedId === s.browserFor && !s.selectedRoomId ? s.workers.find((w) => w.id === s.browserFor) ?? null : null))
   // A worker's run history beside its page.
   const activityWorker = useWorkers((s) => (s.activityOpen && s.selectedId && !s.selectedRoomId ? s.workers.find((w) => w.id === s.selectedId) ?? null : null))
+  // Its details beside its page, while neither of those has the side.
+  const detailsWorker = useWorkers((s) =>
+    s.detailsOpen && !s.activityOpen && s.selectedId && !s.selectedRoomId && s.browserFor !== s.selectedId ? s.workers.find((w) => w.id === s.selectedId) ?? null : null
+  )
   // A friend's terminal, live, beside whatever is open (guestWatch/).
   const guestWatchOpen = useGuestWatch((s) => s.open && s.views.length > 0)
   // The same conditions that render the side panels below.
@@ -143,7 +151,7 @@ export default function App(): JSX.Element {
     (browserHere && browserOpen && !dockHere && !adeDockHere) ||
       (dockHere && dockOpen) ||
       (adeDockHere && adeDockOpen) ||
-      (view === 'chat' && kind === 'workers' && (Boolean(browserWorker) || Boolean(activityWorker))) ||
+      (view === 'chat' && kind === 'workers' && (Boolean(browserWorker) || Boolean(activityWorker) || Boolean(detailsWorker))) ||
       guestWatchOpen
   )
 
@@ -187,6 +195,9 @@ export default function App(): JSX.Element {
         case 'whats-new':
           if (app.settings?.onboarding.setup !== 'pending') useOnboarding.getState().startTour('whatsNew')
           break
+        case 'release-notes':
+          void openUpdateNotes()
+          break
         case 'tour':
           if (app.settings?.onboarding.setup !== 'pending') useOnboarding.getState().startTour()
           break
@@ -211,6 +222,7 @@ export default function App(): JSX.Element {
   return (
     <>
       <SeeThrough />
+      <ConnectAppsDialog />
       {view === 'settings' ? (
         // Settings pages render inside SettingsShell, so one failing takes the
         // shell with it; this keeps it to Settings rather than the window.
@@ -229,7 +241,9 @@ export default function App(): JSX.Element {
           <SettingsShell />
         </ErrorBoundary>
       ) : (
-        <div className="app" data-browser-expanded={browserExpanded || undefined}>
+        // data-look: the Workers tab has its own type and spacing (workersLook.css), on every page
+        // opened from its sidebar (Automations, Plugins…) too, so the sidebar doesn't change size under you.
+        <div className="app" data-browser-expanded={browserExpanded || undefined} data-look={kind === 'workers' ? 'workers' : undefined}>
           <ErrorBoundary area="sidebar" fallback={(_, retry) => <SidebarError retry={retry} />}>
             <Sidebar />
           </ErrorBoundary>
@@ -283,6 +297,11 @@ export default function App(): JSX.Element {
               <WorkerActivityPanel worker={activityWorker} />
             </ErrorBoundary>
           )}
+          {view === 'chat' && kind === 'workers' && detailsWorker && (
+            <ErrorBoundary key={`details-${detailsWorker.id}`} area="worker details" fallback={() => <PanelError onClose={() => useWorkers.getState().setDetailsOpen(false)} />}>
+              <WorkerDetailsPanel worker={detailsWorker} />
+            </ErrorBoundary>
+          )}
           <ErrorBoundary area="shared terminal" fallback={() => <PanelError onClose={() => useGuestWatch.getState().hide()} />}>
             <GuestWatchPanel />
           </ErrorBoundary>
@@ -320,6 +339,8 @@ export default function App(): JSX.Element {
       <Onboarding />
       <Tour />
       <TabsPrompt />
+      <PlacePrompt />
+      <UpdateNotes />
     </>
   )
 }

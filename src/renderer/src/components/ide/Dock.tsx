@@ -402,7 +402,7 @@ function SurfaceTab({ surface, active, onSelect, onClose }: { surface: Surface; 
         <span className="dock-tab__icon">{icon}</span>
         <span className="dock-tab__label">{label}</span>
         {surface.kind === 'diff' && <DiffCount />}
-        {live && <span className="dock-tab__live" aria-label="Loading" />}
+        {live && <span className="dock-tab__live motion" aria-label="Loading" />}
       </button>
       <button type="button" className="dock-tab__close" data-dirty={dirty || undefined} aria-label={`Close ${label}`} onClick={onClose}>
         <X size={12} strokeWidth={2.2} />

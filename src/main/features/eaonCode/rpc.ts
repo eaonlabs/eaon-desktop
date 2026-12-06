@@ -22,6 +22,8 @@ export interface RpcChildOptions {
   /** Every record that is not the answer to a request: events, extension UI requests, stray responses. */
   onEvent: (event: EaonEvent) => void
   onExit: (exit: RpcExit) => void
+  /** The agent's name in errors: pi speaks the same protocol (engines/pi). */
+  label?: string
 }
 
 interface Pending {
@@ -76,6 +78,10 @@ export class RpcChild {
     this.child.on('exit', (code, signal) => this.finish(code, signal))
   }
 
+  private get label(): string {
+    return this.options.label ?? 'Eaon Code'
+  }
+
   get pid(): number | undefined {
     return this.child.pid
   }
@@ -95,14 +101,14 @@ export class RpcChild {
    * long as they take).
    */
   request<T = unknown>(command: { type: string; [key: string]: unknown }, timeoutMs = 30_000): Promise<T> {
-    if (this.exited) return Promise.reject(new Error('Eaon Code is not running.'))
+    if (this.exited) return Promise.reject(new Error(`${this.label} is not running.`))
     const id = typeof command.id === 'string' && command.id ? command.id : `desk-${++this.nextId}`
     return new Promise<T>((resolve, reject) => {
       const timer =
         timeoutMs > 0
           ? setTimeout(() => {
               this.pending.delete(id)
-              reject(new Error(`Eaon Code did not answer "${command.type}" within ${Math.round(timeoutMs / 1000)}s.`))
+              reject(new Error(`${this.label} did not answer "${command.type}" within ${Math.round(timeoutMs / 1000)}s.`))
             }, timeoutMs)
           : null
       this.pending.set(id, { resolve: resolve as (data: unknown) => void, reject, timer, type: command.type })
@@ -181,8 +187,8 @@ export class RpcChild {
     this.exited = true
     this.detach()
     const reason = this.stopping
-      ? 'Eaon Code was stopped.'
-      : `Eaon Code exited${code !== null ? ` with code ${code}` : signal ? ` (${signal})` : ''}.`
+      ? `${this.label} was stopped.`
+      : `${this.label} exited${code !== null ? ` with code ${code}` : signal ? ` (${signal})` : ''}.`
     for (const pending of this.pending.values()) {
       if (pending.timer) clearTimeout(pending.timer)
       pending.reject(new Error(reason))

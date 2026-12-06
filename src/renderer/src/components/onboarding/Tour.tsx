@@ -90,7 +90,7 @@ const stops = (): Stop[] => [
   },
   {
     tab: 'workers',
-    selector: '.sidebar .nav-item',
+    selector: '.sidebar .wk-place, .sidebar .nav-item',
     text: 'New worker',
     side: 'right',
     title: 'Workers',
@@ -172,7 +172,7 @@ const whatsNewStops = (): Stop[] => [
   },
   {
     tab: 'workers',
-    selector: '.sidebar .nav-item',
+    selector: '.sidebar .wk-place, .sidebar .nav-item',
     text: 'New worker',
     side: 'right',
     title: 'Workers that keep going for hours',
@@ -180,7 +180,7 @@ const whatsNewStops = (): Stop[] => [
   },
   {
     tab: 'workers',
-    selector: '.sidebar .nav-item',
+    selector: '.sidebar .wk-place, .sidebar .nav-item',
     text: 'Automations',
     side: 'right',
     title: 'Automations',
@@ -188,7 +188,7 @@ const whatsNewStops = (): Stop[] => [
   },
   {
     tab: 'workers',
-    selector: '.sidebar .nav-item, .sidebar .foot-bar__btn',
+    selector: '.sidebar .wk-foot__settings, .sidebar .nav-item, .sidebar .foot-bar__btn',
     text: 'Settings',
     side: 'right',
     title: 'A worker computer, and more chat apps',

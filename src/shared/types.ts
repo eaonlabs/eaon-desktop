@@ -744,6 +744,21 @@ export interface Settings {
      * (components/onboarding/TabsPrompt.tsx). Unset: not yet.
      */
     tabsAsked?: boolean
+    /**
+     * Asked where the tabs go (sidebar or top bar): in the setup's step, or,
+     * for an install from before the sidebar row, in the popup after updating
+     * (components/onboarding/PlacePrompt.tsx), which keeps the top bar until
+     * it's answered. Unset: not yet.
+     */
+    placeAsked?: boolean
+    /**
+     * The version (`app.getVersion()`) whose "Here's what's new" popup this
+     * install has had (components/whatsNew/UpdateNotes.tsx). A fresh install
+     * starts on its own version; an update finds an older one here, and the
+     * popup shows what changed since. Unset: an install from before the
+     * popup, which gets the version it updated to.
+     */
+    notesSeen?: string
   }
   /** The tokn command, which ships inside Eaon (main/features/toknCli.ts). */
   toknCli: {
@@ -931,6 +946,13 @@ export interface McpServer {
    * never kept here, since this file is written to disk in the clear.
    */
   pluginId?: string
+  /**
+   * Set when a catalog plugin reaches its app through Composio rather than
+   * the vendor's own server: `url` is that app's Composio session, and the
+   * Composio key (vault `plugin:composio`) is sent with it, to composio.dev
+   * only. See shared/composio.ts.
+   */
+  via?: 'composio'
   /**
    * Tools turned off in Settings → MCP Servers: never offered to the model,
    * and refused if called. Names as the server gives them.

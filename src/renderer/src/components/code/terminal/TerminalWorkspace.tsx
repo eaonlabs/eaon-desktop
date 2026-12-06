@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type JSX } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { ArrowLeft, ArrowRight, ArrowRightLeft, ChevronDown, Columns2, Eraser, LockOpen, Maximize2, Minimize2, PencilLine, Plus, RotateCcw, Search, SquareTerminal, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ArrowRightLeft, ChevronDown, Columns2, Eraser, LockOpen, Maximize2, Minimize2, Minus, PanelTop, PencilLine, Plus, RotateCcw, Search, SquareTerminal, X } from 'lucide-react'
 import claudeCodeLogo from '../../../assets/providers/claude.webp'
 import codexLogo from '../../../assets/providers/codex.svg'
 import antigravityLogo from '../../../assets/providers/antigravity.png'
@@ -28,6 +28,7 @@ import mistralLogo from '../../../assets/providers/mistral.svg'
 import hermesLogo from '../../../assets/providers/hermes.svg'
 import openClawLogo from '../../../assets/providers/openclaw.svg'
 import ollamaLogo from '../../../assets/providers/ollama.png'
+import piLogo from '../../../assets/apps/pi.svg'
 import { useApp } from '../../../state/store'
 import { HandoffDialog } from './HandoffDialog'
 import { ContextMenu } from '../../Sidebar'
@@ -37,7 +38,7 @@ import { useAdeSessions } from '../sessionsStore'
 import { ageLabel, sessionTitle, type AdeConversation, type AdeSession } from '@shared/adeSessions'
 import { terminals, type PaneStatus } from './registry'
 import { folderTabs, shownTab, useTerminals } from './terminalStore'
-import { FIRST_TAB, paneTab, type TerminalAgent, type TerminalAgentId, type TerminalPaneSpec } from '@shared/terminals'
+import { FIRST_TAB, minimizedPanes, openPanes, paneTab, type TerminalAgent, type TerminalAgentId, type TerminalPaneSpec } from '@shared/terminals'
 import { ThemePicker } from './ThemePicker'
 import { closeTerminals } from './CloseTerminal'
 import { TerminalFind } from './TerminalFind'
@@ -90,6 +91,9 @@ export function TerminalWorkspace(): JSX.Element {
   // The folder's tabs (the strip over the grid): the grid shows the one picked.
   const tab = useTerminals((s) => (cwd ? shownTab(s, cwd) : FIRST_TAB))
   const tabPanes = useMemo(() => panes.filter((p) => paneTab(p) === tab), [panes, tab])
+  // The grid has the tab's terminals that aren't minimized; those are chips under it.
+  const open = useMemo(() => openPanes(tabPanes), [tabPanes])
+  const tucked = useMemo(() => minimizedPanes(tabPanes), [tabPanes])
   const squared = useApp((s) => (s.settings?.ade?.look ?? 'rounded') === 'squared')
 
   useEffect(() => {
@@ -149,13 +153,80 @@ export function TerminalWorkspace(): JSX.Element {
     )
   }
 
-  const shown = maximized && tabPanes.some((p) => p.id === maximized) ? tabPanes.filter((p) => p.id === maximized) : tabPanes
+  const shown = maximized && open.some((p) => p.id === maximized) ? open.filter((p) => p.id === maximized) : open
 
   return (
     <div className="term-workspace" data-look={squared ? 'squared' : undefined} data-themed={theme.colors ? '' : undefined} data-glass={theme.glass || undefined} style={themed}>
       <ThemePicker />
-      <TerminalGrid cwd={cwd} sizesFor={tab === FIRST_TAB ? cwd : `${cwd}#${tab}`} panes={shown} agents={agents} maximized={maximized} />
+      {shown.length > 0 ? (
+        <TerminalGrid cwd={cwd} sizesFor={tab === FIRST_TAB ? cwd : `${cwd}#${tab}`} panes={shown} agents={agents} maximized={maximized} />
+      ) : (
+        <div className="term-grid term-grid--tucked">
+          <p className="term-grid__tucked">
+            {tucked.length === 1 ? 'Its terminal is minimized and still running.' : `All ${tucked.length} terminals are minimized and still running.`} Pick one below to bring it back.
+          </p>
+        </div>
+      )}
+      {tucked.length > 0 && <MinimizedTerminals cwd={cwd} panes={tucked} agents={agents} />}
       <AdeDictation />
+    </div>
+  )
+}
+
+/**
+ * The tab's minimized terminals, as chips under the grid: what runs in each,
+ * its name, and its dot (green and pulsing while it works). A chip brings
+ * its terminal back into the grid; right-click to close it instead. One an
+ * agent just typed into lights up, as its pane would.
+ */
+function MinimizedTerminals({ cwd, panes, agents }: { cwd: string; panes: TerminalPaneSpec[]; agents: TerminalAgent[] }): JSX.Element {
+  const { setMinimized, programs, touched } = useTerminals(useShallow((s) => ({ setMinimized: s.setMinimized, programs: s.programs, touched: s.touched })))
+  // Re-rendered when a terminal starts or stops working.
+  useSyncExternalStore(terminals.subscribe, terminals.getVersion)
+  const [menu, setMenu] = useState<{ pane: TerminalPaneSpec; x: number; y: number } | null>(null)
+  const restore = (paneId: string): void => {
+    setMinimized(cwd, paneId, false)
+    // Back in the grid a frame on, and drawn the frame after: then it takes the keyboard.
+    requestAnimationFrame(() => requestAnimationFrame(() => terminals.focus(paneId)))
+  }
+  return (
+    <div className="term-dock" role="toolbar" aria-label="Minimized terminals">
+      {panes.map((pane) => {
+        const { status, task } = terminals.infoOf(pane.id)
+        const program = pane.agent === 'shell' ? programs[pane.id] : undefined
+        const label = program ?? agents.find((a) => a.id === pane.agent)?.label ?? 'Terminal'
+        return (
+          <button
+            key={pane.id}
+            type="button"
+            className="term-dock__chip"
+            data-status={status}
+            data-touched={touched[pane.id] ? touched[pane.id].what : undefined}
+            aria-label={`${pane.name}, ${label}: ${STATUS_LABEL[status]}. Bring it back`}
+            title={`${label} · ${pane.name} · ${STATUS_LABEL[status]}${task ? ` · ${task}` : ''}\nClick to bring it back`}
+            onClick={() => restore(pane.id)}
+            onContextMenu={(e) => {
+              e.preventDefault()
+              setMenu({ pane, x: e.clientX, y: e.clientY })
+            }}
+          >
+            <AgentMark agent={pane.agent} program={program} size={13} />
+            <span className="term-dock__name">{pane.name}</span>
+            <span className="term-pane__dot motion" aria-hidden="true" />
+          </button>
+        )
+      })}
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          onClose={() => setMenu(null)}
+          items={[
+            { icon: <PanelTop size={15} strokeWidth={1.9} />, label: 'Bring back', action: () => restore(menu.pane.id) },
+            { icon: <X size={15} strokeWidth={1.9} />, label: 'Close', danger: true, action: () => void closeTerminals(cwd, [menu.pane.id]) }
+          ]}
+        />
+      )}
     </div>
   )
 }
@@ -578,11 +649,12 @@ const TerminalPane = memo(function TerminalPane({
   movable: boolean
 }): JSX.Element {
   const screen = useRef<HTMLDivElement>(null)
-  const { rename, toggleMaximized, add, swap, dragging, setDragging, newTab } = useTerminals(
+  const { rename, toggleMaximized, setMinimized, add, swap, dragging, setDragging, newTab } = useTerminals(
     useShallow((s) => ({
       newTab: s.newTab,
       rename: s.rename,
       toggleMaximized: s.toggleMaximized,
+      setMinimized: s.setMinimized,
       add: s.add,
       swap: s.swap,
       dragging: s.dragging,
@@ -701,7 +773,7 @@ const TerminalPane = memo(function TerminalPane({
             <ChevronDown size={12} strokeWidth={2} className="term-pane__chevron" />
           </button>
         )}
-        <span className="term-pane__dot" role="img" aria-label={STATUS_LABEL[status]} title={STATUS_LABEL[status]} />
+        <span className="term-pane__dot motion" role="img" aria-label={STATUS_LABEL[status]} title={STATUS_LABEL[status]} />
         {via && !touchedBy && (
           <span className="term-pane__via" title={`Opened by the agent in ${via}`}>
             via {via}
@@ -715,6 +787,14 @@ const TerminalPane = memo(function TerminalPane({
         <span className="term-pane__spacer" />
         <button className="term-pane__btn" aria-label="New terminal like this one" title={`Split: another ${agent?.label ?? 'terminal'} beside it`} onClick={() => add(cwd, pane.agent)}>
           <Columns2 size={14} strokeWidth={1.9} />
+        </button>
+        <button
+          className="term-pane__btn term-pane__btn--minimize"
+          aria-label={`Minimize ${pane.name}`}
+          title="Minimize: put it away under the grid. It keeps running."
+          onClick={() => setMinimized(cwd, pane.id, true)}
+        >
+          <Minus size={14} strokeWidth={1.9} />
         </button>
         <button className="term-pane__btn term-pane__btn--close" aria-label={`Close ${pane.name}`} title="Close — ends what is running in it" onClick={() => void closeTerminals(cwd, [pane.id])}>
           <X size={14} strokeWidth={1.9} />
@@ -793,6 +873,7 @@ const TerminalPane = memo(function TerminalPane({
               label: maximized ? 'Back to the grid' : 'Fill the view',
               action: () => toggleMaximized(pane.id)
             },
+            { icon: <Minus size={15} strokeWidth={1.9} />, label: 'Minimize', action: () => setMinimized(cwd, pane.id, true) },
             {
               icon: <Search size={15} strokeWidth={1.9} />,
               label: 'Find in output…',
@@ -893,7 +974,8 @@ const AGENT_LOGOS: Record<Exclude<TerminalAgentId, 'shell'>, string | { letter: 
   continue: { letter: 'C' },
   plandex: { letter: 'P' },
   jules: { letter: 'J' },
-  qodo: { letter: 'Q' }
+  qodo: { letter: 'Q' },
+  pi: piLogo
 }
 
 /** Programs that are no agent but have a logo of their own, by the name a pane shows. */

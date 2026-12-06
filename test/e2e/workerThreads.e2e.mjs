@@ -19,7 +19,7 @@ const SIDE_TASK = 'Side task: list three risks to watch'
 async function openWorker(page, name) {
   await page.click('.mode-switch__option', { text: 'Workers' })
   await page.click('.nav-item--worker', { text: name })
-  await page.waitFor((name) => document.querySelector('.worker-profile__name')?.textContent?.trim() === name, { args: [name], message: `${name}'s page` })
+  await page.waitFor((name) => document.querySelector('.worker-pill__name')?.textContent?.trim() === name, { args: [name], message: `${name}'s page` })
 }
 
 /** The thread tabs as shown: label, selected, and the state the tab carries. @param {import('./harness.mjs').Page} page */

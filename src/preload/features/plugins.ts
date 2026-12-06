@@ -2,6 +2,7 @@ import { ipcRenderer } from 'electron'
 import type { McpServerStatus } from '@shared/types'
 import type { ManualClient, PluginSignInResult, SignInTarget } from '@shared/plugins'
 import type { SkillDraft, SkillInfo } from '@shared/skills'
+import type { ComposioConnectResult } from '@shared/composio'
 
 /**
  * Renderer bridge for plugins and skills. Exposed as `window.api.pluginAuth`.
@@ -26,6 +27,10 @@ export const pluginsApi = {
   connected: (): Promise<string[]> => ipcRenderer.invoke('plugins:connected'),
   /** The client id typed for a plugin earlier (never its secret), to pre-fill the form. */
   clientId: (pluginId: string): Promise<string | null> => ipcRenderer.invoke('plugins:client-id', pluginId),
+
+  /** Connects a plugin through Composio: its sign-in opens in the browser; resolves when that finishes, fails or is cancelled. */
+  connectComposio: (pluginId: string): Promise<ComposioConnectResult> => ipcRenderer.invoke('plugins:connect-composio', pluginId),
+  cancelComposio: (pluginId: string): Promise<void> => ipcRenderer.invoke('plugins:cancel-composio', pluginId),
 
   skills: {
     /** Every skill visible from the Work folder `cwd`, enabled or not. */

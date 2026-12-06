@@ -1,20 +1,20 @@
-import { useEffect, useMemo, useState, type JSX } from 'react'
-import { ChevronDown, Plus, Trash2, Zap } from 'lucide-react'
+import { useEffect, useState, type JSX } from 'react'
+import { Plus, Trash2, Zap } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
-import { MCP_CATALOG, mcpCatalogEntry, type McpCatalogEntry } from '@shared/mcpCatalog'
+import { mcpCatalogEntry } from '@shared/mcpCatalog'
 import { CHANNEL_LABEL } from '@shared/channels'
 import { GITHUB_EVENTS, LINEAR_EVENTS, triggerText, type TriggerEvent, type TriggerSource, type WorkerTrigger } from '@shared/workerTriggers'
 import type { LinearStatus } from '@shared/linear'
 import type { Worker } from '@shared/workers'
 import { useApp } from '../../state/store'
-import { Modal, SearchField, Switch } from '../ui'
+import { Modal, Switch } from '../ui'
 import { notify } from '../Notice'
 import { PluginLogo } from '../plugins/PluginLogo'
-import { PluginConnect } from '../plugins/PluginCatalog'
-import { pluginServerId, useConnectedPlugins, useMcpStatuses } from '../plugins/usePlugins'
+import { PluginCatalog } from '../plugins/PluginCatalog'
 import { ChannelLogo } from '../channels/ChannelLogo'
 import { useChannels } from '../channels/channelsStore'
 import { useWorkers } from './workersStore'
+import { WorkerFace } from './WorkerFace'
 
 /**
  * Everything a worker is connected to, set up from the worker itself: what
@@ -43,20 +43,72 @@ const SOURCE_LOGO: Record<TriggerSource, { name: string; logo?: string }> = {
 /** Opens the Connect sheet for a worker. */
 export const openConnect = (workerId: string): void => useWorkers.getState().openConnect(workerId)
 
+type ConnectTab = 'apps' | 'triggers' | 'chat' | 'mac'
+
 export function WorkerConnectSheet(): JSX.Element | null {
   const id = useWorkers((s) => s.connectFor)
   const worker = useWorkers((s) => (id ? s.workers.find((w) => w.id === id) : undefined))
   const close = (): void => useWorkers.getState().openConnect(null)
   if (!worker) return null
   return (
-    <Modal open onClose={close} title={`Connect ${worker.name}`} width={660}>
-      <div className="wconnect">
-        <TriggersSection worker={worker} />
-        <PluginsSection worker={worker} />
-        <ChatAppsSection worker={worker} onLeave={close} />
-        <MacSection worker={worker} />
-      </div>
+    <Modal open onClose={close} title={`Connect ${worker.name}`} hideTitle className="modal--apps modal--wconnect">
+      <ConnectBody worker={worker} onLeave={close} />
     </Modal>
+  )
+}
+
+/**
+ * One thing at a time, in tabs: the apps it may use (the Connect apps grid,
+ * with a switch on each connected app for this worker), what wakes it, the
+ * chat apps it answers in, and what it can do on this Mac. A trigger being
+ * set up (a suggestion that runs on one) opens on Triggers.
+ */
+function ConnectBody({ worker, onLeave }: { worker: Worker; onLeave: () => void }): JSX.Element {
+  const draft = useWorkers((s) => s.connectDraft) ?? null
+  const mac = document.body.dataset.platform === 'darwin'
+  const [tab, setTab] = useState<ConnectTab>(draft ? 'triggers' : 'apps')
+  const triggers = (worker.triggers ?? []).length
+  const tabs: { id: ConnectTab; label: string; count?: number }[] = [
+    { id: 'apps', label: 'Apps' },
+    { id: 'triggers', label: 'Triggers', count: triggers || undefined },
+    { id: 'chat', label: 'Chat apps' },
+    ...(mac ? [{ id: 'mac' as const, label: 'This Mac' }] : [])
+  ]
+  return (
+    <div className="wconnect2">
+      <header className="wconnect2__head">
+        <WorkerFace color={worker.color} shape={worker.shape} size={30} />
+        <span className="wconnect2__title" aria-hidden="true">
+          Connect {worker.name}
+        </span>
+      </header>
+      <div className="wconnect2__tabs" role="tablist" aria-label={`What ${worker.name} is connected to`}>
+        {tabs.map((t) => (
+          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className="wconnect2__tab" onClick={() => setTab(t.id)}>
+            {t.label}
+            {t.count ? <span className="wconnect2__count">{t.count}</span> : null}
+          </button>
+        ))}
+      </div>
+      <div className="wconnect2__body" role="tabpanel" key={tab}>
+        {tab === 'apps' && <PluginCatalog variant="dialog" worker={worker} onLeave={onLeave} />}
+        {tab === 'triggers' && (
+          <div className="wconnect">
+            <TriggersSection worker={worker} />
+          </div>
+        )}
+        {tab === 'chat' && (
+          <div className="wconnect">
+            <ChatAppsSection worker={worker} onLeave={onLeave} />
+          </div>
+        )}
+        {tab === 'mac' && (
+          <div className="wconnect">
+            <MacSection worker={worker} />
+          </div>
+        )}
+      </div>
+    </div>
   )
 }
 
@@ -253,110 +305,6 @@ function TriggerForm({
         )}
       </div>
     </div>
-  )
-}
-
-/* ----------------------------------------------------------------- plugins */
-
-function PluginsSection({ worker }: { worker: Worker }): JSX.Element {
-  const servers = useApp(useShallow((s) => s.mcpServers))
-  const connected = useConnectedPlugins()
-  const statuses = useMcpStatuses()
-  const save = useWorkers((s) => s.save)
-  const [query, setQuery] = useState('')
-  const [open, setOpen] = useState<string | null>(null)
-  const everything = worker.plugins === null
-  const allowed = new Set(worker.plugins ?? [])
-  const connectedIds = useMemo(() => new Set(connected.map((c) => c.entry.id)), [connected])
-
-  const setPlugins = (plugins: string[] | null): void =>
-    void save({ id: worker.id, name: worker.name, color: worker.color, personality: worker.personality, purpose: worker.purpose, plugins }).catch((error: unknown) =>
-      notify(errorText(error), 'error')
-    )
-
-  // A plugin connected from here is this worker's straight away, when it only uses chosen ones.
-  const chosen = worker.plugins
-  useEffect(() => {
-    if (!open || chosen === null || !connectedIds.has(open)) return
-    const serverId = pluginServerId(open)
-    if (!chosen.includes(serverId)) {
-      void save({ id: worker.id, name: worker.name, color: worker.color, personality: worker.personality, purpose: worker.purpose, plugins: [...chosen, serverId] }).catch(() => undefined)
-    }
-  }, [connectedIds, open, chosen, save, worker.id, worker.name, worker.color, worker.personality, worker.purpose])
-
-  const q = query.trim().toLowerCase()
-  const matches = (entry: McpCatalogEntry): boolean => !q || entry.displayName.toLowerCase().includes(q) || entry.summary.toLowerCase().includes(q)
-  const mine = connected.filter((c) => matches(c.entry))
-  const custom = servers.filter((s) => !s.pluginId && (!q || s.name.toLowerCase().includes(q)))
-  const rest = MCP_CATALOG.filter((entry) => !connectedIds.has(entry.id) && entry.category !== 'trading' && matches(entry))
-
-  const canUse = (serverId: string): boolean => everything || allowed.has(serverId)
-  const toggle = (serverId: string, on: boolean): void => {
-    if (everything) setPlugins(on ? null : servers.filter((s) => s.enabled && s.id !== serverId).map((s) => s.id))
-    else setPlugins(on ? [...allowed, serverId] : [...allowed].filter((id) => id !== serverId))
-  }
-
-  return (
-    <section className="wconnect__section">
-      <h3 className="wconnect__title">
-        Plugins it can use
-        <span>Outside services {worker.name} reads and acts in, with your sign-in</span>
-      </h3>
-      <div className="wconnect__mode" role="radiogroup" aria-label="Which plugins">
-        <button type="button" role="radio" aria-checked={everything} data-on={everything || undefined} onClick={() => setPlugins(null)}>
-          Every plugin you connect
-        </button>
-        <button type="button" role="radio" aria-checked={!everything} data-on={!everything || undefined} onClick={() => setPlugins(servers.filter((s) => s.enabled).map((s) => s.id))}>
-          Only the ones switched on here
-        </button>
-      </div>
-      <SearchField value={query} onChange={setQuery} placeholder={`Search ${MCP_CATALOG.length} plugins`} />
-      {(mine.length > 0 || custom.length > 0) && (
-        <div className="wconnect__list">
-          {mine.map(({ entry, server }) => (
-            <div key={server.id} className="wconnect__row">
-              <PluginLogo name={entry.displayName} logo={entry.logoAssetName} size={30} />
-              <div className="wconnect__text">
-                <span className="wconnect__name">{entry.displayName}</span>
-                <span className="wconnect__desc">{server.enabled ? entry.summary : 'Connected, but switched off everywhere'}</span>
-              </div>
-              <Switch checked={server.enabled && canUse(server.id)} disabled={!server.enabled} onChange={(on) => toggle(server.id, on)} label={`${worker.name} may use ${entry.displayName}`} />
-            </div>
-          ))}
-          {custom.map((server) => (
-            <div key={server.id} className="wconnect__row">
-              <PluginLogo name={server.name} size={30} />
-              <div className="wconnect__text">
-                <span className="wconnect__name">{server.name}</span>
-                <span className="wconnect__desc">{server.enabled ? 'Your own server' : 'Your own server, switched off everywhere'}</span>
-              </div>
-              <Switch checked={server.enabled && canUse(server.id)} disabled={!server.enabled} onChange={(on) => toggle(server.id, on)} label={`${worker.name} may use ${server.name}`} />
-            </div>
-          ))}
-        </div>
-      )}
-      <div className="wconnect__list">
-        {rest.map((entry) => (
-          <div key={entry.id} className="wconnect__group">
-            <button className="wconnect__row wconnect__row--button" onClick={() => setOpen(open === entry.id ? null : entry.id)} aria-expanded={open === entry.id}>
-              <PluginLogo name={entry.displayName} logo={entry.logoAssetName} size={30} />
-              <span className="wconnect__text">
-                <span className="wconnect__name">{entry.displayName}</span>
-                <span className="wconnect__desc">{entry.summary}</span>
-              </span>
-              <span className="wconnect__connect">Connect</span>
-              <ChevronDown size={15} strokeWidth={1.9} className="wconnect__chevron" data-open={open === entry.id || undefined} />
-            </button>
-            {open === entry.id && (
-              <div className="wconnect__panel">
-                <PluginConnect entry={entry} connected={false} status={statuses.find((s) => s.serverId === pluginServerId(entry.id))} />
-              </div>
-            )}
-          </div>
-        ))}
-        {rest.length === 0 && q && <p className="wconnect__hint">No plugins match “{query.trim()}”.</p>}
-      </div>
-    </section>
   )
 }
 

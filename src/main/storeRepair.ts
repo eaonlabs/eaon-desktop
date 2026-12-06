@@ -350,6 +350,10 @@ export function repairMcpServers(raw: unknown): Repaired<McpServer[]> | null {
           counts.fixed++
         }
       }
+      if (server.via !== undefined && server.via !== 'composio') {
+        delete server.via
+        counts.fixed++
+      }
       if (server.projectPath !== undefined && (typeof server.projectPath !== 'string' || !server.projectPath)) {
         delete server.projectPath
         counts.fixed++

@@ -2,6 +2,7 @@ import type { ChatMessage, ChatToolPart } from '@shared/types'
 import { activitySummary, type ActivityCall } from '../agent/Activity'
 import type { FileChange } from '../agent/FilesChanged'
 import { changeCounts, partEdits } from '../chatCode/changes/build'
+import { livePhrase, pluginLine, type PluginApp, type PluginStep } from './pluginSteps'
 
 /**
  * A reply as a work log, the way Chat lays it out: its sentences, each
@@ -193,6 +194,8 @@ export interface StepCall {
   target: string
   /** Its own row's words, for the calls this table doesn't name (a worker's tools). */
   label: string
+  /** What a plugin call did, in words, and the app it reached (pluginSteps.ts); absent for every other call. */
+  plugin?: PluginStep[] | null
 }
 
 export interface StepSummary {
@@ -203,6 +206,8 @@ export interface StepSummary {
   skipped: number
   /** One kind for an icon, or 'mixed'. */
   kind: StepKind | 'mixed'
+  /** When every call reached a plugin: the apps they used, for the line's logos. */
+  apps: PluginApp[]
 }
 
 /**
@@ -235,14 +240,24 @@ export function stepSummary(calls: StepCall[]): StepSummary {
     if (happened.length === 0) return TRIED[g.kind as keyof typeof TRIED](count)
     return LABEL[g.kind as Exclude<StepKind, 'other'>](count)
   })
-  const leftOver = named.filter((g) => !chosen.includes(g)).reduce((sum, g) => sum + g.calls.length, 0)
-  if (other) {
-    // A worker's own tools say what they did; past two clauses they are counted with the rest.
-    if (clauses.length < 2 && leftOver === 0) clauses.push(activitySummary(other.calls.map((c) => ({ name: c.name, status: c.status, label: c.label, detail: c.target }))).text)
-    else clauses.push(n(other.calls.length + leftOver, 'other step'))
-  } else if (leftOver > 0) clauses.push(n(leftOver, 'other step'))
+  let extra = named.filter((g) => !chosen.includes(g)).reduce((sum, g) => sum + g.calls.length, 0)
+  // A plugin call says what it did in its app ("Searched Gmail"), and a worker's own tools say
+  // what they did too. Past two clauses they are counted with the rest.
+  const plugins = (other?.calls ?? []).filter((c) => c.plugin && c.plugin.length > 0)
+  const rest = (other?.calls ?? []).filter((c) => !c.plugin || c.plugin.length === 0)
+  const line = plugins.length > 0 ? pluginLine(plugins.map((c) => ({ status: c.status, plugin: c.plugin! }))) : null
+  if (line) {
+    if (clauses.length < 2 && extra === 0) clauses.push(line.text)
+    else extra += plugins.length
+  }
+  if (rest.length > 0) {
+    if (clauses.length < 2 && extra === 0) clauses.push(activitySummary(rest.map((c) => ({ name: c.name, status: c.status, label: c.label, detail: c.target }))).text)
+    else extra += rest.length
+  }
+  if (extra > 0) clauses.push(n(extra, 'other step'))
   const text = clauses.map((c, i) => (i === 0 ? c : c.charAt(0).toLowerCase() + c.slice(1))).join(clauses.length > 2 ? ', ' : ' and ')
-  return { text: clauses.length > 2 ? text.replace(/, ([^,]*)$/, ', and $1') : text, failed, skipped, kind }
+  const apps = line && plugins.length === calls.length ? line.apps : []
+  return { text: clauses.length > 2 ? text.replace(/, ([^,]*)$/, ', and $1') : text, failed, skipped, kind, apps }
 }
 
 /**
@@ -284,6 +299,8 @@ const LIVE: Partial<Record<StepKind, string>> = {
 
 /** The line while a call runs: "Running npm test", "Editing src/app.ts". */
 export function liveStep(call: StepCall): string {
+  // "Searching Gmail": what it is doing in its app, past any lookup that came first.
+  if (call.plugin && call.plugin.length > 0) return livePhrase((call.plugin.find((s) => !s.lookup) ?? call.plugin[0]).phrase)
   const kind = stepKind(call.name)
   if (call.name === 'write_file') return `Writing ${call.target}`.trim()
   const verb = LIVE[kind]

@@ -22,7 +22,7 @@ import type { EffortLevel } from '@shared/types'
  * models — for the editor's Engine and Model fields. Empty until the first
  * check after launch; follows every later one.
  */
-function useEngines(): { statuses: EngineStatus[]; models: Partial<Record<EngineId, EngineModels | null>> } {
+export function useEngines(): { statuses: EngineStatus[]; models: Partial<Record<EngineId, EngineModels | null>> } {
   const [statuses, setStatuses] = useState<EngineStatus[]>([])
   const [models, setModels] = useState<Partial<Record<EngineId, EngineModels | null>>>({})
   useEffect(() => {
@@ -51,7 +51,7 @@ function useEngines(): { statuses: EngineStatus[]; models: Partial<Record<Engine
 /** The account each agent CLI signs in with. */
 const ACCOUNT: Partial<Record<EngineId, string>> = { codex: 'ChatGPT account', claude: 'Claude account', copilot: 'GitHub account', gemini: 'Google account' }
 
-function engineNote(status: EngineStatus | undefined, name: string): { text: string; ok: boolean; signIn?: boolean } {
+export function engineNote(status: EngineStatus | undefined, name: string): { text: string; ok: boolean; signIn?: boolean } {
   if (!status) return { text: `Checking ${name}…`, ok: true }
   if (!status.installed) return { text: `${name} isn't installed on this computer, so this worker can't run until it is. ${status.updateHint ?? ''}`.trim(), ok: false }
   if (status.outdated) return { text: `${name} ${status.version ?? ''} is too old for Eaon. ${status.updateHint ?? 'Update it'} first.`, ok: false }
@@ -111,8 +111,8 @@ export function WorkerEditor({ workerId }: { workerId: string | null }): JSX.Ele
   }, [model, engine, engines.models, models])
   const note = engine === 'native' ? null : engineNote(engines.statuses.find((e) => e.id === engine), ENGINE_LABEL[engine])
 
-  // A trading worker's strategy can stand in for its purpose.
-  const valid = name.trim().length > 0 && (purpose.trim().length > 0 || Boolean(trading?.strategy.trim()))
+  // A name is all it needs: a worker made without a purpose is given its job in its first message.
+  const valid = name.trim().length > 0
 
   const submit = async (): Promise<void> => {
     if (!valid || saving) return

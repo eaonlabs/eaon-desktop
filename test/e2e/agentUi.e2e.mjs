@@ -163,7 +163,7 @@ scenario('Tool activity, the week of automations and the workers Inbox show real
     window.api.scheduler.save({ name: 'Morning digest', prompt: 'Summarize the news', schedule: { kind: 'daily', time: '09:00', days: [0, 1, 2, 3, 4, 5, 6] }, mode: 'chat', model: null, cwd: null, allowChanges: false, enabled: true })
   )
   await page.click('.mode-switch__option[data-tab="workers"], .sidebar [data-tab="workers"]')
-  await page.click('.sidebar .nav-item', { text: 'Automations' })
+  await page.click('.sidebar .wk-place', { text: 'Automations' })
   await page.click('.sr-view-switch [role="tab"], .sr-view-switch button', { text: 'Week' })
   await page.find('.sr-card', { text: 'Morning digest' })
   assert.ok(await page.eval(() => document.querySelectorAll('.sr-card').length >= 6), 'one run a day for the week ahead')
@@ -171,7 +171,7 @@ scenario('Tool activity, the week of automations and the workers Inbox show real
   await s.shot(page, 'scheduled-week')
 
   // Workers → Inbox: the board, empty of asks here.
-  await page.click('.sidebar .nav-item', { text: 'Inbox' })
+  await page.click('.sidebar .wk-place', { text: 'Inbox' })
   await page.find('.inbox-crumbs')
   await pause()
   await s.shot(page, 'workers-inbox')
