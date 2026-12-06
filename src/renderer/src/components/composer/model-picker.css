@@ -217,6 +217,29 @@
   overflow-y: auto;
   padding: 4.5px 4px 7px;
   scrollbar-width: none;
+  /* A soft fade at an edge with more rows past it, so a row never ends in a hard cut: the top
+     one once scrolled down, the bottom one until the end (ModelPicker's useEdgeFades marks
+     them). A list too short to scroll has neither. */
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--mp-fade-top), #000 calc(100% - var(--mp-fade-bottom)), transparent 100%);
+  transition:
+    --mp-fade-top 160ms var(--ease),
+    --mp-fade-bottom 160ms var(--ease);
+}
+.mp__list[data-fade-top] {
+  --mp-fade-top: 18px;
+}
+.mp__list[data-fade-bottom] {
+  --mp-fade-bottom: 18px;
+}
+@property --mp-fade-top {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --mp-fade-bottom {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
 }
 .mp__list::-webkit-scrollbar {
   display: none;
@@ -393,6 +416,17 @@
   flex: none;
   padding: 11px 12px 12px;
   border-top: 1px solid var(--mp-line);
+}
+/* The stepped control, a size up and centred, with no line over it: the room its shoulder
+   rises into above the track is the space between it and the list. */
+.mp__foot[data-look='stepped'] {
+  display: flex;
+  justify-content: center;
+  padding: 0 12px 12px;
+  border-top: 0;
+}
+.mp__foot[data-look='stepped'] .reasoning-effort {
+  zoom: 1.2;
 }
 
 @media (prefers-reduced-motion: reduce) {
