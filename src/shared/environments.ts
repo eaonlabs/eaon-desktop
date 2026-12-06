@@ -228,7 +228,7 @@ export function providerOf(env: Pick<CloudEnvironment, 'kind' | 'provider'>): Pr
  * (main/features/environments/providers.ts), so a machine of theirs can be
  * picked and used as an environment without typing an address.
  */
-export type ProviderId = 'exe' | 'freestyle' | 'codespaces' | 'aws' | 'gcp' | 'azure' | 'digitalocean' | 'hetzner' | 'linode' | 'vultr' | 'coder' | 'tailscale' | 'lima' | 'orbstack'
+export type ProviderId = 'exe' | 'freestyle' | 'codespaces' | 'aws' | 'gcp' | 'azure' | 'digitalocean' | 'hetzner' | 'linode' | 'vultr' | 'coder' | 'tailscale' | 'lima' | 'orbstack' | 'instabox'
 
 /** A machine a provider's CLI lists. */
 export interface ProviderMachine {
@@ -298,5 +298,6 @@ export const PROVIDER_NAMES: Record<ProviderId, string> = {
   coder: 'Coder',
   tailscale: 'Tailscale',
   lima: 'Lima',
-  orbstack: 'OrbStack'
+  orbstack: 'OrbStack',
+  instabox: 'Instabox'
 }
