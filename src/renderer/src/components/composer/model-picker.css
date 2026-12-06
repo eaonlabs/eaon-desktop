@@ -217,6 +217,29 @@
   overflow-y: auto;
   padding: 4.5px 4px 7px;
   scrollbar-width: none;
+  /* A soft fade at an edge with more rows past it, so a row never ends in a hard cut: the top
+     one once scrolled down, the bottom one until the end (ModelPicker's useEdgeFades marks
+     them). A list too short to scroll has neither. */
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--mp-fade-top), #000 calc(100% - var(--mp-fade-bottom)), transparent 100%);
+  transition:
+    --mp-fade-top 160ms var(--ease),
+    --mp-fade-bottom 160ms var(--ease);
+}
+.mp__list[data-fade-top] {
+  --mp-fade-top: 18px;
+}
+.mp__list[data-fade-bottom] {
+  --mp-fade-bottom: 18px;
+}
+@property --mp-fade-top {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --mp-fade-bottom {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
 }
 .mp__list::-webkit-scrollbar {
   display: none;

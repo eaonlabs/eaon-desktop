@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent, type RefObject } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent, type RefObject } from 'react'
 import { Check, CircleAlert, Info, Plus, Search, Sparkles, Star } from 'lucide-react'
 import { FREE_PROVIDER_ID } from '@shared/freeCredits'
 import { useShallow } from 'zustand/react/shallow'
@@ -112,6 +112,7 @@ export function ModelPicker({
   const engineTab = engineTabs.find((e) => e.tab === tab) ?? null
   const [active, setActive] = useState(0)
   const list = useRef<HTMLDivElement>(null)
+  useEdgeFades(list)
   const tabs = useRef<HTMLDivElement>(null)
   const runAction = useSetupAction()
 
@@ -542,6 +543,29 @@ export function ModelPicker({
       <LinkAccounts open={linking} onClose={() => setLinking(false)} />
     </>
   )
+}
+
+/**
+ * Marks which edges of the model list have rows past them, for its fades
+ * (model-picker.css): read again as it scrolls, and on every render, since
+ * the rows change with the tab and the search.
+ */
+function useEdgeFades(ref: RefObject<HTMLElement | null>): void {
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const mark = (): void => {
+      const top = el.scrollTop > 1
+      const bottom = el.scrollTop + el.clientHeight < el.scrollHeight - 1
+      if (top) el.dataset.fadeTop = ''
+      else delete el.dataset.fadeTop
+      if (bottom) el.dataset.fadeBottom = ''
+      else delete el.dataset.fadeBottom
+    }
+    mark()
+    el.addEventListener('scroll', mark, { passive: true })
+    return () => el.removeEventListener('scroll', mark)
+  })
 }
 
 /** The button text for a fix. */

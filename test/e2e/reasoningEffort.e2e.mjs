@@ -65,6 +65,34 @@ scenario('the reasoning slider: stepped, the level rising out of the track while
   assert.ok(Math.abs(fit.slider - 224 * 1.2) < 2, `the slider a size up: ${fit.slider}`)
   assert.ok(fit.slider < fit.menu - 40, `with room either side in the menu: ${fit.slider} of ${fit.menu}`)
 
+  // The list of models fades at an edge with more rows past it, rather than cutting a row off:
+  // at the top only the bottom fades, in the middle both, at the end only the top. (Made short
+  // here so the fake Codex's few models scroll.)
+  const fadesAt = (where, expected) =>
+    page.waitFor(
+      (where, expected) => {
+        const list = document.querySelector('.mp__list')
+        list.style.maxHeight = '40px'
+        const end = list.scrollHeight - list.clientHeight
+        list.scrollTop = where === 'top' ? 0 : where === 'end' ? end : end / 2
+        // Shortened by hand rather than by the app, so tell the list to look again.
+        list.dispatchEvent(new Event('scroll'))
+        const style = getComputedStyle(list)
+        const got = [style.getPropertyValue('--mp-fade-top').trim(), style.getPropertyValue('--mp-fade-bottom').trim()]
+        return end > 48 && got[0] === expected[0] && got[1] === expected[1] ? got : false
+      },
+      { args: [where, expected], message: `the list's fades with it scrolled to the ${where}: ${expected}` }
+    )
+  await fadesAt('top', ['0px', '18px'])
+  await fadesAt('middle', ['18px', '18px'])
+  await fadesAt('end', ['18px', '0px'])
+  assert.match(await page.eval(() => getComputedStyle(document.querySelector('.mp__list')).maskImage), /linear-gradient/)
+  await page.eval(() => {
+    const list = document.querySelector('.mp__list')
+    list.style.maxHeight = ''
+    list.scrollTop = 0
+  })
+
   const state = () =>
     page.eval(() => {
       const root = document.querySelector('.reasoning-effort')
