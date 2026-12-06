@@ -218,9 +218,10 @@ export function GoalBanner({ chat }: { chat: Chat }): JSX.Element | null {
 
 /** A swarm's sub-agents as Eaon's Agent Tree: the lead's summary, then a branch per agent with what it is doing now. */
 export const SwarmCard = memo(function SwarmCard({ agents }: { agents: SubagentRun[] }): JSX.Element {
+  const modelLabel = agents.find((a) => a.modelLabel)?.modelLabel
   return (
     <AgentTree
-      lead="Swarm"
+      lead={modelLabel ? `Swarm · ${modelLabel}` : 'Swarm'}
       className="swarm-tree"
       agents={agents.map((agent) => ({ id: agent.index, name: agent.role, task: agent.task, status: agent.status, activity: agent.activity, steps: agent.toolCalls, output: agent.output }))}
     />

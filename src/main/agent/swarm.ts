@@ -1,5 +1,6 @@
 import type { SubagentRun } from '@shared/types'
-import { adapterFor, getProvider } from '../providers'
+import { clampSwarmConcurrency, resolveSwarmTarget } from '@shared/swarmAccounts'
+import { adapterFor, listProviders } from '../providers'
 import { addUsage, emptyUsage } from '../providers/adapters/types'
 import { runLoop } from './loop'
 import { workSystemPrompt } from './prompts'
@@ -38,7 +39,6 @@ const ROLES: Record<string, Role> = {
 }
 
 const MAX_AGENTS = 6
-const CONCURRENCY = 4
 const SUBAGENT_ROUNDS = 30
 
 async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T, index: number) => Promise<R>): Promise<R[]> {
@@ -66,16 +66,24 @@ async function runSubagent(
   publish(run)
 
   const request = ctx.request
-  const modelId = ctx.settings.work.subagentModelId || request.modelId
-  const provider =
-    (ctx.settings.work.subagentModelId
-      ? (await import('../providers')).listProviders().find((p) => p.models.some((m) => m.id === modelId))
-      : undefined) ?? getProvider(request.providerId)
+  const resolved = resolveSwarmTarget(ctx.settings.work, listProviders(), request.providerId, request.modelId)
+  const provider = resolved.provider
+  const modelId = resolved.modelId
   if (!provider) {
-    const failed = { ...run, status: 'error' as const, output: 'No provider for the sub-agent model.' }
+    const failed: SubagentRun = {
+      ...run,
+      status: 'error',
+      output: resolved.error ?? 'No provider for the sub-agent model.',
+      modelId,
+      modelLabel: resolved.modelLabel
+    }
     publish(failed)
     return { run: failed, output: failed.output! }
   }
+  run.providerId = provider.id
+  run.modelId = modelId
+  run.modelLabel = resolved.modelLabel
+  publish(run)
 
   const readOnly = role.readOnly || ctx.readOnly
   const query = { mode: 'work' as const, cwd: ctx.cwd, depth: 1, readOnly, settings: ctx.settings, request }
@@ -211,7 +219,8 @@ const spawnAgents: AgentTool = {
         previous = result.output
       }
     } else {
-      results = await mapLimit(specs, CONCURRENCY, (spec, i) => runSubagent(spec, i, ctx, publish))
+      const concurrency = clampSwarmConcurrency(ctx.settings.work.swarmConcurrency)
+      results = await mapLimit(specs, concurrency, (spec, i) => runSubagent(spec, i, ctx, publish))
     }
 
     return results

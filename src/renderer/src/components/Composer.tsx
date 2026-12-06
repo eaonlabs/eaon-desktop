@@ -42,6 +42,7 @@ import { fileMentionItems, liveMentions, permissionItems, pluginItems, skillItem
 import { useWorkers } from './workers/workersStore'
 import { WorkerFace } from './workers/WorkerFace'
 import { mentionedWorkers } from '@shared/workers'
+import { swarmTargetSummary } from '@shared/swarmAccounts'
 import { removeMention } from './composer/suggest'
 import { useChatContext } from './composer/useChatContext'
 import { SideQuestion } from './chat/SideQuestion'
@@ -610,6 +611,7 @@ export const Composer = memo(function Composer({ variant = 'home' }: { variant?:
   const planOn = isAgent && Boolean(settings?.planMode)
   const askOn = isAgent && Boolean(settings?.askMode) && !planOn
   const swarmOn = isAgent && Boolean(settings?.work.swarm)
+  const swarmSummary = useMemo(() => swarmTargetSummary(settings?.work, providers), [settings?.work, providers])
   const hasChips = planOn || askOn || swarmOn || goalArmed || shownMentions.length > 0 || handedTo.length > 0
 
   // The box's parts, laid out per variant below: on the home screen the text
@@ -701,7 +703,20 @@ export const Composer = memo(function Composer({ variant = 'home' }: { variant?:
       {goalArmed && <GoalEndChip value={goalUntil} onChange={setGoalUntil} />}
       {askOn && <ActiveChip icon={<MessageCircleQuestion size={13} strokeWidth={2} />} label="Ask" title="Eaon answers questions about the project and changes nothing" onClear={() => void patchSettings({ askMode: false })} clearLabel="Turn off Ask mode" />}
       {planOn && <ActiveChip icon={<Lightbulb size={13} strokeWidth={2} />} label="Plan" title="Eaon researches and proposes a plan before changing anything" onClear={() => void patchSettings({ planMode: false })} clearLabel="Turn off Plan mode" />}
-      {swarmOn && <ActiveChip icon={<Network size={13} strokeWidth={2} />} label="Swarm" title="Eaon can split work across parallel sub-agents" onClear={() => void patchSettings({ work: { swarm: false } })} clearLabel="Turn off Swarm" />}
+      {swarmOn && (
+        <ActiveChip
+          icon={<Network size={13} strokeWidth={2} />}
+          label={swarmSummary ? `Swarm · ${swarmSummary.modelLabel}` : 'Swarm'}
+          title={
+            swarmSummary
+              ? `Swarm agents run on ${swarmSummary.modelLabel}${swarmSummary.providerName ? ` (${swarmSummary.providerName})` : ''}. Click to change swarm account or model.`
+              : 'Eaon can split work across parallel sub-agents. Click to connect an account or pick a swarm model.'
+          }
+          onClick={() => setSettingsPage('agent-swarm')}
+          onClear={() => void patchSettings({ work: { swarm: false } })}
+          clearLabel="Turn off Swarm"
+        />
+      )}
       {handedTo.map((worker) => (
         <ActiveChip
           key={worker.id}
@@ -1054,19 +1069,35 @@ function ActiveChip({
   icon,
   label,
   title,
+  onClick,
   onClear,
   clearLabel
 }: {
   icon: JSX.Element
   label: string
   title: string
+  onClick?: () => void
   onClear: () => void
   clearLabel: string
 }): JSX.Element {
   return (
     <span className="composer-chip" title={title}>
-      {icon}
-      <span className="composer-chip__label">{label}</span>
+      {onClick ? (
+        <button
+          type="button"
+          className="composer-chip__body"
+          onClick={onClick}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 5, background: 'none', border: 0, padding: 0, color: 'inherit', font: 'inherit', cursor: 'pointer' }}
+        >
+          {icon}
+          <span className="composer-chip__label">{label}</span>
+        </button>
+      ) : (
+        <>
+          {icon}
+          <span className="composer-chip__label">{label}</span>
+        </>
+      )}
       <button className="composer-chip__clear" onClick={onClear} aria-label={clearLabel} title={clearLabel}>
         <X size={11} strokeWidth={2.4} />
       </button>

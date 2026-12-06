@@ -332,7 +332,9 @@ export const defaultSettings: Settings = {
     goalMaxIterations: 8,
     goalMaxMinutes: 60,
     goalMaxTokens: 2_000_000,
+    subagentProviderId: null,
     subagentModelId: null,
+    swarmConcurrency: 4,
     defaultFolder: null
   },
   context: {
