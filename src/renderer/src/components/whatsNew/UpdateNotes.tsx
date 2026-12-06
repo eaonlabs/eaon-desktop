@@ -212,30 +212,40 @@ function NotesDialog({ notes, asked, onClose }: { notes: Notes; asked: boolean; 
   )
 }
 
+/** The pictures in docs/whats-new, as the app has them, by file name (CHANGELOG.md names them there). */
+const SHOTS: Record<string, string> = Object.fromEntries(
+  Object.entries(import.meta.glob('../../../../../docs/whats-new/*.{webp,png,jpg,jpeg}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>).map(
+    ([path, url]) => [path.slice(path.lastIndexOf('/') + 1), url]
+  )
+)
+
 function Item({ item, kind }: { item: NoteItem; kind: NoteGroupKind }): JSX.Element {
   const [open, setOpen] = useState(false)
   const Icon = iconFor(item, kind)
+  const shot = item.image ? (SHOTS[item.image.file] ?? null) : null
   const body = (
     <>
-      <span className="notes__icon" aria-hidden="true">
-        <Icon size={15} strokeWidth={1.9} />
+      <span className="notes__icon" data-kind={kind} aria-hidden="true">
+        <Icon size={16} strokeWidth={1.75} />
       </span>
       <span className="notes__text">
         <span className="notes__title">{item.title}</span>
         {item.detail && <span className="notes__detail">{item.detail}</span>}
       </span>
+      {shot && !open && <img className="notes__thumb" src={shot} alt="" aria-hidden="true" draggable={false} />}
     </>
   )
   return (
     <li className="notes__item">
-      {item.detail ? (
-        // Opens to the whole of what it says; two lines of it show until then.
+      {item.detail || shot ? (
+        // Opens to the whole of what it says, and its picture; two lines of it and a small one show until then.
         <button type="button" className="notes__row" aria-expanded={open} data-open={open || undefined} onClick={() => setOpen(!open)}>
           {body}
         </button>
       ) : (
         <div className="notes__row">{body}</div>
       )}
+      {shot && open && <img className="notes__shot" src={shot} alt={item.image?.alt ?? ''} draggable={false} />}
     </li>
   )
 }

@@ -36,6 +36,15 @@ export interface NoteItem {
   /** The rest of the item, in plain text. */
   detail: string
   topic: NoteTopic
+  /** A picture of it (`![what it shows](docs/whats-new/<name>.webp)` in the item), shown when the item is opened. */
+  image?: NoteImage
+}
+
+/** A picture in the changelog, from docs/whats-new (the app bundles that folder; GitHub shows it in CHANGELOG.md). */
+export interface NoteImage {
+  /** The file name in docs/whats-new. */
+  file: string
+  alt: string
 }
 
 export interface NoteGroup {
@@ -72,6 +81,12 @@ export function plainText(markdown: string): string {
     .replace(/`([^`]+)`/g, '$1')
     .replace(/\s+/g, ' ')
     .trim()
+}
+
+/** An item's picture: its first image, when it is one of docs/whats-new's. Anything else stays out (it isn't in the app). */
+export function noteImage(markdown: string): NoteImage | undefined {
+  const found = /!\[([^\]]*)\]\((?:\.\/)?docs\/whats-new\/([a-z0-9][a-z0-9-]*\.(?:webp|png|jpe?g))\)/.exec(markdown)
+  return found ? { file: found[2], alt: plainText(found[1]) } : undefined
 }
 
 /** Longest a title runs before it's cut back to its lead: a line or two in the popup. */
@@ -111,7 +126,8 @@ export function noteItem(markdown: string): NoteItem {
     }
   }
   title = title.replace(/[.:]\s*$/, '')
-  return { title, detail, topic: noteTopic(`${title} ${detail}`, title) }
+  const image = noteImage(text)
+  return { title, detail, topic: noteTopic(`${title} ${detail}`, title), ...(image ? { image } : {}) }
 }
 
 /** Each topic and the words that say an item is about it, most telling first. */

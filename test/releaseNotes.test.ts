@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { noteItem, noteTopic, notesSince, parseChangelog, plainText, previewGroups } from '@shared/releaseNotes'
+import { noteImage, noteItem, noteTopic, notesSince, parseChangelog, plainText, previewGroups } from '@shared/releaseNotes'
 
 /*
  * "Here's what's new" after an update reads CHANGELOG.md (shared/releaseNotes).
@@ -119,4 +119,19 @@ test('the real changelog: this version and every beta read with items', () => {
         assert.ok(item.title.length > 0 && item.title.length < 200, `${release.name}: a title of ${item.title.length} characters: ${item.title.slice(0, 80)}`)
         assert.ok(!/\*\*|\]\(/.test(item.title + item.detail), `${release.name}: markdown left in ${item.title}`)
       }
+})
+
+test('an item’s picture: its first image from docs/whats-new, kept out of its words; anything else isn’t one', () => {
+  const item = noteItem('**A livelier file tree.** Folders spring open. ![The file tree, a folder open](docs/whats-new/file-tree.webp)')
+  assert.deepEqual(item.image, { file: 'file-tree.webp', alt: 'The file tree, a folder open' })
+  assert.equal(item.detail, 'Folders spring open.')
+  assert.equal(noteItem('**Plain.** No picture.').image, undefined)
+  assert.equal(noteImage('![x](https://example.com/a.png)'), undefined, 'not one of ours')
+  assert.equal(noteImage('![x](docs/whats-new/../secrets.png)'), undefined)
+  assert.deepEqual(noteImage('![](./docs/whats-new/a-b.png)'), { file: 'a-b.png', alt: '' })
+  // The repo's own changelog names only pictures that are there.
+  const root = process.cwd()
+  for (const release of parseChangelog(readFileSync(join(root, 'CHANGELOG.md'), 'utf8')))
+    for (const group of release.groups)
+      for (const it of group.items) if (it.image) assert.ok(readFileSync(join(root, 'docs', 'whats-new', it.image.file)).length > 0, `${it.image.file} is in docs/whats-new`)
 })
