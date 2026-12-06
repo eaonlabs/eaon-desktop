@@ -6,7 +6,7 @@ All notable changes to Eaon are documented here. Format loosely follows
 ## [Unreleased]
 
 ### Changed
-- **A new reasoning slider in the model menu.** A blue fill runs up to a white handle, with a tick for each level the model takes, each taller than the last. While you drag it, the model and the level rise out of the top of the track over a wider handle, then fold back in as it settles on the nearest level. The arrow keys, Home and End step it. The older looks (Characters, Dither, Braille, Blocks and Dots) are still in Settings → Appearance → Reasoning slider.
+- **A new reasoning slider in the model menu.** A blue fill runs up to a white handle, with a tick for each level the model takes, each taller than the last. While you drag it, the model and the level rise out of the top of the track over a wider handle, then fold back in as it settles on the nearest level. The arrow keys, Home and End step it. Choosing the top level is a moment of its own: a shine runs across the fill, a ring pulses off the handle as it pops, the ticks light up one after another, and the fill stays a deeper blue-violet with a soft glow while it's on the top. In the model list, a soft fade at the top or bottom shows there are more models that way, rather than a row cut in half. The older looks (Characters, Dither, Braille, Blocks and Dots) are still in Settings → Appearance → Reasoning slider.
 
 ## [2026.7.9-beta.5] — 2026-12-04
 

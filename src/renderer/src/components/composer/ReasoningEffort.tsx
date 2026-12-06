@@ -31,6 +31,9 @@ function still(): boolean {
  * level merge out of the track's top edge over the handle, then fold back
  * in when it is let go and it settles on the nearest level. ← → ↑ ↓, Home
  * and End step it. `onChange` fires once it settles on a different level.
+ * The top level runs the fill deeper, blue into violet, and choosing it plays
+ * once: a shine across the fill, a ring off the handle, a pop, the ticks
+ * lighting up in turn (reasoning-effort.css).
  */
 export function ReasoningEffort({
   labels,
@@ -62,6 +65,8 @@ export function ReasoningEffort({
   const [open, setOpen] = useState(0)
   const [dragging, setDragging] = useState(false)
   const [textW, setTextW] = useState(64)
+  /** How many times the top level has been chosen here: each one plays its arrival. */
+  const [burst, setBurst] = useState(0)
   const plateauTarget = plateauFor(textW)
   const plateauRef = useRef(plateauTarget)
   const [plateauW, setPlateauW] = useState(plateauTarget)
@@ -131,6 +136,8 @@ export function ReasoningEffort({
     if (next === settledRef.current) return
     settledRef.current = next
     pendingRef.current = { level: next, at: performance.now() }
+    // Chosen the top level (from a lower one): it plays its arrival once.
+    if (next === max) setBurst((b) => b + 1)
     onChangeRef.current(next)
   }
 
@@ -271,7 +278,7 @@ export function ReasoningEffort({
   }, [level, model, textW])
 
   return (
-    <div className="reasoning-effort" data-dragging={dragging ? 'true' : 'false'}>
+    <div className="reasoning-effort" data-dragging={dragging ? 'true' : 'false'} data-top={active === max && !dragging ? '' : undefined}>
       <svg className="reasoning-effort__shell" viewBox={`0 0 ${TRACK} ${BUMP_H + HEIGHT}`} aria-hidden>
         <defs>
           <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
@@ -319,18 +326,30 @@ export function ReasoningEffort({
         onPointerCancel={onPointerUp}
         onKeyDown={onKeyDown}
       >
-        <div className="reasoning-effort__fill" style={{ width: fillW }} />
-        <div className="reasoning-effort__thumb" style={{ left: thumbLeft, width: thumbW, height: thumbH, marginTop: -thumbH / 2 }} />
+        <div className="reasoning-effort__fill" style={{ width: fillW }}>
+          {burst > 0 && <span key={burst} className="reasoning-effort__shine" />}
+        </div>
+        {/* Arriving at the top: each of these is new (keyed by the arrival), so its animation plays once. */}
+        {burst > 0 && (
+          <span key={`ring-${burst}`} className="reasoning-effort__ring" style={{ left: (thumbLeft + thumbRight) / 2, width: thumbW, height: thumbH }} />
+        )}
+        <div
+          key={`thumb-${burst}`}
+          className="reasoning-effort__thumb"
+          data-pop={burst > 0 ? '' : undefined}
+          style={{ left: thumbLeft, width: thumbW, height: thumbH, marginTop: -thumbH / 2 }}
+        />
         {labels.map((label, index) => {
           const x = centerFor(index, count)
           const onThumb = x >= thumbLeft + 0.5 && x <= thumbRight - 0.5
           return (
             <span
-              key={label}
+              key={`${label}-${burst}`}
               className="reasoning-effort__tick"
               data-on-thumb={onThumb ? 'true' : 'false'}
               data-active={index === active && !onThumb ? 'true' : 'false'}
-              style={{ left: x, height: tickHeight(index, count) }}
+              data-flash={burst > 0 ? '' : undefined}
+              style={{ left: x, height: tickHeight(index, count), animationDelay: burst > 0 ? `${index * 45}ms` : undefined }}
             />
           )
         })}

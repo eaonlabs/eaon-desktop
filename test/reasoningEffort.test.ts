@@ -32,6 +32,14 @@ test('a model with two or seven levels gets that many ticks, rising from the low
   assert.equal(tickHeight(6, 7), 9.6)
 })
 
+test('the top level is marked for its deeper fill; nothing of its arrival is there until it is chosen here', () => {
+  const top = html(['Low', 'Medium', 'High', 'Max'], 3)
+  assert.match(top, /class="reasoning-effort" data-dragging="false" data-top=""/)
+  assert.doesNotMatch(html(['Low', 'Medium', 'High', 'Max'], 2), /data-top/)
+  // Opened already on it: the deeper fill, but no shine, ring, pop or flash.
+  assert.doesNotMatch(top, /reasoning-effort__shine|reasoning-effort__ring|data-pop|data-flash/)
+})
+
 test('the levels run from one end cap to the other', () => {
   assert.equal(centerFor(0, 4), RADIUS)
   assert.equal(centerFor(3, 4), TRACK - RADIUS)

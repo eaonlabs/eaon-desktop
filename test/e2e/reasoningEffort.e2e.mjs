@@ -143,6 +143,31 @@ scenario('the reasoning slider: stepped, the level rising out of the track while
   await page.waitFor(async (before) => (await window.api.settings.get()).effort !== before, { args: [before], message: 'the top level kept' })
   const top = (await page.eval(() => window.api.settings.get())).effort
 
+  // Arriving at the top plays once: a shine across the fill, a ring off the handle, the handle
+  // pops, the ticks light up; and while it's chosen, the fill runs deeper.
+  const arrival = () =>
+    page.eval(() => {
+      const root = document.querySelector('.reasoning-effort')
+      const name = (sel) => getComputedStyle(root.querySelector(sel) ?? root).animationName
+      return {
+        top: root.hasAttribute('data-top'),
+        deeper: getComputedStyle(root.querySelector('.reasoning-effort__fill'), '::before').opacity,
+        shine: name('.reasoning-effort__shine'),
+        ring: name('.reasoning-effort__ring'),
+        pop: name('.reasoning-effort__thumb[data-pop]'),
+        flash: root.querySelectorAll('.reasoning-effort__tick[data-flash]').length,
+        rings: root.querySelectorAll('.reasoning-effort__ring').length
+      }
+    })
+  await page.waitFor(() => getComputedStyle(document.querySelector('.reasoning-effort__fill'), '::before').opacity === '1', { message: 'the deeper fill at the top' })
+  const arrived = await arrival()
+  assert.equal(arrived.top, true)
+  assert.equal(arrived.shine, 're-shine')
+  assert.equal(arrived.ring, 're-ring')
+  assert.equal(arrived.pop, 're-pop')
+  assert.equal(arrived.flash, rest.max + 1, 'every tick lights up')
+  await s.shot(page, 'top-arrival')
+
   // The keys step it. (The picker hears of the kept level a moment after it is
   // saved, and glides to it; so wait for each step to land rather than read it at once.)
   const lands = (now, message) =>
@@ -152,8 +177,23 @@ scenario('the reasoning slider: stepped, the level rising out of the track while
   await page.press('ArrowLeft')
   await lands(rest.max - 1, '← one level down')
   await page.waitFor(async (top) => (await window.api.settings.get()).effort !== top, { args: [top], message: 'one level down kept' })
+  assert.equal((await arrival()).top, false, 'off the top, the plain fill')
   await page.press('Home')
   await lands(0, 'Home to the lowest')
+  // End goes back to the top, and it plays again (one ring, new).
+  const ringBefore = await page.eval(() => {
+    window.__ring = document.querySelector('.reasoning-effort__ring')
+    return Boolean(window.__ring)
+  })
+  assert.equal(ringBefore, true)
+  await page.press('End')
+  await lands(rest.max, 'End to the top')
+  assert.equal(await page.eval(() => document.querySelectorAll('.reasoning-effort__ring').length === 1 && document.querySelector('.reasoning-effort__ring') !== window.__ring), true, 'a new ring for the new arrival')
+  assert.equal((await arrival()).top, true)
+  // Back down, for the old track below (which keeps stirring at its top level).
+  await page.press('Home')
+  await lands(0, 'Home again')
+  await page.waitFor(async (top) => (await window.api.settings.get()).effort !== top, { args: [top], message: 'the lowest level kept' })
 
   // The old looks are still there to pick (Settings → Appearance → Reasoning slider).
   await page.eval(async () => {
