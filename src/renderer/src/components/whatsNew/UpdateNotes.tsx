@@ -28,6 +28,7 @@ import { RELEASES_URL } from '@shared/links'
 import { useApp } from '../../state/store'
 import { Modal } from '../ui'
 import { useOnboarding } from '../onboarding/onboardingStore'
+import { MARK, MARK_CELLS, PRINT_STEPS, PRINT_STEP_MS, cellHash, markCells, stripCells } from './hero'
 import '../../styles/whatsNew.css'
 
 /**
@@ -169,7 +170,7 @@ function NotesDialog({ notes, asked, onClose }: { notes: Notes; asked: boolean; 
       className="notes"
       header={
         <>
-          <NotesHero groups={notes.groups} badge={beta ? 'Beta update' : 'Update'} />
+          <NotesHero groups={notes.groups} count={notes.count} badge={beta ? 'Beta update' : 'Update'} />
           <p className="notes__kicker">
             {asked ? `Eaon ${notes.name}` : `Updated to ${notes.name}`}
             {skipped.length > 0 && (
@@ -239,58 +240,91 @@ function Item({ item, kind }: { item: NoteItem; kind: NoteGroupKind }): JSX.Elem
   )
 }
 
-/** Where the floating marks sit over the banner, and how each drifts. */
-const FLOATS: { left: string; top: string; size: number; delay: string; tilt: number }[] = [
-  { left: '9%', top: '46%', size: 34, delay: '0s', tilt: -8 },
-  { left: '23%', top: '18%', size: 28, delay: '-2.4s', tilt: 6 },
-  { left: '73%', top: '20%', size: 30, delay: '-1.2s', tilt: -5 },
-  { left: '86%', top: '52%', size: 34, delay: '-3.6s', tilt: 7 }
-]
-
-/**
- * Eaon's mark in a glow, on the accent's colours, with the release's own
- * subjects floating round it: the icons of what changed most.
- */
-function NotesHero({ groups, badge }: { groups: NoteGroup[]; badge: string }): JSX.Element {
-  const topics = leadingTopics(groups, FLOATS.length)
-  return (
-    <div className="notes-hero" aria-hidden="true">
-      <span className="notes-hero__aurora notes-hero__aurora--a" />
-      <span className="notes-hero__aurora notes-hero__aurora--b" />
-      <span className="notes-hero__aurora notes-hero__aurora--c" />
-      <span className="notes-hero__grid" />
-      <span className="notes-hero__ring" />
-      <span className="notes-hero__ring notes-hero__ring--outer" />
-      {topics.map((topic, i) => {
-        const Icon = TOPIC_ICON[topic]
-        const at = FLOATS[i]
-        const style = { left: at.left, top: at.top, width: at.size, height: at.size, animationDelay: at.delay, '--tilt': `${at.tilt}deg` } as CSSProperties
-        return (
-          <span key={topic} className="notes-hero__float" style={style}>
-            <Icon size={Math.round(at.size * 0.46)} strokeWidth={1.8} />
-          </span>
-        )
-      })}
-      <span className="notes-hero__mark">
-        <span className="notes-hero__glow" />
-        <svg viewBox="0 0 200 200">
-          <path
-            fill="currentColor"
-            fillRule="evenodd"
-            d="M186.6 50A100 100 0 1 0 186.6 150H103A15 15 0 0 1 103 120H197.98A100 100 0 0 0 197.98 80H103A15 15 0 0 1 103 50Z"
-          />
-        </svg>
-      </span>
-      <span className="notes-hero__badge">{badge}</span>
-    </div>
-  )
+const CELL_COLOR: Record<NoteGroupKind, string> = {
+  new: 'var(--hero-new)',
+  better: 'var(--hero-better)',
+  fixed: 'var(--hero-fixed)',
+  security: 'var(--hero-security)',
+  removed: 'var(--hero-other)',
+  other: 'var(--hero-other)'
 }
 
-/** The subjects the release says most about, most first; a quiet release fills in with Eaon's own. */
-function leadingTopics(groups: NoteGroup[], count: number): NoteTopic[] {
-  const tally = new Map<NoteTopic, number>()
-  for (const g of groups) for (const item of g.items) if (item.topic !== 'general') tally.set(item.topic, (tally.get(item.topic) ?? 0) + 1)
-  const ranked = [...tally.entries()].sort((a, b) => b[1] - a[1]).map(([topic]) => topic)
-  for (const fill of ['chat', 'model', 'terminal', 'worker'] as NoteTopic[]) if (!ranked.includes(fill)) ranked.push(fill)
-  return ranked.slice(0, count)
+/**
+ * The banner: the update itself. Eaon's mark in square pixels, printing in
+ * once in hard steps (with motion turned down, there at once), then still;
+ * how many changes, and a strip of one square per change in its group's
+ * colour, with what they are.
+ */
+function NotesHero({ groups, count, badge }: { groups: NoteGroup[]; count: number; badge: string }): JSX.Element {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const el = canvas.current
+    const ctx = el?.getContext('2d')
+    if (!el || !ctx) return
+    const dpr = Math.max(1, Math.round(window.devicePixelRatio || 1))
+    const css = el.clientWidth || 120
+    el.width = css * dpr
+    el.height = css * dpr
+    const path = new Path2D(MARK)
+    const cells = markCells((x, y) => ctx.isPointInPath(path, x, y, 'evenodd'))
+    // Device pixels a cell, and the gap that makes each one a square of its own.
+    const cell = Math.floor((css * dpr) / MARK_CELLS)
+    const gap = Math.max(1, Math.round(dpr))
+    const offset = Math.floor((css * dpr - cell * MARK_CELLS) / 2)
+    const order = cells.map((c, i) => ({ ...c, at: Math.floor(cellHash(i) * PRINT_STEPS) }))
+    const draw = (step: number): void => {
+      ctx.clearRect(0, 0, el.width, el.height)
+      for (const c of order) {
+        if (c.at > step) continue
+        // Just printed: full white for a step. After: the LED rows, every other one a shade lower.
+        ctx.globalAlpha = c.at === step && step < PRINT_STEPS ? 1 : c.row % 2 ? 0.74 : 0.9
+        ctx.fillStyle = '#ffffff'
+        ctx.fillRect(offset + c.col * cell, offset + c.row * cell, cell - gap, cell - gap)
+      }
+      ctx.globalAlpha = 1
+    }
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.body.dataset.reduceMotion === 'on'
+    if (still) return draw(PRINT_STEPS)
+    const start = performance.now()
+    let raf = 0
+    let drawn = -1
+    const frame = (now: number): void => {
+      const step = Math.min(PRINT_STEPS, Math.floor((now - start) / PRINT_STEP_MS))
+      if (step !== drawn) {
+        drawn = step
+        draw(step)
+      }
+      if (step < PRINT_STEPS) raf = requestAnimationFrame(frame)
+    }
+    raf = requestAnimationFrame(frame)
+    return () => cancelAnimationFrame(raf)
+  }, [])
+
+  const tally = groups.map((g) => ({ kind: g.kind, label: g.label, count: g.items.length })).filter((g) => g.count > 0)
+  const strip = stripCells(tally)
+  return (
+    <div className="notes-hero" aria-hidden="true">
+      <canvas ref={canvas} className="notes-hero__mark" />
+      <div className="notes-hero__facts">
+        <span className="notes-hero__badge">{badge}</span>
+        <span className="notes-hero__count">
+          <span className="notes-hero__number">{count}</span>
+          <span className="notes-hero__unit">{count === 1 ? 'change' : 'changes'}</span>
+        </span>
+        <span className="notes-hero__strip">
+          {strip.map((kind, i) => (
+            <span key={i} className="notes-hero__cell" data-kind={kind} style={{ '--cell': CELL_COLOR[kind], '--i': i } as CSSProperties} />
+          ))}
+        </span>
+        <span className="notes-hero__legend">
+          {tally.map((g) => (
+            <span key={g.kind} data-kind={g.kind}>
+              <i style={{ '--cell': CELL_COLOR[g.kind] } as CSSProperties} />
+              {g.count} {g.label.toLowerCase()}
+            </span>
+          ))}
+        </span>
+      </div>
+    </div>
+  )
 }
