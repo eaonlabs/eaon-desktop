@@ -35,8 +35,19 @@ scenario('ADE terminals minimize under the grid, keep running, and come back', {
   const pane = (name) => `.term-pane:has(.term-pane__title[title$="· ${name}"])`
 
   // Ben runs something, then is minimized from his header.
-  await page.eval(() => window.api.terminals.write('pane-ben', 'sleep 300\r'))
-  await page.waitFor(async () => (await window.api.terminals.running(true))['pane-ben']?.program === 'sleep', { timeout: 20_000, message: 'sleep running in Ben' })
+  // His terminal can be on screen before his shell is (slow CI), and keys sent
+  // before it is are dropped (ptyManager write), so it's sent again until it runs.
+  await page.waitFor(
+    async () => {
+      if ((await window.api.terminals.running(true))['pane-ben']?.program === 'sleep') return true
+      if (!(Date.now() - (window.__benTyped ?? 0) < 4000)) {
+        window.__benTyped = Date.now()
+        window.api.terminals.write('pane-ben', 'sleep 300\r')
+      }
+      return false
+    },
+    { timeout: 30_000, message: 'sleep running in Ben' }
+  )
   await page.click(`${pane('Ben')} .term-pane__btn--minimize`)
   await page.waitFor(() => document.querySelectorAll('.term-grid .term-pane').length === 2, { message: 'Ben out of the grid' })
   assert.deepEqual(await inGrid(), ['Ana', 'Cy'])
