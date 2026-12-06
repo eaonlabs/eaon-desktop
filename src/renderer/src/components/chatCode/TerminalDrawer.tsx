@@ -114,7 +114,7 @@ function ListRow({ tab, nested, active, onSelect, onClose }: { tab: DrawerTab; n
       <button type="button" className="term-list__open" onClick={onSelect} onAuxClick={(e) => e.button === 1 && onClose()} aria-current={active || undefined}>
         {icon ? <ScriptGlyph icon={icon} size={13} /> : <SquareTerminal size={13} strokeWidth={1.8} />}
         <span className="term-list__name">{tab.title}</span>
-        {status === 'working' && <span className="term-list__dot" aria-label="Running" />}
+        {status === 'working' && <span className="term-list__dot motion" aria-label="Running" />}
       </button>
       <button type="button" className="term-list__close" aria-label={`Close ${tab.title}`} title="Close" onClick={onClose}>
         <X size={12} strokeWidth={2.1} />

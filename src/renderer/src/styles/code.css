@@ -1120,7 +1120,9 @@
   border: 2px solid color-mix(in srgb, var(--ade-working) 22%, transparent);
   border-top-color: var(--ade-working);
   border-right-color: var(--ade-working);
-  animation: spin 900ms linear infinite;
+  /* Turned by the motion clock (lib/motionClock.ts), two turns a cycle: a CSS
+     animation here kept the whole window redrawing at the screen's rate. */
+  transform: rotate(calc(var(--motion, 0) * 2turn));
 }
 .ade-state[data-state='working'] {
   width: 11px;
@@ -1131,7 +1133,7 @@
 }
 body[data-reduce-motion='on'] .ade-state,
 body[data-reduce-motion='on'] .ade-spinner {
-  animation: none !important;
+  transform: none;
 }
 
 /* A session's project, where its state dot was: the logo, the state on its corner. */

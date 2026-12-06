@@ -5,6 +5,8 @@ import type { LocalSpeechState, SpeechHubResult, SpeechPick } from '@shared/spee
 export const voiceApi = {
   /** Which provider would transcribe ("OpenAI", "Groq"), or null with no key saved. `pick` overrides the model in Settings. */
   provider: (pick?: SpeechPick | null): Promise<string | null> => ipcRenderer.invoke('voice:provider', pick ?? null),
+  /** The mic is open: loads a model on this computer now, so the first words aren't kept waiting. */
+  warm: (pick?: SpeechPick | null): Promise<void> => ipcRenderer.invoke('voice:warm', pick ?? null),
   /** Asks macOS for the microphone the first time; elsewhere always granted. */
   microphone: (): Promise<'granted' | 'denied'> => ipcRenderer.invoke('voice:microphone'),
   /** The speech models that run on this computer: which are downloaded, and any download in progress. */

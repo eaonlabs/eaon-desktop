@@ -747,10 +747,10 @@ body[data-idle] .wf .wf-attention {
   border-radius: 50%;
   background: var(--text-4);
 }
+/* Working: green, pulsing on the motion clock (app.css, .pulse-ring). */
 [data-status='working'] > .status-dot {
+  position: relative;
   background: #34c759;
-  box-shadow: 0 0 0 0 rgba(52, 199, 89, 0.55);
-  animation: dot-pulse 1.8s ease-out infinite;
 }
 [data-status='asleep'] > .status-dot {
   background: #8e8cf0;
@@ -760,17 +760,6 @@ body[data-idle] .wf .wf-attention {
 }
 [data-status='paused'] > .status-dot {
   background: #e7a627;
-}
-body[data-reduce-motion='on'] .status-dot {
-  animation: none !important;
-}
-@keyframes dot-pulse {
-  70% {
-    box-shadow: 0 0 0 6px rgba(52, 199, 89, 0);
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgba(52, 199, 89, 0);
-  }
 }
 
 .team-hint {

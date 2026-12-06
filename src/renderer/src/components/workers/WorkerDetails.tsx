@@ -94,7 +94,7 @@ function DetailsTab({ worker, now }: { worker: Worker; now: number }): JSX.Eleme
         <div className="wd-card">
           <div className="wd-row">
             <span className="wd-row__lead" data-status={status}>
-              <span className="status-dot" />
+              <span className="status-dot motion" />
             </span>
             <span className="wd-row__text">
               <span className="wd-row__title">{statusLine(worker)}</span>
@@ -322,7 +322,7 @@ function ComputerRow({ workerId }: { workerId: string }): JSX.Element | null {
   return (
     <div className="wd-row">
       <span className="wd-row__lead" data-status={status.kind === 'using' ? 'working' : 'paused'}>
-        <span className="status-dot" />
+        <span className="status-dot motion" />
       </span>
       <span className="wd-row__text">
         <span className="wd-row__title">{status.text}</span>

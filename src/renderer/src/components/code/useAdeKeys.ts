@@ -6,7 +6,7 @@ import { orderedGroups, openNewSession, useAdeSessions } from './sessionsStore'
 import { listedSessions } from './CodeSidebar'
 import { terminals } from './terminal/registry'
 import { shownTab, useTerminals } from './terminal/terminalStore'
-import { paneTab } from '@shared/terminals'
+import { openPanes, paneTab } from '@shared/terminals'
 import { onboardingShowing } from '../onboarding/onboardingStore'
 import { notify } from '../Notice'
 import { isMac } from '../../lib/platform'
@@ -33,8 +33,8 @@ export function useAdeKeys(): void {
 
       const cwd = useCode.getState().cwd
       const terminalsNow = useTerminals.getState()
-      // The terminals of the tab on screen.
-      const panes = cwd ? (terminalsNow.layout[cwd] ?? []).filter((p) => paneTab(p) === shownTab(terminalsNow, cwd)) : []
+      // The terminals of the tab on screen (not the ones put away under the grid).
+      const panes = cwd ? openPanes((terminalsNow.layout[cwd] ?? []).filter((p) => paneTab(p) === shownTab(terminalsNow, cwd))) : []
 
       switch (action.do) {
         case 'pane': {
@@ -87,7 +87,7 @@ export function useAdeKeys(): void {
             .show(session)
             .then(() => {
               // Its terminals are drawn a frame on; the first takes the keyboard.
-              const first = useTerminals.getState().layout[session.cwd]?.[0]
+              const first = openPanes(useTerminals.getState().layout[session.cwd] ?? [])[0]
               if (first) focusPane(first.id)
             })
         }
