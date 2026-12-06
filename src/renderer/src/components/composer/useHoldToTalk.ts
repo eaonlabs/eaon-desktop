@@ -86,7 +86,7 @@ export function useHoldToTalk(
           h.started = true
           h.endOnRecord = false
           live.current.onStart?.()
-          void live.current.dictation.start()
+          void live.current.dictation.start({ hold: true })
         }, HOLD_DELAY_MS)
         return
       }

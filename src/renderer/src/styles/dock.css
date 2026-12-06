@@ -218,12 +218,7 @@
   height: 6px;
   border-radius: 50%;
   background: var(--accent);
-  animation: dock-pulse 1.2s ease-in-out infinite;
-}
-@keyframes dock-pulse {
-  50% {
-    opacity: 0.3;
-  }
+  /* Breathes on the motion clock (app.css), not a CSS animation that redraws the window at the screen's rate. */
 }
 .dock-tab__close {
   display: grid;
@@ -1380,7 +1375,7 @@ body[data-resizing='drawer'] .term-drawer__resize::after {
   height: 6px;
   border-radius: 50%;
   background: var(--accent);
-  animation: dock-pulse 1.4s ease-in-out infinite;
+  /* Breathes on the motion clock (app.css). */
 }
 .term-list__close {
   display: grid;
@@ -1407,10 +1402,6 @@ body[data-resizing='drawer'] .term-drawer__resize::after {
   .dock__surface,
   .dock-launch__card,
   .term-drawer {
-    animation: none;
-  }
-  .dock-tab__live,
-  .term-list__dot {
     animation: none;
   }
 }

@@ -1,7 +1,5 @@
-import { useEffect, useRef, useState, type JSX } from 'react'
-import { Check, X } from 'lucide-react'
-import type { Dictation } from './useDictation'
-import { followLevel, formatElapsed, levelFromSamples } from './voiceLevel'
+import { useEffect, useRef, type JSX } from 'react'
+import { followLevel, levelFromSamples } from './voiceLevel'
 import './voice.css'
 
 /** Bar geometry, in CSS pixels. */
@@ -25,7 +23,7 @@ function tokenColor(element: HTMLElement, token: string): string {
 }
 
 /**
- * The dictation waveform. Thin rounded bars, mirrored around a centre line,
+ * The ADE's hold-to-talk waveform (code/terminal/AdeDictation.tsx). Thin rounded bars, mirrored around a centre line,
  * scroll right to left as you speak: the newest bar at the right edge in the
  * accent, older ones fading towards the left. While transcribing, the strip
  * holds still and a soft highlight sweeps across it. With reduced motion it
@@ -103,66 +101,4 @@ export function VoiceWave({ analyser, transcribing }: { analyser: AnalyserNode |
   }, [analyser, transcribing])
 
   return <canvas ref={canvas} className="voice-wave" aria-hidden="true" />
-}
-
-/**
- * What the composer shows instead of the text box while dictating: the
- * waveform, the time, and buttons to throw the recording away or finish it.
- */
-export function VoiceBar({ dictation }: { dictation: Dictation }): JSX.Element {
-  const { state, analyser, startedAt, finish, cancel } = dictation
-  const transcribing = state === 'transcribing'
-  const [now, setNow] = useState(Date.now())
-
-  useEffect(() => {
-    if (state !== 'recording') return
-    const timer = setInterval(() => setNow(Date.now()), 250)
-    return () => clearInterval(timer)
-  }, [state])
-
-  // Esc throws the recording away; Enter finishes it.
-  useEffect(() => {
-    if (state !== 'recording') return
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        cancel()
-      } else if (event.key === 'Enter' && !event.shiftKey) {
-        event.preventDefault()
-        finish()
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [state, cancel, finish])
-
-  return (
-    <div className="voice-bar" data-state={state} role="group" aria-label="Dictation">
-      <button className="voice-bar__btn" onClick={cancel} disabled={transcribing} aria-label="Discard recording" title="Discard (Esc)">
-        <X size={15} strokeWidth={2} />
-      </button>
-      <VoiceWave analyser={analyser} transcribing={transcribing} />
-      <span className="voice-bar__time" aria-live="polite">
-        {transcribing ? (
-          'Transcribing…'
-        ) : state === 'starting' ? (
-          'Starting…'
-        ) : (
-          <>
-            <span className="voice-bar__dot" aria-hidden="true" />
-            {formatElapsed(now - startedAt)}
-          </>
-        )}
-      </span>
-      <button
-        className="voice-bar__btn voice-bar__btn--done"
-        onClick={finish}
-        disabled={state !== 'recording'}
-        aria-label="Finish and transcribe"
-        title="Finish (Enter)"
-      >
-        <Check size={15} strokeWidth={2.4} />
-      </button>
-    </div>
-  )
 }

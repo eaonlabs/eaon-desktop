@@ -1384,6 +1384,36 @@ body[data-reduce-motion='on'] .dotm__layer i {
   }
 }
 
+/* A working agent's green dot (a terminal's, a worker's): a ring grows out of
+   it and fades, over the first 60% of each cycle of the motion clock
+   (lib/motionClock.ts sets --motion on the dot, 0 to 1). It used to be a CSS
+   animation of box-shadow, which repainted the window at the screen's rate
+   for as long as any agent worked. */
+:is(.term-pane, .term-dock__chip)[data-status='working'] .term-pane__dot.motion::after,
+[data-status='working'] > .status-dot.motion::after {
+  --pulse: min(calc(var(--motion, 0) / 0.6), 1);
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  /* The dot's own colour (green, or amber in the ADE's squared look). */
+  background: inherit;
+  pointer-events: none;
+  /* Eased out: quick at first, settling as it fades; 6px out round a 7px dot at its widest. */
+  transform: scale(calc(1 + 1.7 * (1 - (1 - var(--pulse)) * (1 - var(--pulse)))));
+  opacity: calc(0.5 * (1 - var(--pulse)));
+}
+body[data-reduce-motion='on'] .motion::after {
+  display: none;
+}
+/* A blue "live" dot breathes instead: dim at the middle of each cycle. */
+:is(.dock-tab__live, .term-list__dot).motion {
+  opacity: calc(1 - 0.7 * min(calc(var(--motion, 0) * 2), calc(2 - var(--motion, 0) * 2)));
+}
+body[data-reduce-motion='on'] :is(.dock-tab__live, .term-list__dot).motion {
+  opacity: 1;
+}
+
 /* ---- Staggered list entrance ------------------------------------
    Chat rows cascade in when the list is rebuilt (switching workspace,
    loading history) so the order is readable instead of everything

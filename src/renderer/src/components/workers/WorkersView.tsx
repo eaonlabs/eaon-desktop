@@ -319,7 +319,7 @@ function WorkerCard({ worker, now, index, onOpen }: { worker: Worker; now: numbe
         </span>
       </span>
       <span className="team-row__doing" data-status={worker.paused ? 'paused' : worker.status}>
-        <span className="status-dot" />
+        <span className="status-dot motion" />
         <span className="team-row__clip">{describeWorker(worker, now)}</span>
       </span>
       <span className="team-row__needs" data-waiting={asks > 0 || undefined} data-unread={(asks === 0 && worker.unread > 0) || undefined}>
