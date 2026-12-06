@@ -102,10 +102,14 @@ scenario('ADE terminals minimize under the grid, keep running, and come back', {
     return [...seen]
   })
   assert.ok(steps.filter(Boolean).length >= 4, `the working dot steps on the clock: ${steps}`)
+  // Eaon's own indicators, that is. Without a GPU (Linux CI) xterm draws the
+  // focused terminal's cursor in the DOM and blinks it with a CSS animation of
+  // its own; with WebGL, as on a Mac, it blinks on a timer in its canvas.
   const forever = await page.eval(() =>
     document
       .getAnimations()
       .filter((a) => a.effect?.getTiming().iterations === Infinity)
+      .filter((a) => !a.effect?.target?.classList?.contains('xterm-cursor-blink'))
       .map((a) => `${a.animationName ?? 'animation'} on ${a.effect?.target?.className}`)
   )
   assert.deepEqual(forever, [], 'no endless CSS animation while an agent works')
