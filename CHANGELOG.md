@@ -6,6 +6,7 @@ All notable changes to Eaon are documented here. Format loosely follows
 ## [Unreleased]
 
 ### Added
+- Morse added to the CLI's provider directory (Inference hosts).
 - **Minimize a terminal in the ADE.** The new – on a terminal's title bar (or Minimize in its menu) puts it away under the grid as a chip, and the other terminals take its room. What runs in it keeps running: the chip's dot is green while it works, and lights up when another agent types into it. Click the chip to bring it back, or right-click it to close it. A minimized terminal stays minimized when Eaon starts again.
 
 ### Changed
