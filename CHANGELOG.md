@@ -5,6 +5,9 @@ All notable changes to Eaon are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Changed
+- **A livelier file tree.** In the dock's Files and beside an open file, folders spring open and shut, a faint line runs down beside what an open folder holds, and folders show an open or closed folder icon. One highlight glides to the row you picked last, and to the open file when you switch tabs. The keys work as in an editor's explorer: ↑ and ↓ move a row, → opens a folder and then goes into it, ← closes one or goes up a level, Home and End go to the ends, and ↓ from the search goes to the first file found. With Reduce motion on, folders open and close at once.
+
 ## [2026.7.9-beta.5] — 2026-12-04
 
 A beta, for those who turned on beta updates (Settings → General → Software update).

@@ -553,12 +553,31 @@
   text-align: left;
   white-space: nowrap;
 }
-.files-view__row:hover {
+/* The rows, over the one highlight that glides to the picked row (FilesView's useGlide). */
+.files-view__rows {
+  position: relative;
+  isolation: isolate;
+}
+.files-view__glide {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: -1;
+  height: 26px;
+  border-radius: 5px;
+  background: var(--hover-strong);
+  pointer-events: none;
+}
+.files-view__glide[data-hidden] {
+  visibility: hidden;
+}
+.files-view__row:hover:not([aria-selected='true']) {
   background: var(--hover);
   color: var(--text);
 }
+.files-view__row[aria-selected='true'],
 .files-view__row[data-active] {
-  background: var(--hover-strong);
   color: var(--text);
 }
 .files-view__row:focus-visible {
@@ -568,7 +587,10 @@
 .files-view__chev {
   flex: none;
   color: var(--text-4);
-  transition: transform var(--dur) var(--ease);
+  transition: transform var(--dur-spring-slow) var(--spring-slow);
+}
+.files-view__row:hover .files-view__chev {
+  color: var(--text-3);
 }
 .files-view__row[aria-expanded='true'] .files-view__chev {
   transform: rotate(90deg);
@@ -579,11 +601,36 @@
   place-items: center;
   width: 16px;
   height: 16px;
-  /* Lines up under the folder name, past the chevron's column. */
+  /* A file's icon lines up under its folder's, past the chevron's column. */
   margin-left: 20px;
+}
+.files-view__row[data-dir] .files-view__icon {
+  margin-left: 0;
+  color: var(--text-3);
+}
+.files-view__row[data-dir][aria-expanded='true'] .files-view__icon {
+  color: var(--text-2);
 }
 .files-view__row--hit .files-view__icon {
   margin-left: 0;
+}
+/* What an open folder holds, with a line down from under its chevron. */
+.files-view__kids {
+  position: relative;
+}
+.files-view__kids::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 2px;
+  left: calc(12.5px + var(--depth, 0) * 14px);
+  width: 1px;
+  background: var(--border-soft);
+  pointer-events: none;
+}
+/* Only while it springs open or shut, so a focused row's ring isn't clipped otherwise. */
+.files-view__kids[data-folding] {
+  overflow: hidden;
 }
 .files-view__name {
   min-width: 0;
@@ -616,8 +663,11 @@
   font-size: var(--fs-xs);
   padding-left: calc(4px + var(--depth, 0) * 12px);
 }
-.files-view[data-compact] .files-view__icon {
-  margin-left: 18px;
+.files-view[data-compact] .files-view__glide {
+  height: 24px;
+}
+.files-view[data-compact] .files-view__kids::before {
+  left: calc(10.5px + var(--depth, 0) * 12px);
 }
 
 /* ---- A file: an editor, with the project's files on its left ---- */
