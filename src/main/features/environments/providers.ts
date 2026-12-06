@@ -2,10 +2,10 @@ import { execFile } from 'node:child_process'
 import { accessSync, constants, existsSync, readdirSync, readFileSync } from 'node:fs'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { homedir, userInfo } from 'node:os'
-import { join } from 'node:path'
+import { delimiter, join } from 'node:path'
 import type { SshHost } from '@shared/adeRemote'
 import { PROVIDER_NAMES, type ProviderId, type ProviderMachine, type ProviderStatus } from '@shared/environments'
-import { onPath } from '../../shellEnv'
+import { loginShellPath, onPath, refreshWindowsPath } from '../../shellEnv'
 import { shQuote } from '../ade/ssh'
 
 /**
@@ -50,26 +50,69 @@ export const runCli: CliRunner = (bin, args, timeoutMs = 30_000, cwd) =>
     })
   })
 
-/** Where a provider's CLI often is when the login shell's PATH doesn't say (an app started from the Dock). */
+/**
+ * Where a provider's CLI often is when the login shell's PATH doesn't say (an
+ * app started from the Dock, a shell profile Eaon couldn't read, a CLI put
+ * somewhere after Eaon started): the package managers' and installers' own
+ * folders, on a Mac, Linux and Windows.
+ */
 const EXTRA_DIRS = [
   '/opt/homebrew/bin',
   '/usr/local/bin',
+  '/opt/local/bin',
+  '/snap/bin',
+  '/home/linuxbrew/.linuxbrew/bin',
+  '/nix/var/nix/profiles/default/bin',
+  join(homedir(), '.linuxbrew', 'bin'),
+  join(homedir(), '.nix-profile', 'bin'),
   join(homedir(), '.local', 'bin'),
   join(homedir(), 'bin'),
   join(homedir(), 'google-cloud-sdk', 'bin'),
   join(homedir(), '.orbstack', 'bin'),
-  // Where npm, bun, volta and the rest put the CLIs installed with them (Freestyle's is an npm package).
+  // Where npm, bun, volta and the rest put the CLIs installed with them (Freestyle's and Instabox's are npm packages).
   join(homedir(), 'node_modules', '.bin'),
   join(homedir(), '.npm-global', 'bin'),
   join(homedir(), '.bun', 'bin'),
   join(homedir(), '.volta', 'bin'),
   join(homedir(), '.yarn', 'bin'),
-  join(homedir(), 'Library', 'pnpm')
+  join(homedir(), 'Library', 'pnpm'),
+  join(homedir(), '.local', 'share', 'pnpm'),
+  // Other languages' installers, and the version managers' shims.
+  join(homedir(), '.cargo', 'bin'),
+  join(homedir(), 'go', 'bin'),
+  join(homedir(), '.deno', 'bin'),
+  join(homedir(), '.fly', 'bin'),
+  join(homedir(), '.pyenv', 'shims'),
+  join(homedir(), '.asdf', 'shims'),
+  join(homedir(), '.local', 'share', 'mise', 'shims'),
+  // On Windows: npm's global folder, and where the Azure CLI and the like install.
+  ...(process.platform === 'win32'
+    ? [
+        join(process.env.APPDATA ?? join(homedir(), 'AppData', 'Roaming'), 'npm'),
+        join(process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local'), 'Programs'),
+        join(process.env.ProgramFiles ?? 'C:\\Program Files', 'Microsoft SDKs', 'Azure', 'CLI2', 'wbin'),
+        join(process.env.ProgramFiles ?? 'C:\\Program Files', 'GitHub CLI'),
+        join(process.env.ProgramFiles ?? 'C:\\Program Files', 'Tailscale')
+      ]
+    : [])
 ]
 
-/** npm's own global folder (`prefix` in ~/.npmrc) and each Node nvm has installed. */
+/** The folders inside one, if it is there: `~/Library/Python/<version>/bin`, say. */
+function each(dir: string, then: string[]): string[] {
+  try {
+    return readdirSync(dir).map((name) => join(dir, name, ...then))
+  } catch {
+    return []
+  }
+}
+
+/** npm's own global folder (`prefix` in ~/.npmrc), each Node nvm and fnm have installed, and pip's user folders (pipx's are in ~/.local/bin). */
 function nodeDirs(): string[] {
-  const dirs: string[] = []
+  const dirs: string[] = [
+    ...each(join(homedir(), '.local', 'share', 'fnm', 'node-versions'), ['installation', 'bin']),
+    ...each(join(homedir(), 'Library', 'Application Support', 'fnm', 'node-versions'), ['installation', 'bin']),
+    ...each(join(homedir(), 'Library', 'Python'), ['bin'])
+  ]
   try {
     const prefix = /^\s*prefix\s*=\s*(.+?)\s*$/m.exec(readFileSync(join(homedir(), '.npmrc'), 'utf8'))?.[1]
     if (prefix) dirs.push(join(prefix.replace(/^~(?=\/)/, homedir()).replace(/^\$\{HOME\}|^\$HOME/, homedir()), 'bin'))
@@ -85,14 +128,17 @@ function nodeDirs(): string[] {
   return dirs
 }
 
-/** The first of `bins` found on PATH or in the usual folders, or at one of `paths`. */
-export function findCli(bins: string[], paths: string[] = []): string | null {
+/** The first of `bins` found on PATH or in the usual folders, or at one of `paths`. On Windows a CLI is `<bin>.exe` or `<bin>.cmd`. */
+export function findCli(bins: string[], paths: string[] = [], dirs: string[] = [...EXTRA_DIRS, ...nodeDirs()]): string | null {
+  const names = (bin: string): string[] => (process.platform === 'win32' ? [`${bin}.exe`, `${bin}.cmd`, bin] : [bin])
   for (const bin of bins) {
     const found = onPath(bin)
     if (found) return found
-    for (const dir of [...EXTRA_DIRS, ...nodeDirs()]) {
-      const candidate = join(dir, bin)
-      if (executable(candidate)) return candidate
+    for (const dir of dirs) {
+      for (const name of names(bin)) {
+        const candidate = join(dir, name)
+        if (executable(candidate)) return candidate
+      }
     }
   }
   return paths.find(executable) ?? null
@@ -107,15 +153,18 @@ function executable(path: string): boolean {
   }
 }
 
-/** The JSON a CLI printed, or null. Some print a banner or a warning first. */
+/** The JSON a CLI printed, or null. Some print a banner or a warning first, or an update notice after. */
 export function jsonOut(text: string): unknown {
   const trimmed = text.trim()
   for (const start of [0, trimmed.search(/[[{]/)]) {
     if (start < 0) continue
-    try {
-      return JSON.parse(trimmed.slice(start))
-    } catch {
-      /* the next try */
+    for (const end of [trimmed.length, trimmed.lastIndexOf(']') + 1, trimmed.lastIndexOf('}') + 1]) {
+      if (end <= start) continue
+      try {
+        return JSON.parse(trimmed.slice(start, end))
+      } catch {
+        /* the next try */
+      }
     }
   }
   return null
@@ -142,6 +191,7 @@ type Reach =
   | { kind: 'proxy'; hostname: string; proxyCommand: string; user?: string | null }
   | { kind: 'codespace'; name: string }
   | { kind: 'freestyle'; vmId: string }
+  | { kind: 'instabox'; id: string }
 
 interface Provider {
   id: ProviderId
@@ -192,6 +242,29 @@ export function parseFreestyle(text: string): Machine[] {
         reach: { kind: 'freestyle', vmId: id }
       })
     ]
+  })
+}
+
+/** `instabox ls --json`: an array of sandboxes. A paused one has to be resumed before ssh reaches it. */
+export function parseInstabox(text: string): Machine[] {
+  return arr(jsonOut(text)).flatMap((box) => {
+    const id = str(box.id)
+    if (!id || !/^m_[A-Za-z0-9]+$/.test(id)) return []
+    const name = str(box.name) ?? id
+    const ref = safeName(name) ? name : id
+    const status = str(box.state) ?? 'unknown'
+    const running = status === 'running'
+    const spec = obj(box.spec)
+    const vcpus = typeof spec.vcpus === 'number' ? spec.vcpus : typeof box.vcpus === 'number' ? box.vcpus : null
+    const mem = typeof spec.memMiB === 'number' ? spec.memMiB : typeof box.memMiB === 'number' ? box.memMiB : null
+    const size = [vcpus !== null ? `${vcpus} vCPU` : null, mem !== null ? `${Math.round(mem / 1024)} GiB` : null].filter(Boolean).join(', ')
+    const why =
+      running || status === 'starting' || status === 'resuming'
+        ? null
+        : /suspend|pause/.test(status)
+          ? `It’s ${status}. Resume it: instabox resume ${ref}`
+          : `It’s ${status}. Start it: instabox start ${ref}`
+    return [machine({ id, name, status, running, detail: [str(obj(box.template).id), size || null].filter(Boolean).join(' · ') || null, user: str(box.guestUser), why, reach: { kind: 'instabox', id } })]
   })
 }
 
@@ -678,6 +751,26 @@ export const PROVIDERS: Provider[] = [
     }
   },
   {
+    id: 'instabox',
+    bins: ['instabox'],
+    site: 'https://instabox.sh',
+    install: 'npm install -g instabox',
+    async list(bin, run) {
+      const result = await run(bin, ['ls', '--json'], 60_000, homedir())
+      if (!result.ok) {
+        if (/not (signed|logged) in|instabox login|sign in first|no credentials|unauthori[sz]ed|\b401\b/i.test(`${result.stderr}\n${result.stdout}`)) {
+          return { listing: signedOut('The Instabox CLI isn’t signed in.', 'instabox login') }
+        }
+        return { listing: failed(result) }
+      }
+      // `sanscreates (user 123) on https://api.instabox.sh`
+      const who = await run(bin, ['whoami'], 30_000, homedir())
+      const account = who.ok ? (/^\s*(\S+)\s+\(user\b/m.exec(who.stdout)?.[1] ?? null) : null
+      const machines = parseInstabox(result.stdout)
+      return { listing: { machines, account }, machines }
+    }
+  },
+  {
     id: 'orbstack',
     bins: ['orbctl', 'orb'],
     site: 'https://orbstack.dev',
@@ -700,11 +793,29 @@ function homeEnvHas(name: string): boolean {
   }
 }
 
+/** The login shell's PATH read afresh, at most every half minute (on Windows, the registry's, onto Eaon's own). */
+let shellRead: { at: number; dirs: Promise<string[]> } | null = null
+function currentShellDirs(): Promise<string[]> {
+  if (process.platform === 'win32') return refreshWindowsPath().then(() => [], () => [])
+  if (shellRead && Date.now() - shellRead.at < 30_000) return shellRead.dirs
+  const shell = process.env.SHELL || (process.platform === 'darwin' ? '/bin/zsh' : '/bin/bash')
+  const dirs = loginShellPath(shell, 4000).then(
+    (path) => (path ? path.split(delimiter).filter(Boolean) : []),
+    () => []
+  )
+  shellRead = { at: Date.now(), dirs }
+  return dirs
+}
+
 /** What was last found, by provider, so picking a machine doesn't ask its CLI again. */
 const lastFound = new Map<ProviderId, { bin: string; machines: Machine[] }>()
 
 /** Every provider: whether its CLI is here, signed in, and its machines. All at once; each CLI's slowness is its own. */
-export async function sniff(run: CliRunner = runCli, find: (bins: string[], paths?: string[]) => string | null = findCli): Promise<ProviderStatus[]> {
+export async function sniff(run: CliRunner = runCli, findIn?: (bins: string[], paths?: string[]) => string | null): Promise<ProviderStatus[]> {
+  // The login shell's PATH as it is now, so a CLI installed (or a folder added to the profile) since
+  // Eaon started is found by Look again, as in a new terminal; then the usual folders.
+  const dirs = findIn ? [] : [...(await currentShellDirs()), ...EXTRA_DIRS, ...nodeDirs()]
+  const find = findIn ?? ((bins: string[], paths?: string[]) => findCli(bins, paths, dirs))
   return Promise.all(
     PROVIDERS.map(async (provider): Promise<ProviderStatus> => {
       const base = { id: provider.id, name: PROVIDER_NAMES[provider.id], site: provider.site, account: null, message: null, fix: null, machines: [] }
@@ -725,6 +836,22 @@ export async function sniff(run: CliRunner = runCli, find: (bins: string[], path
       }
     })
   )
+}
+
+/**
+ * An ssh_config line that asks Instabox for a new certificate when the one it
+ * keeps is more than 50 minutes old (they last an hour), before ssh reads the
+ * Host block under it: `Match originalhost` runs its `exec` only for this
+ * alias, through the user's shell, and has nothing of its own to set. Left
+ * out where it can't be written safely: on Windows, or a path ssh would read
+ * as its own (a % token, a double quote, a line break).
+ */
+export function instaboxFreshness(alias: string, bin: string, id: string, cert: string | null): string {
+  if (process.platform === 'win32') return ''
+  const renew = `${shQuote(bin)} ssh-config ${shQuote(id)} >/dev/null 2>&1`
+  const check = cert ? `find ${shQuote(cert.replace(/^~(?=\/)/, homedir()))} -mmin -50 2>/dev/null | grep -q . || ${renew}` : renew
+  if (/["%\n\r]/.test(check + alias)) return ''
+  return `Match originalhost ${alias} exec "${check}"\n`
 }
 
 /**
@@ -781,6 +908,24 @@ export async function hostFor(providerId: ProviderId, machineId: string, opts: {
         await run(found.bin, ['identity', 'delete', identity], 60_000, home).catch(() => undefined)
         throw error
       }
+    }
+    case 'instabox': {
+      // Instabox's own Host block for the sandbox. Its certificate lasts an hour, so the file Eaon keeps
+      // asks for a new one when ssh reads it and the one there is more than 50 minutes old.
+      const run = opts.run ?? runCli
+      const result = await run(found.bin, ['ssh-config', reach.id, '--json'], 60_000, homedir())
+      const entry = obj(jsonOut(result.stdout))
+      const alias = str(entry.host)
+      const config = str(entry.config)
+      if (!result.ok || !alias || !config || !/^[A-Za-z0-9._-]+$/.test(alias) || !new RegExp(`^\\s*Host\\s+${alias.replace(/\./g, '\\.')}\\s*$`, 'm').test(config)) {
+        throw new Error(`Instabox couldn’t set up ssh for ${target.name}: ${said(result)}`)
+      }
+      const dir = join(opts.dataDir, 'environments', 'ssh')
+      await mkdir(dir, { recursive: true, mode: 0o700 })
+      const file = join(dir, `instabox-${reach.id}.config`)
+      const cert = str(entry.certificateFile) ?? /^\s*CertificateFile\s+(.+?)\s*$/m.exec(config)?.[1] ?? null
+      await writeFile(file, `# Written by Eaon from \`instabox ssh-config ${reach.id}\`; picked again, it is written again.\n${instaboxFreshness(alias, found.bin, reach.id, cert)}${config.endsWith('\n') ? config : `${config}\n`}`, { mode: 0o600 })
+      return { ...base, source: 'config', alias, configFile: file }
     }
     case 'codespace': {
       const run = opts.run ?? runCli

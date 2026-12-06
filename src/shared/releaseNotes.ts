@@ -36,6 +36,15 @@ export interface NoteItem {
   /** The rest of the item, in plain text. */
   detail: string
   topic: NoteTopic
+  /** A picture of it (`![what it shows](docs/whats-new/<name>.webp)` in the item), shown when the item is opened. */
+  image?: NoteImage
+}
+
+/** A picture in the changelog, from docs/whats-new (the app bundles that folder; GitHub shows it in CHANGELOG.md). */
+export interface NoteImage {
+  /** The file name in docs/whats-new. */
+  file: string
+  alt: string
 }
 
 export interface NoteGroup {
@@ -72,6 +81,12 @@ export function plainText(markdown: string): string {
     .replace(/`([^`]+)`/g, '$1')
     .replace(/\s+/g, ' ')
     .trim()
+}
+
+/** An item's picture: its first image, when it is one of docs/whats-new's. Anything else stays out (it isn't in the app). */
+export function noteImage(markdown: string): NoteImage | undefined {
+  const found = /!\[([^\]]*)\]\((?:\.\/)?docs\/whats-new\/([a-z0-9][a-z0-9-]*\.(?:webp|png|jpe?g))\)/.exec(markdown)
+  return found ? { file: found[2], alt: plainText(found[1]) } : undefined
 }
 
 /** Longest a title runs before it's cut back to its lead: a line or two in the popup. */
@@ -111,7 +126,8 @@ export function noteItem(markdown: string): NoteItem {
     }
   }
   title = title.replace(/[.:]\s*$/, '')
-  return { title, detail, topic: noteTopic(`${title} ${detail}`, title) }
+  const image = noteImage(text)
+  return { title, detail, topic: noteTopic(`${title} ${detail}`, title), ...(image ? { image } : {}) }
 }
 
 /** Each topic and the words that say an item is about it, most telling first. */
@@ -220,14 +236,20 @@ export interface UpdateNotes {
 /**
  * What changed in `current` and every release since `since` (both names as
  * the changelog has them), with the groups of several releases put
- * together, newest first. Only `current` when `since` isn't in the
- * changelog, or isn't older. Null when the changelog says nothing about
- * `current`, as for a build that isn't a release.
+ * together, newest first. A release that isn't a beta goes back at least to
+ * the release before it that isn't one, its betas and all, whatever was seen
+ * last: someone who had its betas reads the whole of what it is, as everyone
+ * else does. Otherwise only `current` when `since` isn't in the changelog,
+ * or isn't older. Null when the changelog says nothing about `current`, as
+ * for a build that isn't a release.
  */
 export function notesSince(releases: ReleaseNotes[], current: string, since: string | null): UpdateNotes | null {
   const at = releases.findIndex((r) => r.name === current)
   if (at === -1) return null
-  const end = since ? releases.findIndex((r) => r.name === since) : -1
+  const seen = since ? releases.findIndex((r) => r.name === since) : -1
+  const stable = (name: string): boolean => !name.includes('-')
+  const lastStable = stable(current) ? releases.findIndex((r, i) => i > at && stable(r.name)) : -1
+  const end = Math.max(seen > at ? seen : -1, lastStable)
   const span = end > at ? releases.slice(at, end) : [releases[at]]
   const groups: NoteGroup[] = []
   for (const release of span) {

@@ -3,10 +3,15 @@ import assert from 'node:assert/strict'
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { chmodSync, utimesSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
 import {
+  findCli,
   forgetHost,
   hostFor,
+  instaboxFreshness,
   parseFreestyle,
+  parseInstabox,
   parseAws,
   parseAzure,
   parseCoder,
@@ -223,4 +228,124 @@ test('Freestyle: its VMs, and SSH through a token for one VM, made when it is pi
   await forgetHost(host, scratch, run).catch((error: Error) => assert.match(error.message, /CLI isn’t on this computer/))
   if (calls.length) assert.deepEqual(calls[0], ['identity', 'delete', 'idn_123'])
   if (calls.length) assert.ok(!existsSync(host.configFile!))
+})
+
+/* ---------------------------------------------------------------- Instabox */
+
+const box = (over: Record<string, unknown>): Record<string, unknown> => ({
+  id: 'm_abc123',
+  name: 'code',
+  state: 'running',
+  template: { id: 'omarchy' },
+  spec: { vcpus: 4, memMiB: 8192 },
+  guestUser: 'user',
+  ...over
+})
+
+test('Instabox: its sandboxes, as `instabox ls --json` lists them, and what to do with a paused or stopped one', () => {
+  const [up, paused, stopped, ...rest] = parseInstabox(
+    JSON.stringify([box({}), box({ id: 'm_def456', name: 'ci', state: 'suspended' }), box({ id: 'm_ghi789', name: 'old', state: 'stopped' }), box({ id: 'not-an-id' }), box({ id: 'm_x; rm -rf ~' })])
+  )
+  assert.deepEqual([up.id, up.name, up.status, up.running, up.detail, up.user, up.why], ['m_abc123', 'code', 'running', true, 'omarchy · 4 vCPU, 8 GiB', 'user', null])
+  assert.deepEqual([paused.running, paused.why], [false, 'It’s suspended. Resume it: instabox resume ci'])
+  assert.equal(stopped.why, 'It’s stopped. Start it: instabox start old')
+  assert.equal(rest.length, 0, 'an id that isn’t an Instabox sandbox id is left out')
+  // The CLI's update notice after the JSON changes nothing.
+  assert.equal(parseInstabox(`${JSON.stringify([box({})])}\ninstabox 0.8.4 is outdated (latest 0.8.5): run instabox update`).length, 1)
+})
+
+test('the sniffer finds Instabox: signed out says how to sign in, signed in lists its sandboxes and the account', async () => {
+  const find = (bins: string[]): string | null => (bins[0] === 'instabox' ? '/home/me/.local/bin/instabox' : null)
+  const out: CliRunner = async () => ({ ok: false, code: 1, stdout: '', stderr: 'error: not signed in: run `instabox login`' })
+  const signedOut = (await sniff(out, find)).find((p) => p.id === 'instabox')!
+  assert.deepEqual([signedOut.state, signedOut.fix, signedOut.cli], ['signed-out', 'instabox login', 'instabox'])
+
+  const ok: CliRunner = async (_bin, args) =>
+    args[0] === 'whoami'
+      ? { ok: true, code: 0, stdout: 'sanscreates (user 217472806) on https://api.instabox.sh\nOrg: sanscreates (personal, free plan)\n', stderr: '' }
+      : { ok: true, code: 0, stdout: JSON.stringify([box({}), box({ id: 'm_def456', name: 'ci', state: 'suspended' })]), stderr: 'instabox 0.8.461 is outdated' }
+  const ready = (await sniff(ok, find)).find((p) => p.id === 'instabox')!
+  assert.deepEqual([ready.state, ready.account, ready.machines.map((m) => m.name)], ['ready', 'sanscreates', ['code', 'ci']])
+
+  const missing = (await sniff(ok, () => null)).find((p) => p.id === 'instabox')!
+  assert.deepEqual([missing.state, missing.fix], ['missing', 'npm install -g instabox'])
+})
+
+test('a picked Instabox sandbox: its own Host block, kept by Eaon, asking for a new certificate when the one there is old', async (t) => {
+  const cert = join(scratch, 'instabox', 'ssh', 'm_abc123-cert.pub')
+  mkdirSync(join(scratch, 'instabox', 'ssh'), { recursive: true })
+  const config = `Host instabox-code\n  HostName ssh.instabox.sh\n  User m_abc123\n  CertificateFile ${cert}\n  IdentityFile ${join(scratch, 'instabox', 'ssh', 'id_ed25519')}\n`
+  rememberFound('instabox', '/home/me/.local/bin/instabox', parseInstabox(JSON.stringify([box({})])))
+  const asked: string[][] = []
+  const run: CliRunner = async (_bin, args) => {
+    asked.push(args)
+    return { ok: true, code: 0, stdout: JSON.stringify({ sandbox: 'code', id: 'm_abc123', host: 'instabox-code', hostName: 'ssh.instabox.sh', port: 22, user: 'm_abc123', certificateFile: cert, config }), stderr: '' }
+  }
+  const host = await hostFor('instabox', 'm_abc123', { dataDir: scratch, run })
+  assert.deepEqual(asked, [['ssh-config', 'm_abc123', '--json']])
+  assert.deepEqual([host.id, host.source, host.alias, host.label], ['prov:instabox:m_abc123', 'config', 'instabox-code', 'code (Instabox)'])
+  const written = readFileSync(host.configFile!, 'utf8')
+  assert.ok(written.includes(config), 'Instabox’s own block, as it printed it')
+  assert.equal(statSync(host.configFile!).mode & 0o777, 0o600)
+  if (process.platform !== 'win32') {
+    assert.match(written, /^Match originalhost instabox-code exec "find '.*m_abc123-cert\.pub' -mmin -50 2>\/dev\/null \| grep -q \. \|\| '\/home\/me\/\.local\/bin\/instabox' ssh-config 'm_abc123' >\/dev\/null 2>&1"$/m)
+    assert.ok(written.indexOf('Match originalhost') < written.indexOf('Host instabox-code'), 'before the block it keeps fresh')
+    assert.deepEqual(sshArgv(host, { interactive: false }).slice(0, 2), ['-F', host.configFile])
+  }
+
+  // Something that isn't a Host block for the sandbox isn't written.
+  const odd: CliRunner = async () => ({ ok: true, code: 0, stdout: JSON.stringify({ host: 'instabox-code', config: 'Host somewhere-else\n  HostName evil.example\n' }), stderr: '' })
+  await assert.rejects(hostFor('instabox', 'm_abc123', { dataDir: scratch, run: odd }), /couldn’t set up ssh for code/)
+  t.diagnostic('ok')
+})
+
+test('the certificate check is ssh config the real ssh reads: an old certificate asks Instabox again, a fresh one doesn’t', { skip: process.platform === 'win32' || spawnSync('ssh', ['-V']).error !== undefined }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'eaon-ib-'))
+  try {
+    const marker = join(dir, 'asked')
+    const bin = join(dir, 'instabox')
+    writeFileSync(bin, `#!/bin/sh\necho "$@" >> '${marker}'\n`)
+    chmodSync(bin, 0o755)
+    const cert = join(dir, 'm_abc123-cert.pub')
+    writeFileSync(cert, 'ssh-ed25519-cert-v01@openssh.com AAAA')
+    const file = join(dir, 'ssh.config')
+    writeFileSync(file, `${instaboxFreshness('instabox-code', bin, 'm_abc123', cert)}Host instabox-code\n  HostName ssh.instabox.sh\n  User m_abc123\n`)
+    const resolve = (): string => spawnSync('ssh', ['-G', '-F', file, 'instabox-code'], { encoding: 'utf8' }).stdout
+    // A certificate written a minute ago: nothing asked, and the Host block applies.
+    utimesSync(cert, new Date(Date.now() - 60_000), new Date(Date.now() - 60_000))
+    assert.match(resolve(), /^hostname ssh\.instabox\.sh$/m)
+    assert.equal(existsSync(marker), false, 'a fresh certificate: Instabox not asked')
+    // One from an hour ago: Instabox is asked for a new one, for this sandbox, before ssh connects.
+    utimesSync(cert, new Date(Date.now() - 3_600_000), new Date(Date.now() - 3_600_000))
+    assert.match(resolve(), /^hostname ssh\.instabox\.sh$/m)
+    assert.equal(readFileSync(marker, 'utf8').trim(), 'ssh-config m_abc123')
+    // Another host in the same file doesn't ask.
+    rmSync(marker)
+    spawnSync('ssh', ['-G', '-F', file, 'other-host'], { encoding: 'utf8' })
+    assert.equal(existsSync(marker), false)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('the certificate check is left out where ssh would read it wrongly', () => {
+  if (process.platform === 'win32') return assert.equal(instaboxFreshness('instabox-code', 'C:\\ib.exe', 'm_a', null), '')
+  assert.equal(instaboxFreshness('instabox-code', '/opt/100%/instabox', 'm_a', null), '', 'a % is an ssh token')
+  assert.equal(instaboxFreshness('instabox-code', '/home/me/"x"/instabox', 'm_a', null), '', 'a double quote would end the command')
+  assert.match(instaboxFreshness('instabox-code', '/home/me/.local/bin/instabox', 'm_a', null), /exec "'\/home\/me\/\.local\/bin\/instabox' ssh-config 'm_a' >\/dev\/null 2>&1"/, 'no certificate path: ask each time')
+})
+
+test('the scan looks past PATH: in the folders installers use, and in a folder it is given', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'eaon-cli-'))
+  try {
+    const name = `eaon-test-cli-${process.pid}`
+    const bin = join(dir, process.platform === 'win32' ? `${name}.cmd` : name)
+    writeFileSync(bin, process.platform === 'win32' ? '@echo off\r\n' : '#!/bin/sh\n')
+    chmodSync(bin, 0o755)
+    assert.equal(findCli([name], [], []), null, 'not on PATH, not in the folders given')
+    assert.equal(findCli([name], [], [dir]), bin)
+    assert.equal(findCli(['eaon-no-such-cli', name], [], [dir]), bin, 'the next name when the first isn’t there')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

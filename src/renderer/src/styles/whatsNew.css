@@ -1,7 +1,7 @@
 /* "Here's what's new" after an update (components/whatsNew/UpdateNotes.tsx):
-   a banner of Eaon's mark in the accent's light, then the changes by group,
-   each with its subject's icon. The banner is the same in light and dark: it's
-   a picture, not a surface. */
+   a banner of Eaon's mark in square pixels beside the changes counted, then
+   the changes by group, each with its subject's icon. The banner is the same
+   in light and dark: it's a picture, not a surface. */
 
 .modal.notes {
   padding: 0;
@@ -12,200 +12,116 @@
 
 /* ---------------- Banner ---------------- */
 
+/* The update itself, not a mood: Eaon's mark in square pixels that print in
+   once (UpdateNotes.tsx draws it), and the changes counted, one square each
+   in its group's colour, the squares landing one after another. A picture,
+   the same in light and dark, with nothing in it that moves once drawn. */
 .notes-hero {
-  --hero-a: var(--accent);
-  --hero-b: color-mix(in oklab, var(--accent), #a855f7 55%);
-  --hero-c: color-mix(in oklab, var(--accent), #22d3ee 60%);
+  --hero-new: var(--accent);
+  --hero-better: color-mix(in oklab, var(--accent), #a855f7 60%);
+  --hero-fixed: #34c759;
+  --hero-security: #ff9f0a;
+  --hero-other: rgba(255, 255, 255, 0.42);
   position: relative;
   flex: none;
   height: 176px;
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  align-items: center;
+  gap: 30px;
+  padding: 0 32px;
   overflow: hidden;
-  isolation: isolate;
-  color: #fff;
-  background:
-    radial-gradient(120% 90% at 50% 120%, color-mix(in srgb, var(--hero-a) 38%, transparent), transparent 70%),
-    linear-gradient(165deg, #0b0f1e 0%, #111733 55%, #0d1226 100%);
-}
-.notes-hero__aurora {
-  position: absolute;
-  width: 62%;
-  aspect-ratio: 1.6;
-  border-radius: 50%;
-  filter: blur(38px);
-  opacity: 0.55;
-  mix-blend-mode: screen;
-  animation: notes-drift 14s ease-in-out infinite alternate;
-}
-.notes-hero__aurora--a {
-  left: -12%;
-  top: -40%;
-  background: var(--hero-a);
-}
-.notes-hero__aurora--b {
-  right: -14%;
-  top: -24%;
-  background: var(--hero-b);
-  animation-duration: 17s;
-  animation-delay: -6s;
-}
-.notes-hero__aurora--c {
-  left: 30%;
-  bottom: -70%;
-  background: var(--hero-c);
-  opacity: 0.4;
-  animation-duration: 20s;
-  animation-delay: -11s;
-}
-@keyframes notes-drift {
-  to {
-    transform: translate(8%, 10%) scale(1.12);
-  }
-}
-/* A faint field of dots, strongest round the mark. */
-.notes-hero__grid {
-  position: absolute;
-  inset: 0;
-  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.22) 1px, transparent 1.6px);
-  background-size: 16px 16px;
-  mask-image: radial-gradient(60% 75% at 50% 50%, #000 20%, transparent 80%);
-  opacity: 0.55;
-}
-/* Orbits round the mark, turning slowly, a dot riding each. */
-.notes-hero__ring {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 150px;
-  height: 150px;
-  margin: -75px 0 0 -75px;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  animation: notes-orbit 26s linear infinite;
-}
-.notes-hero__ring::after {
-  content: '';
-  position: absolute;
-  top: -3px;
-  left: calc(50% - 3px);
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 0 10px 2px color-mix(in srgb, var(--hero-c) 80%, transparent);
-}
-.notes-hero__ring--outer {
-  width: 236px;
-  height: 236px;
-  margin: -118px 0 0 -118px;
-  border-color: rgba(255, 255, 255, 0.08);
-  animation-duration: 40s;
-  animation-direction: reverse;
-}
-.notes-hero__ring--outer::after {
-  width: 4px;
-  height: 4px;
-  top: auto;
-  bottom: -2px;
-  left: 30%;
-  opacity: 0.7;
-}
-@keyframes notes-orbit {
-  to {
-    transform: rotate(360deg);
-  }
+  color: #f4f4f5;
+  background: #0f0f11;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 .notes-hero__mark {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 58px;
-  height: 58px;
-  margin: -29px 0 0 -29px;
+  display: block;
+  width: 120px;
+  height: 120px;
+}
+.notes-hero__facts {
   display: grid;
-  place-items: center;
-  animation: notes-mark 900ms var(--spring-slow) 60ms both;
-}
-.notes-hero__mark svg {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.35));
-}
-.notes-hero__glow {
-  position: absolute;
-  inset: -26px;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--hero-c) 55%, transparent), transparent);
-  filter: blur(12px);
-  animation: notes-breathe 5s ease-in-out infinite;
-}
-@keyframes notes-mark {
-  from {
-    opacity: 0;
-    transform: scale(0.8);
-    filter: blur(8px);
-  }
-}
-@keyframes notes-breathe {
-  50% {
-    opacity: 0.6;
-    transform: scale(0.88);
-  }
-}
-/* The release's subjects, as small frosted tiles that float. */
-.notes-hero__float {
-  position: absolute;
-  display: grid;
-  place-items: center;
-  border-radius: 9px;
-  color: rgba(255, 255, 255, 0.92);
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  backdrop-filter: blur(6px);
-  box-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.5);
-  transform: rotate(var(--tilt, 0deg));
-  animation:
-    notes-in 700ms var(--spring-slow) both,
-    notes-bob 6s ease-in-out infinite;
-}
-@keyframes notes-in {
-  from {
-    opacity: 0;
-    scale: 0.7;
-  }
-}
-@keyframes notes-bob {
-  50% {
-    translate: 0 -7px;
-  }
+  gap: 9px;
+  min-width: 0;
+  /* Clear of the close button. */
+  padding-right: 24px;
 }
 .notes-hero__badge {
-  position: absolute;
-  top: 14px;
-  left: 14px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  color: #0b0f1e;
-  background: #fff;
-  box-shadow: 0 4px 14px -4px rgba(0, 0, 0, 0.4);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.5);
 }
-/* The dialog's close button, as a round one over the banner. */
+.notes-hero__count {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.notes-hero__number {
+  font-size: 44px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.notes-hero__unit {
+  font-size: 15px;
+  color: rgba(255, 255, 255, 0.55);
+}
+.notes-hero__strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.notes-hero__cell {
+  width: 9px;
+  height: 9px;
+  background: var(--cell);
+  /* Each square lands whole, in turn: a step, no fade. */
+  animation: notes-cell 1ms steps(1, end) both;
+  animation-delay: calc(260ms + var(--i) * 26ms);
+}
+@keyframes notes-cell {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.notes-hero__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.62);
+  font-variant-numeric: tabular-nums;
+}
+.notes-hero__legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.notes-hero__legend i {
+  width: 7px;
+  height: 7px;
+  background: var(--cell);
+}
+/* The dialog's close button, quiet on the banner. */
 .notes .modal__close {
   top: 12px;
   right: 12px;
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
-  color: #0b0f1e;
-  background: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 4px 14px -4px rgba(0, 0, 0, 0.4);
+  color: rgba(255, 255, 255, 0.7);
+  background: rgba(255, 255, 255, 0.08);
 }
 .notes .modal__close:hover {
-  color: #0b0f1e;
-  background: #fff;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.15);
 }
 
 /* ---------------- Text ---------------- */
@@ -247,7 +163,7 @@
 .notes__row {
   width: 100%;
   display: grid;
-  grid-template-columns: 30px 1fr;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
   gap: 12px;
   align-items: start;
   padding: 8px 10px;
@@ -264,30 +180,63 @@ button.notes__row {
 button.notes__row:hover {
   background: var(--hover);
 }
+/* A quiet tile with the subject's icon in it, the group shown by one small
+   square on its corner, in the banner's colours: the strip's squares again. */
 .notes__icon {
-  width: 30px;
-  height: 30px;
+  --mark: var(--accent);
+  position: relative;
+  width: 32px;
+  height: 32px;
   display: grid;
   place-items: center;
-  border-radius: 8px;
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border-radius: 9px;
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 9%, transparent);
 }
-.notes__group[data-kind='better'] .notes__icon {
-  color: color-mix(in oklab, var(--accent), #a855f7 60%);
-  background: color-mix(in srgb, color-mix(in oklab, var(--accent), #a855f7 60%) 14%, transparent);
+.notes__icon::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 7px;
+  height: 7px;
+  background: var(--mark);
+  box-shadow: 0 0 0 2px var(--surface-3);
 }
-.notes__group[data-kind='fixed'] .notes__icon {
-  color: #34c759;
-  background: rgba(52, 199, 89, 0.13);
+.notes__icon[data-kind='better'] {
+  --mark: color-mix(in oklab, var(--accent), #a855f7 60%);
 }
-.notes__group[data-kind='security'] .notes__icon {
-  color: #ff9f0a;
-  background: rgba(255, 159, 10, 0.13);
+.notes__icon[data-kind='fixed'] {
+  --mark: #34c759;
 }
-.notes__group[data-kind='removed'] .notes__icon {
-  color: var(--text-2);
-  background: var(--hover);
+.notes__icon[data-kind='security'] {
+  --mark: #ff9f0a;
+}
+.notes__icon[data-kind='removed'],
+.notes__icon[data-kind='other'] {
+  --mark: var(--text-3);
+}
+/* A change with a photo: a small one at the row's end until it's opened, then the whole of it under the words. */
+.notes__thumb {
+  width: 56px;
+  height: 36px;
+  margin-top: 2px;
+  object-fit: cover;
+  object-position: center;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent);
+  outline: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
+  outline-offset: -1px;
+}
+.notes__shot {
+  display: block;
+  width: calc(100% - 44px);
+  margin: 2px 0 10px 44px;
+  border-radius: 10px;
+  outline: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
+  outline-offset: -1px;
+  background: #0f0f11;
 }
 .notes__text {
   display: grid;
@@ -341,11 +290,10 @@ button.notes__row:hover {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .notes-hero__aurora,
-  .notes-hero__ring,
-  .notes-hero__glow,
-  .notes-hero__float,
-  .notes-hero__mark {
+  .notes-hero__cell {
     animation: none;
   }
+}
+body[data-reduce-motion='on'] .notes-hero__cell {
+  animation: none;
 }

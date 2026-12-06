@@ -645,6 +645,8 @@ const KEYS = {
   ArrowUp: { key: 'ArrowUp', code: 'ArrowUp', windowsVirtualKeyCode: 38 },
   ArrowLeft: { key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37 },
   ArrowRight: { key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 },
+  Home: { key: 'Home', code: 'Home', windowsVirtualKeyCode: 36 },
+  End: { key: 'End', code: 'End', windowsVirtualKeyCode: 35 },
   Comma: { key: ',', code: 'Comma', windowsVirtualKeyCode: 188 },
   a: { key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65 }
 }

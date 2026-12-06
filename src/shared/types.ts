@@ -436,8 +436,8 @@ export type SeeThroughStyle =
   | 'diamond'
   | 'lines'
 
-/** How the model menu's reasoning slider draws its fill. */
-export type EffortStyle = 'characters' | 'dither' | 'braille' | 'blocks' | 'dots'
+/** The model menu's reasoning slider: stepped (a blue fill and ticks, the level rising out of the track while dragged), or a fill drawn in characters, dithered pixels, Braille, blocks or dots. */
+export type EffortStyle = 'stepped' | 'characters' | 'dither' | 'braille' | 'blocks' | 'dots'
 
 /** A chosen wallpaper that is a video rather than a picture, by its file's type. */
 export const isVideoWallpaper = (path: string | null | undefined): boolean => Boolean(path && /\.(mp4|m4v|mov|webm)$/i.test(path))
@@ -531,7 +531,7 @@ export interface Settings {
     fontSize: number
     fontSmoothing: boolean
     appIcon: AppIcon
-    /** How the model menu's reasoning slider draws its fill. Unset is characters. */
+    /** The model menu's reasoning slider. Unset is stepped. */
     effortStyle?: EffortStyle
     /**
      * See-through: the desktop's wallpaper drawn behind the app, lined up

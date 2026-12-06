@@ -32,7 +32,8 @@ const MARKS: Record<ProviderId, { color: string; text: string; full?: boolean }>
   coder: { color: '#090b0b', text: 'Co' },
   tailscale: { color: '#242424', text: 'TS' },
   lima: { color: '#2f6f4a', text: 'Lm' },
-  orbstack: { color: '#ffffff', text: 'Ob', full: true }
+  orbstack: { color: '#ffffff', text: 'Ob', full: true },
+  instabox: { color: '#111111', text: 'Ib' }
 }
 
 export function ProviderMark({ id, size = 26 }: { id: ProviderId; size?: number }): JSX.Element {

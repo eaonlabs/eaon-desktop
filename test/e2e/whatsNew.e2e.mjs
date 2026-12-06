@@ -38,6 +38,56 @@ scenario('after an update, what’s new comes up once with what changed', { time
   assert.equal(head.title, 'Here’s what’s new')
   assert.deepEqual(head.groups, ['New', 'Better', 'Fixed'])
   assert.equal(head.items, 5)
+
+  // The banner: Eaon's mark printed in square pixels, then still; the changes counted, a square each
+  // in its group's colour, and what they are. Nothing in the popup loops.
+  const hero = await page.waitFor(
+    () => {
+      const root = document.querySelector('.notes-hero')
+      const canvas = root?.querySelector('canvas')
+      if (!root || !canvas || canvas.width === 0) return null
+      const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data
+      let lit = 0
+      for (let i = 3; i < data.length; i += 4) if (data[i] > 0) lit++
+      const forever = document
+        .querySelector('.modal.notes')
+        .getAnimations({ subtree: true })
+        .filter((a) => a.effect?.getTiming().iterations === Infinity).length
+      const running = root.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length
+      // Printed and landed: the mark's pixels there, the strip's squares all down.
+      if (lit === 0 || running > 0) return null
+      return {
+        lit,
+        number: Number(root.querySelector('.notes-hero__number')?.textContent),
+        cells: [...root.querySelectorAll('.notes-hero__cell')].map((c) => c.dataset.kind),
+        legend: [...root.querySelectorAll('.notes-hero__legend > span')].map((s) => s.textContent),
+        badge: root.querySelector('.notes-hero__badge')?.textContent,
+        forever,
+        old: root.querySelectorAll('.notes-hero__aurora, .notes-hero__float, .notes-hero__ring, .notes-hero__glow').length
+      }
+    },
+    { message: 'the banner drawn and still' }
+  )
+  s.t.diagnostic(JSON.stringify({ ...hero, lit: undefined }))
+  assert.ok(hero.lit > 1000, 'the mark’s pixels drawn')
+  assert.equal(hero.number, hero.cells.length, 'a square for each change')
+  assert.ok(hero.number >= head.items, 'the count is every change, not only the first few shown')
+  assert.deepEqual([...new Set(hero.cells)], ['new', 'better', 'fixed'], 'the squares by group, in their order')
+  assert.ok(hero.legend.length === 3 && /^\d+ new$/.test(hero.legend[0]) && /^\d+ better$/.test(hero.legend[1]) && /^\d+ fixed$/.test(hero.legend[2]), hero.legend.join(' | '))
+  assert.equal(hero.badge, 'Beta update')
+  assert.equal(hero.forever, 0, 'nothing in the popup loops')
+  assert.equal(hero.old, 0)
+  const box = await page.eval(() => {
+    const r = document.querySelector('.notes-hero').getBoundingClientRect()
+    return { x: r.left, y: r.top, width: r.width, height: r.height }
+  })
+  const shot = await page.cdp.send('Page.captureScreenshot', { format: 'png', clip: { ...box, scale: 2 }, captureBeyondViewport: true })
+  if (process.env.EAON_E2E_ARTIFACTS) {
+    const { writeFileSync, mkdirSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    mkdirSync(join(process.env.EAON_E2E_ARTIFACTS, 'screens'), { recursive: true })
+    writeFileSync(join(process.env.EAON_E2E_ARTIFACTS, 'screens', 'whats-new-banner.png'), Buffer.from(shot.data, 'base64'))
+  }
   assert.match(head.all, /^See all \d+ changes$/)
   await s.shot(page, 'whats-new')
 
