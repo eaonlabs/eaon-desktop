@@ -84,6 +84,34 @@ test('the notes for an update take in the releases it skipped', () => {
   assert.equal(notesSince(releases, '9.9.9', null), null)
 })
 
+test('a release after its betas tells the whole of it, since the release before it, to beta users too; a beta only what was skipped', () => {
+  const releases = parseChangelog(
+    [
+      '## [Unreleased]',
+      '## [2.0.0] — 2026-02-02',
+      '### Added',
+      '- **Last touch.** Since the betas.',
+      '## [2.0.0-beta.2] — 2026-02-01',
+      '### Added',
+      '- **Beta two.** A thing.',
+      '## [2.0.0-beta.1] — 2026-01-20',
+      '### Fixed',
+      '- **Beta one.** A fix.',
+      '## [1.9.0] — 2026-01-01',
+      '### Added',
+      '- **Old.** Already had it.'
+    ].join('\n')
+  )
+  const all = ['2.0.0', '2.0.0-beta.2', '2.0.0-beta.1']
+  assert.deepEqual(notesSince(releases, '2.0.0', '1.9.0')!.releases, all, 'from the last release')
+  assert.deepEqual(notesSince(releases, '2.0.0', '2.0.0-beta.2')!.releases, all, 'from its last beta: still the whole of it')
+  assert.deepEqual(notesSince(releases, '2.0.0', null)!.releases, all, 'from Help → Release Notes')
+  assert.equal(notesSince(releases, '2.0.0', '2.0.0-beta.2')!.count, 3)
+  // A beta tells only what came since the one seen.
+  assert.deepEqual(notesSince(releases, '2.0.0-beta.2', '2.0.0-beta.1')!.releases, ['2.0.0-beta.2'])
+  assert.deepEqual(notesSince(releases, '2.0.0-beta.2', '1.9.0')!.releases, ['2.0.0-beta.2', '2.0.0-beta.1'])
+})
+
 test('the first few items show each group', () => {
   const groups = notesSince(parseChangelog(SAMPLE), '1.2.0', '1.0.0')!.groups
   const preview = previewGroups(groups, 5)

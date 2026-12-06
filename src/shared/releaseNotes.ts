@@ -236,14 +236,20 @@ export interface UpdateNotes {
 /**
  * What changed in `current` and every release since `since` (both names as
  * the changelog has them), with the groups of several releases put
- * together, newest first. Only `current` when `since` isn't in the
- * changelog, or isn't older. Null when the changelog says nothing about
- * `current`, as for a build that isn't a release.
+ * together, newest first. A release that isn't a beta goes back at least to
+ * the release before it that isn't one, its betas and all, whatever was seen
+ * last: someone who had its betas reads the whole of what it is, as everyone
+ * else does. Otherwise only `current` when `since` isn't in the changelog,
+ * or isn't older. Null when the changelog says nothing about `current`, as
+ * for a build that isn't a release.
  */
 export function notesSince(releases: ReleaseNotes[], current: string, since: string | null): UpdateNotes | null {
   const at = releases.findIndex((r) => r.name === current)
   if (at === -1) return null
-  const end = since ? releases.findIndex((r) => r.name === since) : -1
+  const seen = since ? releases.findIndex((r) => r.name === since) : -1
+  const stable = (name: string): boolean => !name.includes('-')
+  const lastStable = stable(current) ? releases.findIndex((r, i) => i > at && stable(r.name)) : -1
+  const end = Math.max(seen > at ? seen : -1, lastStable)
   const span = end > at ? releases.slice(at, end) : [releases[at]]
   const groups: NoteGroup[] = []
   for (const release of span) {
