@@ -1,6 +1,6 @@
 /**
  * The pictures for What's New (docs/whats-new, named in CHANGELOG.md): each
- * new feature as it looks, cropped close at 2×, from a tidy setup (a plain
+ * new feature as it looks, cropped close at the screen's 2×, from a tidy setup (a plain
  * prompt, a project with a few files), saved as PNG to EAON_SHOTS_OUT. Not a
  * test: skipped unless EAON_SHOTS_OUT is set. Turn them into what the app
  * bundles with `cwebp -q 86 <name>.png -o docs/whats-new/<name>.webp`.
@@ -13,7 +13,7 @@ import { openAde, scenario } from './fixtures.mjs'
 const OUT = process.env.EAON_SHOTS_OUT
 const skip = !OUT
 
-/** A close crop of what `selectors` cover (together), `pad` around it, at 2×. */
+/** A close crop of what `selectors` cover (together), `pad` around it, at the window's own scale (2× on a Mac). */
 async function crop(page, name, selectors, pad = 0) {
   const box = await page.eval(
     (selectors, pad) => {
@@ -29,7 +29,7 @@ async function crop(page, name, selectors, pad = 0) {
     pad
   )
   if (!box) throw new Error(`nothing to crop for ${name}: ${selectors.join(', ')}`)
-  const shot = await page.cdp.send('Page.captureScreenshot', { format: 'png', clip: { ...box, scale: 2 }, captureBeyondViewport: true })
+  const shot = await page.cdp.send('Page.captureScreenshot', { format: 'png', clip: { ...box, scale: 1 }, captureBeyondViewport: true })
   mkdirSync(OUT, { recursive: true })
   writeFileSync(join(OUT, `${name}.png`), Buffer.from(shot.data, 'base64'))
 }
