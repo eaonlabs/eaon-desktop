@@ -4,6 +4,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { ReasoningEffort } from '../src/renderer/src/components/composer/ReasoningEffort'
 import { RADIUS, TRACK, centerFor, shellGeom, shellPath, tickHeight } from '../src/renderer/src/components/composer/reasoningEffortShape'
+import { CHARGE_MS, grid, pixelFrame, type PixelScene } from '../src/renderer/src/components/composer/reasoningEffortPixels'
 
 /** The stepped reasoning slider in the model picker (composer/ReasoningEffort.tsx). */
 const html = (labels: string[], value: number): string =>
@@ -32,12 +33,55 @@ test('a model with two or seven levels gets that many ticks, rising from the low
   assert.equal(tickHeight(6, 7), 9.6)
 })
 
-test('the top level is marked for its deeper fill; nothing of its arrival is there until it is chosen here', () => {
+test('the top level is marked, with a canvas for its pixels; below it, not', () => {
   const top = html(['Low', 'Medium', 'High', 'Max'], 3)
   assert.match(top, /class="reasoning-effort" data-dragging="false" data-top=""/)
+  assert.match(top, /<canvas class="reasoning-effort__pixels"/)
   assert.doesNotMatch(html(['Low', 'Medium', 'High', 'Max'], 2), /data-top/)
-  // Opened already on it: the deeper fill, but no shine, ring, pop or flash.
-  assert.doesNotMatch(top, /reasoning-effort__shine|reasoning-effort__ring|data-pop|data-flash/)
+})
+
+// A control drawn 1.2× on a 2× screen: 2.4 device pixels to a unit, the fill at the top level.
+const scene: PixelScene = { width: Math.round(224 * 2.4), height: Math.round(52 * 2.4), scale: 2.4, fillW: 224, thumbX: 205 }
+
+test('the pixels sit on a grid of whole device pixels, inside the track, while the fill charges and once it has', () => {
+  const { cell, top, rows } = grid(scene)
+  assert.equal(cell, 6)
+  for (const t of [100, 300, 600, CHARGE_MS]) {
+    for (const px of pixelFrame(scene, t).filter((p) => p.inFill)) {
+      assert.equal(px.x % cell, 0, `on the grid across at ${t}ms`)
+      assert.ok(Number.isInteger(px.y) && px.y >= top && px.y < top + rows * cell, `inside the track at ${t}ms`)
+    }
+  }
+})
+
+test('charging: nothing past the front yet, and the front itself all lit, white', () => {
+  const { cell, cols, rows } = grid(scene)
+  const t = CHARGE_MS * 0.2
+  const front = (0.2 / 0.45) * cols
+  const pixels = pixelFrame(scene, t)
+  assert.ok(pixels.every((p) => !p.inFill || p.x / cell <= front), 'nothing past the front')
+  const atFront = pixels.filter((p) => p.inFill && p.x / cell === Math.floor(front))
+  assert.equal(atFront.length, rows)
+  assert.ok(atFront.every((p) => p.color === '#ffffff' && p.alpha === 1))
+})
+
+test('sparks jump out above the track from by the handle, then are gone', () => {
+  const { top } = grid(scene)
+  const mid = pixelFrame(scene, CHARGE_MS * 0.6).filter((p) => !p.inFill)
+  assert.ok(mid.length > 0, 'sparks mid-charge')
+  assert.ok(mid.some((p) => p.y < top), 'some above the track')
+  assert.ok(mid.every((p) => Math.abs(p.x - scene.thumbX * scene.scale) < 120), 'near the handle')
+  assert.equal(pixelFrame(scene, CHARGE_MS * 0.2).filter((p) => !p.inFill).length, 0, 'none before the charge reaches the handle')
+  assert.equal(pixelFrame(scene, CHARGE_MS).filter((p) => !p.inFill).length, 0, 'none once settled')
+})
+
+test('settled: a still texture, denser toward the handle, the same every time it is drawn', () => {
+  const { cell, cols } = grid(scene)
+  const settled = pixelFrame(scene, CHARGE_MS)
+  const left = settled.filter((p) => p.x / cell < cols / 2).length
+  const right = settled.length - left
+  assert.ok(right > left * 2, `denser toward the handle: ${left} | ${right}`)
+  assert.deepEqual(pixelFrame(scene, CHARGE_MS + 5000), settled, 'it does not move')
 })
 
 test('the levels run from one end cap to the other', () => {

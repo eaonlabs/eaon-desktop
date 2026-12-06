@@ -17,6 +17,7 @@ import {
   shellPath,
   tickHeight
 } from './reasoningEffortShape'
+import { CHARGE_MS, STEP_MS, drawPixels, type PixelScene } from './reasoningEffortPixels'
 import './reasoning-effort.css'
 
 /** Motion is off: the system setting or Eaon's own (Settings → Appearance). */
@@ -31,9 +32,10 @@ function still(): boolean {
  * level merge out of the track's top edge over the handle, then fold back
  * in when it is let go and it settles on the nearest level. ← → ↑ ↓, Home
  * and End step it. `onChange` fires once it settles on a different level.
- * The top level runs the fill deeper, blue into violet, and choosing it plays
- * once: a shine across the fill, a ring off the handle, a pop, the ticks
- * lighting up in turn (reasoning-effort.css).
+ * Choosing the top level supercharges it, in square pixels drawn in steps
+ * (reasoningEffortPixels.ts): the fill lights up column by column, the
+ * pixels by the handle flicker and spark out from behind it, and it settles
+ * into a still pixel texture that stays while the top level is chosen.
  */
 export function ReasoningEffort({
   labels,
@@ -65,8 +67,12 @@ export function ReasoningEffort({
   const [open, setOpen] = useState(0)
   const [dragging, setDragging] = useState(false)
   const [textW, setTextW] = useState(64)
-  /** How many times the top level has been chosen here: each one plays its arrival. */
+  /** How many times the top level has been chosen here: each one plays its supercharge. */
   const [burst, setBurst] = useState(0)
+  const playedRef = useRef(0)
+  const pixelsRef = useRef<HTMLCanvasElement>(null)
+  /** Where the fill ends and the handle is, for the pixels, read afresh each frame of the supercharge. */
+  const sceneRef = useRef({ fillW: 0, thumbX: 0 })
   const plateauTarget = plateauFor(textW)
   const plateauRef = useRef(plateauTarget)
   const [plateauW, setPlateauW] = useState(plateauTarget)
@@ -277,8 +283,51 @@ export function ReasoningEffort({
     if (w > 0 && Math.abs(w - textW) > 0.4) setTextW(w)
   }, [level, model, textW])
 
+  // The top level's pixels: the supercharge when it has just been chosen here, then (or straight
+  // away, opened already on it, or with motion turned down) the still texture; nothing below it.
+  const top = active === max && !dragging
+  sceneRef.current = { fillW, thumbX: (thumbLeft + thumbRight) / 2 }
+  useLayoutEffect(() => {
+    const canvas = pixelsRef.current
+    const ctx = canvas?.getContext('2d')
+    if (!canvas || !ctx) return
+    const rect = canvas.getBoundingClientRect()
+    const dpr = window.devicePixelRatio || 1
+    canvas.width = Math.round(rect.width * dpr)
+    canvas.height = Math.round(rect.height * dpr)
+    const scene = (): PixelScene => ({ width: canvas.width, height: canvas.height, scale: canvas.width / TRACK, ...sceneRef.current })
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+    if (!top) return
+    const fresh = burst > playedRef.current
+    playedRef.current = burst
+    if (!fresh || still()) return drawPixels(ctx, scene(), CHARGE_MS, burst)
+    const root = canvas.parentElement
+    if (root) root.dataset.charging = ''
+    const start = performance.now()
+    let raf = 0
+    let drawn = -1
+    const step = (now: number): void => {
+      const t = Math.min(CHARGE_MS, now - start)
+      const frame = Math.floor(t / STEP_MS)
+      // In steps, like a sprite: a new frame only when the step moves on.
+      if (frame !== drawn || t >= CHARGE_MS) {
+        drawn = frame
+        drawPixels(ctx, scene(), t, burst)
+      }
+      if (t < CHARGE_MS) raf = requestAnimationFrame(step)
+      else if (root) delete root.dataset.charging
+    }
+    raf = requestAnimationFrame(step)
+    return () => {
+      cancelAnimationFrame(raf)
+      if (root) delete root.dataset.charging
+    }
+  }, [burst, top])
+
   return (
-    <div className="reasoning-effort" data-dragging={dragging ? 'true' : 'false'} data-top={active === max && !dragging ? '' : undefined}>
+    <div className="reasoning-effort" data-dragging={dragging ? 'true' : 'false'} data-top={top ? '' : undefined}>
+      {/* The top level's pixels: over the fill, under the handle and the ticks. */}
+      <canvas ref={pixelsRef} className="reasoning-effort__pixels" aria-hidden />
       <svg className="reasoning-effort__shell" viewBox={`0 0 ${TRACK} ${BUMP_H + HEIGHT}`} aria-hidden>
         <defs>
           <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
@@ -326,30 +375,18 @@ export function ReasoningEffort({
         onPointerCancel={onPointerUp}
         onKeyDown={onKeyDown}
       >
-        <div className="reasoning-effort__fill" style={{ width: fillW }}>
-          {burst > 0 && <span key={burst} className="reasoning-effort__shine" />}
-        </div>
-        {/* Arriving at the top: each of these is new (keyed by the arrival), so its animation plays once. */}
-        {burst > 0 && (
-          <span key={`ring-${burst}`} className="reasoning-effort__ring" style={{ left: (thumbLeft + thumbRight) / 2, width: thumbW, height: thumbH }} />
-        )}
-        <div
-          key={`thumb-${burst}`}
-          className="reasoning-effort__thumb"
-          data-pop={burst > 0 ? '' : undefined}
-          style={{ left: thumbLeft, width: thumbW, height: thumbH, marginTop: -thumbH / 2 }}
-        />
+        <div className="reasoning-effort__fill" style={{ width: fillW }} />
+        <div className="reasoning-effort__thumb" style={{ left: thumbLeft, width: thumbW, height: thumbH, marginTop: -thumbH / 2 }} />
         {labels.map((label, index) => {
           const x = centerFor(index, count)
           const onThumb = x >= thumbLeft + 0.5 && x <= thumbRight - 0.5
           return (
             <span
-              key={`${label}-${burst}`}
+              key={label}
               className="reasoning-effort__tick"
               data-on-thumb={onThumb ? 'true' : 'false'}
               data-active={index === active && !onThumb ? 'true' : 'false'}
-              data-flash={burst > 0 ? '' : undefined}
-              style={{ left: x, height: tickHeight(index, count), animationDelay: burst > 0 ? `${index * 45}ms` : undefined }}
+              style={{ left: x, height: tickHeight(index, count) }}
             />
           )
         })}

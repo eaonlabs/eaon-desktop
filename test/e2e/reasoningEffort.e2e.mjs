@@ -92,6 +92,18 @@ scenario('the reasoning slider: stepped, the level rising out of the track while
     list.style.maxHeight = ''
     list.scrollTop = 0
   })
+  // The menu takes its place again a frame or so later, its list long again: wait for it to hold
+  // still, or the drag below is measured where the slider was and presses outside the menu.
+  await page.waitFor(
+    () => {
+      const r = document.querySelector('.reasoning-effort__track').getBoundingClientRect()
+      const at = `${Math.round(r.left)},${Math.round(r.top)}`
+      const still = window.__trackAt === at
+      window.__trackAt = at
+      return still
+    },
+    { interval: 150, message: 'the menu holding still' }
+  )
 
   const state = () =>
     page.eval(() => {
@@ -143,30 +155,42 @@ scenario('the reasoning slider: stepped, the level rising out of the track while
   await page.waitFor(async (before) => (await window.api.settings.get()).effort !== before, { args: [before], message: 'the top level kept' })
   const top = (await page.eval(() => window.api.settings.get())).effort
 
-  // Arriving at the top plays once: a shine across the fill, a ring off the handle, the handle
-  // pops, the ticks light up; and while it's chosen, the fill runs deeper.
-  const arrival = () =>
+  // At the top: a supercharge in square pixels on the canvas (the fill lighting up, flicker, sparks
+  // above the track), then a still pixel texture in the track only, for as long as it's chosen.
+  const pixels = () =>
     page.eval(() => {
       const root = document.querySelector('.reasoning-effort')
-      const name = (sel) => getComputedStyle(root.querySelector(sel) ?? root).animationName
-      return {
-        top: root.hasAttribute('data-top'),
-        deeper: getComputedStyle(root.querySelector('.reasoning-effort__fill'), '::before').opacity,
-        shine: name('.reasoning-effort__shine'),
-        ring: name('.reasoning-effort__ring'),
-        pop: name('.reasoning-effort__thumb[data-pop]'),
-        flash: root.querySelectorAll('.reasoning-effort__tick[data-flash]').length,
-        rings: root.querySelectorAll('.reasoning-effort__ring').length
-      }
+      const canvas = root.querySelector('.reasoning-effort__pixels')
+      const { width, height } = canvas
+      const data = canvas.getContext('2d').getImageData(0, 0, width, height).data
+      const trackTop = Math.round((20 / 52) * height)
+      let above = 0
+      let inTrack = 0
+      for (let y = 0; y < height; y++)
+        for (let x = 0; x < width; x++) {
+          if (data[(y * width + x) * 4 + 3] === 0) continue
+          if (y < trackTop) above++
+          else inTrack++
+        }
+      return { top: root.hasAttribute('data-top'), charging: root.hasAttribute('data-charging'), above, inTrack }
     })
-  await page.waitFor(() => getComputedStyle(document.querySelector('.reasoning-effort__fill'), '::before').opacity === '1', { message: 'the deeper fill at the top' })
-  const arrived = await arrival()
-  assert.equal(arrived.top, true)
-  assert.equal(arrived.shine, 're-shine')
-  assert.equal(arrived.ring, 're-ring')
-  assert.equal(arrived.pop, 're-pop')
-  assert.equal(arrived.flash, rest.max + 1, 'every tick lights up')
-  await s.shot(page, 'top-arrival')
+  const settledTexture = (message) =>
+    page.waitFor(
+      () => {
+        const root = document.querySelector('.reasoning-effort')
+        if (root.hasAttribute('data-charging') || !root.hasAttribute('data-top')) return false
+        const canvas = root.querySelector('.reasoning-effort__pixels')
+        const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data
+        for (let i = 3; i < data.length; i += 4) if (data[i] > 0) return true
+        return false
+      },
+      { message }
+    )
+  await settledTexture('the pixel texture settled in after the drag')
+  const settled = await pixels()
+  assert.ok(settled.inTrack > 0, 'pixels in the fill')
+  assert.equal(settled.above, 0, 'no sparks left above the track once settled')
+  await s.shot(page, 'top-settled')
 
   // The keys step it. (The picker hears of the kept level a moment after it is
   // saved, and glides to it; so wait for each step to land rather than read it at once.)
@@ -177,19 +201,27 @@ scenario('the reasoning slider: stepped, the level rising out of the track while
   await page.press('ArrowLeft')
   await lands(rest.max - 1, '← one level down')
   await page.waitFor(async (top) => (await window.api.settings.get()).effort !== top, { args: [top], message: 'one level down kept' })
-  assert.equal((await arrival()).top, false, 'off the top, the plain fill')
+  const below = await pixels()
+  assert.equal(below.top, false)
+  assert.equal(below.inTrack + below.above, 0, 'off the top, no pixels')
   await page.press('Home')
   await lands(0, 'Home to the lowest')
-  // End goes back to the top, and it plays again (one ring, new).
-  const ringBefore = await page.eval(() => {
-    window.__ring = document.querySelector('.reasoning-effort__ring')
-    return Boolean(window.__ring)
-  })
-  assert.equal(ringBefore, true)
+  // End goes back to the top: it supercharges again, sparks jumping out above the track.
   await page.press('End')
   await lands(rest.max, 'End to the top')
-  assert.equal(await page.eval(() => document.querySelectorAll('.reasoning-effort__ring').length === 1 && document.querySelector('.reasoning-effort__ring') !== window.__ring), true, 'a new ring for the new arrival')
-  assert.equal((await arrival()).top, true)
+  await page.waitFor(
+    () => {
+      const root = document.querySelector('.reasoning-effort')
+      const canvas = root.querySelector('.reasoning-effort__pixels')
+      const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, Math.round((20 / 52) * canvas.height)).data
+      for (let i = 3; i < data.length; i += 4) if (data[i] > 0) return root.hasAttribute('data-charging')
+      return false
+    },
+    { message: 'sparks above the track while it charges' }
+  )
+  await s.shot(page, 'top-charging')
+  await settledTexture('settled again')
+  assert.equal((await pixels()).above, 0)
   // Back down, for the old track below (which keeps stirring at its top level).
   await page.press('Home')
   await lands(0, 'Home again')
