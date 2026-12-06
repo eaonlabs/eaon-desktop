@@ -394,8 +394,8 @@
   padding: 11px 12px 12px;
   border-top: 1px solid var(--mp-line);
 }
-/* The stepped control, scaled up to the menu's width, with no line over it: the room its
-   shoulder rises into above the track is the space between it and the list. */
+/* The stepped control, a size up and centred, with no line over it: the room its shoulder
+   rises into above the track is the space between it and the list. */
 .mp__foot[data-look='stepped'] {
   display: flex;
   justify-content: center;
@@ -403,7 +403,7 @@
   border-top: 0;
 }
 .mp__foot[data-look='stepped'] .reasoning-effort {
-  zoom: 1.4;
+  zoom: 1.2;
 }
 
 @media (prefers-reduced-motion: reduce) {

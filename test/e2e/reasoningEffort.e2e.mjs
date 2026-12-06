@@ -52,7 +52,7 @@ scenario('the reasoning slider: stepped, the level rising out of the track while
   await openPicker(page)
   await page.find('.mp__foot .reasoning-effort')
   assert.equal(await page.eval(() => document.querySelector('.effort-track')), null, 'the old track is not the default any more')
-  // Across the menu, with no line over it.
+  // A size up (224 wide on its own), with no line over it.
   const fit = await page.eval(() => {
     const foot = document.querySelector('.mp__foot')
     return {
@@ -62,7 +62,8 @@ scenario('the reasoning slider: stepped, the level rising out of the track while
     }
   })
   assert.equal(fit.line, '0px', 'no line between the list and the slider')
-  assert.ok(fit.slider > fit.menu - 40, `the slider spans the menu: ${fit.slider} of ${fit.menu}`)
+  assert.ok(Math.abs(fit.slider - 224 * 1.2) < 2, `the slider a size up: ${fit.slider}`)
+  assert.ok(fit.slider < fit.menu - 40, `with room either side in the menu: ${fit.slider} of ${fit.menu}`)
 
   const state = () =>
     page.eval(() => {
