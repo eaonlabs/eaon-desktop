@@ -1,0 +1,128 @@
+/**
+ * The model picker's reasoning slider, stepped (composer/ReasoningEffort.tsx),
+ * the default look: dragged, the model and the level rise out of the track's
+ * top over a wider handle, then fold back in as it settles on the nearest
+ * level; the keys step it; the level chosen is kept. The other looks
+ * (Settings → Appearance → Reasoning slider) still draw the old track.
+ * Against the fake Codex (test/fixtures/fake-codex.mjs), whose models take
+ * three to six levels.
+ */
+import assert from 'node:assert/strict'
+import { chmodSync, copyFileSync, mkdirSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { scenario } from './fixtures.mjs'
+
+const FAKE_CODEX = fileURLToPath(new URL('../fixtures/fake-codex.mjs', import.meta.url))
+
+function fakeCodex(s) {
+  const base = join(dirname(s.homeDir), 'codex')
+  const bin = join(base, 'bin', 'codex')
+  mkdirSync(dirname(bin), { recursive: true })
+  copyFileSync(FAKE_CODEX, bin)
+  chmodSync(bin, 0o755)
+  const state = join(base, 'state')
+  mkdirSync(state, { recursive: true })
+  return { EAON_CODEX_BIN: bin, FAKE_CODEX_STATE: state, FAKE_CODEX_ACCOUNT: 'chatgpt:plus' }
+}
+
+/** @param {import('./harness.mjs').Page} page */
+async function openPicker(page) {
+  for (let attempt = 0; ; attempt++) {
+    await page.click('.chip--model')
+    const opened = await page
+      .waitFor(() => Boolean(document.querySelector('.mp')), { message: 'the model picker to open', timeout: 3000 })
+      .then(() => true, () => false)
+    if (opened) break
+    if (attempt === 2) assert.fail('the model picker never opened')
+  }
+  await page.waitFor(() => {
+    const picker = document.querySelector('.mp')
+    return picker && picker.getAnimations({ subtree: true }).every((a) => a.playState !== 'running')
+  }, { message: 'the model picker to finish opening' })
+}
+
+scenario('the reasoning slider: stepped, the level rising out of the track while dragged, the keys step it', { timeout: 150_000 }, async (s) => {
+  const app = await s.launch({ env: fakeCodex(s) })
+  const page = app.page
+  await page.waitFor(async () => (await window.api.engines.refresh()).find((e) => e.id === 'codex')?.auth.state === 'signed-in', { timeout: 30_000, message: 'the fake Codex signed in' })
+  await page.click('.chip--model.chip--connect', { text: /Use Codex/ })
+  await page.waitFor(async () => (await window.api.settings.get()).selectedEngine === 'codex', { message: 'Chat on Codex' })
+  await page.waitFor(() => !document.querySelector('.chip--connect'), { message: 'the button to show the model' })
+  await openPicker(page)
+  await page.find('.mp__foot .reasoning-effort')
+  assert.equal(await page.eval(() => document.querySelector('.effort-track')), null, 'the old track is not the default any more')
+
+  const state = () =>
+    page.eval(() => {
+      const root = document.querySelector('.reasoning-effort')
+      const track = root.querySelector('[role="slider"]')
+      return {
+        dragging: root.dataset.dragging,
+        now: Number(track.getAttribute('aria-valuenow')),
+        max: Number(track.getAttribute('aria-valuemax')),
+        text: track.getAttribute('aria-valuetext'),
+        label: Number(getComputedStyle(root.querySelector('.reasoning-effort__label')).opacity),
+        shoulder: root.querySelector('path').getAttribute('d').includes('C'),
+        thumb: root.querySelector('.reasoning-effort__thumb').getBoundingClientRect().width
+      }
+    })
+  const rest = await state()
+  assert.ok(rest.max >= 2, `the model takes ${rest.max + 1} levels`)
+  assert.equal(rest.label, 0, 'the label folded away at rest')
+  assert.equal(rest.shoulder, false, 'the plain pill at rest')
+  const before = (await page.eval(() => window.api.settings.get())).effort
+
+  // Drag from the handle to the far end, and hold.
+  const box = await page.eval(() => {
+    const r = document.querySelector('.reasoning-effort__track').getBoundingClientRect()
+    const t = document.querySelector('.reasoning-effort__thumb').getBoundingClientRect()
+    return { left: r.left, right: r.right, y: r.top + r.height / 2, thumb: t.left + t.width / 2 }
+  })
+  const mouse = (type, x, buttons = 1) => page.cdp.send('Input.dispatchMouseEvent', { type, x, y: box.y, button: 'left', buttons, clickCount: type === 'mouseMoved' ? 0 : 1 })
+  await mouse('mouseMoved', box.thumb, 0)
+  await mouse('mousePressed', box.thumb)
+  for (let i = 1; i <= 8; i++) await mouse('mouseMoved', box.thumb + ((box.right - 4 - box.thumb) * i) / 8)
+  await page.waitFor(() => {
+    const root = document.querySelector('.reasoning-effort')
+    return root.dataset.dragging === 'true' && Number(getComputedStyle(root.querySelector('.reasoning-effort__label')).opacity) > 0.99
+  }, { message: 'the model and the level risen out of the track' })
+  const held = await state()
+  assert.equal(held.shoulder, true, 'the shoulder is up')
+  assert.ok(held.thumb > rest.thumb + 4, `the handle widens while held: ${rest.thumb} → ${held.thumb}`)
+  assert.equal(held.now, held.max)
+  await s.shot(page, 'dragging')
+
+  // Let go: it folds back in and settles on the top level, which is kept.
+  await mouse('mouseReleased', box.right - 4, 0)
+  await page.waitFor(() => {
+    const root = document.querySelector('.reasoning-effort')
+    return root.dataset.dragging === 'false' && Number(getComputedStyle(root.querySelector('.reasoning-effort__label')).opacity) === 0 && !root.querySelector('path').getAttribute('d').includes('C')
+  }, { message: 'folded back into the track' })
+  assert.equal((await state()).now, rest.max)
+  await page.waitFor(async (before) => (await window.api.settings.get()).effort !== before, { args: [before], message: 'the top level kept' })
+  const top = (await page.eval(() => window.api.settings.get())).effort
+
+  // The keys step it. (The picker hears of the kept level a moment after it is
+  // saved, and glides to it; so wait for each step to land rather than read it at once.)
+  const lands = (now, message) =>
+    page.waitFor((now) => Number(document.querySelector('.reasoning-effort__track').getAttribute('aria-valuenow')) === now, { args: [now], message })
+  await page.waitFor(async (top) => (await window.api.settings.get()).effort === top, { args: [top], message: 'the picker holds the top level' })
+  await page.eval(() => document.querySelector('.reasoning-effort__track').focus())
+  await page.press('ArrowLeft')
+  await lands(rest.max - 1, '← one level down')
+  await page.waitFor(async (top) => (await window.api.settings.get()).effort !== top, { args: [top], message: 'one level down kept' })
+  await page.press('Home')
+  await lands(0, 'Home to the lowest')
+
+  // The old looks are still there to pick (Settings → Appearance → Reasoning slider).
+  await page.eval(async () => {
+    const { appearance } = await window.api.settings.get()
+    await window.api.settings.patch({ appearance: { ...appearance, effortStyle: 'characters' } })
+  })
+  await page.reload()
+  await page.waitFor(() => Boolean(document.querySelector('.chip--model')) && !document.querySelector('.chip--connect'), { message: 'the model button back' })
+  await openPicker(page)
+  await page.find('.mp__foot .effort-track')
+  assert.equal(await page.eval(() => document.querySelector('.reasoning-effort')), null)
+})

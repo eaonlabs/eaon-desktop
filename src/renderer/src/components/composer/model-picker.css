@@ -394,6 +394,12 @@
   padding: 11px 12px 12px;
   border-top: 1px solid var(--mp-line);
 }
+/* The stepped control is its own fixed size: centred, its shoulder's room above the track. */
+.mp__foot[data-look='stepped'] {
+  display: flex;
+  justify-content: center;
+  padding-top: 6px;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .mp__tab-name,

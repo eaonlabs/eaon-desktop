@@ -159,10 +159,10 @@ export function AppearancePage(): JSX.Element {
               ]}
             />
           </Row>
-          <Row title="Reasoning slider" description="How the model menu’s reasoning track draws its fill">
+          <Row title="Reasoning slider" description="How the model menu’s reasoning track looks">
             <Select
               width={130}
-              value={a.effortStyle ?? 'characters'}
+              value={a.effortStyle ?? 'stepped'}
               onChange={(effortStyle) => void patchSettings({ appearance: { effortStyle } })}
               options={EFFORT_STYLES}
             />
@@ -301,8 +301,9 @@ function ThemeSwatch({ palette, tone }: { palette: Palette; tone: 'light' | 'dar
  * picks. The OS only says which picture the desktop shows on macOS and
  * Windows; anywhere, Eaon's and a chosen one work.
  */
-/** The reasoning slider's fills. */
+/** The reasoning slider's looks. */
 const EFFORT_STYLES: { value: EffortStyle; label: string }[] = [
+  { value: 'stepped', label: 'Stepped' },
   { value: 'characters', label: 'Characters' },
   { value: 'dither', label: 'Dither' },
   { value: 'braille', label: 'Braille' },

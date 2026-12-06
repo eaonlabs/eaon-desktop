@@ -20,6 +20,7 @@ import { useApp } from '../../state/store'
 import { Popover } from '../ui'
 import { LinkAccounts } from '../LinkAccounts'
 import { EffortTrack } from './EffortTrack'
+import { ReasoningEffort } from './ReasoningEffort'
 import { modKey, modLabel } from '../../lib/platform'
 import { ENGINE_MARK, markKey, optionMark, ProviderMark } from './ProviderMark'
 import { useSetupAction } from './setupActions'
@@ -518,14 +519,23 @@ export function ModelPicker({
         </div>
 
         {!onPick && !adaptive && (current || engineChoice) && effort && efforts.length >= 2 && (
-          <div className="mp__foot">
-            <EffortTrack
-              labels={efforts.map((level) => EFFORT_LABEL[level])}
-              value={Math.max(0, efforts.indexOf(effort))}
-              model={engineChoice?.label ?? current?.label ?? ''}
-              look={settings?.appearance.effortStyle}
-              onChange={(index) => setEffort(efforts[index])}
-            />
+          <div className="mp__foot" data-look={settings?.appearance.effortStyle ?? 'stepped'}>
+            {(settings?.appearance.effortStyle ?? 'stepped') === 'stepped' ? (
+              <ReasoningEffort
+                labels={efforts.map((level) => EFFORT_LABEL[level])}
+                value={Math.max(0, efforts.indexOf(effort))}
+                model={engineChoice?.label ?? current?.label ?? ''}
+                onChange={(index) => setEffort(efforts[index])}
+              />
+            ) : (
+              <EffortTrack
+                labels={efforts.map((level) => EFFORT_LABEL[level])}
+                value={Math.max(0, efforts.indexOf(effort))}
+                model={engineChoice?.label ?? current?.label ?? ''}
+                look={settings?.appearance.effortStyle}
+                onChange={(index) => setEffort(efforts[index])}
+              />
+            )}
           </div>
         )}
       </Popover>

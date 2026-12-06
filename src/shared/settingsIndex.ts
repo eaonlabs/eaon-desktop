@@ -99,7 +99,7 @@ export const SETTINGS_ROWS: SettingsRowEntry[] = [
   { page: "appearance", title: "Reduce motion", description: "Reduce animations or match your system", section: "Preferences" },
   { page: "appearance", title: "UI font size", description: "Adjust the base size used for the app UI", section: "Preferences" },
   { page: "appearance", title: "Text weight", description: "How heavy text looks across the app", section: "Preferences" },
-  { page: "appearance", title: "Reasoning slider", description: "How the model menu’s reasoning track draws its fill", section: "Preferences" },
+  { page: "appearance", title: "Reasoning slider", description: "How the model menu’s reasoning track looks", section: "Preferences" },
   { page: "appearance", title: "Font smoothing", description: "Use native macOS font anti-aliasing", section: "Preferences" },
   { page: "appearance", title: "See-through", description: "Show a wallpaper through the window, with the panels as frosted glass over it", section: "Window" },
   { page: "appearance", title: "Wallpaper", description: "A video of your own, filling the screen A picture of your own, filling the screen One of Eaon’s, in its light or dark version to go with the theme Your desktop’s picture can’t be found or read, so Eaon’s stands in. If an app draws your desktop, like a live wallpaper, choose Custom and pick its picture or video Your desktop’s wallpaper, lined up with the screen", section: "Window" },
