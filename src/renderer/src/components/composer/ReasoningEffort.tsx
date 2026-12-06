@@ -194,7 +194,9 @@ export function ReasoningEffort({
   function valueFrom(clientX: number): number {
     const rect = trackRef.current?.getBoundingClientRect()
     if (!rect) return valueRef.current
-    const t = (clientX - rect.left - RADIUS) / (rect.width - RADIUS * 2)
+    // Drawn larger (a CSS zoom where it sits), the end caps are larger on screen too.
+    const radius = RADIUS * (rect.width / TRACK)
+    const t = (clientX - rect.left - radius) / (rect.width - radius * 2)
     return clamp(t * max, 0, max)
   }
 
@@ -262,7 +264,9 @@ export function ReasoningEffort({
   const labelX = (plateau.topL + plateau.topR) / 2 + (plateau.insetL - plateau.insetR) / 2
 
   useLayoutEffect(() => {
-    const w = labelRef.current?.getBoundingClientRect().width ?? 0
+    // In the control's own units, however large it is drawn.
+    const scale = (trackRef.current?.getBoundingClientRect().width ?? TRACK) / TRACK || 1
+    const w = (labelRef.current?.getBoundingClientRect().width ?? 0) / scale
     if (w > 0 && Math.abs(w - textW) > 0.4) setTextW(w)
   }, [level, model, textW])
 
