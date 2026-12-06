@@ -145,15 +145,17 @@ scenario('pictures: the reasoning slider supercharged at the top', { skip, timeo
   await page.waitFor(() => document.querySelector('.mp').getAnimations({ subtree: true }).every((a) => a.playState !== 'running'), { message: 'the menu open' })
   await page.eval(() => document.querySelector('.reasoning-effort__track').focus())
   await page.press('End')
-  // The moment the sparks are out above the track.
+  // At the top, charged and settled: the pixel texture in the fill.
   await page.waitFor(
     () => {
-      const canvas = document.querySelector('.reasoning-effort__pixels')
-      const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, Math.round((20 / 52) * canvas.height)).data
+      const root = document.querySelector('.reasoning-effort')
+      if (!root?.hasAttribute('data-top') || root.hasAttribute('data-charging')) return false
+      const canvas = root.querySelector('.reasoning-effort__pixels')
+      const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data
       for (let i = 3; i < data.length; i += 4) if (data[i] > 0) return true
       return false
     },
-    { message: 'sparks' }
+    { message: 'the top level, charged' }
   )
   await page.eval(() => document.activeElement?.blur())
   await crop(page, 'reasoning', ['.mp__foot'], 0)
