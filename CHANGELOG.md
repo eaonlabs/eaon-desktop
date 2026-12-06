@@ -5,6 +5,8 @@ All notable changes to Eaon are documented here. Format loosely follows
 
 ## [Unreleased]
 
+## [2026.7.9] — 2026-12-06
+
 ### Added
 - **Minimize a terminal in the ADE.** The new – on a terminal's title bar (or Minimize in its menu) puts it away under the grid as a chip, and the other terminals take its room. What runs in it keeps running: the chip's dot is green while it works, and lights up when another agent types into it. Click the chip to bring it back, or right-click it to close it. A minimized terminal stays minimized when Eaon starts again. ![Two terminals side by side, and a third minimized to a chip under them](docs/whats-new/minimize.webp)
 - **Instabox sandboxes as environments.** With the instabox CLI installed and signed in, Environments lists your sandboxes (a paused one says how to resume it), and picking one sets up ssh to it. Its certificates last an hour, so Eaon asks Instabox for a new one when the one it has is getting old, before connecting.
