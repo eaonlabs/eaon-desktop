@@ -1,12 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Provider } from '../src/shared/types'
-import {
-  clampSwarmConcurrency,
-  pickDefaultSwarmModel,
-  resolveSwarmTarget,
-  swarmTargetSummary
-} from '../src/shared/swarmAccounts'
+import { clampSwarmConcurrency, pickDefaultSwarmModel, resolveSwarmTarget, swarmTargetSummary } from '../src/shared/swarmAccounts'
 
 function makeProvider(overrides: Partial<Provider> & { id: string; name: string }): Provider {
   return {
@@ -21,69 +16,70 @@ function makeProvider(overrides: Partial<Provider> & { id: string; name: string 
   }
 }
 
-test('pickDefaultSwarmModel prefers GPT-6-Astra when present on an OpenAI / ChatGPT account', () => {
-  const chatgpt = makeProvider({
-    id: 'chatgpt',
-    name: 'ChatGPT',
-    models: [
-      { id: 'gpt-5-mini', label: 'GPT-5 Mini', providerId: 'chatgpt', tools: true },
-      { id: 'gpt-6-astra', label: 'GPT-6-Astra', providerId: 'chatgpt', tools: true },
-      { id: 'gpt-5.4', label: 'GPT-5.4', providerId: 'chatgpt', tools: true }
-    ]
-  })
-  const picked = pickDefaultSwarmModel(chatgpt)
-  assert.equal(picked?.id, 'gpt-6-astra')
-  assert.equal(picked?.label, 'GPT-6-Astra')
+const chatgpt = makeProvider({
+  id: 'chatgpt',
+  name: 'ChatGPT',
+  models: [
+    { id: 'gpt-6.1-sol', label: 'GPT-6.1-Sol', providerId: 'chatgpt', tools: true },
+    { id: 'gpt-6-astra', label: 'GPT-6-Astra', providerId: 'chatgpt', tools: true }
+  ]
+})
+const anthropic = makeProvider({
+  id: 'anthropic',
+  name: 'Anthropic',
+  auth: 'key',
+  models: [{ id: 'claude-sonnet-5', label: 'Claude Sonnet 5', providerId: 'anthropic', tools: true }]
 })
 
-test('resolveSwarmTarget routes sub-agents to the connected OpenAI account and GPT-6-Astra', () => {
-  const anthropic = makeProvider({
-    id: 'anthropic',
-    name: 'Anthropic',
-    auth: 'key',
-    hasKey: true,
-    models: [{ id: 'claude-sonnet-5', label: 'Claude Sonnet 5', providerId: 'anthropic', tools: true }]
+test('the default swarm model is the chat’s own when the account has it, else the account’s first, never one picked by name', () => {
+  assert.equal(pickDefaultSwarmModel(chatgpt, 'gpt-6-astra')?.id, 'gpt-6-astra')
+  assert.equal(pickDefaultSwarmModel(chatgpt, 'claude-sonnet-5')?.id, 'gpt-6.1-sol')
+  assert.equal(pickDefaultSwarmModel(chatgpt)?.id, 'gpt-6.1-sol')
+  const noTools = makeProvider({
+    id: 'x',
+    name: 'X',
+    models: [
+      { id: 'plain', label: 'Plain', providerId: 'x', tools: false },
+      { id: 'agentic', label: 'Agentic', providerId: 'x', tools: true }
+    ]
   })
-  const chatgpt = makeProvider({
-    id: 'chatgpt',
-    name: 'ChatGPT',
-    auth: 'oauth',
-    hasKey: true,
-    models: [{ id: 'gpt-6-astra', label: 'GPT-6-Astra', providerId: 'chatgpt', tools: true }]
-  })
+  assert.equal(pickDefaultSwarmModel(noTools)?.id, 'agentic')
+})
 
-  const resolved = resolveSwarmTarget(
-    { subagentProviderId: 'chatgpt', subagentModelId: 'gpt-6-astra' },
-    [anthropic, chatgpt],
-    'anthropic',
-    'claude-sonnet-5'
-  )
+test('a chosen account and model route sub-agents there, whatever the chat uses', () => {
+  const resolved = resolveSwarmTarget({ subagentProviderId: 'chatgpt', subagentModelId: 'gpt-6-astra' }, [anthropic, chatgpt], 'anthropic', 'claude-sonnet-5')
   assert.equal(resolved.error, undefined)
   assert.equal(resolved.provider?.id, 'chatgpt')
   assert.equal(resolved.modelId, 'gpt-6-astra')
   assert.equal(resolved.modelLabel, 'GPT-6-Astra')
 })
 
-test('resolveSwarmTarget returns an actionable error when the selected swarm account is disconnected', () => {
-  const chatgpt = makeProvider({
-    id: 'chatgpt',
-    name: 'ChatGPT',
-    auth: 'oauth',
-    hasKey: false,
-    models: [{ id: 'gpt-6-astra', label: 'GPT-6-Astra', providerId: 'chatgpt', tools: true }]
-  })
-
-  const resolved = resolveSwarmTarget(
-    { subagentProviderId: 'chatgpt', subagentModelId: 'gpt-6-astra' },
-    [chatgpt],
-    'chatgpt',
-    'gpt-6-astra'
-  )
-  assert.equal(resolved.provider, null)
-  assert.match(resolved.error ?? '', /Connect your ChatGPT account/i)
+test('a chosen account with no chosen model uses the account’s default rather than the chat’s model from elsewhere', () => {
+  const resolved = resolveSwarmTarget({ subagentProviderId: 'chatgpt', subagentModelId: null }, [anthropic, chatgpt], 'anthropic', 'claude-sonnet-5')
+  assert.equal(resolved.provider?.id, 'chatgpt')
+  assert.equal(resolved.modelId, 'gpt-6.1-sol')
 })
 
-test('resolveSwarmTarget prefers a connected provider when only subagentModelId is set', () => {
+test('an account that isn’t ready says why, in the readiness reason’s own words', () => {
+  const signedOut = { ...chatgpt, hasKey: false, signedIn: false }
+  const out = resolveSwarmTarget({ subagentProviderId: 'chatgpt', subagentModelId: 'gpt-6-astra' }, [signedOut], 'chatgpt', 'gpt-6-astra')
+  assert.equal(out.provider, null)
+  assert.match(out.error ?? '', /not signed in to ChatGPT/)
+
+  // Switched off in Model providers: not "isn't connected", which a new sign-in wouldn't fix.
+  const off = { ...chatgpt, enabled: false }
+  const offOut = resolveSwarmTarget({ subagentProviderId: 'chatgpt', subagentModelId: null }, [off], 'chatgpt', 'gpt-6-astra')
+  assert.equal(offOut.provider, null)
+  assert.match(offOut.error ?? '', /turned off in Model providers/)
+})
+
+test('a chosen model the account no longer offers fails instead of quietly running on another', () => {
+  const resolved = resolveSwarmTarget({ subagentProviderId: 'chatgpt', subagentModelId: 'gpt-5-retired' }, [chatgpt], 'chatgpt', 'gpt-6.1-sol')
+  assert.equal(resolved.provider, null)
+  assert.match(resolved.error ?? '', /no longer offers gpt-5-retired/)
+})
+
+test('only a model id, saved before accounts could be chosen, prefers a ready provider that has it', () => {
   const disconnectedOpenai = makeProvider({
     id: 'openai',
     name: 'OpenAI',
@@ -91,22 +87,15 @@ test('resolveSwarmTarget prefers a connected provider when only subagentModelId 
     hasKey: false,
     models: [{ id: 'gpt-6-astra', label: 'GPT-6-Astra', providerId: 'openai', tools: true }]
   })
-  const connectedChatgpt = makeProvider({
-    id: 'chatgpt',
-    name: 'ChatGPT',
-    auth: 'oauth',
-    hasKey: true,
-    models: [{ id: 'gpt-6-astra', label: 'GPT-6-Astra', providerId: 'chatgpt', tools: true }]
-  })
-
-  const resolved = resolveSwarmTarget(
-    { subagentProviderId: null, subagentModelId: 'gpt-6-astra' },
-    [disconnectedOpenai, connectedChatgpt],
-    'openai',
-    'gpt-5'
-  )
+  const resolved = resolveSwarmTarget({ subagentProviderId: null, subagentModelId: 'gpt-6-astra' }, [disconnectedOpenai, chatgpt], 'openai', 'gpt-5')
   assert.equal(resolved.provider?.id, 'chatgpt')
   assert.equal(resolved.modelId, 'gpt-6-astra')
+})
+
+test('nothing chosen runs sub-agents on the chat’s own provider and model', () => {
+  const resolved = resolveSwarmTarget({ subagentProviderId: null, subagentModelId: null }, [anthropic, chatgpt], 'anthropic', 'claude-sonnet-5')
+  assert.equal(resolved.provider?.id, 'anthropic')
+  assert.equal(resolved.modelId, 'claude-sonnet-5')
 })
 
 test('clampSwarmConcurrency keeps parallelism within 2..6', () => {
@@ -116,16 +105,21 @@ test('clampSwarmConcurrency keeps parallelism within 2..6', () => {
   assert.equal(clampSwarmConcurrency(99), 6)
 })
 
-test('swarmTargetSummary reports model label and readiness for Composer chip', () => {
-  const chatgpt = makeProvider({
-    id: 'chatgpt',
-    name: 'ChatGPT',
-    auth: 'oauth',
-    hasKey: true,
-    models: [{ id: 'gpt-6-astra', label: 'GPT-6-Astra', providerId: 'chatgpt', tools: true }]
-  })
-
+test('the Swarm chip names the model or account, and says why when the account isn’t ready', () => {
   assert.equal(swarmTargetSummary({ subagentProviderId: null, subagentModelId: null }, [chatgpt]), null)
-  const summary = swarmTargetSummary({ subagentProviderId: 'chatgpt', subagentModelId: 'gpt-6-astra' }, [chatgpt])
-  assert.deepEqual(summary, { modelLabel: 'GPT-6-Astra', providerName: 'ChatGPT', ready: true })
+  assert.deepEqual(swarmTargetSummary({ subagentProviderId: 'chatgpt', subagentModelId: 'gpt-6-astra' }, [chatgpt]), {
+    label: 'GPT-6-Astra',
+    providerName: 'ChatGPT',
+    ready: true,
+    reason: null
+  })
+  assert.equal(swarmTargetSummary({ subagentProviderId: 'chatgpt', subagentModelId: null }, [chatgpt])?.label, 'ChatGPT')
+
+  const signedOut = swarmTargetSummary({ subagentProviderId: 'chatgpt', subagentModelId: null }, [{ ...chatgpt, hasKey: false, signedIn: false }])
+  assert.equal(signedOut?.ready, false)
+  assert.match(signedOut?.reason ?? '', /not signed in to ChatGPT/)
+
+  const retired = swarmTargetSummary({ subagentProviderId: 'chatgpt', subagentModelId: 'gpt-5-retired' }, [chatgpt])
+  assert.equal(retired?.ready, false)
+  assert.match(retired?.reason ?? '', /no longer offers/)
 })

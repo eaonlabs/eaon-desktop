@@ -5,6 +5,9 @@ All notable changes to Eaon are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Added
+- **Choose the account Swarm runs on.** Settings → Agent swarm picks which connected account and model Swarm's sub-agents use, apart from the chat's, and how many work at once (2 to 6, 4 as before). With no model chosen they use the chat's model when that account has it. The Swarm chip in the composer names the choice, turns amber with the reason when that account isn't ready, and opens the page when clicked.
+
 ## [2026.7.9] — 2026-12-06
 
 ### Added

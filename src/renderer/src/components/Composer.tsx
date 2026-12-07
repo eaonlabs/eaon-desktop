@@ -15,6 +15,7 @@ import {
   ListPlus,
   Mic,
   Network,
+  TriangleAlert,
   Paperclip,
   PencilLine,
   Plus,
@@ -705,13 +706,16 @@ export const Composer = memo(function Composer({ variant = 'home' }: { variant?:
       {planOn && <ActiveChip icon={<Lightbulb size={13} strokeWidth={2} />} label="Plan" title="Eaon researches and proposes a plan before changing anything" onClear={() => void patchSettings({ planMode: false })} clearLabel="Turn off Plan mode" />}
       {swarmOn && (
         <ActiveChip
-          icon={<Network size={13} strokeWidth={2} />}
-          label={swarmSummary ? `Swarm · ${swarmSummary.modelLabel}` : 'Swarm'}
+          icon={swarmSummary && !swarmSummary.ready ? <TriangleAlert size={13} strokeWidth={2} /> : <Network size={13} strokeWidth={2} />}
+          label={swarmSummary ? `Swarm · ${swarmSummary.label}` : 'Swarm'}
           title={
-            swarmSummary
-              ? `Swarm agents run on ${swarmSummary.modelLabel}${swarmSummary.providerName ? ` (${swarmSummary.providerName})` : ''}. Click to change swarm account or model.`
-              : 'Eaon can split work across parallel sub-agents. Click to connect an account or pick a swarm model.'
+            !swarmSummary
+              ? 'Eaon can split work across parallel sub-agents. Click to choose the account they run on.'
+              : !swarmSummary.ready
+                ? `Sub-agents can’t start: ${swarmSummary.reason} Click to fix.`
+                : `Sub-agents run on ${swarmSummary.label}${swarmSummary.providerName && swarmSummary.providerName !== swarmSummary.label ? ` (${swarmSummary.providerName})` : ''}. Click to change.`
           }
+          attention={Boolean(swarmSummary && !swarmSummary.ready)}
           onClick={() => setSettingsPage('agent-swarm')}
           onClear={() => void patchSettings({ work: { swarm: false } })}
           clearLabel="Turn off Swarm"
@@ -1069,6 +1073,7 @@ function ActiveChip({
   icon,
   label,
   title,
+  attention,
   onClick,
   onClear,
   clearLabel
@@ -1076,19 +1081,17 @@ function ActiveChip({
   icon: JSX.Element
   label: string
   title: string
+  /** Something stops it working (Swarm's account isn't ready): drawn in the warning colour. */
+  attention?: boolean
+  /** Opens where it is set, beside the clear button. */
   onClick?: () => void
   onClear: () => void
   clearLabel: string
 }): JSX.Element {
   return (
-    <span className="composer-chip" title={title}>
+    <span className="composer-chip" title={title} data-attention={attention || undefined}>
       {onClick ? (
-        <button
-          type="button"
-          className="composer-chip__body"
-          onClick={onClick}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 5, background: 'none', border: 0, padding: 0, color: 'inherit', font: 'inherit', cursor: 'pointer' }}
-        >
+        <button type="button" className="composer-chip__body" onClick={onClick}>
           {icon}
           <span className="composer-chip__label">{label}</span>
         </button>

@@ -771,6 +771,21 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* The part of a chip that opens where it is set (Swarm's account), beside its clear button. */
+.composer-chip__body {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+/* A chip whose setting can't work as it is: Swarm's account isn't ready. */
+.composer-chip[data-attention] {
+  background: color-mix(in srgb, var(--warn), transparent 86%);
+  color: color-mix(in srgb, var(--warn), var(--fg) 35%);
+}
 .composer-chip__clear {
   display: grid;
   place-items: center;

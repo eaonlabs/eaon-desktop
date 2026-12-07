@@ -103,7 +103,7 @@ export const KEYWORDS: Record<string, string> = {
     'api key keys openai chatgpt anthropic claude gemini google openrouter ollama lm studio llama.cpp mlx vllm local server model models free event code hackathon workshop eaon event eaon lite sign in custom provider base url endpoint logo fallback speech to text voice dictation whisper transcribe',
   engines: 'claude code codex copilot gemini cli agent engine sandbox subscription',
   'agent-providers': 'cli coding agents claude codex cursor opencode droid grok antigravity gemini copilot install update version picker order hide priority permissions full access yolo bypass skip permissions accept edits approve for me ask for approval',
-  'agent-swarm': 'swarm subagents sub-agents parallel agents connect account openai chatgpt astra gpt-6-astra claude copilot gemini openrouter concurrency',
+  'agent-swarm': 'swarm subagents sub-agents parallel agents account model at once concurrency chatgpt openai claude copilot gemini openrouter',
   'computer-use': 'screen mouse keyboard accessibility screen recording permissions emergency stop screenshot',
   'app-control': 'app control accessibility tree apps windows buttons menus automate operate desktop apps eaon-apps ui automation at-spi agent desktop',
   payments: 'card purchase buy money spending limit',
