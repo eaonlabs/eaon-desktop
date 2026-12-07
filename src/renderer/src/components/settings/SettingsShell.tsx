@@ -23,7 +23,7 @@ import {
   SquarePlus,
   Sun,
   Wand2, Gauge, Bot, Search, MousePointerClick } from 'lucide-react'
-import { Brain, Cloud } from 'lucide-react'
+import { Brain, Cloud, Network } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { useApp, useIsWork } from '../../state/store'
 import { THEMES } from '../../lib/themes'
@@ -57,6 +57,7 @@ import { DiscordPage } from './pages/Discord'
 import { UsagePage } from './pages/Usage'
 import { UsageLimitsPage } from './pages/UsageLimits'
 import { AgentProvidersPage } from './pages/AgentProviders'
+import { AgentSwarmPage } from './pages/AgentSwarm'
 import { AccountsPage } from './pages/Accounts'
 import { WORKER_TABS, WorkersPage } from './pages/Workers'
 import { EnginesPage } from './pages/Engines'
@@ -102,6 +103,7 @@ export const KEYWORDS: Record<string, string> = {
     'api key keys openai chatgpt anthropic claude gemini google openrouter ollama lm studio llama.cpp mlx vllm local server model models free event code hackathon workshop eaon event eaon lite sign in custom provider base url endpoint logo fallback speech to text voice dictation whisper transcribe',
   engines: 'claude code codex copilot gemini cli agent engine sandbox subscription',
   'agent-providers': 'cli coding agents claude codex cursor opencode droid grok antigravity gemini copilot install update version picker order hide priority permissions full access yolo bypass skip permissions accept edits approve for me ask for approval',
+  'agent-swarm': 'swarm subagents sub-agents parallel agents account model at once concurrency chatgpt openai claude copilot gemini openrouter',
   'computer-use': 'screen mouse keyboard accessibility screen recording permissions emergency stop screenshot',
   'app-control': 'app control accessibility tree apps windows buttons menus automate operate desktop apps eaon-apps ui automation at-spi agent desktop',
   payments: 'card purchase buy money spending limit',
@@ -137,6 +139,7 @@ const NAV: NavEntry[] = [
 
   { id: 'providers', label: 'Model providers', icon: <KeyRound size={size} strokeWidth={stroke} />, group: 'Models and tools' },
   { id: 'agent-providers', label: 'Agent providers', icon: <Bot size={size} strokeWidth={stroke} />, group: 'Agents' },
+  { id: 'agent-swarm', label: 'Agent swarm', icon: <Network size={size} strokeWidth={stroke} />, group: 'Agents' },
   { id: 'engines', label: 'Agent engines', icon: <Cpu size={size} strokeWidth={stroke} />, group: 'Agents' },
   { id: 'computer-use', label: 'Computer use', icon: <Wand2 size={size} strokeWidth={stroke} />, group: 'Agents' },
   { id: 'app-control', label: 'App control', icon: <MousePointerClick size={size} strokeWidth={stroke} />, group: 'Agents' },
@@ -197,6 +200,7 @@ const PAGES: Record<string, (props: { blocked: ReadonlySet<string> }) => JSX.Ele
   providers: ProvidersPage,
   engines: EnginesPage,
   'agent-providers': AgentProvidersPage,
+  'agent-swarm': AgentSwarmPage,
   'computer-use': ComputerUsePage,
   'app-control': AppControlPage,
   'browser-control': BrowserControlPage,

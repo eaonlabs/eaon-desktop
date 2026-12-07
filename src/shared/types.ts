@@ -167,6 +167,10 @@ export interface SubagentRun {
   toolCalls: number
   /** The step the sub-agent is on right now, e.g. "Read src/main/store.ts". */
   activity?: string
+  /** Provider id and model the sub-agent ran on, when routed through a connected account. */
+  providerId?: string
+  modelId?: string
+  modelLabel?: string
 }
 
 /** Token accounting for one assistant turn, summed across its tool rounds. */
@@ -865,8 +869,12 @@ export interface Settings {
     goalMaxMinutes: number
     /** Goal mode pauses once one reply has used this many tokens (input + output). 0 = no limit. */
     goalMaxTokens: number
-    /** Model sub-agents run on; null means the chat's own model. */
+    /** Connected provider/account sub-agents run on; null means the chat's own provider. */
+    subagentProviderId: string | null
+    /** Model sub-agents run on; null means the chat's own model (or the selected swarm provider's default). */
     subagentModelId: string | null
+    /** How many swarm sub-agents run in parallel (2–6). */
+    swarmConcurrency: number
     /** Folder Work mode acts in when no project folder has been chosen; null means ~/Eaon. */
     defaultFolder: string | null
   }
