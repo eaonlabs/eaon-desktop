@@ -1946,6 +1946,38 @@ body[data-reduce-motion='on'] .worker-working {
 .ask-card[aria-busy='true'] {
   opacity: 0.6;
 }
+/* Dismiss: a quiet × in the corner, so a question that stopped mattering can be put away. */
+.ask-card {
+  position: relative;
+}
+.ask-card__dismiss {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+  transition:
+    background var(--dur) var(--ease),
+    color var(--dur) var(--ease);
+}
+.ask-card__dismiss:hover:not(:disabled) {
+  background: var(--sunken);
+  color: var(--text);
+}
+.ask-card__dismiss:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.ask-card__dismiss + .ask-card__title {
+  padding-right: 26px;
+}
 .ask-card__title {
   margin: 0;
   font-size: 15px;

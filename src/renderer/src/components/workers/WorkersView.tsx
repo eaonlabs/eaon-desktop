@@ -457,7 +457,23 @@ function WorkerPage({ worker }: { worker: Worker }): JSX.Element {
               </RowBoundary>
             )
           })}
-          {queued.map((mail) => (
+          {queued.map((mail) =>
+            answerOf(mail) ? (
+              // An answer isn't queued behind the work: a running turn reads it at its next step.
+              <div key={mail.id} className="msg-row msg-user-block msg-row--queued">
+                <AnswerMail answer={answerOf(mail)!} />
+                <span className="msg__queued">
+                  <Clock size={11} strokeWidth={2.2} />
+                  {runningId
+                    ? worker.engine === 'native'
+                      ? `Going to ${worker.name} now — it reads this at its next step`
+                      : `Queued — ${worker.name} reads this when it finishes what it’s doing here`
+                    : worker.paused
+                      ? `Waiting — ${worker.name} is paused`
+                      : 'Delivering…'}
+                </span>
+              </div>
+            ) : (
             <div key={mail.id} className="msg-row msg-user-block msg-row--queued">
               {/* Mail saved by an older build can be missing its file list. */}
               {(mail.files ?? []).length > 0 && (
@@ -488,7 +504,8 @@ function WorkerPage({ worker }: { worker: Worker }): JSX.Element {
                       : 'Delivering…'}
               </span>
             </div>
-          ))}
+            )
+          )}
           {working && <WorkerWorking worker={worker} mood={mood} activity={isMain ? worker.activity : (info?.activity ?? '')} />}
           {/* Its questions sit in the thread, where it asked them, as cards to answer. */}
           <WorkerAsks worker={worker} />

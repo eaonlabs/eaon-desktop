@@ -122,6 +122,8 @@ export const workersApi = {
   /** Answers a worker's question: a reply, or approving (or declining) the one action it asked about. */
   answer: (id: string, askId: string, answer: { text?: string; approved?: boolean }): Promise<void> =>
     ipcRenderer.invoke('workers:answer', id, askId, answer),
+  /** Dismisses a worker's question without answering it; the worker is told, without being woken. */
+  dismiss: (id: string, askId: string): Promise<void> => ipcRenderer.invoke('workers:dismiss', id, askId),
   /** Ends a background job the worker started; the worker is told. */
   stopJob: (id: string, jobId: string): Promise<string> => ipcRenderer.invoke('workers:stop-job', id, jobId),
   /** A job's state and the last 200 lines of its output. */

@@ -85,7 +85,21 @@ import { judge, newLines, type WatchReading } from './watch'
 import type { TriggerReading } from './triggers'
 import { hitMail, MAX_TRIGGERS, newHits, normalizeTriggers, triggerDraft, TRIGGER_EVERY_MS, type WorkerTrigger } from '@shared/workerTriggers'
 import { workerPersona } from './prompt'
-import { AUTO_RETRY_NOTE, buildTurnMessage, CHECK_IN_NOTE, RESUME_NOTE, RETRY_NOTE, runWorkerTurn, type RunAgent, type RunEngineTurn, type TurnOutcome } from './runner'
+import {
+  arrivedAnswer,
+  askRef,
+  AUTO_RETRY_NOTE,
+  buildTurnMessage,
+  CHECK_IN_NOTE,
+  dismissedAsk,
+  RESUME_NOTE,
+  RETRY_NOTE,
+  runWorkerTurn,
+  type RunAgent,
+  type RunEngineTurn,
+  type TurnOutcome
+} from './runner'
+import type { Arrival } from '../../agent/loop'
 import { ExecutionLog, isEnded } from './executions'
 import { delegationRefusal, isOpenDelegation, normalizeDelegations, pruneDelegations } from './delegations'
 import { watchFor, type WakeCondition } from './watch'
@@ -493,6 +507,14 @@ function normalizeHeartbeat(raw: unknown): WorkerHeartbeat {
 }
 
 /** Mail that can still be read; anything without an id, a sender or text is dropped. */
+/** Dismissed questions not yet told to the worker, as saved; absent when there are none. */
+function dismissedOf(raw: unknown): Pick<Worker, 'dismissedAsks'> {
+  const list = (Array.isArray(raw) ? raw : [])
+    .filter((d): d is { question: string; threadId?: unknown } => !!d && typeof d.question === 'string')
+    .map((d) => ({ question: d.question, ...(typeof d.threadId === 'string' ? { threadId: d.threadId } : {}) }))
+  return list.length > 0 ? { dismissedAsks: list.slice(-10) } : {}
+}
+
 function normalizeInbox(raw: unknown): WorkerMail[] {
   return (Array.isArray(raw) ? raw : []).filter(
     (m): m is WorkerMail => !!m && typeof m.id === 'string' && typeof m.from === 'string' && typeof m.text === 'string'
@@ -603,6 +625,7 @@ function normalize(raw: Partial<Worker> & { id: string; name: string; handoffs?:
     notes: typeof raw.notes === 'string' ? raw.notes : '',
     goalRun: resumeGoalRun(normalizeGoalRun(raw.goalRun), heartbeat.nextAt, now),
     asks: Array.isArray(raw.asks) ? raw.asks.filter((a) => a && typeof a.id === 'string' && typeof a.question === 'string') : [],
+    ...dismissedOf(raw.dismissedAsks),
     jobs: normalizeJobs(raw.jobs, now),
     watches: Array.isArray(raw.watches)
       ? raw.watches
@@ -2645,7 +2668,12 @@ export class WorkersEngine {
     return ask
   }
 
-  /** The user's answer: the question is closed and the answer arrives as mail. */
+  /**
+   * The user's answer: the question is closed and the answer goes to the
+   * thread that asked. A turn running there takes it at its next step
+   * (takeIncoming); otherwise it wakes the thread now. Either way it waits
+   * in the thread's inbox until read, so nothing is lost to a quit.
+   */
   answer(id: string, askId: string, answer: { text?: string; approved?: boolean }): void {
     const worker = this.require(id)
     const ask = worker.asks.find((a) => a.id === askId)
@@ -2665,6 +2693,81 @@ export class WorkersEngine {
     this.deliverMail(worker, { id: randomUUID(), from: 'user', fromName: 'You', text: str(answer.text), files: [], at: this.now(), answer: reply }, back)
     this.commit()
     this.tick()
+  }
+
+  /**
+   * The user dismissing a question without answering it: it leaves their
+   * screen, and the thread that asked is told at its next step or turn so it
+   * stops waiting. Unlike an answer, it doesn't wake the worker.
+   */
+  dismiss(id: string, askId: string): void {
+    const worker = this.require(id)
+    const ask = worker.asks.find((a) => a.id === askId)
+    if (!ask) throw new Error('That question was already answered.')
+    worker.asks = worker.asks.filter((a) => a.id !== askId)
+    const back = ask.threadId && this.info(worker, ask.threadId) ? ask.threadId : MAIN_THREAD
+    worker.dismissedAsks = [...(worker.dismissedAsks ?? []), { question: ask.question, ...(back !== MAIN_THREAD ? { threadId: back } : {}) }].slice(-10)
+    this.commit()
+  }
+
+  /**
+   * The worker taking back a question it asked that no longer applies (the
+   * user answered it another way, said stop, or the plan changed): it leaves
+   * the user's screen. `ref` is the short id the worker was shown (askRef).
+   */
+  withdraw(id: string, ref: string): string {
+    const worker = this.require(id)
+    const wanted = ref.trim().replace(/-/g, '').toLowerCase()
+    const ask = wanted.length >= 4 ? worker.asks.find((a) => a.id.replace(/-/g, '').toLowerCase().startsWith(wanted)) : undefined
+    if (!ask) {
+      const open = worker.asks.map((a) => `${askRef(a)} ("${clip(a.question, 60)}")`).join(', ')
+      throw new Error(`No open question with id "${ref}".${open ? ` Your open questions: ${open}.` : ' You have no open questions.'}`)
+    }
+    worker.asks = worker.asks.filter((a) => a.id !== ask.id)
+    this.commit()
+    return `Withdrawn: "${clip(ask.question, 120)}". It is no longer on the user's screen.`
+  }
+
+  /** The questions the user dismissed for this thread, which it is now being told of: they're told once. */
+  private takeDismissed(worker: Worker, threadId: string): string[] {
+    const all = worker.dismissedAsks ?? []
+    const mine = all.filter((d) => (d.threadId ?? MAIN_THREAD) === threadId)
+    if (mine.length === 0) return []
+    const left = all.filter((d) => !mine.includes(d))
+    if (left.length > 0) worker.dismissedAsks = left
+    else delete worker.dismissedAsks
+    return mine.map((d) => d.question)
+  }
+
+  /**
+   * What reached a running turn since its last step: answers to questions
+   * that thread asked (out of its inbox, where they waited) and questions the
+   * user dismissed. They are read now, mid-turn, rather than in a turn of
+   * their own afterwards. Only for Eaon's own loop (RunOptions.incoming).
+   */
+  private takeIncoming(run: Running): Arrival[] {
+    if (this.disposed || this.running.get(slotKey(run.workerId, run.threadId)) !== run) return []
+    const worker = this.find(run.workerId)
+    const slot = worker ? this.slot(worker, run.threadId) : undefined
+    if (!worker || !slot) return []
+    const answers = slot.inbox.filter((m) => m.answer)
+    const dismissed = this.takeDismissed(worker, run.threadId)
+    if (answers.length === 0 && dismissed.length === 0) return []
+    slot.inbox = slot.inbox.filter((m) => !m.answer)
+    if (answers.length > 0) {
+      // It has its answer: a delegated job that asked isn't left waiting on it.
+      run.asked = false
+      run.userTriggered = true
+    }
+    this.commit()
+    const stillOpen = worker.asks.map((a) => ({ id: a.id, question: a.question }))
+    return [
+      ...dismissed.map((question) => ({ text: dismissedAsk(question), note: `You dismissed the question "${clip(question, 80)}".` })),
+      ...answers.map((mail, i) => ({
+        text: arrivedAnswer(mail, i === answers.length - 1 ? stillOpen : []),
+        note: `You answered "${clip(mail.answer!.question, 80)}": ${clip(mail.text, 200)}`
+      }))
+    ]
   }
 
   /**
@@ -3990,7 +4093,9 @@ export class WorkersEngine {
     const briefs = routine ? [special ? { name: routine.name, task: special.task } : routine] : special && turned ? [{ name: turned.name, task: special.task }] : []
     const user = buildTurnMessage(mail, note, now, briefs, cap, goalRun && !setsGoal ? goalRun.text : null, {
       delegations: waitingOn,
-      asks: worker.asks.map((a) => a.question)
+      asks: worker.asks.map((a) => ({ id: a.id, question: a.question })),
+      // Questions the user dismissed for this thread: told once, now.
+      dismissed: this.takeDismissed(worker, threadId)
     }, goalRun?.until ?? null)
     const assistant: ChatMessage = { id: assistantId, role: 'assistant', parts: [], createdAt: now + 1 }
     thread.messages.push(user, assistant)
@@ -4115,6 +4220,7 @@ export class WorkersEngine {
       onToolRun: (_name, mutating) => {
         if (mutating && !execution.sideEffects) this.runs.update(execution, { sideEffects: true })
       },
+      incoming: () => this.takeIncoming(run),
       onEvent: (event) => {
         if (event.type === 'goal' && isMain) this.goalProgress(snapshot.id, event.goal)
         if (event.type === 'usage') this.runs.addUsage(execution, event.usage)

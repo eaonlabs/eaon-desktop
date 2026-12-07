@@ -1064,6 +1064,12 @@ export interface Worker {
   goalRun: WorkerGoalRun | null
   /** Questions waiting on the user, oldest first. */
   asks: WorkerAsk[]
+  /**
+   * Questions the user dismissed without answering while the worker wasn't
+   * running: its next turn in that thread is told, so it doesn't wait for an
+   * answer that isn't coming. A dismissal doesn't wake it.
+   */
+  dismissedAsks?: { question: string; threadId?: string }[]
   /** Background jobs, running and recently ended (the last MAX_JOBS_KEPT). */
   jobs: WorkerJob[]
   /** What it keeps an eye on between turns. */

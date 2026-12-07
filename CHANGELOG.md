@@ -8,8 +8,12 @@ All notable changes to Eaon are documented here. Format loosely follows
 ### Added
 - **The Ghostty terminal engine (beta).** Settings → ADE → Look → Terminal engine runs your terminals on Ghostty's own terminal core instead of xterm.js. It's built to stay light. It loads only once you pick it, and a terminal draws only when something changes, so an idle one uses no CPU. A terminal full of output uses about half the memory, keeping about 5,000 lines of scrollback instead of 10,000, and closing a terminal gives all of its memory back. New terminals use it straight away, and open ones when Eaon next starts. Find highlights the match it's on rather than every match, and the cursor is a steady bar. If Ghostty can't start, terminals use xterm.js as before.
 
+### Changed
+- **Your answer goes straight to the worker.** Answer a worker's question while it's working and it reads your answer at its very next step, in the same turn, instead of after it finishes what it's doing. When it isn't working, it starts on it right away, as before.
+
 ### Fixed
 - **The call card's main button can be read again.** When a call from the ADE couldn't start, its Voice settings (or Call again) button was a white pill with a label you could barely see, because with See-through on the label took a see-through tint for its colour. The label is now the page's own solid colour: dark on the white pill, white on the dark pill in the light theme.
+- **A question that no longer matters goes away.** A worker's question used to stay on screen after your answer to another one made it moot (say, "stop"). Now the worker hears which of its questions are still open with every answer and takes back the ones that no longer apply, and each question has a × to dismiss it yourself. Dismissing one tells the worker to stop waiting, without waking it.
 
 ## [2026.8.0-beta.1] — 2026-12-14
 
