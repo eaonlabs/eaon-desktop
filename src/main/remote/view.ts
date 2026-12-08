@@ -1,6 +1,6 @@
 import { homedir } from 'node:os'
 import type { ChatMessage, ChatToolPart, StreamEvent } from '@shared/types'
-import { workerMood, type Worker, type WorkerMail } from '@shared/workers'
+import { answerOf, clipWords, workerMood, type Worker, type WorkerMail } from '@shared/workers'
 import {
   REMOTE_LIMITS,
   type RemoteEvent,
@@ -262,7 +262,14 @@ function mailText(mail: WorkerMail[], scrub: Scrub): string {
     .map((item) => {
       const files = item.files.length
       // The attachments' paths stay behind; the phone only hears that there were some.
-      const body = scrub(item.text.trim()) || (files > 0 ? `[${files === 1 ? '1 file' : `${files} files`} attached]` : '')
+      // An answer to the worker's question reads as one, not as the line the model gets.
+      const answer = answerOf(item)
+      const said = answer
+        ? [`Re: “${clipWords(answer.question, 80)}”`, answer.approved === undefined ? '' : `${answer.approved ? 'Approved' : 'Declined'}: ${answer.action ?? ''}`, answer.said]
+            .filter(Boolean)
+            .join('\n')
+        : item.text.trim()
+      const body = scrub(said) || (files > 0 ? `[${files === 1 ? '1 file' : `${files} files`} attached]` : '')
       return item.from === 'user' || !body ? body : `${item.fromName}: ${body}`
     })
     .filter(Boolean)

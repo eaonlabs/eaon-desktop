@@ -50,6 +50,7 @@ import {
   type WorkerHeartbeat,
   type WorkerAsk,
   type WorkerMail,
+  type WorkerMailAnswer,
   type WorkerMood,
   type WorkerGoalRun,
   type WorkerJob,
@@ -2621,22 +2622,18 @@ export class WorkersEngine {
     const ask = worker.asks.find((a) => a.id === askId)
     if (!ask) throw new Error('That question was already answered.')
     worker.asks = worker.asks.filter((a) => a.id !== askId)
-    let text: string
-    if (ask.approve) {
-      if (answer.approved) {
-        const grants = (this.grants.get(id) ?? []).filter((g) => g.expires > this.now())
-        grants.push({ key: approvalKey(ask.approve.tool, ask.approve.input), expires: this.now() + DAY })
-        this.grants.set(id, grants)
-      }
-      text = `${answer.approved ? 'Approved' : 'Declined'}: ${ask.approve.summary}${answer.text ? ` — ${answer.text}` : ''}${
-        answer.approved ? ' You may now make exactly that call once.' : ''
-      }`
-    } else {
-      text = str(answer.text) || '(no answer)'
+    if (ask.approve && answer.approved) {
+      const grants = (this.grants.get(id) ?? []).filter((g) => g.expires > this.now())
+      grants.push({ key: approvalKey(ask.approve.tool, ask.approve.input), expires: this.now() + DAY })
+      this.grants.set(id, grants)
     }
+    // What the user wrote stays the mail's text; the question (and for an
+    // approval, the decision) rides along, so the thread shows an answer and
+    // not the line the model reads (runner.ts answerLine).
+    const reply: WorkerMailAnswer = ask.approve ? { question: ask.question, approved: Boolean(answer.approved), action: ask.approve.summary } : { question: ask.question }
     // The answer goes back to the thread that asked (a delegated job, a side task), if it still exists.
     const back = ask.threadId && this.info(worker, ask.threadId) ? ask.threadId : MAIN_THREAD
-    this.deliverMail(worker, { id: randomUUID(), from: 'user', fromName: 'You', text: `[Answer to "${ask.question.slice(0, 120)}"] ${text}`, files: [], at: this.now() }, back)
+    this.deliverMail(worker, { id: randomUUID(), from: 'user', fromName: 'You', text: str(answer.text), files: [], at: this.now(), answer: reply }, back)
     this.commit()
     this.tick()
   }

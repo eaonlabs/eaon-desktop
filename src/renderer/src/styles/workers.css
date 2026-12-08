@@ -1076,6 +1076,69 @@ body[data-idle] .wf .wf-attention {
   align-items: flex-end;
   gap: 6px;
 }
+
+/* An answer to the worker's question: the question as a quiet line, then the decision and the user's words. */
+.msg-answer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  max-width: 78%;
+  min-width: 0;
+}
+.msg-answer__re {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  min-width: 0;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.msg-answer__re svg {
+  flex: none;
+}
+.msg-answer__question {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.msg-answer__decision {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  max-width: 100%;
+  padding: 7px 12px;
+  border-radius: 14px;
+  background: var(--surface-1);
+  box-shadow: 0 0 0 1px var(--border-soft);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.msg-answer__decision b {
+  font-weight: 600;
+  color: var(--danger);
+}
+.msg-answer__decision[data-approved] b {
+  color: var(--git-added);
+}
+.msg-answer__decision svg {
+  flex: none;
+  align-self: center;
+  color: var(--danger);
+}
+.msg-answer__decision[data-approved] svg {
+  color: var(--git-added);
+}
+.msg-answer .msg--user {
+  max-width: 100%;
+}
+.msg-answer__none {
+  color: var(--text-3);
+  font-style: italic;
+}
 .msg-attachments {
   display: flex;
   flex-wrap: wrap;

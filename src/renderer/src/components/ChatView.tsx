@@ -74,7 +74,8 @@ import { joinPath } from './ide/paths'
 import { preferredTarget, useChatCode } from './chatCode/chatCodeStore'
 import { openInCode } from './ide/ideStore'
 import { CHANNEL_LABEL } from '@shared/channels'
-import type { WorkerMail } from '@shared/workers'
+import { answerOf, type WorkerMail } from '@shared/workers'
+import { AnswerMail } from './workers/AnswerMail'
 import { fileUrl, isImagePath, isVideoPath } from '../lib/files'
 import { CLIPBOARD_FAILED, copyText } from '../lib/clipboard'
 import { FindBar } from './chat/FindBar'
@@ -908,7 +909,7 @@ export const MessageRow = memo(function MessageRow({
             ) : mail.from === 'user' ? (
               <div key={mail.id} className="msg-user-block">
                 <Attachments paths={mail.files} />
-                {mail.text && <div className="msg--user">{mail.text}</div>}
+                {answerOf(mail) ? <AnswerMail answer={answerOf(mail)!} /> : mail.text && <div className="msg--user">{mail.text}</div>}
                 {/* The worker's reaction (react), on the last thing the user said in this turn. */}
                 {bubbles && message.feedback?.reaction && mail === rest.filter((m) => m.from === 'user' && !m.event).at(-1) && (
                   <span className="msg__reaction" role="img" aria-label={`Reacted ${message.feedback.reaction}`}>

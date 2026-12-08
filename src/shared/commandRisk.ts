@@ -19,7 +19,7 @@ const RISKY_COMMANDS: RegExp[] = [
   /\bgit\s+push\b[^\n]*(--force|-f\b)/,
   /\bgit\s+(reset\s+--hard|clean\s+-[a-z]*f|checkout\s+--\s|branch\s+-D|stash\s+(drop|clear)|filter-branch)/,
   /\bgit\s+push\b/,
-  /(curl|wget)[^|\n]*\|\s*(sh|bash|zsh|python)/,
+  // (The internet piped into a shell or Python: runsDownloadedCode.)
   /\b(shutdown|reboot|halt)\b|\blaunchctl\b|\bsystemctl\b|\bdefaults\s+write\b|\bcrontab\b/,
   /\bkill(all)?\s+-9\b|\bpkill\b/,
   /\b(npm|pnpm|yarn)\s+publish\b|\bcargo\s+publish\b|\btwine\s+upload\b/,
@@ -190,7 +190,7 @@ const CATASTROPHIC_COMMANDS: RegExp[] = [
   /\brm\s+(-[a-zA-Z]*[rf][a-zA-Z]*\s+)+(\/|~|\$HOME|\/\*|~\/\*)(\s|$)/,
   /\bgit\s+push\b[^\n]*(--force|-f\b)/,
   /\bgit\s+filter-branch\b/,
-  /(curl|wget)[^|\n]*\|\s*(sh|bash|zsh|python)/,
+  // (The internet piped into a shell: runsDownloadedCode.)
   /\b(shutdown|reboot|halt)\b/,
   /\b(npm|pnpm|yarn)\s+publish\b|\bcargo\s+publish\b|\btwine\s+upload\b/,
   /\bDROP\s+(TABLE|DATABASE)\b/i,
@@ -215,11 +215,73 @@ const WINDOWS_CATASTROPHIC_COMMANDS: RegExp[] = [
 ]
 
 export function isCatastrophicCommand(command: string): boolean {
-  return (
-    CREDENTIAL_PATHS.test(command) ||
-    CATASTROPHIC_COMMANDS.some((pattern) => pattern.test(command)) ||
-    WINDOWS_CATASTROPHIC_COMMANDS.some((pattern) => pattern.test(command))
-  )
+  // Credentials are looked for everywhere, here-documents included: a script
+  // reading ~/.ssh is still reading it.
+  if (CREDENTIAL_PATHS.test(command)) return true
+  const run = withoutHeredocData(command)
+  return runsDownloadedCode(run) || CATASTROPHIC_COMMANDS.some((pattern) => pattern.test(run)) || WINDOWS_CATASTROPHIC_COMMANDS.some((pattern) => pattern.test(run))
+}
+
+const SHELLS = /^(sh|bash|zsh|dash|ksh|fish)$/
+const INTERPRETERS = /^(sh|bash|zsh|dash|ksh|fish|python[\d.]*|perl|ruby|node)$/
+
+/**
+ * The internet piped into a program that runs what it reads: `curl … | sh`,
+ * `wget -qO- … | python3`. Piped into one handed a program of its own
+ * (`| python3 -c '…'`, `| python3 -m json.tool`, `| bash script.sh`) it is
+ * data being read, which is how an agent picks fields out of an API's JSON;
+ * that used to be refused as if it ran the download. `| shasum` isn't `| sh`.
+ */
+export function runsDownloadedCode(command: string): boolean {
+  for (const match of command.matchAll(/\b(curl|wget)\b[^|\n]*\|\s*(?:sudo\s+(?:-\S+\s+)*)?([\w.-]+)([^|;&\n)]*)/g)) {
+    const program = programName(match[2])
+    if (INTERPRETERS.test(program) && !hasOwnProgram(program, words(match[3]))) return true
+  }
+  return false
+}
+
+/** Whether an interpreter's arguments give it a program (`-c '…'`, `-m mod`, a script), so what is piped in is only read. */
+function hasOwnProgram(program: string, args: string[]): boolean {
+  const shell = SHELLS.test(program)
+  const flag = shell ? /^-[a-zA-Z]*c[a-zA-Z]*$/ : /^python/.test(program) ? /^-[a-zA-Z]*[cm]$/ : /^(-[a-zA-Z]*[eEp]|--eval|--print)$/
+  for (const arg of args) {
+    // `-` and `-s` read the program from what is piped in.
+    if (arg === '-' || arg === '--' || (shell && /^-[a-zA-Z]*s[a-zA-Z]*$/.test(arg))) return false
+    if (flag.test(arg)) return true
+    if (!arg.startsWith('-')) return true
+  }
+  return false
+}
+
+/**
+ * A command with its here-documents' text left out where that text is data:
+ * a file being written (`cat > page.html <<'EOF'`), a script handed to
+ * Python. A page that shows `irm … | iex` as its install line is not running
+ * it. Text handed to a shell (`bash <<EOF`, `ssh host <<EOF`) runs, so it stays.
+ */
+export function withoutHeredocData(command: string): string {
+  if (!command.includes('<<')) return command
+  const lines = command.split('\n')
+  const out: string[] = []
+  let i = 0
+  while (i < lines.length) {
+    const line = lines[i++]
+    out.push(line)
+    for (const doc of line.matchAll(/(?<!<)<<(-)?\s*(['"]?)([A-Za-z_][\w-]*)\2/g)) {
+      const segment = line.slice(0, doc.index).split(/\|\||&&|[|;&(]/).pop() ?? ''
+      const program = programName(words(segment.trim())[0] ?? '')
+      const runs = SHELLS.test(program) || /^(ssh|sudo|su|eval|exec|xargs|pwsh|powershell|cmd)$/.test(program) || program === ''
+      while (i < lines.length) {
+        const body = lines[i++]
+        if ((doc[1] ? body.replace(/^\t+/, '') : body) === doc[3]) {
+          out.push(body)
+          break
+        }
+        if (runs) out.push(body)
+      }
+    }
+  }
+  return out.join('\n')
 }
 
 /**
@@ -232,9 +294,7 @@ export const CREDENTIAL_PATHS =
   /(^|[\s'"=:~/\\])\.(ssh|aws|gnupg|netrc|kube|azure|npmrc|pypirc|git-credentials)([\\/]|\b)|\.config[\\/](gh|gcloud|op|Eaon)\b|\.docker[\\/]config\.json|\.codex[\\/]auth\.json|\.claude[\\/]\.credentials\.json|Library[\\/](Keychains|Cookies)\b|Application Support[\\/]Eaon\b|AppData[\\/]Roaming[\\/]Eaon\b|\bkeys\.dat\b|[\\/]GitHub CLI\b|Microsoft[\\/](Credentials|Protect|Vault)\b/i
 
 export function isRiskyCommand(command: string): boolean {
-  return (
-    CREDENTIAL_PATHS.test(command) ||
-    RISKY_COMMANDS.some((pattern) => pattern.test(command)) ||
-    WINDOWS_RISKY_COMMANDS.some((pattern) => pattern.test(command))
-  )
+  if (CREDENTIAL_PATHS.test(command)) return true
+  const run = withoutHeredocData(command)
+  return runsDownloadedCode(run) || RISKY_COMMANDS.some((pattern) => pattern.test(run)) || WINDOWS_RISKY_COMMANDS.some((pattern) => pattern.test(run))
 }

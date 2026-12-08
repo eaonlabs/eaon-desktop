@@ -130,7 +130,27 @@ const MAX_TEXT = 600
 const MAX_ROWS = 24
 
 type Raw = Record<string, unknown>
-const obj = (value: unknown): Raw | null => (value && typeof value === 'object' && !Array.isArray(value) ? (value as Raw) : null)
+
+/**
+ * A list or object the model wrote out as JSON text (`items: "[{…}]"`), as
+ * the real thing. Models do that for fields the schema leaves untyped, and
+ * a checklist of six rows was refused as having no items.
+ */
+export function structured(value: unknown): unknown {
+  if (typeof value !== 'string') return value
+  const trimmed = value.trim()
+  if (!/^[[{]/.test(trimmed)) return value
+  try {
+    return JSON.parse(trimmed)
+  } catch {
+    return value
+  }
+}
+
+const obj = (value: unknown): Raw | null => {
+  const v = structured(value)
+  return v && typeof v === 'object' && !Array.isArray(v) ? (v as Raw) : null
+}
 /** Text, trimmed and capped; numbers are written out (a price sent as 12.5). */
 const text = (value: unknown, max = MAX_TEXT): string => {
   const s = typeof value === 'string' ? value : typeof value === 'number' && Number.isFinite(value) ? String(value) : ''
@@ -140,7 +160,7 @@ const text = (value: unknown, max = MAX_TEXT): string => {
 const optional = (value: unknown, max = MAX_TEXT): string | undefined => text(value, max) || undefined
 const oneOf = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T => (allowed.includes(value as T) ? (value as T) : fallback)
 const rows = <T>(value: unknown, map: (row: Raw) => T | null): T[] =>
-  (Array.isArray(value) ? value : [])
+  ((v) => (Array.isArray(v) ? v : []))(structured(value))
     .map((row) => {
       // A bare string is a row with just its label.
       const o = typeof row === 'string' ? { label: row, text: row, name: row, title: row } : obj(row)

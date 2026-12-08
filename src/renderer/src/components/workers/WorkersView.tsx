@@ -42,7 +42,8 @@ import { RoomEditor, RoomPage, TeamDialog } from './WorkerRooms'
 import { ThreadTabs } from './WorkerThreads'
 import { useWorkers } from './workersStore'
 import { fileName, fileUrl, isImagePath } from '../../lib/files'
-import { MAIN_THREAD, MAX_WORKERS, describeWorker, threadKey, workerMood, type Worker, type WorkerThreadInfo } from '@shared/workers'
+import { MAIN_THREAD, MAX_WORKERS, answerOf, describeWorker, threadKey, workerMood, type Worker, type WorkerThreadInfo } from '@shared/workers'
+import { AnswerMail } from './AnswerMail'
 import { connectApp } from './WorkerDetails'
 import { plainLine } from './WorkersSidebar'
 import { openConnect, WorkerConnectSheet } from './WorkerConnect'
@@ -485,7 +486,7 @@ function WorkerPage({ worker }: { worker: Worker }): JSX.Element {
                   )}
                 </div>
               )}
-              {mail.text && <div className="msg--user">{mail.text}</div>}
+              {answerOf(mail) ? <AnswerMail answer={answerOf(mail)!} /> : mail.text && <div className="msg--user">{mail.text}</div>}
               <span className="msg__queued">
                 <Clock size={11} strokeWidth={2.2} />
                 {runningId

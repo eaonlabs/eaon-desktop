@@ -36,6 +36,8 @@ import { claudeCodeEnv } from './env'
  */
 
 const STATUS_FRESH_MS = 5 * 60_000
+/** How long a sign-in Claude Code last confirmed outlives checks that couldn't tell. */
+const AUTH_KEPT_MS = 30 * 60_000
 const PROBE_MS = 30_000
 const LOGIN_WAIT_MS = 5 * 60_000
 const LOGIN_POLL_MS = 3_000
@@ -161,6 +163,8 @@ export class ClaudeEngine implements EngineAdapter {
   readonly id = 'claude' as const
   readonly remote = true
   private status: EngineStatus | null = null
+  /** When a check last said for certain whether Claude Code is signed in. */
+  private authKnownAt = 0
   private models: EngineModels | null = null
   private readonly listeners = new Set<(status: EngineStatus) => void>()
   private readonly running = new Set<AbortController>()
@@ -213,6 +217,17 @@ export class ClaudeEngine implements EngineAdapter {
     if (!version.ok || !status.version) status.error = 'Claude Code didn’t start. Try running claude in a terminal.'
     // `auth status` exits non-zero when signed out, with the JSON still printed.
     else status.auth = authOf(auth.stdout)
+    // A check that couldn't tell (Claude Code slow to answer, busy, printing
+    // nothing) doesn't sign the user out: the last answer stands until a
+    // check gives a new one. It used to fail a worker's turn on the spot
+    // ("Claude is turned off or has no key") between two that worked.
+    const before = this.status
+    if (status.auth.state !== 'unknown') this.authKnownAt = status.checkedAt
+    else if (before && before.path === path && before.auth.state !== 'unknown' && this.now() - this.authKnownAt < AUTH_KEPT_MS) {
+      status.auth = before.auth
+      if (!status.version) status.version = before.version
+      status.error = null
+    }
     return this.noted(status)
   }
 

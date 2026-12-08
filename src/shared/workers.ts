@@ -218,11 +218,55 @@ export interface WorkerMail {
   /** A colleague finished (or failed, or dropped) a task this worker delegated. */
   handoffResult?: { id: string; task: string; ok: boolean; state?: DelegationState }
   /**
+   * The user answering a question this worker asked (ask_user): `text` is
+   * only what they wrote, if anything. For an approval, whether they allowed
+   * it and the action it was for. The transcript shows it as an answer; the
+   * model reads it with the question it answers (runner.ts).
+   */
+  answer?: WorkerMailAnswer
+  /**
    * Not a message from anyone: something the worker set up reporting back —
    * a background job that ended, a watch that fired, a timed goal running
    * out. `from` is 'eaon'; the thread shows it as an event, not a bubble.
    */
   event?: { kind: 'job' | 'watch' | 'goal' | 'app' | 'trigger'; title: string }
+}
+
+export interface WorkerMailAnswer {
+  question: string
+  /** Set for an approval: allowed or not. */
+  approved?: boolean
+  /** An approval's action, as the worker put it ("Email the report to Bill"). */
+  action?: string
+}
+
+/** How long a quoted question may run: cut at a word, never mid-word ("no passwor"). */
+export function clipWords(text: string, max: number): string {
+  const flat = text.replace(/\s+/g, ' ').trim()
+  if (flat.length <= max) return flat
+  const cut = flat.slice(0, max - 1)
+  const space = cut.lastIndexOf(' ')
+  return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,;:.!?—-]+$/, '')}…`
+}
+
+const LEGACY_ANSWER = /^\[Answer to "([\s\S]*?)"\] ([\s\S]*)$/
+const LEGACY_DECISION = /^(Approved|Declined): ([\s\S]*?)(?: — ([\s\S]*?))?(?: You may now make exactly that call once\.)?$/
+
+/**
+ * A mail's answer to a worker's question, as the transcript shows it. Answers
+ * from before `answer` existed carried it all in their text, written for the
+ * model ("[Answer to "…"] Approved: … You may now make exactly that call
+ * once."); those are read back out of it.
+ */
+export function answerOf(mail: Pick<WorkerMail, 'text' | 'answer'>): (WorkerMailAnswer & { said: string }) | null {
+  if (mail.answer) return { ...mail.answer, said: mail.text.trim() }
+  const legacy = LEGACY_ANSWER.exec(mail.text)
+  if (!legacy) return null
+  // Those quoted at most 120 characters, cut wherever that fell.
+  const question = legacy[1].length >= 120 ? clipWords(legacy[1], 119) : legacy[1]
+  const decided = LEGACY_DECISION.exec(legacy[2].trim())
+  if (decided) return { question, approved: decided[1] === 'Approved', action: decided[2].trim(), said: (decided[3] ?? '').trim() }
+  return { question, said: legacy[2].trim() === '(no answer)' ? '' : legacy[2].trim() }
 }
 
 /**
