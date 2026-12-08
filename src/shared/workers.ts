@@ -1059,6 +1059,12 @@ export interface Worker {
   status: WorkerStatus
   /** One line on what it is doing, kept current by the worker itself. */
   activity: string
+  /**
+   * `activity` is only the first line of its last reply (it didn't say what
+   * it is doing with set_status). The Status shows what is live instead (a
+   * watch, a job) rather than repeat the reply under it.
+   */
+  activityFromReply?: boolean
   /** A mood the worker chose for itself (set_status), until `until`. */
   moodHint: { mood: WorkerMood; until: number } | null
   lastRunAt: number | null
@@ -1363,5 +1369,6 @@ export function describeWorker(worker: Worker, now = Date.now()): string {
   const watches = worker.watches ?? []
   if (watches.length > 0) return watches.length === 1 ? `Watching ${watches[0].name}` : `Watching ${watches.length} things`
   if (worker.lastRunAt === null) return 'Ready for its first job'
-  return worker.activity || 'Asleep — wakes when you message it'
+  // "Stopped" on its own read as broken; it was the user who stopped the last task.
+  return worker.activity === 'Stopped' ? 'You stopped its last task' : worker.activity || 'Asleep — wakes when you message it'
 }

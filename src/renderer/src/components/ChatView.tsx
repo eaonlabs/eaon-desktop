@@ -76,6 +76,7 @@ import { openInCode } from './ide/ideStore'
 import { CHANNEL_LABEL } from '@shared/channels'
 import { answerOf, type WorkerMail } from '@shared/workers'
 import { AnswerMail } from './workers/AnswerMail'
+import { datedError, WorkerErrorActions } from './workers/WorkerErrorActions'
 import { fileUrl, isImagePath, isVideoPath } from '../lib/files'
 import { CLIPBOARD_FAILED, copyText } from '../lib/clipboard'
 import { FindBar } from './chat/FindBar'
@@ -796,6 +797,7 @@ export const MessageRow = memo(function MessageRow({
   quietWhenEmpty = false,
   chatActions = false,
   last = false,
+  newest = false,
   canRetry = false,
   canEdit = false,
   fresh = true,
@@ -819,6 +821,8 @@ export const MessageRow = memo(function MessageRow({
    * its bar is copy, read aloud and the time.
    */
   chatActions?: boolean
+  /** A worker thread's newest message: a failed turn there offers Try again. */
+  newest?: boolean
   /** The chat's latest reply: its bar stays in view rather than waiting for a hover. */
   last?: boolean
   canRetry?: boolean
@@ -833,6 +837,9 @@ export const MessageRow = memo(function MessageRow({
   // Joining the parts is O(total length); recomputing it on unrelated renders
   // is what made a long reply quadratic.
   const body = useMemo(() => messageText(message), [message])
+  const workerThread = useContext(WorkerThreadContext)
+  // A worker's files are shown from its own folder, not the chat's.
+  const workerFolder = useWorkers((s) => (workerThread ? (s.workers.find((w) => w.id === workerThread.workerId)?.folder ?? null) : null))
   // Sentences, thoughts and runs of calls in the order they happened; see chat/workLog.ts.
   const items = useMemo(() => workLog(message.parts, bubbles), [message.parts, bubbles])
   // A turn that only thought or called tools and said nothing still has
@@ -898,7 +905,7 @@ export const MessageRow = memo(function MessageRow({
         <div className="msg-row msg-row--mail" data-fresh={fresh || undefined}>
           {colleagues.length > 0 && <ColleagueMail mail={colleagues} />}
           {message.heartbeat && (
-            <div className="msg__heartbeat">
+            <div className="msg__heartbeat" title={message.heartbeat ? `It woke itself up: ${message.heartbeat}` : undefined}>
               <HeartPulse size={13} strokeWidth={2} />
               <span>Heartbeat{message.heartbeat ? ` · ${message.heartbeat}` : ''}</span>
             </div>
@@ -1061,9 +1068,12 @@ export const MessageRow = memo(function MessageRow({
         {message.error && (
           <div className="msg__error">
             <TriangleAlert size={15} strokeWidth={1.9} style={{ flex: 'none', marginTop: 1 }} />
-            <span>{message.error}</span>
+            <span>{workerThread ? datedError(message.error, message.createdAt) : message.error}</span>
             <SignInThere error={message.error} />
             <ProviderErrorActions issue={message.errorIssue} retryId={canRetry ? message.id : null} />
+            {workerThread && newest && !streaming && message.role === 'assistant' && (
+              <WorkerErrorActions workerId={workerThread.workerId} messageId={message.id} error={message.error} />
+            )}
           </div>
         )}
 
@@ -1075,7 +1085,7 @@ export const MessageRow = memo(function MessageRow({
         )}
 
         {!streaming && (changes.length > 0 || (isWork && calledTools)) && (
-          <EditedFiles messageId={message.id} changes={changes} work={isWork} undone={message.undone === true} />
+          <EditedFiles messageId={message.id} changes={changes} work={isWork} undone={message.undone === true} base={workerFolder} />
         )}
 
         {message.stopped && !streaming && (

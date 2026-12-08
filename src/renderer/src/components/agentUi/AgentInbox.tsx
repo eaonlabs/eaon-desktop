@@ -456,21 +456,27 @@ function AskDetail({ id, item, now }: { id: string; item: InboxItem; now: number
           </div>
         )}
       </dl>
+      {/* In the order they happened: the question used to sit last, under runs that came after it. */}
       <ol className="inbox-timeline" aria-label="Its last steps">
-        {steps.map((run) => (
-          <li key={run.id} className="inbox-timeline__step" data-state={run.state}>
-            <span className="inbox-timeline__dot" aria-hidden />
-            <span className="inbox-timeline__text">
-              {run.trigger.label} · {STATE_WORD[run.state]}
-            </span>
-            <time className="inbox-timeline__time">{relativeTime(run.endedAt ?? run.startedAt ?? run.queuedAt, now)}</time>
-          </li>
-        ))}
-        <li className="inbox-timeline__step" data-state="asked">
-          <span className="inbox-timeline__dot" aria-hidden />
-          <span className="inbox-timeline__text">{approve ? 'Asked for your OK' : 'Asked you'}</span>
-          <time className="inbox-timeline__time">{relativeTime(ask.at, now)}</time>
-        </li>
+        {[...steps.map((run) => ({ at: run.endedAt ?? run.startedAt ?? run.queuedAt, run })), { at: ask.at, run: null }]
+          .sort((a, b) => a.at - b.at)
+          .map(({ at, run }) =>
+            run ? (
+              <li key={run.id} className="inbox-timeline__step" data-state={run.state}>
+                <span className="inbox-timeline__dot" aria-hidden />
+                <span className="inbox-timeline__text">
+                  {run.trigger.label} · {STATE_WORD[run.state]}
+                </span>
+                <time className="inbox-timeline__time">{relativeTime(at, now)}</time>
+              </li>
+            ) : (
+              <li key="asked" className="inbox-timeline__step" data-state="asked">
+                <span className="inbox-timeline__dot" aria-hidden />
+                <span className="inbox-timeline__text">{approve ? 'Asked for your OK' : 'Asked you'}</span>
+                <time className="inbox-timeline__time">{relativeTime(at, now)}</time>
+              </li>
+            )
+          )}
       </ol>
       {worker && approve ? <ApproveActions worker={worker} item={item} risky={risky} /> : <AnswerAction item={item} />}
     </div>

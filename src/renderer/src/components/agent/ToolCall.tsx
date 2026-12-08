@@ -46,6 +46,7 @@ import { ToolCallCard, type ToolCallStatus } from '../ui/affect/tool-call-card-c
 import { isPatchCall, patchChanges } from '../chatCode/changes/patch'
 import { livePhrase, pluginSteps, renderPhrase } from '../chat/pluginSteps'
 import { PluginLogo } from '../plugins/PluginLogo'
+import { refusalDetail, refusalLabel } from '@shared/refusals'
 
 /**
  * One tool call in the transcript.
@@ -293,6 +294,20 @@ const LIVE: Record<string, string> = {
   web_fetch: 'Reading',
   load_skill: 'Loading skill'
 }
+/** The same calls when they failed: a skill that wasn't there read "Loaded skill list". */
+const FAILED: Record<string, string> = {
+  read_file: 'Couldn’t read',
+  list_dir: 'Couldn’t list',
+  grep: 'Couldn’t search',
+  codebase_search: 'Couldn’t search',
+  find_file: 'Couldn’t find',
+  find_symbol: 'Couldn’t find',
+  delete_file: 'Couldn’t delete',
+  move_file: 'Couldn’t move',
+  web_search: 'Couldn’t search the web',
+  web_fetch: 'Couldn’t read',
+  load_skill: 'Couldn’t load skill'
+}
 
 /** The call as its activity line counts it. */
 export function describeToolPart(part: ChatToolPart): ActivityCall {
@@ -364,7 +379,7 @@ const ToolRow = memo(function ToolRow({ part }: { part: ChatToolPart }): JSX.Ele
   // A plugin call reads as what it did in its app, under that app's logo and its tool's own name.
   const plugin = useMemo(() => pluginSteps(part.name, part.input), [part.name, part.input])
   const step = plugin?.find((s) => !s.lookup) ?? plugin?.[0]
-  const label = (running ? LIVE[part.name] : PAST[part.name]) ?? LABELS[part.name] ?? part.name
+  const label = (running ? LIVE[part.name] : part.status === 'error' ? (FAILED[part.name] ?? PAST[part.name]) : PAST[part.name]) ?? LABELS[part.name] ?? part.name
   const detail = summarise(part.name, part.input)
   const shown = PATH_DETAIL.has(part.name) ? splitPath(detail).name || detail : detail
   const range = lineRange(part)
@@ -388,7 +403,7 @@ const ToolRow = memo(function ToolRow({ part }: { part: ChatToolPart }): JSX.Ele
         status={CARD_STATUS[part.status]}
         args={Object.keys(part.input).length > 0 ? part.input : undefined}
         result={failed ? undefined : result}
-        error={failed ? part.output || (part.status === 'denied' ? 'Not allowed' : 'Failed') : undefined}
+        error={failed ? (part.status === 'denied' ? `${refusalLabel(part.output)}: ${refusalDetail(part.output)}` : part.output || 'Failed') : undefined}
         onOpenChange={setOpen}
       />
       {open && after !== null && <FileDiff file={String(part.input.path ?? 'file')} before={before ?? ''} after={after} />}

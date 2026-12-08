@@ -608,6 +608,8 @@ function normalize(raw: Partial<Worker> & { id: string; name: string; handoffs?:
     triggers: normalizeTriggers(raw.triggers),
     status: STATUSES.includes(raw.status as Worker['status']) ? (raw.status as Worker['status']) : 'idle',
     activity: typeof raw.activity === 'string' ? raw.activity : '',
+    // Saved before the flag: a line that is its last reply's opening is one.
+    ...(raw.activityFromReply === true || repliedLine(raw.activity, raw.preview) ? { activityFromReply: true } : {}),
     moodHint: raw.moodHint && typeof raw.moodHint.until === 'number' && typeof raw.moodHint.mood === 'string' ? raw.moodHint : null,
     lastRunAt: finite(raw.lastRunAt),
     lastOutcome: raw.lastOutcome && typeof raw.lastOutcome.at === 'number' ? { at: raw.lastOutcome.at, ok: raw.lastOutcome.ok === true } : null,
@@ -2302,6 +2304,7 @@ export class WorkersEngine {
         this.watches.delete(key)
         const line = status === 'paused' ? 'Goal paused' : 'Goal cleared'
         worker.activity = line
+        delete worker.activityFromReply
         const info = this.info(worker, MAIN_THREAD)
         if (info) info.activity = line
       }
@@ -2355,6 +2358,7 @@ export class WorkersEngine {
     const info = this.info(worker, threadId)
     if (info) info.activity = line
     worker.activity = line
+    delete worker.activityFromReply
     this.commit()
     return {
       until: wakeAt,
@@ -2370,6 +2374,7 @@ export class WorkersEngine {
     const run = this.running.get(slotKey(id, threadId))
     if (run) run.activitySet = true
     worker.activity = str(activity).replace(/\s+/g, ' ').slice(0, 140)
+    delete worker.activityFromReply
     const info = this.info(worker, threadId)
     if (info) info.activity = worker.activity
     if (mood && HINT_MOODS.includes(mood as WorkerMood)) worker.moodHint = { mood: mood as WorkerMood, until: this.now() + HINT_MS }
@@ -3160,6 +3165,7 @@ export class WorkersEngine {
         const note = `Resting — woke ${this.deps.maxTurnsPerHour ?? MAX_TURNS_PER_HOUR} times in the last hour`
         if (worker.activity !== note) {
           worker.activity = note
+          delete worker.activityFromReply
           changed = true
         }
         continue
@@ -3921,7 +3927,7 @@ export class WorkersEngine {
               : fromUser
                 ? { kind: 'message', label: mail.some((m) => m.channel) ? 'Message from a chat app' : 'Your message' }
                 : mail.length > 0
-                  ? { kind: 'mail', label: mail[0].email ? `Email from ${mail[0].fromName}` : `Message from ${mail[0].fromName}` }
+                  ? { kind: 'mail', label: mail[0].event ? clip(mail[0].event.title, 80) : mail[0].email ? `Email from ${mail[0].fromName}` : `Message from ${mail[0].fromName}` }
                   : goalRun
                     ? { kind: 'goal', label: 'Working toward its goal' }
                     : { kind: 'heartbeat', label: 'Heartbeat' }
@@ -3972,6 +3978,7 @@ export class WorkersEngine {
     worker.lastRunAt = now
     // The previous turn's line would read as what it is doing now.
     worker.activity = ''
+    delete worker.activityFromReply
     if (info) {
       info.activity = ''
       info.updatedAt = now
@@ -4198,11 +4205,15 @@ export class WorkersEngine {
       } else {
         worker.lastOutcome = { at: now, ok: true }
         worker.lastError = null
-        if (!run.activitySet) worker.activity = summary
+        if (!run.activitySet) {
+          worker.activity = summary
+          worker.activityFromReply = true
+        }
         if (outcome.text) worker.preview = previewOf(outcome.answer || outcome.text)
       }
     } else if (!run.activitySet && !outcome.error && !outcome.cancelled && summary) {
       worker.activity = summary
+      worker.activityFromReply = true
     }
     // The face: working while any thread works; failed only when the main
     // conversation's last turn failed — a routine failing doesn't knock the
@@ -4328,3 +4339,10 @@ export class WorkersEngine {
 
 /** A tool's own name without a namespace a model put in front of it; see agent/approvalKey. */
 export { bareToolName as toolName } from '../../agent/approvalKey'
+
+/** Whether a status line is only the start of the worker's last reply (workers saved before `activityFromReply`). */
+function repliedLine(activity: unknown, preview: unknown): boolean {
+  if (typeof activity !== 'string' || typeof preview !== 'string' || activity.length < 24 || preview.length < 24) return false
+  const head = (s: string): string => s.replace(/[*_`#[\]()]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40)
+  return head(activity) === head(preview)
+}

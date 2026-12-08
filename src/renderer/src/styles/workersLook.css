@@ -859,7 +859,8 @@ body[data-reduce-motion='on'] .team-row {
   color: color-mix(in srgb, var(--text) 92%, transparent);
 }
 .app[data-look='workers'] .worker-actions .header-btn[data-active] {
-  background: var(--wk-tint);
+  /* The tint over the button's own surface: on its own it was see-through, and a white bubble scrolling under the bar washed the pressed Details button out. */
+  background: linear-gradient(var(--wk-tint), var(--wk-tint)), var(--surface-1);
   box-shadow: inset 0 0 0 1px var(--wk-edge);
 }
 .app[data-look='workers'] .worker-pill {
@@ -1645,4 +1646,13 @@ body[data-reduce-motion='on'] :is(.ws-expand, .ws-form__foot) {
 }
 .app[data-look='workers'] .wd-row .chip--model.ms__trigger:hover {
   background: color-mix(in srgb, var(--fg) 6%, transparent);
+}
+
+/* "1 needs you" in a worker's top bar: solid, like the buttons beside it, so a bubble under the bar can't wash it out. */
+.app[data-look='workers'] .running-now {
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--wk-hair);
+}
+.app[data-look='workers'] .running-now:hover {
+  background: var(--surface-3);
 }

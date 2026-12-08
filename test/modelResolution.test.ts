@@ -45,7 +45,7 @@ test('a task following the app’s model fails with why when that model is gone;
   assert.deepEqual(fallback.ok && [fallback.providerId, fallback.modelId], ['openai', 'openai-a'])
   // A pinned model on a provider that's off says so.
   const off = resolveModel({ model: { providerId: 'openai', modelId: 'openai-a' } }, settings({ providerId: null, modelId: null }), [provider('openai', { enabled: false })])
-  assert.match((off as { error: string }).error, /turned off or has no key/)
+  assert.match((off as { error: string }).error, /is turned off, so this task's model \(.+\) can't be used right now/)
 })
 
 test('a turn rejected by the provider says what to do, carries the fix, and marks the provider until a turn works', { timeout: 15_000 }, async () => {

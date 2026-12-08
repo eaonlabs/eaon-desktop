@@ -406,7 +406,7 @@ function Limits({ worker, patch }: { worker: Worker; patch: Patch }): JSX.Elemen
   return (
     <Section title="Limits and safety">
       <div className="ws-form">
-        <WorkerLimitsFields worker={worker} value={draft} onChange={setDraft} />
+        <WorkerLimitsFields worker={worker} value={draft} onChange={setDraft} bare />
         {dirty && (
           <div className="ws-form__foot">
             <button type="button" className="wd-btn" onClick={() => setDraft(saved)}>

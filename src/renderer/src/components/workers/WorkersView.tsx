@@ -316,7 +316,8 @@ function WorkerCard({ worker, now, index, onOpen }: { worker: Worker; now: numbe
         </span>
         <span className="team-row__text">
           <span className="team-row__name">{worker.name}</span>
-          <span className="team-row__purpose">{worker.purpose || 'No purpose yet'}</span>
+          {/* No job given: it takes whatever it's asked ("No purpose yet" on every row read as broken). */}
+          <span className="team-row__purpose">{worker.purpose || worker.goal || 'Does whatever you ask'}</span>
         </span>
       </span>
       <span className="team-row__doing" data-status={worker.paused ? 'paused' : worker.status}>
@@ -463,7 +464,7 @@ function WorkerPage({ worker }: { worker: Worker }): JSX.Element {
             return (
               <RowBoundary key={message.id} item={message}>
                 {stamp && <div className="thread-time">{stamp}</div>}
-                <MessageRow message={message} streaming={message.id === runningId} quietWhenEmpty bubbles fresh={!opened.current.ids?.has(message.id)} />
+                <MessageRow message={message} streaming={message.id === runningId} quietWhenEmpty bubbles newest={index === thread.messages.length - 1} fresh={!opened.current.ids?.has(message.id)} />
               </RowBoundary>
             )
           })}

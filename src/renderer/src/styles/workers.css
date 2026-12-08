@@ -1508,6 +1508,7 @@ button.msg-attachment:hover {
 .worker-memory__body {
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 .worker-memory__actions {
   flex: none;
@@ -4750,6 +4751,16 @@ button.vault-row:hover {
 .wui-table tbody tr:first-child td {
   border-top: 0;
 }
+/* Words break between words, never inside them: an inherited overflow-wrap: anywhere
+   let a narrow card squeeze columns to "Eff ort" and "Potentia l"; the card scrolls instead. */
+.wui-table th,
+.wui-table td {
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+.wui-table th {
+  white-space: nowrap;
+}
 .wui-list {
   display: flex;
   flex-direction: column;
@@ -5619,4 +5630,21 @@ body[data-reduce-motion='on'] .wui-plot--empty {
 }
 .plugin-picker__connect {
   align-self: flex-start;
+}
+
+/* Under a worker's failed turn: Try again, and Model providers when the model was the problem. */
+.msg__error:has(.msg__error-actions) {
+  flex-wrap: wrap;
+}
+.msg__error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  flex-basis: 100%;
+  padding-left: 23px;
+}
+.msg__error-problem {
+  color: var(--text-2);
+  font-size: var(--fs-xs);
 }
