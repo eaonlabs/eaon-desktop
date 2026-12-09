@@ -1,5 +1,5 @@
 import { useMemo, useState, type JSX, type ReactNode } from 'react'
-import { ChevronDown, Eye, WrapText } from '../icons'
+import { Check, ChevronDown, Copy, Eye, WrapText } from '../icons'
 import { CLIPBOARD_FAILED, copyText } from '../../lib/clipboard'
 import { notify } from '../Notice'
 import { highlight, type Token } from './highlight'
@@ -158,13 +158,8 @@ export function CodeBlock({
             }
           >
             {/* The copy glyph blurs into a check. */}
-            <svg className="code-block__copy-icon" viewBox="0 0 16 16" aria-hidden>
-              <rect x="5.5" y="5.5" width="8" height="8" rx="2" />
-              <path d="M10.5 3.5v-.25A1.75 1.75 0 0 0 8.75 1.5h-5.5A1.75 1.75 0 0 0 1.5 3.25v5.5c0 .97.78 1.75 1.75 1.75h.25" />
-            </svg>
-            <svg className="code-block__copy-done" viewBox="0 0 16 16" aria-hidden>
-              <path d="M3.5 8.5l3 3 6-7" />
-            </svg>
+            <Copy className="code-block__copy-icon" size={15} strokeWidth={1.8} />
+            <Check className="code-block__copy-done" size={15} strokeWidth={2.1} />
           </button>
         </span>
       </div>
