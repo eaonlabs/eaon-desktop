@@ -20,7 +20,7 @@ import {
   ShieldCheck,
   Lock,
   Smartphone,
-  SquarePlus,
+  Keyboard,
   Sun,
   Wand2, Gauge, Bot, Search, MousePointerClick } from '../icons'
 import { Brain, Cloud, Network } from '../icons'
@@ -131,7 +131,7 @@ const NAV: NavEntry[] = [
   { id: 'general', label: 'General', icon: <SettingsIcon size={size} strokeWidth={stroke} />, group: 'Personal' },
   { id: 'appearance', label: 'Appearance', icon: <Sun size={size} strokeWidth={stroke} />, group: 'Personal' },
   { id: 'configuration', label: 'Configuration', icon: <ShieldCheck size={size} strokeWidth={stroke} />, group: 'Agents' },
-  { id: 'shortcuts', label: 'Keyboard shortcuts', icon: <SquarePlus size={size} strokeWidth={stroke} />, group: 'Personal' },
+  { id: 'shortcuts', label: 'Keyboard shortcuts', icon: <Keyboard size={size} strokeWidth={stroke} />, group: 'Personal' },
   { id: 'usage', label: 'Usage', icon: <BarChart3 size={size} strokeWidth={stroke} />, group: 'Usage' },
   { id: 'usage-limits', label: 'Plan rings', icon: <Gauge size={size} strokeWidth={stroke} />, group: 'Usage', parent: 'usage' },
   { id: 'accounts', label: 'Accounts', icon: <Users size={size} strokeWidth={stroke} />, group: 'Personal' },
