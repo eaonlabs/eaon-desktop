@@ -1,5 +1,5 @@
 import { useEffect, useState, type JSX } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown } from './icons'
 import { usagePace, type ProviderWindow } from '@shared/providerUsage'
 import { untilText } from '../state/cliAccounts'
 import { compactTokens, type LimitsView } from '../state/limits'

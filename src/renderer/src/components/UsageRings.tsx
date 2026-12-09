@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type JSX } from 'react'
-import { ChevronRight, RefreshCw } from 'lucide-react'
+import { ChevronRight, RefreshCw } from './icons'
 import type { ProviderWindow } from '@shared/providerUsage'
 import { useApp } from '../state/store'
 import { ensureLimits, refreshLimits, ringViews, useLimitsSources, type LimitsView } from '../state/limits'
