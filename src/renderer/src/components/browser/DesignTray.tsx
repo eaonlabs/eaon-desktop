@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type JSX } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { ChevronDown, ClipboardCopy, MessageSquare, Pencil, SendHorizontal, SquareDashedMousePointer, X } from 'lucide-react'
+import { ChevronDown, ClipboardCopy, MessageSquare, Pencil, SendHorizontal, SquareDashedMousePointer, X } from '../icons'
 import type { DesignNote } from '@shared/browser'
 import { useApp } from '../../state/store'
 import { MenuItem, MenuSeparator, Popover, useDisclosure } from '../ui'
