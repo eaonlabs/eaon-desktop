@@ -478,7 +478,9 @@ function GlassSection(): JSX.Element | null {
   if (!a) return null
   const glass = a.glass ?? GLASS_DEFAULT
   const set = (patch: Partial<Glass>): void => void patchSettings({ appearance: { glass: { ...glass, ...patch } } })
-  const changed = glass.blur !== GLASS_DEFAULT.blur || glass.transparency !== GLASS_DEFAULT.transparency
+  const liquid = glass.liquid ?? GLASS_DEFAULT.liquid ?? 50
+  const changed =
+    glass.blur !== GLASS_DEFAULT.blur || glass.transparency !== GLASS_DEFAULT.transparency || liquid !== GLASS_DEFAULT.liquid
   return (
     <Section label="Glass">
       <Card>
@@ -508,8 +510,18 @@ function GlassSection(): JSX.Element | null {
             />
           </Row>
         )}
+        <Row
+          title="Liquid glass"
+          description={
+            liquid === 0
+              ? 'Off: with See-through, cards, panels and controls are plain frosted glass'
+              : 'With See-through on, how strongly the edges of cards, panels and controls curve the picture behind them, like thick glass, and how bright the light on them is. 0 turns it off'
+          }
+        >
+          <Slider label="Liquid glass" value={liquid} onChange={(value) => set({ liquid: value })} />
+        </Row>
         {changed && (
-          <Row title="Default glass" description="Blur and transparency as Eaon comes">
+          <Row title="Default glass" description="Blur, transparency and liquid glass as Eaon comes">
             <button className="btn btn--ghost" onClick={() => set(GLASS_DEFAULT)}>
               Reset
             </button>
