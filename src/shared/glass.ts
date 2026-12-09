@@ -1,7 +1,20 @@
-import type { Glass } from './types'
+import type { Glass, LiquidLook } from './types'
 
-/** Appearance → Glass as Eaon comes: the design's own blur and transparency. */
-export const GLASS_DEFAULT: Glass = { blur: 50, transparency: 50 }
+/** Appearance → Glass as Eaon comes: the design's own blur, transparency and liquid glass. */
+export const GLASS_DEFAULT: Glass = { blur: 50, transparency: 50, liquid: 50, liquidLook: 'frosted' }
+
+export const LIQUID_LOOKS: readonly LiquidLook[] = ['frosted', 'clear', 'crystal']
+
+/**
+ * Liquid glass as the page draws it: its strength as a factor (1 the
+ * design's own, 0 off, 2 the most), and its look.
+ */
+export function liquidFactors(glass: Glass): { strength: number; look: LiquidLook } {
+  const liquid = glass.liquid
+  const strength = typeof liquid === 'number' && Number.isFinite(liquid) ? Math.min(100, Math.max(0, liquid)) / 50 : 1
+  const look = glass.liquidLook && LIQUID_LOOKS.includes(glass.liquidLook) ? glass.liquidLook : 'frosted'
+  return { strength, look }
+}
 
 /** Below this much blur, glass lets less through as the blur goes (see glassFactors). */
 export const GLASS_CLEAR_BLUR = 25
