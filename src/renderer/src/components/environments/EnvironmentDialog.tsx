@@ -1,5 +1,5 @@
 import { useEffect, useState, type JSX } from 'react'
-import { Check, CircleAlert, KeyRound, Loader2, Plug, Plus, RefreshCw, Server, Sparkles } from 'lucide-react'
+import { Check, CircleAlert, KeyRound, Loader2, Plug, Plus, RefreshCw, Server, Sparkles } from '../icons'
 import type { SshHost } from '@shared/adeRemote'
 import { useShallow } from 'zustand/react/shallow'
 import { shortId, type CloudEnvironment, type ExeAccount } from '@shared/environments'

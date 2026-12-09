@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type JSX } from 'react'
-import { ArrowDownToLine, Check, Copy, ExternalLink, Globe, Loader2, Server, SquareTerminal, Trash2 } from 'lucide-react'
+import { ArrowDownToLine, Check, Copy, ExternalLink, Globe, Loader2, Server, SquareTerminal, Trash2 } from '../icons'
 import { remoteLocation } from '@shared/adeRemote'
 import { environmentsOf, placeLabel, providerOf, type ProviderId, type SessionPlace } from '@shared/environments'
 import type { Chat } from '@shared/types'

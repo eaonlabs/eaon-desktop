@@ -1,5 +1,5 @@
 import { useEffect, useState, type JSX } from 'react'
-import { Check, Copy, Loader2, RefreshCw } from 'lucide-react'
+import { Check, Copy, Loader2, RefreshCw } from '../icons'
 import type { ProviderId, ProviderMachine, ProviderStatus } from '@shared/environments'
 import { CLIPBOARD_FAILED, copyText } from '../../lib/clipboard'
 import { notify } from '../Notice'

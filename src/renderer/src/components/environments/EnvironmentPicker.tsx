@@ -1,5 +1,5 @@
 import { useRef, useState, type JSX } from 'react'
-import { ChevronDown, Cloud, Laptop, Plus, Server, Settings2 } from 'lucide-react'
+import { ChevronDown, Cloud, Laptop, Plus, Server, Settings2 } from '../icons'
 import { useShallow } from 'zustand/react/shallow'
 import { environmentsOf, environmentSummary, LOCAL_ENVIRONMENT, type CloudEnvironment } from '@shared/environments'
 import { codeProject, useApp } from '../../state/store'
