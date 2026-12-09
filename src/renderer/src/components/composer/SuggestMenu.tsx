@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { Check } from 'lucide-react'
+import { Check } from '../icons'
 import { findTrigger, rankItems, replaceTrigger, type Rankable, type Trigger, type TriggerChar } from './suggest'
 import './composer-menus.css'
 

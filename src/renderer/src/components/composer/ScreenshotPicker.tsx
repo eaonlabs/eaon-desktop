@@ -1,5 +1,5 @@
 import { useEffect, useState, type JSX } from 'react'
-import { Monitor } from 'lucide-react'
+import { Monitor } from '../icons'
 import type { CaptureChoice } from '@shared/library'
 import { isMac } from '../../lib/platform'
 import { Modal } from '../ui'

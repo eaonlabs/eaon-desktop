@@ -1,4 +1,4 @@
-import { Bookmark } from 'lucide-react'
+import { Bookmark } from '../icons'
 import { previewOf } from '@shared/savedPrompts'
 import { usePrompts } from '../../state/prompts'
 import type { SuggestItem } from './SuggestMenu'

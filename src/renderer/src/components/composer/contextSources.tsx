@@ -1,4 +1,4 @@
-import { FileDiff, FolderOpen, GitBranch, GitCommitHorizontal, MessageSquareText, SquareSlash, TerminalSquare } from 'lucide-react'
+import { FileDiff, FolderOpen, GitBranch, GitCommitHorizontal, MessageSquareText, SquareSlash, TerminalSquare } from '../icons'
 import type { Chat } from '@shared/types'
 import { MENTION_BRANCHES, TERMINAL_LINES, type GitMention, type GitRefs } from '@shared/chatContext'
 import { ago } from '@shared/modelSelection'

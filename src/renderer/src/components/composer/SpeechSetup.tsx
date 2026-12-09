@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type JSX } from 'react'
-import { Check, Download, Mic, X } from 'lucide-react'
+import { Check, Download, Mic, X } from '../icons'
 import { LOCAL_SPEECH_ID, LOCAL_SPEECH_MODELS, localSpeechModel, offeredSpeechModel, type SpeechPick } from '@shared/speech'
 import { holdKeyLabel } from '@shared/holdKey'
 import { useApp } from '../../state/store'

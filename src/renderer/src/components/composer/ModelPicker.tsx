@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent, type RefObject } from 'react'
-import { Check, CircleAlert, Info, Plus, Search, Sparkles, Star } from 'lucide-react'
+import { Check, CircleAlert, Info, Plus, Search, Sparkles, Star } from '../icons'
 import { FREE_PROVIDER_ID } from '@shared/freeCredits'
 import { useShallow } from 'zustand/react/shallow'
 import type { ModelInfo, Provider } from '@shared/types'
