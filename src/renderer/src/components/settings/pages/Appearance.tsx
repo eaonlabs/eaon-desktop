@@ -3,7 +3,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { useApp } from '../../../state/store'
 import { Card, Popover, Row, Section, Segmented, Select, Slider, Switch, useDisclosure } from '../../ui'
 import { Check, ChevronDown, Folder, Search } from 'lucide-react'
-import { isVideoWallpaper, type AppIcon, type EffortStyle, type Glass, type Settings, type ThemeMode } from '@shared/types'
+import { isVideoWallpaper, type AppIcon, type EffortStyle, type Glass, type LiquidLook, type Settings, type ThemeMode } from '@shared/types'
 import { GLASS_CLEAR_BLUR, GLASS_DEFAULT } from '@shared/glass'
 import { THEMES, releaseAde, themePatch, type Palette, type Theme } from '../../../lib/themes'
 import { isMac } from '../../../lib/platform'
@@ -478,7 +478,10 @@ function GlassSection(): JSX.Element | null {
   if (!a) return null
   const glass = a.glass ?? GLASS_DEFAULT
   const set = (patch: Partial<Glass>): void => void patchSettings({ appearance: { glass: { ...glass, ...patch } } })
-  const changed = glass.blur !== GLASS_DEFAULT.blur || glass.transparency !== GLASS_DEFAULT.transparency
+  const liquid = glass.liquid ?? GLASS_DEFAULT.liquid ?? 50
+  const look = glass.liquidLook ?? GLASS_DEFAULT.liquidLook ?? 'frosted'
+  const changed =
+    glass.blur !== GLASS_DEFAULT.blur || glass.transparency !== GLASS_DEFAULT.transparency || liquid !== GLASS_DEFAULT.liquid || look !== GLASS_DEFAULT.liquidLook
   return (
     <Section label="Glass">
       <Card>
@@ -508,8 +511,31 @@ function GlassSection(): JSX.Element | null {
             />
           </Row>
         )}
+        <Row
+          title="Liquid glass"
+          description={
+            liquid === 0
+              ? 'Off: with See-through, cards, panels and controls are plain frosted glass'
+              : 'With See-through on, how strongly the edges of cards, panels and controls curve the picture behind them, like thick glass, and how bright the light on them is. 0 turns it off'
+          }
+        >
+          <Slider label="Liquid glass" value={liquid} onChange={(value) => set({ liquid: value })} />
+        </Row>
+        {liquid > 0 && (
+          <Row title="Liquid look" description={LIQUID_LOOK_TEXT[look]}>
+            <Segmented
+              value={look}
+              onChange={(liquidLook) => set({ liquidLook })}
+              options={[
+                { value: 'frosted' as const, label: 'Frosted' },
+                { value: 'clear' as const, label: 'Clear' },
+                { value: 'crystal' as const, label: 'Crystal' }
+              ]}
+            />
+          </Row>
+        )}
         {changed && (
-          <Row title="Default glass" description="Blur and transparency as Eaon comes">
+          <Row title="Default glass" description="Blur, transparency and liquid glass as Eaon comes">
             <button className="btn btn--ghost" onClick={() => set(GLASS_DEFAULT)}>
               Reset
             </button>
@@ -518,6 +544,13 @@ function GlassSection(): JSX.Element | null {
       </Card>
     </Section>
   )
+}
+
+/** What each liquid glass look is, under the switch that picks it. */
+const LIQUID_LOOK_TEXT: Record<LiquidLook, string> = {
+  frosted: 'Frosted in the middle, so text on it always reads, with a lens at the edge',
+  clear: 'Lets more of the picture through, lightly frosted, like clear glass',
+  crystal: 'A thicker lens at the edge and brighter light on it'
 }
 
 /** A corner of a page with a project menu open over it, frosted the way the app frosts one. */

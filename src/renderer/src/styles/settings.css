@@ -980,9 +980,6 @@ body[data-see-through='on'] .glass-preview__menu {
   color: var(--text);
   outline: none;
 }
-.key-field input:focus {
-  border-color: var(--provider-accent);
-}
 .key-field input::placeholder {
   color: var(--text-3);
   font-family: var(--font-ui);

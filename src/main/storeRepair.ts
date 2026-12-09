@@ -1,4 +1,4 @@
-import type { AppIcon, ApprovalMode, Chat, ChatMessage, EffortLevel, LaunchMode, McpServer, Project, Settings, ThemeMode, Workspace } from '@shared/types'
+import type { AppIcon, ApprovalMode, Chat, ChatMessage, EffortLevel, LaunchMode, LiquidLook, McpServer, Project, Settings, ThemeMode, Workspace } from '@shared/types'
 import type { Repaired } from './storeFiles'
 import type { AgentPermission } from '@shared/agentPermissions'
 import { cleanToolRules } from '@shared/mcpTools'
@@ -66,7 +66,8 @@ const SETTINGS_ENUMS: Record<string, readonly string[]> = {
   'computerUse.quality': values<Settings['computerUse']['quality']>({ balanced: true, sharp: true }),
   'onboarding.setup': values<Settings['onboarding']['setup']>({ pending: true, done: true, skipped: true }),
   'onboarding.tour': values<Settings['onboarding']['tour']>({ pending: true, done: true, skipped: true }),
-  'ade.look': values<Settings['ade']['look']>({ squared: true, rounded: true })
+  'ade.look': values<Settings['ade']['look']>({ squared: true, rounded: true }),
+  'appearance.glass.liquidLook': values<LiquidLook>({ frosted: true, clear: true, crystal: true })
 }
 
 /**
@@ -80,6 +81,7 @@ const SETTINGS_RANGES: Record<string, [number, number]> = {
   'appearance.dark.contrast': [0, 100],
   'appearance.glass.blur': [0, 100],
   'appearance.glass.transparency': [0, 100],
+  'appearance.glass.liquid': [0, 100],
   'mcp.toolCallTimeoutSeconds': [1, 3_600],
   'codeIndex.maxToolRounds': [0, 1_000],
   'context.compactAt': [0.05, 0.99],

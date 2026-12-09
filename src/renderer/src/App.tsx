@@ -41,7 +41,7 @@ import { useGuestWatch } from './components/guestWatch/guestWatchStore'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { CrashPage, PaneError, PanelError, SidebarError } from './components/CrashScreen'
 import { THEMES } from './lib/themes'
-import { GLASS_DEFAULT, glassFactors } from '@shared/glass'
+import { GLASS_DEFAULT, glassFactors, liquidFactors } from '@shared/glass'
 import { useRoomForSidePanel } from './state/sidePanel'
 import { Starting } from './components/Starting'
 import { isMac } from './lib/platform'
@@ -426,6 +426,10 @@ function useTheme(): void {
       const glass = glassFactors(appearance.glass ?? GLASS_DEFAULT, window.matchMedia('(prefers-reduced-transparency: reduce)').matches)
       root.style.setProperty('--glass-blur-k', String(glass.blur))
       root.style.setProperty('--glass-clear-k', String(glass.clear))
+      // Liquid glass (seeThrough.css, seeThrough/liquidGlass.ts), from the same section.
+      const liquid = liquidFactors(appearance.glass ?? GLASS_DEFAULT)
+      root.style.setProperty('--liquid-k', String(liquid.strength))
+      root.dataset.liquidLook = liquid.look
       // No --font-ui override: the typeface is always the system stack in
       // tokens.css. `palette.fontFamily` is still stored by older installs
       // (Inter, SF Mono, Georgia) and deliberately ignored.

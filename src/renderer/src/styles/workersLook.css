@@ -997,9 +997,6 @@ body[data-see-through='on'] .app[data-look='workers'] .worker-pill {
   background: var(--surface-1);
   box-shadow: inset 0 0 0 1px var(--wk-hair);
 }
-.app[data-look='workers'] .composer--worker:focus-within {
-  box-shadow: inset 0 0 0 1px var(--wk-edge);
-}
 .app[data-look='workers'] .composer--worker .composer__row {
   align-items: flex-end;
   gap: 8px;

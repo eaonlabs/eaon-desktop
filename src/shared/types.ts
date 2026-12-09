@@ -483,7 +483,17 @@ export interface Glass {
   blur: number
   /** How much of it shows through; 0 is solid. */
   transparency: number
+  /**
+   * Liquid glass, with see-through on: how strongly the edges of cards,
+   * panels and controls bend the picture behind them, and how bright their
+   * light is; 0 is plain frosted glass. Unset is 50, the design's own.
+   */
+  liquid?: number
+  /** How liquid glass looks. Unset is 'frosted'. */
+  liquidLook?: LiquidLook
 }
+/** Frosted: frosted in the middle, a lens at the edge. Clear: lets more of the picture through. Crystal: a thicker lens and brighter edges. */
+export type LiquidLook = 'frosted' | 'clear' | 'crystal'
 
 /** What the window needs to draw the wallpaper behind it: the image, and where the screen and the window are. */
 export interface WallpaperFrame {
