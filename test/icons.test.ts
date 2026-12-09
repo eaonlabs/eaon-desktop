@@ -85,3 +85,11 @@ test('turned and mirrored icons are placed in a group; the chevrons a quarter la
   assert.match(draw(icons.Navigation), /<g transform="matrix\(-1 0 0 1 24 0\)">/)
   assert.match(draw(icons.ChevronDown), /<g transform="matrix\(1.25 0 0 1.25 -3 -3\)">/)
 })
+
+test('Eaon’s own drawings are lines at the same weight as the rest, and their dots solid', () => {
+  assert.match(draw(icons.GitBranch, { strokeWidth: 2 }), /stroke-width="2"/)
+  assert.match(draw(icons.GitBranch, { strokeWidth: 1.5 }), /stroke-width="1.5"/)
+  assert.match(draw(icons.Bot, { strokeWidth: 1.5 }), /<circle[^>]*fill="currentColor"[^>]*stroke="none"/, 'its eyes take no line at the drawn weight')
+  assert.match(draw(icons.CircleDashed), /stroke-dasharray/)
+  assert.notEqual(draw(icons.MoreHorizontal), draw(icons.MoreVertical))
+})
