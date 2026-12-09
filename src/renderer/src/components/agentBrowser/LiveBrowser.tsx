@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type JSX } from 'react'
-import { ExternalLink, Globe, Hand, MonitorPlay } from 'lucide-react'
+import { ExternalLink, Globe, Hand, MonitorPlay } from '../icons'
 import { notify } from '../Notice'
 import type { AgentBrowserFrame, AgentBrowserStep, BrowserInput, BrowserTarget } from '@shared/agentBrowser'
 
