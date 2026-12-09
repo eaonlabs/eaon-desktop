@@ -19,6 +19,35 @@
  * the outer glass's own tint, so it would bend nothing and cost a filter.
  */
 
+/** What a surface is, which sets how frosted its middle is and how it is lit. */
+export type LiquidKind = 'card' | 'panel' | 'control' | 'float'
+
+/**
+ * The surfaces that become liquid glass, by kind. Cards keep in step with
+ * seeThrough.css's card list; the rest are the see-through panels, the
+ * controls that sit straight on the picture, and what floats over the page.
+ */
+export const LIQUID_SURFACES: Record<LiquidKind, string[]> = {
+  card: [
+    '.plugin-list', '.skills__list', '.card', '.cfiles', '.worker-card', '.worker-memory', '.worker-trading', '.worker-fact',
+    '.tasks', '.tr-panel', '.tr-strip', '.ca-feature', '.ca-app', '.plan-card', '.code-stats', '.code-queue', '.code-checks',
+    '.code-failure', '.code-dialog__option', '.mlib-card', '.mlib-banner', '.model-card',
+    '.provider-signin', '.usage-hero', '.usage-tile', '.usage-chart', '.usage-heat', '.usage-table', '.usage-split', '.usage-plan', '.limits-card', '.la-row', '.la__note',
+    '.template-card', '.term-agent-card', '.imggen__tile', '.ch-app', '.purchase__receipt',
+    '.browser__banner', '.team-hint', '.bx-status', '.credits-hero', '.credits-project', '.model-notice'
+  ],
+  panel: ['.sidebar__panel', '.settings__nav-panel', '.dock', '.composer', '.queued'],
+  control: [
+    '.composer__tray', '.composer__above .composer-pill', '.thread-jump', ".mode-switch[data-place='top']", '.usage-pill',
+    ".term-tab[aria-selected='true']", '.segment', '.input', '.select', '.search-field input',
+    '.btn:not(.btn--primary, .btn--accent, .btn--ghost, .btn--danger, .btn--provider, .btn--provider-ghost)'
+  ],
+  float: ['.modal', '.approval', '.usage-card', '.update-toast', '.peek', '.menu', '.star-card', '.code-search', '.html-preview', '.ide-ask', '.elsewhere-ask']
+}
+const KINDS = Object.keys(LIQUID_SURFACES) as LiquidKind[]
+const ALL = KINDS.flatMap((kind) => LIQUID_SURFACES[kind]).join(', ')
+const BY_KIND = Object.fromEntries(KINDS.map((kind) => [kind, LIQUID_SURFACES[kind].join(', ')])) as Record<LiquidKind, string>
+
 /**
  * The rim is a lens: within a band `BAND` of the surface's shorter side wide
  * (between `BAND_MIN` and `BAND_MAX` pixels, and never past its middle), the
