@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, Check, ChevronDown, Download, Eye, Files, Loader2, Mic, Trash2, Wrench } from 'lucide-react'
+import { ArrowLeft, Check, ChevronDown, Download, Eye, Files, Loader2, Mic, Trash2, Wrench } from '../icons'
 import { useApp } from '../../state/store'
 import { SearchField, Select } from '../ui'
 import { downloadPercent, formatBytes as formatSize } from '../../lib/format'

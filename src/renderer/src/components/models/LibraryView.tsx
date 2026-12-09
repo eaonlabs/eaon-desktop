@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { MemoryStick, Sparkles } from 'lucide-react'
+import { MemoryStick, Sparkles } from '../icons'
 import { useApp } from '../../state/store'
 import { useLibrary } from './libraryStore'
 import { Capabilities, DEVICE, ErrorLine, FitBadge, GetButton, InstalledMark, fitExplanation, releasedLabel, useVariantError } from './parts'
