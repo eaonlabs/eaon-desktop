@@ -1,6 +1,6 @@
 // Adapted from MIT and Apache-2.0 components; see components/agent/LICENSES.txt.
 import { createContext, memo, useContext, useLayoutEffect, useMemo, useRef, useState, type JSX } from 'react'
-import { Ban, ChevronDown, ChevronRight, Code2, Pencil, SquareTerminal, TriangleAlert } from 'lucide-react'
+import { Ban, ChevronDown, ChevronRight, Code2, Pencil, SquareTerminal, TriangleAlert } from '../icons'
 import type { ChatToolPart } from '@shared/types'
 import { useApp, useIsWork } from '../../state/store'
 import { openInCode } from '../ide/ideStore'

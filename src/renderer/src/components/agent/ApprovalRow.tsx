@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown } from '../icons'
 import { useEffect, useId, useMemo, useRef, useState, type JSX } from 'react'
 import { useApp, type PendingApproval } from '../../state/store'
 import { approvalDoes, approvalRisk, CallPreview, CommandPreview, enterApproves } from './ApprovalCard'

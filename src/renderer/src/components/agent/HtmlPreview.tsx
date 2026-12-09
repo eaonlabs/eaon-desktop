@@ -1,6 +1,6 @@
 import { useEffect, useState, type JSX } from 'react'
 import { createPortal } from 'react-dom'
-import { ExternalLink, Monitor, Smartphone, Tablet, X } from 'lucide-react'
+import { ExternalLink, Monitor, Smartphone, Tablet, X } from '../icons'
 import { notify } from '../Notice'
 
 const WIDTHS = { desktop: '100%', tablet: '820px', phone: '390px' } as const

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type JSX } from 'react'
-import { Check, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight } from '../icons'
 import type { AskQuestion } from '@shared/askQuestions'
 import { agentWorkspace, useApp } from '../../state/store'
 

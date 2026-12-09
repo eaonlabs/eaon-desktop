@@ -32,7 +32,7 @@ import {
   Receipt,
   MessagesSquare,
   ImagePlus
-} from 'lucide-react'
+} from '../icons'
 import type { ChatToolPart } from '@shared/types'
 import type { ActivityCall } from './Activity'
 import { FileDiff } from './FileDiff'

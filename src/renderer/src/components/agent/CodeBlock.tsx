@@ -1,5 +1,5 @@
 import { useMemo, useState, type JSX, type ReactNode } from 'react'
-import { ChevronDown, Eye, WrapText } from 'lucide-react'
+import { ChevronDown, Eye, WrapText } from '../icons'
 import { CLIPBOARD_FAILED, copyText } from '../../lib/clipboard'
 import { notify } from '../Notice'
 import { highlight, type Token } from './highlight'

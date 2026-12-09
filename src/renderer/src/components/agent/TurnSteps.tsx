@@ -1,5 +1,5 @@
 import type { JSX } from 'react'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight } from '../icons'
 import { useElapsed } from './Loaders'
 
 /** "18s", "1m 22s", "1h 4m": whole seconds, never under one. */
