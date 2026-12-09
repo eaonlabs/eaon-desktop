@@ -560,11 +560,6 @@ textarea.input::-webkit-resizer {
 .search-field input::placeholder {
   color: var(--text-3);
 }
-/* The same accent edge as .input: --border-strong alone was barely visible. */
-.search-field input:focus {
-  border-color: color-mix(in srgb, var(--toggle-on), transparent 25%);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--toggle-on), transparent 82%);
-}
 .search-field--sm input {
   height: 34px;
   border-radius: var(--r-sm);
