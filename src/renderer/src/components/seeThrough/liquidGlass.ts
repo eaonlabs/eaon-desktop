@@ -19,6 +19,8 @@
  * the outer glass's own tint, so it would bend nothing and cost a filter.
  */
 
+import type { LiquidLook } from '@shared/types'
+
 /** What a surface is, which sets how frosted its middle is and how it is lit. */
 export type LiquidKind = 'card' | 'panel' | 'control' | 'float'
 
@@ -48,6 +50,8 @@ const KINDS = Object.keys(LIQUID_SURFACES) as LiquidKind[]
 const ALL = KINDS.flatMap((kind) => LIQUID_SURFACES[kind]).join(', ')
 const BY_KIND = Object.fromEntries(KINDS.map((kind) => [kind, LIQUID_SURFACES[kind].join(', ')])) as Record<LiquidKind, string>
 
+const SVG_NS = 'http://www.w3.org/2000/svg'
+
 /**
  * The rim is a lens: within a band `BAND` of the surface's shorter side wide
  * (between `BAND_MIN` and `BAND_MAX` pixels, and never past its middle), the
@@ -62,6 +66,25 @@ const BAND_MIN = 10
 const BAND_MAX = 24
 const CURVE = 2.2
 const SAFE = 0.8
+/** Across the band the bent picture is only softened, so the lens shows; further in it is frosted, by kind, times Appearance → Glass's blur. */
+const RIM_BLUR = 2
+const FROST: Record<LiquidKind, number> = { card: 24, panel: 36, control: 20, float: 48 }
+/** What each look does to the frost in the middle and to the width of the lens. */
+const LOOKS: Record<LiquidLook, { frost: number; band: number }> = {
+  frosted: { frost: 1, band: 1 },
+  clear: { frost: 0.3, band: 1.1 },
+  crystal: { frost: 0.75, band: 1.6 }
+}
+/** Smaller or larger than this and a surface keeps its plain frost: too small to show a rim, too big to draw a map for. */
+const MIN_SIDE = 20
+const MAX_SIDE = 4096
+/** Sizes are rounded to this many pixels, so a surface a pixel wider shares its neighbour's filter. */
+const STEP = 2
+
+interface Lens {
+  filter: SVGFilterElement
+  users: number
+}
 
 /** One pixel of the map: how far the picture under it comes from, as the two channels feDisplacementMap reads. */
 const channel = (offset: number, scale: number): number => Math.max(0, Math.min(255, Math.round(255 * (offset / scale + 0.5))))
@@ -120,4 +143,178 @@ export function glassMaps(w: number, h: number, r: number, strength = 1, widen =
     }
   }
   return { bend, rim, scale }
+}
+
+/** What the page says the setting is: Appearance → Glass's blur, and liquid glass's strength and look (App.tsx sets them). */
+function readSettings(): { blur: number; strength: number; look: LiquidLook } {
+  const root = document.documentElement
+  const style = getComputedStyle(root)
+  const number = (name: string, fallback: number): number => {
+    const value = parseFloat(style.getPropertyValue(name))
+    return Number.isFinite(value) && value >= 0 ? Math.round(value * 20) / 20 : fallback
+  }
+  const look = root.dataset.liquidLook
+  return { blur: number('--glass-blur-k', 1), strength: Math.min(2, number('--liquid-k', 1)), look: look === 'clear' || look === 'crystal' ? look : 'frosted' }
+}
+
+/** Starts liquid glass on the page's surfaces; the returned function stops it and puts every surface back. */
+export function startLiquidGlass(root: HTMLElement = document.body): () => void {
+  const svg = document.createElementNS(SVG_NS, 'svg')
+  svg.setAttribute('aria-hidden', 'true')
+  svg.setAttribute('width', '0')
+  svg.setAttribute('height', '0')
+  svg.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;pointer-events:none'
+  const defs = document.createElementNS(SVG_NS, 'defs')
+  svg.append(defs)
+  document.body.append(svg)
+
+  const lenses = new Map<string, Lens>()
+  const glassed = new Map<HTMLElement, string>()
+  let settings = readSettings()
+  let serial = 0
+
+  const lensFor = (key: string, kind: LiquidKind, w: number, h: number, r: number): string => {
+    const known = lenses.get(key)
+    if (known) {
+      known.users++
+      return known.filter.id
+    }
+    const look = LOOKS[settings.look]
+    const maps = glassMaps(w, h, r, settings.strength, look.band)
+    const canvas = document.createElement('canvas')
+    canvas.width = w
+    canvas.height = h
+    const ctx = canvas.getContext('2d')
+    const png = (pixels: Uint8ClampedArray): string => {
+      if (!ctx) return ''
+      const image = ctx.createImageData(w, h)
+      image.data.set(pixels)
+      ctx.putImageData(image, 0, 0)
+      return canvas.toDataURL('image/png')
+    }
+    const filter = document.createElementNS(SVG_NS, 'filter')
+    filter.id = `liquid-${++serial}`
+    // The surface's own box: a backdrop filter is laid over the element it belongs to.
+    for (const [name, value] of Object.entries({ x: '0', y: '0', width: '100%', height: '100%', 'color-interpolation-filters': 'sRGB' })) {
+      filter.setAttribute(name, value)
+    }
+    const step = (tag: string, attributes: Record<string, string>): SVGElement => {
+      const el = document.createElementNS(SVG_NS, tag)
+      for (const [name, value] of Object.entries(attributes)) el.setAttribute(name, value)
+      return el
+    }
+    const merge = step('feMerge', {})
+    merge.append(step('feMergeNode', { in: 'frost' }), step('feMergeNode', { in: 'rim' }))
+    // The picture bent at the rim; frosted in the middle and only softened at the rim, as the rim map says.
+    filter.append(
+      step('feImage', { href: png(maps.bend), preserveAspectRatio: 'none', result: 'map' }),
+      step('feImage', { href: png(maps.rim), preserveAspectRatio: 'none', result: 'rimMap' }),
+      step('feDisplacementMap', { in: 'SourceGraphic', in2: 'map', scale: `${maps.scale}`, xChannelSelector: 'R', yChannelSelector: 'G', result: 'bent' }),
+      step('feGaussianBlur', { in: 'bent', stdDeviation: `${FROST[kind] * look.frost * settings.blur}`, result: 'frost' }),
+      step('feGaussianBlur', { in: 'bent', stdDeviation: `${RIM_BLUR}`, result: 'soft' }),
+      step('feColorMatrix', { in: 'rimMap', type: 'matrix', values: '0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1 0 0 0 0', result: 'edge' }),
+      step('feComposite', { in: 'soft', in2: 'edge', operator: 'in', result: 'rim' }),
+      merge
+    )
+    defs.append(filter)
+    lenses.set(key, { filter, users: 1 })
+    return filter.id
+  }
+
+  const release = (key: string): void => {
+    const lens = lenses.get(key)
+    if (!lens || --lens.users > 0) return
+    lens.filter.remove()
+    lenses.delete(key)
+  }
+
+  const plain = (el: HTMLElement): void => {
+    const key = glassed.get(el)
+    if (key) release(key)
+    glassed.delete(el)
+    el.removeAttribute('data-liquid')
+    el.style.removeProperty('--liquid')
+  }
+
+  const kindOf = (el: HTMLElement): LiquidKind | null => KINDS.find((kind) => el.matches(BY_KIND[kind])) ?? null
+
+  /** Gives a surface the filter for its kind, size and the setting now, or takes it away when it has none. */
+  const fit = (el: HTMLElement): void => {
+    const kind = el.isConnected ? kindOf(el) : null
+    const w = Math.round(el.offsetWidth / STEP) * STEP
+    const h = Math.round(el.offsetHeight / STEP) * STEP
+    if (!kind || settings.strength <= 0 || w < MIN_SIDE || h < MIN_SIDE || w > MAX_SIDE || h > MAX_SIDE) {
+      if (glassed.has(el)) plain(el)
+      return
+    }
+    const r = Math.round(Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, w / 2, h / 2))
+    const key = `${kind}:${w}x${h}r${r}:${settings.strength}:${settings.look}:${settings.blur}`
+    if (glassed.get(el) === key) return
+    const id = lensFor(key, kind, w, h, r)
+    const old = glassed.get(el)
+    if (old) release(old)
+    glassed.set(el, key)
+    el.style.setProperty('--liquid', `url(#${id})`)
+    el.setAttribute('data-liquid', kind)
+  }
+
+  const sizes = new ResizeObserver((entries) => {
+    for (const entry of entries) fit(entry.target as HTMLElement)
+  })
+
+  const scan = (): void => {
+    // The setting moved: every surface takes a filter for the new one.
+    const now = readSettings()
+    if (now.blur !== settings.blur || now.strength !== settings.strength || now.look !== settings.look) {
+      settings = now
+      for (const el of [...glassed.keys()]) fit(el)
+    }
+    const present = settings.strength > 0 ? [...root.querySelectorAll<HTMLElement>(ALL)] : []
+    const keep = new Set(present)
+    for (const el of [...glassed.keys()]) {
+      if (keep.has(el) && el.isConnected) continue
+      sizes.unobserve(el)
+      plain(el)
+    }
+    // In page order, so an outer surface is glass before what is inside it is looked at.
+    for (const el of present) {
+      const inside = el.parentElement?.closest('[data-liquid]')
+      if (inside) {
+        if (glassed.has(el)) {
+          sizes.unobserve(el)
+          plain(el)
+        }
+        continue
+      }
+      if (glassed.has(el)) continue
+      sizes.observe(el)
+      fit(el)
+    }
+  }
+
+  // Pages change what is on screen often (a reply streaming in, a menu opening), so the look is taken once a frame at most.
+  let pending = 0
+  const later = (): void => {
+    if (pending) return
+    pending = requestAnimationFrame(() => {
+      pending = 0
+      scan()
+    })
+  }
+  const changes = new MutationObserver(later)
+  // Which tab is the open one, and where the tabs sit, change by attribute rather than by what is on the page.
+  changes.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-selected', 'data-place'] })
+  // Appearance → Glass changing: App.tsx sets its values on the page's root.
+  const setting = new MutationObserver(later)
+  setting.observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-liquid-look'] })
+  scan()
+
+  return () => {
+    changes.disconnect()
+    setting.disconnect()
+    sizes.disconnect()
+    if (pending) cancelAnimationFrame(pending)
+    for (const el of [...glassed.keys()]) plain(el)
+    svg.remove()
+  }
 }
