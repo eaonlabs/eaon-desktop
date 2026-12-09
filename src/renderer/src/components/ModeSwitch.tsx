@@ -177,7 +177,7 @@ export function ModeSwitch({ place }: { place: 'sidebar' | 'top' }): JSX.Element
 }
 
 /*
- * The tabs' marks, one family on lucide's 24-unit grid: a line outline and,
+ * The tabs' marks, one family on the icons' 24-unit grid: a line outline and,
  * a small filled mark inside it, as the worker's eyes.
  */
 type GlyphProps = { size: number; strokeWidth: number }
