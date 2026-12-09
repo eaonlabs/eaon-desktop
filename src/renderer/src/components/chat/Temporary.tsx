@@ -1,4 +1,4 @@
-import { Ghost, X } from 'lucide-react'
+import { Ghost, X } from '../icons'
 import { useApp } from '../../state/store'
 import { useBindingLabel } from '../../lib/bindings'
 import './temporary.css'

@@ -1,5 +1,5 @@
 import { memo, useMemo, useState, type JSX } from 'react'
-import { Bot, Brain, Check, ChevronRight, Eye, FolderSearch, Globe, Hammer, MonitorSmartphone, Puzzle, Search, SquarePen, Terminal, Wrench } from 'lucide-react'
+import { Bot, Brain, Check, ChevronRight, Eye, FolderSearch, Globe, Hammer, MonitorSmartphone, Puzzle, Search, SquarePen, Terminal, Wrench } from '../icons'
 import type { ChatToolPart, TodoItem } from '@shared/types'
 import { Markdown } from '../agent/Markdown'
 import { describeToolPart, ToolCall } from '../agent/ToolCall'

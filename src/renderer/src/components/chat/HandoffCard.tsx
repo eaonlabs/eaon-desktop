@@ -1,5 +1,5 @@
 import type { JSX } from 'react'
-import { ArrowUpRight } from 'lucide-react'
+import { ArrowUpRight } from '../icons'
 import type { ChatHandoff } from '@shared/types'
 import type { WorkerShape } from '@shared/workerLook'
 import { useApp } from '../../state/store'

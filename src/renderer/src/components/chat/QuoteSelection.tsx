@@ -1,6 +1,6 @@
 import { useEffect, useState, type JSX, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { Quote } from 'lucide-react'
+import { Quote } from '../icons'
 import { useApp } from '../../state/store'
 
 /** Longer than this, a quote stops being a pointer to a passage and becomes a paste. */

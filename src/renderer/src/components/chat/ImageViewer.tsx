@@ -1,7 +1,7 @@
 import { useEffect, useState, type JSX } from 'react'
 import { createPortal } from 'react-dom'
 import { create } from 'zustand'
-import { ChevronLeft, ChevronRight, ExternalLink, FolderOpen, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ExternalLink, FolderOpen, X } from '../icons'
 import { fileUrl } from '../../lib/files'
 import { notify } from '../Notice'
 import { errorText } from '../../lib/errors'
