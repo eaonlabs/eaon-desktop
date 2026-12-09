@@ -1,5 +1,5 @@
 import { useMemo, type CSSProperties, type JSX } from 'react'
-import { CalendarClock, Hammer, MessagesSquare, PackageSearch, Repeat, ShoppingBag, Timer, type LucideIcon } from 'lucide-react'
+import { CalendarClock, Hammer, MessagesSquare, PackageSearch, Repeat, ShoppingBag, Timer, type IconComponent } from '../icons'
 import type { ScheduledTask } from '@shared/scheduler'
 import type { Worker } from '@shared/workers'
 import { useWorkers } from '../workers/workersStore'
@@ -27,7 +27,7 @@ const bandLabel = (hour: number): string => new Date(2000, 0, 1, hour).toLocaleT
 
 const dayName = (at: number): string => new Date(at).toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })
 
-function iconFor(entry: ScheduleEntry): LucideIcon {
+function iconFor(entry: ScheduleEntry): IconComponent {
   if (entry.row.kind === 'routine') return Repeat
   if (entry.row.kind === 'wakeup') return Timer
   if (entry.flavor === 'purchase') return ShoppingBag

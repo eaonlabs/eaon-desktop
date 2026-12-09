@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type JSX } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { Activity, ChevronDown, CircleCheck, Columns3, Hand, List, Search, TriangleAlert, Wrench } from 'lucide-react'
+import { Activity, ChevronDown, CircleCheck, Columns3, Hand, List, Search, TriangleAlert, Wrench } from '../icons'
 import { resolveSelection } from '@shared/modelSelection'
 import { MAIN_THREAD, relativeTime, threadKey, workerMood, type Worker, type WorkerExecution, type WorkerMood } from '@shared/workers'
 import { useApp } from '../../state/store'

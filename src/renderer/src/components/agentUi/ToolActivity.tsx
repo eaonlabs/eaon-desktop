@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type JSX, type KeyboardEvent } from 'react'
-import { ArrowRight, Wrench } from 'lucide-react'
+import { ArrowRight, Wrench } from '../icons'
 import { revealChat, useApp } from '../../state/store'
 import { DAYS, MAX_TOOLS, dotLevel, shortCount, toolActivity, type ToolActivityLatest, type ToolActivityRow } from './toolActivityCounts'
 import '../../styles/agentUi/toolActivity.css'
