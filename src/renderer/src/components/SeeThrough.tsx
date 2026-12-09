@@ -21,6 +21,7 @@ import {
   type Rgb
 } from '@shared/seeThroughLegibility'
 import { renderStyle, styleInfo, type Paint } from './seeThrough/styles'
+import { startLiquidGlass } from './seeThrough/liquidGlass'
 import '../styles/seeThrough.css'
 
 /**
@@ -450,7 +451,10 @@ export function SeeThrough(): JSX.Element | null {
   useEffect(() => {
     if (ready) document.body.dataset.seeThrough = 'on'
     else delete document.body.dataset.seeThrough
+    // The cards over the picture turn to liquid glass: their rims bend it (seeThrough/liquidGlass.ts).
+    const stopGlass = ready ? startLiquidGlass() : null
     return () => {
+      stopGlass?.()
       delete document.body.dataset.seeThrough
     }
   }, [ready])
