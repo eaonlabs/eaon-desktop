@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type JSX } from 'react'
-import { Loader2, RefreshCw, TriangleAlert } from 'lucide-react'
+import { Loader2, RefreshCw, TriangleAlert } from '../../icons'
 import type { EngineModels, EngineStatus } from '@shared/engines'
 import { ago, describeSource } from '@shared/modelSelection'
 import { engineEntry } from '@shared/engineSetup'

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import QRCode from 'qrcode'
-import { TriangleAlert } from 'lucide-react'
+import { TriangleAlert } from '../../icons'
 import { Card, Modal, Row, Section, Switch } from '../../ui'
 import type { RemoteInfo } from '@shared/remote'
 import { RemoteWebSection } from './RemoteWeb'

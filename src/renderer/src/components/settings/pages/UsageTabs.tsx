@@ -1,5 +1,5 @@
 import type { JSX } from 'react'
-import { Settings2 } from 'lucide-react'
+import { Settings2 } from '../../icons'
 import { useShallow } from 'zustand/react/shallow'
 import { useApp } from '../../../state/store'
 import { Switch } from '../../ui'

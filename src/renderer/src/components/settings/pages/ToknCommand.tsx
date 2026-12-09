@@ -1,5 +1,5 @@
 import { useEffect, useState, type JSX } from 'react'
-import { Loader2, RefreshCw } from 'lucide-react'
+import { Loader2, RefreshCw } from '../../icons'
 import type { ToknCliStatus } from '@shared/toknCli'
 import { useApp } from '../../../state/store'
 import { Card, Row, Section, Switch } from '../../ui'

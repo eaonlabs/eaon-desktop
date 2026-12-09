@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
-import { Download, ExternalLink, Loader2, LogOut, MoreHorizontal, RefreshCw } from 'lucide-react'
+import { Download, ExternalLink, Loader2, LogOut, MoreHorizontal, RefreshCw } from '../../icons'
 import { monthRange, type UsageBudget, type UsageBudgetState, type UsageSpan, type UsageSummary } from '@shared/usage'
 import { useApp } from '../../../state/store'
 import { Card, MenuItem, Popover, Row, Section, Segmented, Select, Switch, useDisclosure } from '../../ui'

@@ -1,5 +1,5 @@
 import { useEffect, useState, type JSX } from 'react'
-import { ArrowDownToLine, Check, ChevronDown, Loader2, Search, TriangleAlert, X } from 'lucide-react'
+import { ArrowDownToLine, Check, ChevronDown, Loader2, Search, TriangleAlert, X } from '../../icons'
 import { speechIdFor, type LocalSpeechState, type SpeechHubFile, type SpeechHubResult } from '@shared/speech'
 import { SearchField } from '../../ui'
 import { downloadHubModel, downloadedOf, megabytes } from '../../../lib/localSpeech'

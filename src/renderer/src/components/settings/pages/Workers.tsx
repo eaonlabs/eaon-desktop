@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type JSX, type KeyboardEvent } from 'react'
-import { CreditCard, HardDrive, Mail, MessagesSquare, type LucideIcon } from 'lucide-react'
+import { CreditCard, HardDrive, Mail, MessagesSquare, type IconComponent } from '../../icons'
 import { useShallow } from 'zustand/react/shallow'
 import { useApp } from '../../../state/store'
 import { ErrorBoundary } from '../../ErrorBoundary'
@@ -19,7 +19,7 @@ import { WorkerComputerPage } from './WorkerComputer'
 export interface WorkerTab {
   id: string
   label: string
-  icon: LucideIcon
+  icon: IconComponent
   page: () => JSX.Element
 }
 
