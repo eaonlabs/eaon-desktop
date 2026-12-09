@@ -527,3 +527,16 @@ body[data-see-through='on'] :is([data-liquid='panel'], [data-liquid='float'])[da
     inset 0 -1px 0 var(--glass-liquid-shade),
     var(--glass-drop);
 }
+/* Crystal: brighter edges (its lens is wider, liquidGlass.ts). */
+:root[data-liquid-look='crystal'] {
+  --liquid-shine: 1.6;
+}
+/* Clear: each kind of glass lets more of the picture through (its middle is
+   frosted less too, liquidGlass.ts). */
+:root[data-liquid-look='clear'] body[data-see-through='on'] [data-liquid] {
+  --glass: color-mix(in srgb, var(--glass-base) clamp(0%, 100% - 62% * var(--glass-clear-k), 100%), transparent);
+  --glass-strong: color-mix(in srgb, var(--glass-base) clamp(0%, 100% - 56% * var(--glass-clear-k), 100%), transparent);
+  --glass-card: color-mix(in srgb, var(--glass-base) clamp(0%, 100% - 56% * var(--glass-clear-k), 100%), transparent);
+  --glass-float: color-mix(in srgb, var(--glass-base) clamp(0%, 100% - 40% * var(--glass-clear-k), 100%), transparent);
+  --glass-field: color-mix(in srgb, var(--glass-base) clamp(0%, 100% - 62% * var(--glass-clear-k), 100%), transparent);
+}
