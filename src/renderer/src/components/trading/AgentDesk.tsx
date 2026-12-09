@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react'
-import { Check, CircleAlert, Copy, Play, RotateCcw, Send, Square, Zap } from 'lucide-react'
+import { Check, CircleAlert, Copy, Play, RotateCcw, Send, Square, Zap } from '../icons'
 import {
   BROKERS,
   cadenceText,

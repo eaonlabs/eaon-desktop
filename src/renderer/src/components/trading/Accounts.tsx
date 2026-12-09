@@ -1,5 +1,5 @@
 import { useState, type JSX } from 'react'
-import { Check, ExternalLink, ShieldAlert } from 'lucide-react'
+import { Check, ExternalLink, ShieldAlert } from '../icons'
 import { BROKERS, LIVE_CONFIRMATION, type BrokerInfo, type BrokerKind, type TradingSnapshot } from '@shared/trading'
 import { Modal } from '../ui'
 import { errorText, useTrading } from './tradingStore'

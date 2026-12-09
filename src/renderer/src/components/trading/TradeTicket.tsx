@@ -1,5 +1,5 @@
 import { useState, type JSX } from 'react'
-import { Search } from 'lucide-react'
+import { Search } from '../icons'
 import type { OrderSide, Quote, TradingSnapshot } from '@shared/trading'
 import { Segmented } from '../ui'
 import { direction, errorText, signedPct, signedUsd, usd, useTrading } from './tradingStore'
