@@ -10,6 +10,7 @@ All notable changes to Eaon are documented here. Format loosely follows
 
 ### Changed
 - **Liquid glass.** With See-through on, Eaon's glass is liquid: the edges of cards, the sidebar and the Settings list, the message box, ADE tabs, buttons, fields, switches, menus and dialogs curve the picture behind them, the way the rounded rim of thick glass does, while their middles stay frosted so what's written on them reads cleanly. Appearance → Glass sets how strong it is (0 turns it off) and how it looks: Frosted, Clear (more of the picture comes through) or Crystal (a thicker lens and brighter edges). Lit from above, with a soft shadow under them, they read as slabs with depth rather than boxes with an outline. The curve follows the picture live as the window moves or a video plays. The accounts' cards on Settings → Usage are glass now too; before, the picture showed through them sharp, behind their text.
+- **No outline when you click into a field.** The message box and the text fields in Settings no longer draw a ring or a brighter edge when you click into them; the caret shows where you're typing.
 
 ## [2026.7.9] — 2026-12-06
 
