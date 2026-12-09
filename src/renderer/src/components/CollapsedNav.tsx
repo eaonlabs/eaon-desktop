@@ -1,4 +1,4 @@
-import { ArrowRight, PanelLeft, SquarePen } from 'lucide-react'
+import { ArrowRight, PanelLeft, SquarePen } from './icons'
 import { useApp, useWorkspaceKind } from '../state/store'
 import { DownloadsButton } from './DownloadsPanel'
 import { openNewSession } from './code/sessionsStore'
