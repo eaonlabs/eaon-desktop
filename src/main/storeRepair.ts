@@ -81,6 +81,7 @@ const SETTINGS_RANGES: Record<string, [number, number]> = {
   'appearance.dark.contrast': [0, 100],
   'appearance.glass.blur': [0, 100],
   'appearance.glass.transparency': [0, 100],
+  'appearance.glass.liquid': [0, 100],
   'mcp.toolCallTimeoutSeconds': [1, 3_600],
   'codeIndex.maxToolRounds': [0, 1_000],
   'context.compactAt': [0.05, 0.99],
