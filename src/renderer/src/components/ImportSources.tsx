@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type JSX } from 'react'
-import { Check, ChevronDown } from 'lucide-react'
+import { Check, ChevronDown } from './icons'
 import { AGENT_APP_NAMES, type AgentAppId } from '@shared/agentApps'
 import { folderName } from '@shared/adeSessions'
 import type { ImportAppId } from '@shared/importApps'

@@ -1,5 +1,5 @@
 import { useRef, type ReactNode, type RefObject } from 'react'
-import { Boxes, Download, RefreshCw } from 'lucide-react'
+import { Boxes, Download, RefreshCw } from './icons'
 import { useApp } from '../state/store'
 import { Popover, useDisclosure } from './ui'
 import { downloadPercent, repoName } from '../lib/format'

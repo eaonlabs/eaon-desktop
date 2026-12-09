@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react'
-import { Check, ExternalLink, Loader2, Sparkles } from 'lucide-react'
+import { Check, ExternalLink, Loader2, Sparkles } from './icons'
 import { useShallow } from 'zustand/react/shallow'
 import type { ModelInfo, Provider } from '@shared/types'
 import { checkKeyShape, isLastingIssue, type ProviderAuthStatus } from '@shared/providers'
