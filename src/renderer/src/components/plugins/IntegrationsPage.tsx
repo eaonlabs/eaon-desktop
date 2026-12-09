@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Settings } from 'lucide-react'
+import { Settings } from '../icons'
 import { useApp } from '../../state/store'
 import { TopBar } from '../TopBar'
 import { SkillIcon } from '../../icons/brand'

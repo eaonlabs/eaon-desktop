@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowUpRight, Check, ChevronDown, ChevronRight, ExternalLink, Plug, Plus, Search, TriangleAlert, X } from 'lucide-react'
+import { ArrowUpRight, Check, ChevronDown, ChevronRight, ExternalLink, Plug, Plus, Search, TriangleAlert, X } from '../icons'
 import { useApp } from '../../state/store'
 import { MenuItem, Popover, Section, Switch, useDisclosure } from '../ui'
 import { MCP_CATALOG, MCP_OAUTH_REDIRECT_URI, type McpCatalogEntry } from '@shared/mcpCatalog'
