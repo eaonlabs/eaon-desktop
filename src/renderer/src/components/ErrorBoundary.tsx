@@ -1,5 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
-import { AlertTriangle } from 'lucide-react'
+import { AlertTriangle } from './icons'
 
 /**
  * Keeps a render error to the part of the window it happened in. Without a

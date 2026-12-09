@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { AlertTriangle, X } from 'lucide-react'
+import { AlertTriangle, X } from './icons'
 import { useApp } from '../state/store'
 import { ErrorBoundary, reportError as report } from './ErrorBoundary'
 import { TopBar } from './TopBar'

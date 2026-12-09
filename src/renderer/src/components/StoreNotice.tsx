@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { DatabaseBackup, TriangleAlert, X } from 'lucide-react'
+import { DatabaseBackup, TriangleAlert, X } from './icons'
 import type { StoreHealth, StoreProblem } from '@shared/storeHealth'
 
 /**
