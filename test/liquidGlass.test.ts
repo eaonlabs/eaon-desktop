@@ -1,6 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { glassMaps } from '../src/renderer/src/components/seeThrough/liquidGlass'
+import { GLASS_DEFAULT, liquidFactors } from '@shared/glass'
+import { repairSettings } from '../src/main/storeRepair'
 
 /*
  * Liquid glass's maps (components/seeThrough/liquidGlass.ts): what the
@@ -62,6 +64,15 @@ test('a small card gets a lens of its own size, not one that reaches past its mi
   assert.ok(small.scale / 2 < 15, `${small.scale}`)
 })
 
+test('the setting: 50 is the design’s own, 0 is off, 100 the most; an unknown look is Frosted', () => {
+  assert.deepEqual(liquidFactors({ blur: 50, transparency: 50 }), { strength: 1, look: 'frosted' })
+  assert.deepEqual(liquidFactors({ blur: 50, transparency: 50, liquid: 0, liquidLook: 'clear' }), { strength: 0, look: 'clear' })
+  assert.deepEqual(liquidFactors({ blur: 50, transparency: 50, liquid: 100, liquidLook: 'crystal' }), { strength: 2, look: 'crystal' })
+  assert.equal(liquidFactors({ blur: 50, transparency: 50, liquid: 400 }).strength, 2, 'held to the slider’s range')
+  assert.equal(liquidFactors({ blur: 50, transparency: 50, liquidLook: 'wobbly' as never }).look, 'frosted')
+  assert.equal(GLASS_DEFAULT.liquid, 50)
+})
+
 test('a weaker setting pulls less; a stronger one, or Crystal, widens the lens; none of them fold the picture', () => {
   const pullAt = (maps: ReturnType<typeof glassMaps>, x: number): number => maps.scale * (maps.bend[(50 * W + x) * 4] / 255 - 0.5)
   const weak = glassMaps(W, H, R, 0.25)
@@ -79,4 +90,12 @@ test('a weaker setting pulls less; a stronger one, or Crystal, widens the lens; 
       last = from
     }
   }
+})
+
+test('saved settings out of range or unknown are dropped, so the defaults fill in', () => {
+  const repaired = repairSettings({ appearance: { glass: { blur: 50, transparency: 50, liquid: 900, liquidLook: 'wobbly' } } }, { appearance: { glass: { ...GLASS_DEFAULT } } })
+  const glass = (repaired?.value as { appearance: { glass: Record<string, unknown> } }).appearance.glass
+  assert.equal(glass.liquid, undefined)
+  assert.equal(glass.liquidLook, undefined)
+  assert.equal(glass.blur, 50)
 })
