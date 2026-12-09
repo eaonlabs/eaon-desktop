@@ -472,12 +472,6 @@ body[data-see-through='on']
     0 0 0 0.5px var(--glass-edge),
     var(--glass-drop);
 }
-body[data-see-through='on'] .composer:focus-within {
-  box-shadow:
-    inset 0 1px 0 var(--glass-rim),
-    0 0 0 1px var(--border-strong),
-    var(--glass-drop);
-}
 /* Small controls in a bar: the rim and hairline without a shadow to float them off it. */
 body[data-see-through='on'] :is(.mode-switch[data-place='top'], .usage-pill, .composer__above .composer-pill, .thread-jump) {
   box-shadow:
