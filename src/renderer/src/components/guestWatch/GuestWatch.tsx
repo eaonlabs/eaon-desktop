@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Terminal } from '@xterm/xterm'
-import { Eye, PanelRight } from 'lucide-react'
+import { Eye, PanelRight } from '../icons'
 import type { GuestTerminalView } from '@shared/rc'
 import { useApp } from '../../state/store'
 import { findTheme } from '../code/terminal/themes'
