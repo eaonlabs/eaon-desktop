@@ -49,6 +49,8 @@ function draw(nodes: GlyphNode[], extra: number): ReactNode[] {
       const own = Number(strokeWidth.slice(1))
       if (own > 0) props.strokeWidth = own + extra
       else if (extra > 0) Object.assign(props, { stroke: 'currentColor', strokeWidth: extra, strokeLinejoin: 'round' })
+      // At the weight it was drawn, a shape takes no line, not even one from the group it sits in.
+      else props.stroke = 'none'
     } else if (strokeWidth !== undefined) props.strokeWidth = strokeWidth
     return createElement(tag, props, children ? draw(children, extra) : undefined)
   })
