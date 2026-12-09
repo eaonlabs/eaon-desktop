@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react'
-import { ChevronDown, ChevronUp, Search, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, Search, X } from '../../icons'
 import { terminals } from './registry'
 import type { SearchOptions } from '@shared/terminalSearch'
 

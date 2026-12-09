@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type JSX } from 'react'
-import { ArrowRightLeft } from 'lucide-react'
+import { ArrowRightLeft } from '../icons'
 import { accountName, type CliAccountsState, type CodexPane } from '@shared/cliAccounts'
 import { terminals } from './terminal/registry'
 import { useTerminals } from './terminal/terminalStore'

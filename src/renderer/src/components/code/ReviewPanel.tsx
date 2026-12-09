@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useState, type JSX } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { ChevronRight, ExternalLink, GitCompareArrows, Loader2, MessageSquarePlus, Pencil, RefreshCw, ScanSearch, Send, X } from 'lucide-react'
+import { ChevronRight, ExternalLink, GitCompareArrows, Loader2, MessageSquarePlus, Pencil, RefreshCw, ScanSearch, Send, X } from '../icons'
 import { Code } from '../agent/FileDiff'
 import { Markdown } from '../agent/Markdown'
 import { Segmented, Select } from '../ui'

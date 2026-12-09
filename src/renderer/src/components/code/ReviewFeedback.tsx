@@ -1,5 +1,5 @@
 import { useState, type JSX } from 'react'
-import { Loader2, MessageSquareText, Send } from 'lucide-react'
+import { Loader2, MessageSquareText, Send } from '../icons'
 import { feedbackMessage, openThreads, type PrFeedback } from '@shared/prFeedback'
 
 /**

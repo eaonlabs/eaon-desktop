@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type JSX } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { EyeOff, Plus, Settings } from 'lucide-react'
+import { EyeOff, Plus, Settings } from '../../icons'
 import { useApp } from '../../../state/store'
 import { arrangeAgents } from '../../../lib/agentPrefs'
 import { MenuItem, MenuSeparator, Popover, useDisclosure } from '../../ui'

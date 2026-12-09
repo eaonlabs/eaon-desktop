@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type JSX } from 'react'
-import { Check } from 'lucide-react'
+import { Check } from '../../icons'
 import { HANDOFF_TRANSCRIPT_AGENTS, PROMPT_ARG, type TerminalAgent, type TerminalAgentId, type TerminalPaneSpec } from '@shared/terminals'
 import { Modal, SearchField } from '../../ui'
 import { notify } from '../../Notice'

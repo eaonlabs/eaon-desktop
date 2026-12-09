@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type JSX } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { ArrowLeft, ArrowRight, ArrowRightLeft, ChevronDown, Columns2, Eraser, LockOpen, Maximize2, Minimize2, Minus, PanelTop, PencilLine, Plus, RotateCcw, Search, SquareTerminal, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ArrowRightLeft, ChevronDown, Columns2, Eraser, LockOpen, Maximize2, Minimize2, Minus, PanelTop, PencilLine, Plus, RotateCcw, Search, SquareTerminal, X } from '../../icons'
 import claudeCodeLogo from '../../../assets/providers/claude.webp'
 import codexLogo from '../../../assets/providers/codex.svg'
 import antigravityLogo from '../../../assets/providers/antigravity.png'

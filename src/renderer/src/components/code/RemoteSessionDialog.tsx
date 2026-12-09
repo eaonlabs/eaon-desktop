@@ -1,6 +1,6 @@
 import { useEffect, useState, type JSX } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { Plus, Server } from 'lucide-react'
+import { Plus, Server } from '../icons'
 import { Modal, Select } from '../ui'
 import { useAdeSessions } from './sessionsStore'
 import { AgentMark } from './terminal/TerminalWorkspace'

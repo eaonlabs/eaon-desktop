@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type JSX } from 'react'
-import { ChevronRight, Loader2, Send } from 'lucide-react'
+import { ChevronRight, Loader2, Send } from '../icons'
 import { conflictCount, formatConflictRequest, parseConflicts, resolveConflicts, type ConflictChoice, type ReviewAction, type ReviewState } from '@shared/adeReview'
 
 /**
