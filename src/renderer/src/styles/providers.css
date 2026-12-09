@@ -1051,10 +1051,6 @@
   background: var(--sunken);
   border: 1px solid var(--border-soft);
 }
-.providers-shell .key-field input:focus,
-.providers-shell .input:focus {
-  border-color: var(--border-strong);
-}
 
 /* A setting on one line: what it is on the left, its control on the right. */
 .provider-detail__row {
