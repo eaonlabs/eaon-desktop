@@ -22,8 +22,8 @@ import {
   Smartphone,
   SquarePlus,
   Sun,
-  Wand2, Gauge, Bot, Search, MousePointerClick } from 'lucide-react'
-import { Brain, Cloud, Network } from 'lucide-react'
+  Wand2, Gauge, Bot, Search, MousePointerClick } from '../icons'
+import { Brain, Cloud, Network } from '../icons'
 import { useShallow } from 'zustand/react/shallow'
 import { useApp, useIsWork } from '../../state/store'
 import { THEMES } from '../../lib/themes'
