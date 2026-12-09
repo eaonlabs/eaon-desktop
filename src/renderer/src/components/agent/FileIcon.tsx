@@ -34,8 +34,8 @@ import {
   Terminal,
   Triangle,
   Type,
-  type LucideIcon
-} from 'lucide-react'
+  type IconComponent
+} from '../icons'
 
 /**
  * A small mark for a file's type, like an editor's file tree shows: the
@@ -47,7 +47,7 @@ import {
  * the edit cards, the changed-files card, the diffs and paths in replies.
  */
 
-export type Glyph = { icon: LucideIcon; color: string } | { text: string; color: string } | { mark: 'python' | 'markdown' | 'git' | 'vue' | 'lines' | 'ts' | 'js' | 'json'; color?: string }
+export type Glyph = { icon: IconComponent; color: string } | { text: string; color: string } | { mark: 'python' | 'markdown' | 'git' | 'vue' | 'lines' | 'ts' | 'js' | 'json'; color?: string }
 
 const BLUE = '#519aba'
 const YELLOW = '#cbcb41'

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Hash, Image, Settings, CodeXml, Package, KeyRound, Lock, Terminal } from 'lucide-react'
+import { Hash, Image, Settings, CodeXml, Package, KeyRound, Lock, Terminal } from '../src/renderer/src/components/icons'
 import { glyphFor, type Glyph } from '../src/renderer/src/components/agent/FileIcon'
 import { colOf, columnsOf, groupOf, nextTitle, splitTabs, type PaneTab } from '../src/renderer/src/components/chatCode/terminalLayout'
 import { linkedPulls, linkedPullsInText } from '../src/renderer/src/components/ide/surfaces/linkedPulls'
