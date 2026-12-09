@@ -46,6 +46,15 @@ scenario('liquid glass: see-through’s cards bend the picture at their rims, sh
 
   await openSettings(page, 'Usage')
   await page.waitFor(() => document.querySelectorAll('[data-liquid]').length > 0, { timeout: 15_000, message: 'the cards on Usage to turn to glass' })
+  // The page may still be swapping its cards for the loaded ones: the filters of
+  // the ones it took away are let go on the next frame, so wait for that.
+  await page.waitFor(
+    () => {
+      const filters = document.querySelectorAll('filter[id^="liquid-"]').length
+      return filters > 0 && filters <= document.querySelectorAll('[data-liquid]').length
+    },
+    { timeout: 15_000, message: 'one filter per size on Usage, none left from cards it took away' }
+  )
   const usage = await glass()
   assert.ok(usage.resolved, 'every card points at a filter that is on the page')
   assert.match(usage.backdrop, /^url\("?#liquid-\d+"?\) saturate\(/, 'its own bend and frost first, then the finish')
@@ -59,6 +68,14 @@ scenario('liquid glass: see-through’s cards bend the picture at their rims, sh
   await new Promise((r) => setTimeout(r, 1500))
   await s.shot(page, 'plugins')
   // Leaving a page lets go of the filters only its cards used.
+  await page.waitFor(
+    () => {
+      const cards = [...document.querySelectorAll('[data-liquid]')]
+      const sizes = new Set(cards.map((el) => `${el.offsetWidth}x${el.offsetHeight}`)).size
+      return document.querySelectorAll('filter[id^="liquid-"]').length <= sizes + 1
+    },
+    { timeout: 15_000, message: 'Usage’s filters let go on Plugins' }
+  )
   const plugins = await glass()
   assert.ok(plugins.filters <= plugins.sizes + 1, `filters follow the cards on screen (${plugins.filters} for ${plugins.sizes} sizes)`)
 
