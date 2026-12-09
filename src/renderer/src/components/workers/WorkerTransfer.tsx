@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { FileUp } from 'lucide-react'
+import { FileUp } from '../icons'
 import { resolveSelection } from '@shared/modelSelection'
 import { ENGINE_LABEL } from '@shared/engines'
 import { EFFORT_LABEL } from '@shared/effort'

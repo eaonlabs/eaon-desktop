@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from 'react'
-import { ChevronDown, ChevronRight, Copy, FileDown, FolderOpen, LayoutGrid, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, Copy, FileDown, FolderOpen, LayoutGrid, Trash2 } from '../icons'
 import { useShallow } from 'zustand/react/shallow'
 import { WORKER_ACCESS, WORKER_COLORS, WORKER_PERSONALITIES, type Worker, type WorkerAccess, type WorkerDraft, type WorkerTrading } from '@shared/workers'
 import { WORKER_SHAPES, shapeSpec } from '@shared/workerLook'

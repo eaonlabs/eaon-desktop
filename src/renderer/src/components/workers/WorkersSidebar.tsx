@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { Clock3, HardDrive, Inbox, KeyRound, Loader2, MessagesSquare, Monitor, Plus, Settings as SettingsIcon, Users, UsersRound } from 'lucide-react'
+import { Clock3, HardDrive, Inbox, KeyRound, Loader2, MessagesSquare, Monitor, Plus, Settings as SettingsIcon, Users, UsersRound } from '../icons'
 import { workerAppsEnabled } from '@shared/workerApps'
 import { useApp } from '../../state/store'
 import { useWorkers } from './workersStore'

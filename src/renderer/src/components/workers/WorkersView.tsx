@@ -26,7 +26,7 @@ import {
   Users,
   X,
   Zap
-} from 'lucide-react'
+} from '../icons'
 import { useApp } from '../../state/store'
 import { setVeil } from '../../lib/veil'
 import { TopBar } from '../TopBar'

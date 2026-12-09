@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent, type JSX } from 'react'
-import { ArrowLeft, Eye, EyeOff, Fingerprint, KeyRound, Loader2, Plus, ShieldCheck, Trash2, Upload } from 'lucide-react'
+import { ArrowLeft, Eye, EyeOff, Fingerprint, KeyRound, Loader2, Plus, ShieldCheck, Trash2, Upload } from '../icons'
 import { findWorkerApp, WORKER_APPS, workerAppsEnabled } from '@shared/workerApps'
 import { domainsFrom, hostMatches, siteFrom, type FoundLogin, type VaultLogin, type VaultState } from '@shared/workerVault'
 import type { Worker } from '@shared/workers'
