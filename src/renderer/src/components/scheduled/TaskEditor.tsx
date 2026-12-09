@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { FolderOpen, Hammer, MessagesSquare, X } from 'lucide-react'
+import { FolderOpen, Hammer, MessagesSquare, X } from '../icons'
 import { useShallow } from 'zustand/react/shallow'
 import { draftError, type ScheduledTask, type TaskDraft } from '@shared/scheduler'
 import type { AgentMode } from '@shared/types'

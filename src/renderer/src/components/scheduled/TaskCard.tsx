@@ -1,5 +1,5 @@
 import { memo, useState } from 'react'
-import { ChevronDown, ChevronRight, Copy, Hammer, Loader2, MessagesSquare, PackageSearch, Pencil, Play, RotateCcw, ShoppingBag, Square, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, Copy, Hammer, Loader2, MessagesSquare, PackageSearch, Pencil, Play, RotateCcw, ShoppingBag, Square, Trash2 } from '../icons'
 import { formatMoney } from '@shared/payments'
 import { describeSchedule, runReason, type ScheduledTask, type TaskRun } from '@shared/scheduler'
 import { Switch } from '../ui'

@@ -1,4 +1,4 @@
-import { Bot, CalendarClock, Repeat, Square, Timer } from 'lucide-react'
+import { Bot, CalendarClock, Repeat, Square, Timer } from '../icons'
 import type { ScheduleRow } from '@shared/schedules'
 import { Switch } from '../ui'
 import { formatRelative, formatWhen, STATUS_LABEL } from './format'

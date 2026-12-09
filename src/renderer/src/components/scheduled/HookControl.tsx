@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Check, Copy } from 'lucide-react'
+import { Check, Copy } from '../icons'
 import type { HookStatus, ScheduledTask } from '@shared/scheduler'
 import { Switch } from '../ui'
 import { CLIPBOARD_FAILED, copyText } from '../../lib/clipboard'
