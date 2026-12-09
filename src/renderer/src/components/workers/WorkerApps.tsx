@@ -1,6 +1,6 @@
 import { useEffect, useState, type JSX } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { Check, KeyRound, Link2, Plus, X } from 'lucide-react'
+import { Check, KeyRound, Link2, Plus, X } from '../icons'
 import { APP_CATEGORIES, availableOn, needsSignIn, WORKER_APPS, workerApp, workerAppsEnabled, type WorkerApp, type WorkerAppLink } from '@shared/workerApps'
 import type { Worker } from '@shared/workers'
 import type { WorkerHostState } from '@shared/workerHost'

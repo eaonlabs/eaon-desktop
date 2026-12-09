@@ -1,5 +1,5 @@
 import { useEffect, useState, type JSX } from 'react'
-import { Plus, Trash2, Zap } from 'lucide-react'
+import { Plus, Trash2, Zap } from '../icons'
 import { useShallow } from 'zustand/react/shallow'
 import { mcpCatalogEntry } from '@shared/mcpCatalog'
 import { CHANNEL_LABEL } from '@shared/channels'

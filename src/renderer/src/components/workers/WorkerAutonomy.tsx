@@ -25,7 +25,7 @@ import {
   Terminal,
   TriangleAlert,
   X
-} from 'lucide-react'
+} from '../icons'
 import {
   MAX_GOAL_CHARS,
   MAX_NOTES_CHARS,

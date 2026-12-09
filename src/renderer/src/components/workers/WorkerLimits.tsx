@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { PauseCircle } from 'lucide-react'
+import { PauseCircle } from '../icons'
 import { Select } from '../ui'
 import { useWorkers } from './workersStore'
 import {

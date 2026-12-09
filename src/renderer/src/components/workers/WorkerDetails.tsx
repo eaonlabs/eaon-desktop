@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { AlarmClock, CandlestickChart, HeartPulse, LayoutGrid, Pause, Play, SlidersHorizontal, X } from 'lucide-react'
+import { AlarmClock, CandlestickChart, HeartPulse, LayoutGrid, Pause, Play, SlidersHorizontal, X } from '../icons'
 import { resolveSelection } from '@shared/modelSelection'
 import { ENGINE_LABEL } from '@shared/engines'
 import { CHANNEL_LABEL } from '@shared/channels'

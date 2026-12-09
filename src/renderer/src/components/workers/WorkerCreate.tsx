@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type JSX, type KeyboardEvent, type ReactNode } from 'react'
-import { Pipette } from 'lucide-react'
+import { Pipette } from '../icons'
 import { MAX_WORKERS, WORKER_COLORS, WORKER_PERSONALITIES, type WorkerMood } from '@shared/workers'
 import { WORKER_SHAPES, shapeSpec, type WorkerShape } from '@shared/workerLook'
 import { Modal } from '../ui'
