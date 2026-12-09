@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { CalendarClock, Plus, X } from 'lucide-react'
+import { CalendarClock, Plus, X } from './icons'
 import { useShallow } from 'zustand/react/shallow'
 import type { ScheduledTask, TaskRun } from '@shared/scheduler'
 import { buildScheduleRows, type ScheduleRow } from '@shared/schedules'

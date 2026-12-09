@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ExternalLink, Loader2, Play, RefreshCw, SquareTerminal } from 'lucide-react'
+import { ExternalLink, Loader2, Play, RefreshCw, SquareTerminal } from './icons'
 import { TopBar } from './TopBar'
 import { SearchField, Select } from './ui'
 import { notify } from './Notice'

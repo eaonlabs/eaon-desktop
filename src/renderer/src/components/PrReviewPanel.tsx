@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ExternalLink, Loader2, Sparkles, SquareTerminal, Trash2 } from 'lucide-react'
+import { ExternalLink, Loader2, Sparkles, SquareTerminal, Trash2 } from './icons'
 import type { PullRequestSummary } from '@shared/types'
 import type { PrReview, ReviewEvent, ReviewState } from '@shared/prReview'
 import { Segmented } from './ui'
