@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { MousePointer2 } from 'lucide-react'
+import { MousePointer2 } from '../icons'
 import { leaseOwnerName } from '@shared/computerUse'
 import { useComputerLease } from './useComputerLease'
 
