@@ -8,6 +8,9 @@ All notable changes to Eaon are documented here. Format loosely follows
 ### Added
 - **Choose the account Swarm runs on.** Settings → Agent swarm picks which connected account and model Swarm's sub-agents use, apart from the chat's, and how many work at once (2 to 6, 4 as before). With no model chosen they use the chat's model when that account has it. The Swarm chip in the composer names the choice, turns amber with the reason when that account isn't ready, and opens the page when clicked.
 
+### Changed
+- **Liquid glass.** With See-through on, Eaon's glass is liquid: the edges of cards, the sidebar and the Settings list, the message box, ADE tabs, buttons, fields, switches, menus and dialogs curve the picture behind them, the way the rounded rim of thick glass does, while their middles stay frosted so what's written on them reads cleanly. Appearance → Glass sets how strong it is (0 turns it off) and how it looks: Frosted, Clear (more of the picture comes through) or Crystal (a thicker lens and brighter edges). Lit from above, with a soft shadow under them, they read as slabs with depth rather than boxes with an outline. The curve follows the picture live as the window moves or a video plays. The accounts' cards on Settings → Usage are glass now too; before, the picture showed through them sharp, behind their text.
+
 ## [2026.7.9] — 2026-12-06
 
 ### Added
