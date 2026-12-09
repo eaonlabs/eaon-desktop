@@ -26,7 +26,7 @@ import {
   Trash2,
   TriangleAlert,
   X
-} from 'lucide-react'
+} from './icons'
 import { codeFolder, codeProject, messageText, runIn, useApp, useCoding, useIsWork, vmDeletedWith } from '../state/store'
 import { setVeil } from '../lib/veil'
 import { Composer } from './Composer'

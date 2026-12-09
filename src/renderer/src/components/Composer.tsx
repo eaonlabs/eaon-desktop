@@ -29,7 +29,7 @@ import {
   Sparkles,
   X,
   Zap
-} from 'lucide-react'
+} from './icons'
 import { codeFolder, runIn, useApp, useCoding, useIsWork } from '../state/store'
 import { MenuItem, MenuSearch, MenuSeparator, Popover, useDisclosure } from './ui'
 import { mcpCatalogEntry } from '@shared/mcpCatalog'
@@ -71,7 +71,7 @@ import { errorText } from '../lib/errors'
 import { sentPrompts } from '../state/chatEdits'
 import { rewindFiles } from './chatCode/turnUndo'
 import { dropStashed, stashPrompt, stashTitle, takeStashed, useStash } from '../state/stash'
-import { Bookmark } from 'lucide-react'
+import { Bookmark } from './icons'
 import { PromptLibrary } from './composer/PromptLibrary'
 import { savedPromptItems } from './composer/promptItems'
 import { ago, nativeOptions } from '@shared/modelSelection'
