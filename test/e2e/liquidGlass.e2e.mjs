@@ -2,35 +2,23 @@
  * Liquid glass: with see-through on, the cards on a page bend the picture
  * behind them at their rims (components/seeThrough/liquidGlass.ts). Each card
  * gets the filter drawn for its size, cards of one size share it, and turning
- * see-through off puts every card back. The picture is one of the repo's own,
- * full of straight lines, so the test needs no desktop and the bend shows.
+ * see-through off puts every card back. The picture is one of Eaon's own
+ * wallpapers, so the test needs no desktop; they are JPEGs, which every
+ * platform reads (Linux can't read a .webp, so see-through never came on there).
  */
 import assert from 'node:assert/strict'
-import { copyFileSync, mkdirSync } from 'node:fs'
-import { join } from 'node:path'
 import { openSettings, scenario } from './fixtures.mjs'
-
-/** A bright, busy picture to look through, where a bend shows: the app's Workers page over a race car. */
-const PICTURE = join(import.meta.dirname, '..', '..', 'docs', 'whats-new', 'workers.webp')
 
 scenario('liquid glass: see-through’s cards bend the picture at their rims, share a filter per size, and let go when it is off', { timeout: 120_000 }, async (s) => {
   const app = await s.launch()
   const page = app.page
-  // Eaon only shows a picture of the user's from its own wallpapers folder.
-  const folder = await app.main(() => require('node:path').join(require('electron').app.getPath('userData'), 'wallpapers'))
-  mkdirSync(folder, { recursive: true })
-  const picture = join(folder, 'lines.webp')
-  copyFileSync(PICTURE, picture)
   const seeThrough = (enabled) =>
-    page.eval(
-      async ([enabled, picture]) => {
-        const { appearance } = await window.api.settings.get()
-        await window.api.settings.patch({
-          appearance: { ...appearance, seeThrough: { ...appearance.seeThrough, enabled, source: 'custom', custom: picture, style: 'photo', fade: false, blur: 0 } }
-        })
-      },
-      [enabled, picture]
-    )
+    page.eval(async (enabled) => {
+      const { appearance } = await window.api.settings.get()
+      await window.api.settings.patch({
+        appearance: { ...appearance, seeThrough: { ...appearance.seeThrough, enabled, source: 'eaon', style: 'photo', fade: false, blur: 0 } }
+      })
+    }, enabled)
   await seeThrough(true)
   await page.reload()
   await page.waitFor(() => document.body.dataset.seeThrough === 'on', { timeout: 30_000, message: 'see-through on' })
