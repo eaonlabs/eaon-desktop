@@ -185,6 +185,11 @@ body[data-see-through='on'] :is(pre, code, kbd, .xterm, .cm-editor, .monaco-edit
   --glass-edge: color-mix(in srgb, #000 9%, transparent);
   --glass-rim: color-mix(in srgb, #fff 80%, transparent);
   --glass-drop: 0 16px 40px -16px rgb(0 0 0 / 0.22), 0 3px 10px -4px rgb(0 0 0 / 0.1);
+  /* Light liquid glass: a brighter top edge, a softer shade and shadow. */
+  --glass-liquid-light: color-mix(in srgb, #fff min(100%, calc(85% * var(--liquid-k, 1) * var(--liquid-shine, 1))), transparent);
+  --glass-liquid-glow: color-mix(in srgb, #fff min(100%, calc(30% * var(--liquid-k, 1) * var(--liquid-shine, 1))), transparent);
+  --glass-liquid-shade: color-mix(in srgb, #000 min(100%, calc(8% * var(--liquid-k, 1))), transparent);
+  --glass-liquid-drop: 0 14px 30px -16px rgb(0 0 0 / 0.22);
 }
 
 /* Text that sits straight on the picture — page titles, section labels,
