@@ -142,7 +142,11 @@ test('unknown options go back to their default; unknown fields from a newer Eaon
   assert.equal(settings.appearance.mode, defaultSettings.appearance.mode)
   assert.equal(settings.appearance.fontSize, defaultSettings.appearance.fontSize)
   assert.equal(settings.appearance.appIcon, 'agent', 'a valid value stays')
-  assert.deepEqual(settings.appearance.glass, { blur: defaultSettings.appearance.glass.blur, transparency: 30 }, 'a slider past its range goes back; the other stays')
+  assert.deepEqual(
+    settings.appearance.glass,
+    { ...defaultSettings.appearance.glass, blur: defaultSettings.appearance.glass.blur, transparency: 30 },
+    'a slider past its range goes back; the other stays, and liquid glass takes its defaults'
+  )
   assert.equal(settings.effort, defaultSettings.effort)
   assert.equal(settings.approvalMode, 'full')
   assert.deepEqual(settings.favoriteModels, ['a', 'b'])
