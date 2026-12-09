@@ -183,9 +183,7 @@
   box-shadow: 0 0 0 1px var(--border-soft);
   transition: box-shadow var(--dur) var(--ease);
 }
-.composer:focus-within {
-  box-shadow: 0 0 0 1px var(--border-strong);
-}
+/* Clicking into the box doesn't outline it: the caret says where you're typing. */
 
 .composer__input {
   width: 100%;
@@ -326,12 +324,6 @@
   box-shadow:
     var(--edge-light),
     0 0 0 1px var(--border-soft),
-    0 10px 30px -18px rgb(0 0 0 / 0.55);
-}
-.composer:focus-within {
-  box-shadow:
-    var(--edge-light),
-    0 0 0 1px var(--border-strong),
     0 10px 30px -18px rgb(0 0 0 / 0.55);
 }
 .composer__round:not(.composer__mic) {
