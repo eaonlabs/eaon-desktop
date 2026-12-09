@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Laptop, Monitor, SquareTerminal } from 'lucide-react'
+import { Laptop, Monitor, SquareTerminal } from '../icons'
 import { imagesFor, linuxImage, vmLimits, vmSpaceNeededMB, type VmDevice, type VmDeviceInfo, type VmOs } from '@shared/vms'
 import { Modal, Segmented, Slider, Switch } from '../ui'
 import { cleanVmError } from './useVmDevices'

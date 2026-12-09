@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import RFB from '@novnc/novnc'
-import { ArrowLeft, Copy, Eye, EyeOff, KeyRound, Loader2, Play, Power } from 'lucide-react'
+import { ArrowLeft, Copy, Eye, EyeOff, KeyRound, Loader2, Play, Power } from '../icons'
 import { vmPhaseLabel, type VmLogin, type VmStatus } from '@shared/vms'
 import { cleanVmError } from './useVmDevices'
 import { vmIcon } from './VmCard'

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Camera, Laptop, Loader2, Monitor, MoreHorizontal, Play, Power, Settings2, SquareTerminal, Trash2 } from 'lucide-react'
+import { Camera, Laptop, Loader2, Monitor, MoreHorizontal, Play, Power, Settings2, SquareTerminal, Trash2 } from '../icons'
 import { vmPhaseLabel, type VmStatus } from '@shared/vms'
 import { MenuItem, MenuSeparator, Popover, Switch } from '../ui'
 

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Monitor, Plus, X } from 'lucide-react'
+import { Monitor, Plus, X } from '../icons'
 import { vmLimits, type VmDevice, type VmDeviceState, type VmStatus } from '@shared/vms'
 import { TopBar } from '../TopBar'
 import { Card, ConfirmDialog, Modal, Row, Section, Segmented, Slider, Switch } from '../ui'
