@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react'
-import { Check, ChevronDown, ChevronRight, Copy, FolderOpen, RotateCw, SquareTerminal } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, Copy, FolderOpen, RotateCw, SquareTerminal } from '../../icons'
 import type { ClaudeToolsStatus, ConnectAppId, ConnectAppStatus, ConnectChoice, ConnectWritten } from '@shared/connectApps'
 import type { GatewayInfo, GatewayModel } from '@shared/gateway'
 import { useApp } from '../../../state/store'

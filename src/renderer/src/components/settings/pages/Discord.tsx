@@ -1,5 +1,5 @@
 import { useEffect, useState, type JSX } from 'react'
-import { Gamepad2, MoreHorizontal } from 'lucide-react'
+import { Gamepad2, MoreHorizontal } from '../../icons'
 import { useApp } from '../../../state/store'
 import { Card, Row, Section, Segmented, Switch } from '../../ui'
 import {

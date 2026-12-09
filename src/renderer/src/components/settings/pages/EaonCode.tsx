@@ -1,6 +1,6 @@
 import { useEffect, useState, type JSX } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { Download, ExternalLink, FolderSearch, RefreshCw, RotateCcw } from 'lucide-react'
+import { Download, ExternalLink, FolderSearch, RefreshCw, RotateCcw } from '../../icons'
 import { useApp } from '../../../state/store'
 import { useCode } from '../../code/codeStore'
 import { Card, Row, Section, Switch } from '../../ui'

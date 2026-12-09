@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type JSX } from 'react'
-import { Check, Copy, ExternalLink, Loader2, LogIn, RefreshCw, X } from 'lucide-react'
+import { Check, Copy, ExternalLink, Loader2, LogIn, RefreshCw, X } from '../../icons'
 import { ENGINE_LABEL, type CliEngineId, type EngineModel, type EngineModels, type EngineStatus } from '@shared/engines'
 import { EFFORT_LABEL } from '@shared/effort'
 import { useApp } from '../../../state/store'

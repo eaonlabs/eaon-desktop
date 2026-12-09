@@ -1,5 +1,5 @@
 import { useRef, useState, type JSX } from 'react'
-import { Check, ChevronDown, CircleAlert, Laptop, Loader2, MoreHorizontal, Pencil, Plug, Plus, RefreshCw, Server, Star, Trash2 } from 'lucide-react'
+import { Check, ChevronDown, CircleAlert, Laptop, Loader2, MoreHorizontal, Pencil, Plug, Plus, RefreshCw, Server, Star, Trash2 } from '../../icons'
 import { useShallow } from 'zustand/react/shallow'
 import { environmentsOf, environmentSummary, LOCAL_ENVIRONMENT, type CloudEnvironment, type ExeVm, type ProviderStatus } from '@shared/environments'
 import { useApp } from '../../../state/store'

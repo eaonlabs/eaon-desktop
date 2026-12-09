@@ -1,5 +1,5 @@
 import { useDeferredValue, useMemo, useState } from 'react'
-import { Archive, ArchiveRestore, ExternalLink, Trash2 } from 'lucide-react'
+import { Archive, ArchiveRestore, ExternalLink, Trash2 } from '../../icons'
 import { useShallow } from 'zustand/react/shallow'
 import { archivable, archivedOf, chatCount, replying, searchChats } from '@shared/chatArchive'
 import { isAgentKind, revealChat, useApp } from '../../../state/store'

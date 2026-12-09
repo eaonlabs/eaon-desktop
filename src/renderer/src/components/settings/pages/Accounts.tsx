@@ -1,5 +1,5 @@
 import { useEffect, useState, type JSX } from 'react'
-import { Check, ExternalLink, Loader2, Plus, RefreshCw } from 'lucide-react'
+import { Check, ExternalLink, Loader2, Plus, RefreshCw } from '../../icons'
 import {
   CLI_TOOLS,
   CLI_TOOL_NAME,

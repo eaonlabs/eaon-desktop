@@ -1,4 +1,4 @@
-import { ExternalLink, Heart } from 'lucide-react'
+import { ExternalLink, Heart } from '../../icons'
 import { Card, Row, Section } from '../../ui'
 
 /**

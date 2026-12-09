@@ -1,5 +1,5 @@
 import { useState, type JSX, type ReactNode } from 'react'
-import { Check, Copy, ExternalLink } from 'lucide-react'
+import { Check, Copy, ExternalLink } from '../../icons'
 import { CHANNEL_LABEL, COMMAND_PREFIX, slackManifest, type ChannelKind, type ChannelLink } from '@shared/channels'
 import { CLIPBOARD_FAILED, copyText } from '../../../lib/clipboard'
 import { notify } from '../../Notice'
