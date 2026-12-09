@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type JSX } from 'react'
-import { GitCommitHorizontal, History, Loader2 } from 'lucide-react'
+import { GitCommitHorizontal, History, Loader2 } from '../../icons'
 import type { ChatCommit } from '@shared/chatCode'
 import { blameLabel, type LineBlame } from '@shared/fileHistory'
 import { ago } from '@shared/modelSelection'

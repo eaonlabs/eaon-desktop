@@ -14,7 +14,7 @@ import {
 } from 'react'
 import type { FileGitState } from '@shared/chatCode'
 import { useShallow } from 'zustand/react/shallow'
-import { ChevronRight, ChevronsDownUp, Folder as FolderShut, FolderOpen, RotateCw, Search, X } from 'lucide-react'
+import { ChevronRight, ChevronsDownUp, Folder as FolderShut, FolderOpen, RotateCw, Search, X } from '../../icons'
 import { useApp } from '../../../state/store'
 import { motionReduced, spring } from '../../../lib/spring'
 import { FileIcon, splitPath } from '../../agent/FileIcon'

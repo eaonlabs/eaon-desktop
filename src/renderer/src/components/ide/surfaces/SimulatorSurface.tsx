@@ -19,7 +19,7 @@ import {
   Video,
   ZoomIn,
   ZoomOut
-} from 'lucide-react'
+} from '../../icons'
 import {
   deviceTurn,
   HOME_BAND,

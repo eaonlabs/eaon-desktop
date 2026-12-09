@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent } from 'react'
-import { ArrowUp, MessageSquarePlus, Sparkles } from 'lucide-react'
+import { ArrowUp, MessageSquarePlus, Sparkles } from '../icons'
 import type { Token } from '../agent/highlight'
 import { lineTokens } from '../chatCode/diff/tokens'
 import { isMac } from '../../lib/platform'

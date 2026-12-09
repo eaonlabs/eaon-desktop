@@ -16,7 +16,7 @@ import {
   SquareTerminal,
   GitPullRequest,
   X
-} from 'lucide-react'
+} from '../icons'
 import { isMac } from '../../lib/platform'
 import { useApp } from '../../state/store'
 import { FileIcon, splitPath } from '../agent/FileIcon'
