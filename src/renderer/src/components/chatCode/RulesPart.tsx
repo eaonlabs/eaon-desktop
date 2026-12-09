@@ -1,5 +1,5 @@
 import { useEffect, useState, type JSX } from 'react'
-import { FileText } from 'lucide-react'
+import { FileText } from '../icons'
 import type { ProjectRules } from '@shared/projectRules'
 import { useApp } from '../../state/store'
 import { openInCode } from '../ide/ideStore'

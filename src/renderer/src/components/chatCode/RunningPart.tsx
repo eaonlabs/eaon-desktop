@@ -1,5 +1,5 @@
 import { useEffect, useState, type JSX } from 'react'
-import { Globe, Square, TerminalSquare } from 'lucide-react'
+import { Globe, Square, TerminalSquare } from '../icons'
 import { processName, type ChatProcess } from '@shared/chatCode'
 import { openInBrowser } from '../browser/browserStore'
 import { notify } from '../Notice'

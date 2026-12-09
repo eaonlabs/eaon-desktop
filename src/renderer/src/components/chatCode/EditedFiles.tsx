@@ -1,5 +1,5 @@
 import { memo, useMemo, useState, type JSX } from 'react'
-import { ChevronRight, ChevronsDownUp, ChevronsUpDown, FileDiff as FileDiffIcon, Folder, FolderOpen, Redo2, TriangleAlert, Undo2 } from 'lucide-react'
+import { ChevronRight, ChevronsDownUp, ChevronsUpDown, FileDiff as FileDiffIcon, Folder, FolderOpen, Redo2, TriangleAlert, Undo2 } from '../icons'
 import { FileIcon } from '../agent/FileIcon'
 import type { FileChange } from '../agent/FilesChanged'
 import { useApp } from '../../state/store'

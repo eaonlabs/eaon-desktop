@@ -22,7 +22,7 @@ import {
   Search,
   SquareArrowOutUpRight,
   WrapText
-} from 'lucide-react'
+} from '../icons'
 import type { ChatCommit, ChatGitStatus } from '@shared/chatCode'
 import { ago } from '@shared/modelSelection'
 import type { ChatToolPart } from '@shared/types'

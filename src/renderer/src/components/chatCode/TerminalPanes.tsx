@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type JSX, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { Columns2, MessageSquareQuote, Plus, Rows2, Trash2 } from 'lucide-react'
+import { Columns2, MessageSquareQuote, Plus, Rows2, Trash2 } from '../icons'
 import { terminals } from '../code/terminal/registry'
 import { findTheme } from '../code/terminal/themes'
 import { useApp } from '../../state/store'
