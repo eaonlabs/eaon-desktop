@@ -105,6 +105,17 @@ body[data-see-through='on'][data-platform='darwin'][data-translucent='on'] {
   --glass-edge: color-mix(in srgb, #fff 11%, transparent);
   --glass-rim: color-mix(in srgb, #fff 16%, transparent);
   --glass-drop: 0 16px 40px -14px rgb(0 0 0 / 0.55), 0 3px 10px -4px rgb(0 0 0 / 0.3);
+  /* Liquid glass (the cards, below): what goes on after its own bend and
+     frost, and the light on it. Lit from above: light along the top edge and
+     falling in from it, shade along the bottom edge, a shadow under it. No
+     line round it: an outline made it read as a flat box drawn on the picture. */
+  --glass-liquid-finish: saturate(190%) brightness(var(--glass-lift));
+  /* Its light follows Appearance → Glass's liquid glass (--liquid-k, 1 the
+     design's own) and its look (--liquid-shine, brighter for Crystal). */
+  --glass-liquid-light: color-mix(in srgb, #fff min(100%, calc(20% * var(--liquid-k, 1) * var(--liquid-shine, 1))), transparent);
+  --glass-liquid-glow: color-mix(in srgb, #fff min(100%, calc(9% * var(--liquid-k, 1) * var(--liquid-shine, 1))), transparent);
+  --glass-liquid-shade: color-mix(in srgb, #000 min(100%, calc(30% * var(--liquid-k, 1))), transparent);
+  --glass-liquid-drop: 0 14px 30px -16px rgb(0 0 0 / 0.6);
   /* Frosted glass has no grain (see "the glass itself" below); kept as none
      so a background that names it stays valid. */
   --glass-grain: none;
@@ -479,3 +490,35 @@ body[data-see-through='on']
     0 0 0 0.5px var(--glass-edge);
 }
 
+
+/* ---- liquid glass ----
+   The cards (seeThrough/liquidGlass.ts marks each data-liquid and gives it
+   its filter in --liquid): the rim is a lens that curves the picture round
+   the card's edge and stays only softened, so the curve shows; the middle is
+   frosted as the other glass is (by the filter itself), so the picture never
+   competes with what's written on the card. Lit from above, with a shadow
+   under it, it reads as a slab with depth rather than a box with an outline. */
+body[data-see-through='on'] [data-liquid][data-liquid] {
+  border-color: transparent;
+  -webkit-backdrop-filter: var(--liquid) var(--glass-liquid-finish);
+  backdrop-filter: var(--liquid) var(--glass-liquid-finish);
+  box-shadow:
+    inset 0 1px 0 var(--glass-liquid-light),
+    inset 0 14px 22px -18px var(--glass-liquid-glow),
+    inset 0 -1px 0 var(--glass-liquid-shade),
+    var(--glass-liquid-drop);
+}
+/* A control is small: the light on its edges, no glow falling in, no shadow. */
+body[data-see-through='on'] [data-liquid='control'][data-liquid] {
+  box-shadow:
+    inset 0 1px 0 var(--glass-liquid-light),
+    inset 0 -1px 0 var(--glass-liquid-shade);
+}
+/* Panels and what floats keep the deeper shadow that lifts them off the page. */
+body[data-see-through='on'] :is([data-liquid='panel'], [data-liquid='float'])[data-liquid] {
+  box-shadow:
+    inset 0 1px 0 var(--glass-liquid-light),
+    inset 0 14px 22px -18px var(--glass-liquid-glow),
+    inset 0 -1px 0 var(--glass-liquid-shade),
+    var(--glass-drop);
+}
