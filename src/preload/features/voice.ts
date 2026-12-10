@@ -1,5 +1,6 @@
 import { ipcRenderer } from 'electron'
 import type { LocalSpeechState, SpeechHubResult, SpeechPick } from '@shared/speech'
+import type { SpeakResult, TtsSettings } from '@shared/tts'
 
 /** Renderer bridge for dictation. Exposed as `window.api.voice`. */
 export const voiceApi = {
@@ -26,5 +27,13 @@ export const voiceApi = {
   },
   /** Sends a recording to be turned into text, by `pick` when given, else by the model in Settings. */
   transcribe: (audio: Uint8Array, mimeType: string, pick?: SpeechPick | null): Promise<{ ok: true; text: string; provider: string } | { ok: false; error: string }> =>
-    ipcRenderer.invoke('voice:transcribe', audio, mimeType, pick ?? null)
+    ipcRenderer.invoke('voice:transcribe', audio, mimeType, pick ?? null),
+  /**
+   * Reads text aloud with what Settings → Text to speech picks (or `choice`,
+   * to try one before saving it): audio to play, or word that this computer's
+   * own voice should say it.
+   */
+  speak: (text: string, choice?: TtsSettings): Promise<SpeakResult> => ipcRenderer.invoke('voice:speak', text, choice),
+  /** What reads replies aloud now, in a few words ("Grok · Eve"). */
+  speaker: (): Promise<string> => ipcRenderer.invoke('voice:speaker')
 }
