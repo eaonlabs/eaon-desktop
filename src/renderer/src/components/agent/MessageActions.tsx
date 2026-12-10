@@ -7,6 +7,7 @@ import { messageActionIcons, type MessageActionIcons } from "./messageActionIcon
 import styles from "./MessageActions.module.css";
 import { CLIPBOARD_FAILED, copyText } from "../../lib/clipboard";
 import { notify } from "../Notice";
+import { playSpeech, stopSpeech } from "../../lib/speak";
 
 const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
@@ -315,21 +316,6 @@ function formatAbsolute(date: Date) {
   });
 }
 
-/** Markdown read as speech: code and markup are not what anyone wants read out. */
-function speakable(text: string) {
-  return text
-    .replace(/```[\s\S]*?(```|$)/g, " (code) ")
-    .replace(/`([^`]*)`/g, "$1")
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/^\s{0,3}(#{1,6}|>|[-*+]|\d+[.)])\s+/gm, "")
-    .replace(/(\*\*|__|~~|\*|_)/g, "")
-    .replace(/\|/g, " ")
-    .trim();
-}
-
-/** One voice at a time, app-wide: starting a reply stops the one being read. */
-let reading: SpeechSynthesisUtterance | null = null;
-
 /**
  * A reply's action bar. Thumbs and emoji are the message's own (`vote`,
  * `reaction`, saved by the caller); an action without a handler is not
@@ -394,7 +380,8 @@ export function MessageActions({
   const popRef = useRef<HTMLDivElement>(null);
   const pickerRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  const utterance = useRef<SpeechSynthesisUtterance | null>(null);
+  // Whether this bar's reading is the one playing: another bar's starting stops it.
+  const reading = useRef(false);
   const popId = useId();
   const menuId = useId();
   const [now, setNow] = useState(() => Date.now());
@@ -452,7 +439,7 @@ export function MessageActions({
   // Reading stops with the bar: a deleted chat doesn't keep talking.
   useEffect(
     () => () => {
-      if (utterance.current && reading === utterance.current) window.speechSynthesis?.cancel();
+      if (reading.current) stopSpeech();
     },
     [],
   );
@@ -548,25 +535,20 @@ export function MessageActions({
     onReply?.();
   };
 
+  // Read by what Settings → Model providers → Text to speech picks; when that
+  // can't speak, this computer's voice reads it and a notice says why.
   const readAloud = () => {
-    const synth = window.speechSynthesis;
-    if (!synth) return;
     if (speaking) {
-      synth.cancel();
+      stopSpeech();
       return;
     }
-    synth.cancel();
-    const next = new SpeechSynthesisUtterance(speakable(text));
-    const done = () => {
-      if (utterance.current === next) setSpeaking(false);
-      if (reading === next) reading = null;
-    };
-    next.onend = done;
-    next.onerror = done;
-    utterance.current = next;
-    reading = next;
+    reading.current = true;
     setSpeaking(true);
-    synth.speak(next);
+    void playSpeech(text, { interrupt: true }).then((result) => {
+      reading.current = false;
+      setSpeaking(false);
+      if (result.error) notify(`${result.error}${result.via ? " This computer’s voice read it instead." : ""}`, "error");
+    });
   };
 
   const more = (action: "aloud" | "retry" | "fork") => {
