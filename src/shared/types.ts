@@ -544,6 +544,13 @@ export interface Settings {
     showInMenuBar: boolean
     bottomPanel: boolean
     preventSleep: boolean
+    /**
+     * When Eaon opens, work its last quit (or a crash) cut off mid-task picks
+     * up again: a chat's unfinished reply, and an agent in an ADE terminal,
+     * each told to carry on where it left off (shared/carryOn.ts). On unless
+     * switched off; never for work cut off more than a day before.
+     */
+    carryOn: boolean
     /** A system-wide key (⌘⇧Space, Ctrl+Shift+Space) that brings Eaon to the front on a new chat. Off until switched on. */
     quickChat?: boolean
     /** The Trading desk, its tools and trading workers. Off unless switched on; takes effect after a restart. */
