@@ -92,7 +92,7 @@ test('the provider a call uses, settings kept in range, and a voice per worker t
   assert.notEqual(workerVoiceId(picked, 'openai', 'w1'), 'zagan', 'voices are per provider')
 })
 
-test('the record reads as a transcript for the worker, and times read like Grok’s', () => {
+test('the record reads as a transcript for the worker, and times read as minutes and seconds', () => {
   assert.equal(formatCallDuration(2_000), '00:02')
   assert.equal(formatCallDuration(68_400), '01:08')
   assert.equal(formatCallDuration(3_723_000), '1:02:03')

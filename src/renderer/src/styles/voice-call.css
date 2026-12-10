@@ -1,7 +1,6 @@
 /*
  * Voice chat with a worker: the floating call card (workers/call/VoiceCallDock),
- * its record in the thread, and the voice pickers. Modelled on Grok's call
- * pill: one rounded card over the top of the page, round buttons, the
+ * its record in the thread, and the voice pickers: one rounded card over the top of the page, round buttons, the
  * worker's colour on the meter, the speed fill and the picked voice.
  */
 
@@ -594,8 +593,7 @@
 
 /* -------------------------------------------- the composer's call button */
 
-/* The worker's own colour (--call, with an ink that reads on it), as Grok's bot
-   puts its call button beside the mic. */
+/* The call button beside the mic, in the worker's own colour (--call, with an ink that reads on it). */
 .composer--worker .send.send--call {
   background: var(--call, var(--send-bg));
   color: var(--call-ink, var(--send-fg));

@@ -8,8 +8,7 @@ import { useCallStatus, useCallVoices } from './useCallVoices'
 import '../../../styles/voice-call.css'
 
 /**
- * The voice this worker talks in, as a row of the Details panel, as Grok
- * shows a bot's voice. With no voice API linked, the row is the way to link
+ * The voice this worker talks in, as a row of the Details panel. With no voice API linked, the row is the way to link
  * one. Calls start from the composer's sound-bars button.
  */
 export function WorkerVoiceRow({ worker }: { worker: Worker }): JSX.Element {

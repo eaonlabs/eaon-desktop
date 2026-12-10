@@ -1,8 +1,8 @@
 import type { Worker } from './workers'
 
 /**
- * Voice chat with a worker: a live, spoken conversation, the way Grok's own
- * bot takes calls. The worker's voice runs on a realtime speech-to-speech
+ * Voice chat with a worker: a live, spoken conversation, like a phone call.
+ * The worker's voice runs on a realtime speech-to-speech
  * model (xAI's Grok Voice or OpenAI's Realtime API, both the OpenAI Realtime
  * event protocol over a WebSocket) that is given the worker's personality,
  * memory and recent thread. Real work goes the other way: the voice hands it

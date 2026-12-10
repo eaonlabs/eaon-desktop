@@ -4,7 +4,7 @@ import { shapeSpec, type WorkerShape } from '@shared/workerLook'
 import { faceTones } from './faceTones'
 
 /**
- * A worker's face, in the manner of ChatGPT's Dot: a soft, matte,
+ * A worker's face: a soft, matte,
  * stuffed-looking body in the colour and shape the user picked
  * (shared/workerLook.ts — a pebble, a ghost, a heart…), lit broadly from
  * above and going a cool violet underneath (faceTones.ts), with pillowy
@@ -726,7 +726,7 @@ const PILLOW_MIN_SIZE = 30
 const CATCHLIGHT_MIN_SIZE = 30
 
 /**
- * Small, close-set eyes a little lower, as on ChatGPT's Dot: big and far
+ * Small, close-set eyes a little lower: big and far
  * apart reads as a mask, small and close as cute. Each shape's own eye line
  * is kept and drawn in toward the middle, so the eyes still sit right on
  * every body, and the shades and extras placed from it move with them.

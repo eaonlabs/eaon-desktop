@@ -11,7 +11,7 @@ import { playVoicePreview, stopVoicePreview, useCallVoices } from './useCallVoic
 import '../../../styles/voice-call.css'
 
 /**
- * The call, floating over the top of the page like Grok's: the worker's face,
+ * The call, floating over the top of the page: the worker's face,
  * a dotted meter that moves with whoever is talking, and settings, the
  * transcript, mute and hang up. Settings and the transcript open below it in
  * the same card. With no call, a failed start shows here instead, with the
@@ -285,7 +285,7 @@ function CallSettingsPanel(): JSX.Element {
   )
 }
 
-/** Grok's speed control: a pill with a stop for each speed, filled up to the one picked. */
+/** The speed control: a pill with a stop for each speed, filled up to the one picked. */
 export function SpeedSlider({ value, onChange }: { value: number; onChange: (speed: number) => void }): JSX.Element {
   const index = Math.max(0, SPEED_STOPS.reduce((best, stop, i) => (Math.abs(stop - value) < Math.abs(SPEED_STOPS[best] - value) ? i : best), 0))
   const track = useRef<HTMLDivElement>(null)
