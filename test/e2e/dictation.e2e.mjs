@@ -138,7 +138,8 @@ scenario('Dictation in a worker’s message box: the same pixels and live words,
   await page.click('.mode-switch__option', { text: 'Workers' })
   await page.click('.nav-item--worker', { text: 'Nova' })
 
-  await page.click('.composer--worker .send--mic')
+  // The mic sits beside the call button; it's found by what it does, as its look changes with a call.
+  await page.click('.composer--worker button[aria-label="Dictate"]')
   await page.find('.composer--worker .voice-field canvas')
   assert.equal(await page.eval(() => document.querySelector('.composer--worker .composer__input')?.getAttribute('placeholder')), 'Listening…')
   await page.waitFor(() => document.querySelector('.composer--worker .composer__input')?.value === 'Book a table', { timeout: 20_000, message: 'the first words in Nova’s box' })
@@ -146,7 +147,7 @@ scenario('Dictation in a worker’s message box: the same pixels and live words,
   await page.click('.composer--worker .composer__voice-discard')
   await page.waitFor(() => !document.querySelector('.composer--worker .voice-field'), { timeout: 15_000, message: 'the field to go' })
   assert.equal(await page.eval(() => document.querySelector('.composer--worker .composer__input')?.value), '', 'nothing left of it')
-  await page.find('.composer--worker .send--mic')
+  await page.find('.composer--worker button[aria-label="Dictate"]')
 })
 
 scenario('Dictation with a model on this computer: nothing while a sentence is said, then the whole sentence at its pause', { timeout: 120_000 }, async (s) => {
