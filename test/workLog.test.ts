@@ -1,7 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { ChatMessage, ChatToolPart } from '@shared/types'
-import { liveStep, runLines, stepSummary, thoughtLine, workLog, type StepCall } from '../src/renderer/src/components/chat/workLog'
+import { liveStep, runLines, stepSummary, thoughtLine, workLog, workerThreadItems, type StepCall } from '../src/renderer/src/components/chat/workLog'
+import { outputKind, outputTitle, resolveIn } from '../src/renderer/src/components/workers/WorkerOutputs'
 
 /** Chat's work log: sentences, thoughts on lines of their own, and each run of calls folded to one line. */
 
@@ -87,4 +88,35 @@ test("a run's line counts the lines its edits added and removed, each file once"
   ])
   assert.deepEqual(lines, { added: 4, removed: 1 })
   assert.deepEqual(runLines([part('f', 'run_command', { command: 'ls' })]), { added: 0, removed: 0 })
+})
+
+test('a worker’s thread keeps what it said and showed, and leaves its thinking and calls to Activity', () => {
+  const parts: ChatMessage['parts'] = [
+    { type: 'reasoning', text: 'Drafting the post.' },
+    { type: 'text', text: 'On it.' },
+    tool('r1', 'read_file'),
+    tool('w1', 'write_file'),
+    tool('c1', 'show_card'),
+    tool('g1', 'generate_image'),
+    tool('s1', 'spawn_agents'),
+    { type: 'text', text: 'Saved it.' }
+  ]
+  const kept = workerThreadItems(workLog(parts, true))
+  assert.deepEqual(
+    kept.map((item) => (item.kind === 'text' ? item.text : item.kind === 'own' || item.kind === 'card' ? `${item.kind}:${item.part.name}` : item.kind)),
+    ['On it.', 'card:show_card', 'own:generate_image', 'Saved it.']
+  )
+})
+
+test('what a worker made reads as a thing to open: its kind, a title, and where it is', () => {
+  assert.equal(outputKind('sponsor-tracker.html'), 'Page')
+  assert.equal(outputKind('reach-draft.md'), 'Document')
+  assert.equal(outputKind('prospects.csv'), 'Spreadsheet')
+  assert.equal(outputKind('script.py'), 'File')
+  assert.equal(outputTitle('out/sponsor-outreach_tracker.html'), 'Sponsor outreach tracker')
+  assert.equal(resolveIn('/Users/me/Workers/Scout', 'reach-draft.md'), '/Users/me/Workers/Scout/reach-draft.md')
+  assert.equal(resolveIn('/Users/me/Workers/Scout/', './out/a.html'), '/Users/me/Workers/Scout/out/a.html')
+  assert.equal(resolveIn('/Users/me/Workers/Scout', '/tmp/a.md'), '/tmp/a.md')
+  assert.equal(resolveIn('C:\\Users\\me\\Scout', 'a.md'), 'C:\\Users\\me\\Scout\\a.md')
+  assert.equal(resolveIn(null, 'a.md'), 'a.md')
 })
