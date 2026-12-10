@@ -345,10 +345,16 @@ test('a worker is offered show_card always, and app tools only for the apps it h
   const offered = (id: string, readOnly = false): string[] => names(toolsFor(query(id, readOnly))).filter((n) => ['show_card', 'open_app', 'request_sign_in', 'app_signed_in', 'hue', 'lists', 'household'].includes(n))
   assert.deepEqual(offered(plain.id), ['show_card'])
   assert.deepEqual(offered(errands.id), ['show_card', 'open_app', 'request_sign_in', 'app_signed_in'])
-  assert.deepEqual(offered(home.id), ['show_card', 'hue', 'lists', ...(process.platform === 'darwin' ? ['household'] : [])])
+  assert.deepEqual(offered(home.id), ['show_card', ...(process.platform === 'darwin' ? ['household'] : []), 'hue', 'lists'])
 
   delete g.__EAON_LABS__
-  assert.deepEqual(offered(errands.id), ['show_card'], 'a release build offers no app tools')
+  assert.deepEqual(offered(errands.id), ['show_card'], 'a release build offers no website app tools')
+  // The Mac's own apps are in every build: Calendar still works there, Hue and lists don't.
+  assert.deepEqual(offered(home.id), ['show_card', ...(process.platform === 'darwin' ? ['household'] : [])])
+  // Messages connected to a worker gives it the messages tool, and nothing else of the Mac's.
+  engine.updateApp(plain.id, 'messages')
+  const mine = names(toolsFor(query(plain.id))).filter((n) => ['messages', 'mail', 'notes', 'contacts', 'location', 'household'].includes(n))
+  assert.deepEqual(mine, process.platform === 'darwin' ? ['messages'] : [])
 })
 
 test('show_card refuses a malformed card, and resolves a picture in the worker’s folder', async () => {

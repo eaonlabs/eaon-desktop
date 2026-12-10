@@ -18,7 +18,7 @@ import type {
   WorkerRoutine
 } from '@shared/workers'
 import type { ChatMessage } from '@shared/types'
-import type { WorkerAppLink } from '@shared/workerApps'
+import type { MacCheck, PrivacyPane, WorkerAppLink } from '@shared/workerApps'
 import type { HouseholdList } from '@shared/workerLists'
 import type { ConnectorId, ConnectorStatus, ConnectorStatuses } from '@shared/workerConnectors'
 import type { VaultLogin, VaultLoginDraft, VaultState } from '@shared/workerVault'
@@ -42,6 +42,8 @@ function subscribe<T>(channel: string, handler: (payload: T) => void): () => voi
 
 export const workersApi = {
   list: (): Promise<Worker[]> => ipcRenderer.invoke('workers:list'),
+  /** The first time the Workers tab opens: makes the worker called Worker when there are none (once). */
+  firstOpen: (): Promise<Worker | null> => ipcRenderer.invoke('workers:first-open'),
   /** A thread's transcript: the main one, or another of the worker's threads. */
   thread: (id: string, threadId?: string): Promise<WorkerThread> => ipcRenderer.invoke('workers:thread', id, threadId),
   /** Creates (no `id`) or updates. Rejects with a user-facing message when invalid. */
@@ -171,6 +173,10 @@ export const workersApi = {
   /* Linked apps (labs builds only; see shared/workerApps.ts). */
   linkApp: (id: string, appId: string, options: { url?: string } = {}): Promise<WorkerAppLink> => ipcRenderer.invoke('workers:link-app', id, appId, options),
   unlinkApp: (id: string, appId: string): Promise<void> => ipcRenderer.invoke('workers:unlink-app', id, appId),
+  /** Asks macOS for a Mac app (connecting it), so its prompt comes up now; says what is still needed if not. */
+  macCheck: (appId: string): Promise<MacCheck> => ipcRenderer.invoke('workers:mac-check', appId),
+  /** Opens System Settings at the privacy pane a Mac app needs. */
+  openPrivacy: (pane: PrivacyPane): Promise<void> => ipcRenderer.invoke('workers:open-privacy', pane),
   /** Types the user's login into the worker's browser on the app's sign-in page. The password goes no further than that page. */
   appSignIn: (id: string, appId: string, login: { username: string; password: string; remember?: boolean }, threadId?: string): Promise<{ ok: boolean; message: string }> =>
     ipcRenderer.invoke('workers:app-sign-in', id, appId, login, threadId),

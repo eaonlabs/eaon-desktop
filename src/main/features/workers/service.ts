@@ -27,7 +27,7 @@ import { pauseGoal, runAgent } from '../../agent/loop'
 import { registerToolSource, safeToolName, setWorkerSourceFilter } from '../../agent/tools'
 import { BROKERS } from '@shared/trading'
 import { mcpCatalogEntry } from '@shared/mcpCatalog'
-import { CONTROL_SOURCES, TRADING_DESK } from '@shared/workers'
+import { CONTROL_SOURCES, FIRST_WORKER, TRADING_DESK } from '@shared/workers'
 import { getStatuses, serverName } from '../../mcp'
 import { tradingEngine } from '../trading'
 import { setWorkerTradingLookup, type TradingVenue } from '../trading/access'
@@ -53,11 +53,12 @@ import { workerBrowserTarget } from '@shared/agentBrowser'
 import { setWorkerPluginFilter } from '../../agent/pluginTools'
 import { secrets } from '../../secrets'
 import { readAppData, workerAppSecret, type WorkerAppData } from '@shared/workerHost'
-import { workerApp, workerAppsEnabled } from '@shared/workerApps'
+import { appOffered, workerApp, workerAppsEnabled, type MacCheck, type PrivacyPane } from '@shared/workerApps'
 import { appsToolSource, signedInByHand, signInApp } from './apps'
 import { createHue, type HueBridge } from './hue'
 import { createLists } from './lists'
 import { createHousehold } from './household'
+import { createMacApps, NeedsPermission, PRIVACY_PANES, type Position } from './macApps'
 import { createConnectors } from './connectors'
 import { serveCameras } from './cameraView'
 import { EXPORT_FOLDERS, EXPORT_WAIT_ENDED, openPasswords, waitForPasswordsExport } from './passwordsExport'
@@ -82,6 +83,50 @@ import { parseWorkerSetup, pluginIdsFor, setupFile, setupFileName, setupOf, type
  */
 
 const WORKERS_FILE = 'workers.json'
+/** Set once the Workers tab has opened for the first time (and made the first worker if there were none). */
+const FIRST_OPEN_FILE = 'workers-first-open.json'
+
+const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error))
+
+/**
+ * The first time the Workers tab opens, a worker called Worker is there to
+ * talk to, so the tab never opens empty. Only once: a team the user has
+ * cleared out stays empty, and someone with workers already gets none.
+ */
+export function firstOpen(engine: Pick<WorkersEngine, 'list' | 'save'>, marks: { get: () => boolean; set: () => void } = firstOpenMarks): Worker | null {
+  if (marks.get()) return null
+  marks.set()
+  if (engine.list().length > 0) return null
+  return engine.save(FIRST_WORKER)
+}
+
+const firstOpenMarks = {
+  get: (): boolean => Boolean(store.getJson<{ at?: number } | null>(FIRST_OPEN_FILE, null)),
+  set: (): void => store.setJson(FIRST_OPEN_FILE, { at: Date.now() })
+}
+
+/**
+ * Where this Mac is, from an Eaon window's own location (the system's, so
+ * macOS asks the user about Eaon once). Needs a window: with every one closed
+ * there is nowhere to ask from.
+ */
+async function locate(windows: BrowserWindow[]): Promise<Position> {
+  const window = windows.find((w) => !w.isDestroyed())
+  if (!window) throw new Error('Open Eaon’s window, then try again: this Mac’s location comes through it.')
+  try {
+    return (await window.webContents.executeJavaScript(
+      `new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(
+        (p) => resolve({ latitude: p.coords.latitude, longitude: p.coords.longitude, accuracy: p.coords.accuracy }),
+        (e) => reject(new Error(e.code === 1 ? 'denied' : e.message || 'unavailable')),
+        { timeout: 20000, maximumAge: 300000 }))`
+    )) as Position
+  } catch (error) {
+    if (/denied/i.test(errorText(error))) {
+      throw new NeedsPermission('macOS hasn’t let Eaon see this Mac’s location. Turn on Eaon in System Settings → Privacy & Security → Location Services, then try again.', 'location')
+    }
+    throw new Error(`Couldn’t find this Mac’s location: ${errorText(error).replace(/^Error: /, '')}`)
+  }
+}
 const ROOMS_FILE = 'worker-rooms.json'
 /** Work handed from chats to workers (shared/chatHandoff.ts): each one's latest state, for windows that open after it changed. */
 const HANDOFFS_FILE = 'worker-chat-handoffs.json'
@@ -505,6 +550,9 @@ export function createWorkersService(ctx: FeatureContext, overrides: WorkersOver
     onChange: (all) => ctx.send('workers:lists-changed', all)
   })
   const household = createHousehold()
+  // Messages, Mail, Notes, Contacts and where the Mac is (macApps.ts). The
+  // location is the app window's own, so macOS asks the user about Eaon.
+  const mac = createMacApps({ locate: () => locate(ctx.getWindows()) })
   // The workers' password vault (vault.ts): one encrypted secrets entry.
   const vault = createVault({
     // Sealed at rest on a worker computer, with the desktop's key (vaultSeal.ts); as is on the desktop.
@@ -562,6 +610,8 @@ export function createWorkersService(ctx: FeatureContext, overrides: WorkersOver
     ipcMain.handle('workers:show-browser', (_e, id: string) => browsers.show(id))
     ipcMain.handle('workers:has-browser', (_e, id: string) => browsers.has(id))
     ipcMain.handle('workers:list', () => engine.list())
+    // The first time the Workers tab opens, a worker is there to talk to.
+    ipcMain.handle('workers:first-open', () => (suspended ? null : firstOpen(engine)))
     // Work handed from a chat (@Nova in its message box), and the latest of each, for a window catching up.
     ipcMain.handle('workers:hand-off', (_e, input: unknown) => {
       const v = (input ?? {}) as Record<string, unknown>
@@ -731,14 +781,29 @@ export function createWorkersService(ctx: FeatureContext, overrides: WorkersOver
       return steps.length
     })
     ipcMain.handle('workers:teach-steps', (_e, id: unknown) => browsers.recordedSteps(idOf(id)))
-    // Linked apps (labs: not in release builds).
+    // Linked apps: the Mac's own apps in every build, the rest in labs builds (appOffered).
+    ipcMain.handle('workers:link-app', (_e, id: unknown, appId: unknown, options?: { url?: unknown }) => {
+      const workerId = idOf(id)
+      if (!appOffered(workerApp(str(appId)))) throw new Error('There is no such app.')
+      return engine.updateApp(workerId, str(appId), typeof options?.url === 'string' && options.url ? { url: options.url } : {})
+    })
+    ipcMain.handle('workers:unlink-app', (_e, id: unknown, appId: unknown) => engine.unlinkApp(idOf(id), str(appId)))
+    // Connecting a Mac app asks macOS for it there and then, so its prompt comes up while the user is looking.
+    ipcMain.handle('workers:mac-check', async (_e, appId: unknown): Promise<MacCheck> => {
+      if (process.platform !== 'darwin') return { ok: false, error: 'This needs a Mac.' }
+      try {
+        await mac.check(str(appId))
+        return { ok: true }
+      } catch (error) {
+        return error instanceof NeedsPermission ? { ok: false, error: error.message, pane: error.pane } : { ok: false, error: errorText(error) }
+      }
+    })
+    // System Settings is this computer's even while the workers live on a worker computer: not forwarded there.
+    ctx.ipcMain.handle('workers:open-privacy', (_e, pane: unknown) => {
+      const url = PRIVACY_PANES[str(pane) as PrivacyPane]
+      if (url && process.platform === 'darwin') void shell.openExternal(url)
+    })
     if (workerAppsEnabled()) {
-      ipcMain.handle('workers:link-app', (_e, id: unknown, appId: unknown, options?: { url?: unknown }) => {
-        const workerId = idOf(id)
-        if (!workerApp(str(appId))) throw new Error('There is no such app.')
-        return engine.updateApp(workerId, str(appId), typeof options?.url === 'string' && options.url ? { url: options.url } : {})
-      })
-      ipcMain.handle('workers:unlink-app', (_e, id: unknown, appId: unknown) => engine.unlinkApp(idOf(id), str(appId)))
       ipcMain.handle('workers:app-sign-in', (_e, id: unknown, appId: unknown, login: { username?: unknown; password?: unknown; remember?: unknown }, threadId?: unknown) =>
         signInApp({ engine, browsers }, idOf(id), str(appId), { username: str(login?.username), password: str(login?.password), remember: login?.remember === true }, optionalThread(threadId), vault)
       )
@@ -950,7 +1015,7 @@ export function createWorkersService(ctx: FeatureContext, overrides: WorkersOver
       setLeaseNames((id) => engine.list().find((w) => w.id === id)?.name ?? null)
       registerToolSource(workersToolSource(engine))
       // Cards in a worker's thread, and its linked apps (workers/apps.ts).
-      registerToolSource(appsToolSource({ engine, browsers, hue, lists, household, connectors, vault, shortcuts: createShortcuts() }))
+      registerToolSource(appsToolSource({ engine, browsers, hue, lists, household, mac, connectors, vault, shortcuts: createShortcuts() }))
       // Each worker's own choice of plugins (Edit → Plugins).
       setWorkerPluginFilter((id) => engine.pluginsOf(id))
       // The user's own browsers and whole computer, only for the workers they switched them on for (Settings tab → Where it works).

@@ -62,7 +62,9 @@ interface WorkersState {
   connectFor: string | null
   /** A trigger to start the sheet's form with: a suggestion's, for a worker just made from it. */
   connectDraft: WorkerSuggestion['trigger'] | null
-  openConnect: (id: string | null, draft?: WorkerSuggestion['trigger']) => void
+  /** The Connect sheet's tab to open on (This Mac from a Mac app's chip); null for its usual one. */
+  connectTab: 'apps' | 'triggers' | 'chat' | 'mac' | null
+  openConnect: (id: string | null, draft?: WorkerSuggestion['trigger'], tab?: 'apps' | 'triggers' | 'chat' | 'mac') => void
   /** Ticks every 20 s so relative times and moods that expire stay current. */
   now: number
   /** Group chats, and the posts of the ones opened so far. */
@@ -180,7 +182,8 @@ export const useWorkers = create<WorkersState>((set, get) => ({
   editing: null,
   connectFor: null,
   connectDraft: null,
-  openConnect: (connectFor, draft) => set({ connectFor, connectDraft: connectFor ? (draft ?? null) : null }),
+  connectTab: null,
+  openConnect: (connectFor, draft, tab) => set({ connectFor, connectDraft: connectFor ? (draft ?? null) : null, connectTab: connectFor ? (tab ?? null) : null }),
   now: Date.now(),
   rooms: [],
   roomPosts: {},

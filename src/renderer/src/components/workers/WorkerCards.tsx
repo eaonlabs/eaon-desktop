@@ -687,7 +687,7 @@ const initials = (name: string): string => {
 }
 
 /** Apps with no logo of their own get a plain icon for what they are, not an imitation of a logo. */
-const APP_ICON: Partial<Record<string, IconComponent>> = { bank: Landmark, lists: ListChecks }
+const APP_ICON: Partial<Record<string, IconComponent>> = { bank: Landmark, lists: ListChecks, location: Navigation }
 
 /**
  * An app's mark: its own icon, in its real colours; else, on a tile of its

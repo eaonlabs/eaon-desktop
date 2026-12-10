@@ -762,26 +762,6 @@ body[data-idle] .wf .wf-attention {
   background: #e7a627;
 }
 
-.team-hint {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 4px;
-  padding: 10px 10px 10px 14px;
-  border-radius: var(--r-lg);
-  background: var(--surface-1);
-  box-shadow: 0 0 0 1px var(--border-soft);
-  font-size: var(--fs-sm);
-  color: var(--text-2);
-}
-.team-hint > svg {
-  flex: none;
-  color: var(--text-3);
-}
-.team-hint > span {
-  flex: 1;
-}
-
 .team-empty {
   display: flex;
   flex-direction: column;
@@ -5604,6 +5584,77 @@ body[data-reduce-motion='on'] .wui-plot--empty {
   color: var(--text-3);
   line-height: 1.5;
 }
+/* This Mac: its apps two to a row, each with Connect (WorkerConnect.tsx MacSection). */
+.mac-apps {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 4px 28px;
+  margin-top: 6px;
+}
+.mac-app {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 10px 0;
+}
+.mac-app__text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+}
+.mac-app__name {
+  font-size: var(--fs-base);
+  font-weight: 500;
+  color: var(--text-1);
+}
+.mac-app__line {
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mac-app__problem {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+  font-size: var(--fs-xs, 12px);
+  line-height: 1.45;
+  color: var(--warning, var(--danger));
+}
+.mac-app__fix {
+  display: flex;
+  gap: 12px;
+}
+.mac-app > .btn {
+  flex: none;
+}
+.mac-app__on {
+  color: var(--text-2);
+}
+.mac-app__tick {
+  color: var(--success, #34c759);
+}
+.mac-app__disconnect {
+  display: none;
+}
+.mac-app__on:hover .mac-app__connected,
+.mac-app__on:focus-visible .mac-app__connected {
+  display: none;
+}
+.mac-app__on:hover .mac-app__disconnect,
+.mac-app__on:focus-visible .mac-app__disconnect {
+  display: inline;
+}
+.mac-app__on:hover .mac-app__tick,
+.mac-app__on:focus-visible .mac-app__tick {
+  display: none;
+}
+
 .wconnect__error {
   margin: 0;
   font-size: var(--fs-sm);

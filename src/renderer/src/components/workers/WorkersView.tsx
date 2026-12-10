@@ -102,6 +102,33 @@ export function WorkersView(): JSX.Element {
 
 /* ------------------------------------------------------------------ Team */
 
+let firstOpenAsked: Promise<void> | null = null
+
+/**
+ * The first time the Workers tab opens, main makes a worker called Worker if
+ * there are none (once ever: see workers/service.ts firstOpen). True once
+ * that's settled, whatever it found.
+ */
+function useFirstOpen(ready: boolean): boolean {
+  const [settled, setSettled] = useState(false)
+  useEffect(() => {
+    if (!ready) return
+    let live = true
+    firstOpenAsked ??= window.api.workers
+      .firstOpen()
+      .then((worker) => {
+        // Usually here already from main's push; added in case the reply comes first.
+        if (worker) useWorkers.setState((s) => (s.workers.some((w) => w.id === worker.id) ? s : { workers: [...s.workers, worker] }))
+      })
+      .catch(() => undefined)
+    void firstOpenAsked.then(() => live && setSettled(true))
+    return () => {
+      live = false
+    }
+  }, [ready])
+  return settled
+}
+
 function Team(): JSX.Element {
   const { workers, ready, error, init, openEditor, select, now, openTeamDialog, setImportOpen } = useWorkers(
     useShallow((s) => ({
@@ -116,6 +143,7 @@ function Team(): JSX.Element {
       setImportOpen: s.setImportOpen
     }))
   )
+  const firstChecked = useFirstOpen(ready)
 
   return (
     <div className="page">
@@ -154,14 +182,14 @@ function Team(): JSX.Element {
               </div>
             )
           ) : workers.length === 0 ? (
-            <TeamEmpty onCreate={() => openEditor(null)} onTeam={() => openTeamDialog(true)} onImport={() => setImportOpen(true)} />
+            // Waits for the first open's worker, so the empty team doesn't flash before it arrives.
+            firstChecked && <TeamEmpty onCreate={() => openEditor(null)} onTeam={() => openTeamDialog(true)} onImport={() => setImportOpen(true)} />
           ) : (
             <>
               <h1 className="page__title">Your team</h1>
               <p className="page__subtitle" title="Each keeps its own conversation with you plus a thread per routine and task, wakes itself up when something needs checking, and hands work to the others. Up to 4 tasks run at the same time; the rest wait their turn and say so.">
                 {teamLine(workers)}
               </p>
-              <BackgroundHint />
               <TeamDecisions workers={workers} />
               {/* The team at a glance, as one table: who, what it's doing, and whether it needs you. */}
               {/* Each row is a button that reads out whole, so the column names are for the eye only. */}
@@ -232,6 +260,7 @@ function TeamEmpty({ onCreate, onTeam, onImport }: { onCreate: () => void; onTea
  * unless background mode starts Eaon at login.
  */
 /** True while the workers run on a linked worker computer (Settings → Worker computer), not here. */
+/** Whether the workers live on a worker computer now (Settings → Worker computer). */
 function useWorkersElsewhere(): boolean {
   const [elsewhere, setElsewhere] = useState(false)
   useEffect(() => {
@@ -240,46 +269,6 @@ function useWorkersElsewhere(): boolean {
     return window.api.workerHost.onState(update)
   }, [])
   return elsewhere
-}
-
-function BackgroundHint(): JSX.Element | null {
-  const [state, setState] = useState<{ supported: boolean; enabled: boolean } | null>(null)
-  const [dismissed, setDismissed] = useState(() => {
-    try {
-      return localStorage.getItem('eaon.workers.bgHint') === 'dismissed'
-    } catch {
-      return false
-    }
-  })
-  // Workers on a worker computer don't depend on this one running at all.
-  const elsewhere = useWorkersElsewhere()
-  useEffect(() => {
-    void window.api.app.background().then(setState)
-  }, [])
-  if (!state?.supported || state.enabled || dismissed || elsewhere) return null
-  return (
-    <div className="team-hint">
-      <Clock size={15} strokeWidth={1.9} />
-      <span>Workers keep going while Eaon is open, even with its window closed. To have them start again after a restart, let Eaon run in the background.</span>
-      <button className="btn btn--sm" onClick={() => void window.api.app.setBackground(true).then(setState)}>
-        Run in background
-      </button>
-      <button
-        className="icon-btn"
-        aria-label="Dismiss"
-        onClick={() => {
-          setDismissed(true)
-          try {
-            localStorage.setItem('eaon.workers.bgHint', 'dismissed')
-          } catch {
-            /* private storage — the hint just comes back next time */
-          }
-        }}
-      >
-        <X size={14} strokeWidth={2} />
-      </button>
-    </div>
-  )
 }
 
 /** "4 workers · 1 working · 2 need you" over the table. */

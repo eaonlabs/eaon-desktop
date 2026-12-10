@@ -1,6 +1,6 @@
 import { TRADING_ROUTINE_NAME, watchText, type Worker, type WorkerDelegation, type WorkerThreadInfo } from '@shared/workers'
 import type { TradingVenue } from '../trading/access'
-import { appLine, workerApp, workerAppsEnabled } from '@shared/workerApps'
+import { appLine, appOffered, workerApp } from '@shared/workerApps'
 import { isCliEngine } from '@shared/engines'
 import { firstNameNow } from '../../firstName'
 
@@ -76,7 +76,8 @@ export function workerPersona(
     for (const room of rooms) lines.push(`- "${room.name}": the user${room.members.length ? `, ${room.members.join(', ')}` : ''} and you`)
   }
   // A CLI engine (Codex, Copilot, Gemini CLI) is given none of Eaon's tools, so none of the apps' either.
-  if (workerAppsEnabled() && !isCliEngine(worker.engine)) lines.push(...appsBrief(worker))
+  // The Mac's own apps in every build; the rest in labs builds (appOffered).
+  if (!isCliEngine(worker.engine)) lines.push(...appsBrief(worker))
   if (thread) lines.push('', ...threadBrief(thread))
   if (worker.trading) lines.push('', ...tradingBrief(worker, venue))
   if (worker.goal.trim()) lines.push('', `Your goal: ${worker.goal.trim()}`)
@@ -159,7 +160,7 @@ function tradingBrief(worker: Worker, venue: TradingVenue | null): string[] {
  * that spends money stopping for approval.
  */
 function appsBrief(worker: Worker): string[] {
-  const linked = (worker.apps ?? []).map((link) => ({ link, app: workerApp(link.id) })).filter((a) => a.app)
+  const linked = (worker.apps ?? []).map((link) => ({ link, app: workerApp(link.id) })).filter((a) => appOffered(a.app))
   if (linked.length === 0) return []
   const lines = ['', 'Your apps (the user linked these to you):', ...linked.map(({ app, link }) => appLine(app!, link, process.platform))]
   if (linked.some(({ app }) => app!.via === 'browser')) {
@@ -175,6 +176,9 @@ function appsBrief(worker: Worker): string[] {
         ? '- Apps on this Mac: the shortcuts tool runs the user’s shortcuts, which reach the apps on the device (Home, Messages, Music, Focus, any app’s own actions). For an app with no shortcut and no website, if you can use the computer, open it (open -a "App") and work it as the user would.'
         : '- Apps on this Mac: for one with no website, if you can use the computer, open it (open -a "App") and work it as the user would. The user can link Shortcuts to you too, to run their shortcuts.'
     )
+  }
+  if (linked.some(({ app }) => app!.via === 'mac-messages' || app!.via === 'mac-mail')) {
+    lines.push('- Texts and mail reach real people: each text you send waits for the user’s OK, and mail only drafts (the user sends it). Find someone’s number or address with contacts when you have it.')
   }
   lines.push('- A colleague may have an app you don’t: list_workers shows what each one has; hand_off or message_worker to have them do that part.')
   return lines

@@ -1189,6 +1189,18 @@ export interface WorkerMessageEvent {
   message: ChatMessage
 }
 
+/**
+ * The worker that is there the first time the Workers tab opens: Worker, on
+ * Auto, ready for whatever it's asked. Its colour and face are the first free
+ * ones, as for any new worker.
+ */
+export const FIRST_WORKER: WorkerDraft = {
+  name: 'Worker',
+  color: '',
+  personality: 'Friendly and to the point. Gets on with things, says what it did, and asks when something needs you.',
+  purpose: ''
+}
+
 /** Hard ceiling on how many workers can exist at once. */
 export const MAX_WORKERS = 16
 /**
