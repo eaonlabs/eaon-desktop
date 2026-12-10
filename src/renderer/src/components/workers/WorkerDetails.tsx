@@ -20,6 +20,7 @@ import { ConnectionFacts } from './WorkerConnect'
 import { AppFacts } from './WorkerApps'
 import { useWorkers } from './workersStore'
 import { WorkerSettingsTab } from './WorkerSettings'
+import { WorkerVoiceRow } from './call/SideVoice'
 
 /**
  * The Details panel beside a worker's page: who it is, what it is doing, the
@@ -133,6 +134,8 @@ function DetailsTab({ worker, now }: { worker: Worker; now: number }): JSX.Eleme
         <h3 className="wd-section__title">Model</h3>
         <div className="wd-card">
           <ModelRow worker={worker} />
+          {/* What it sounds like when you talk to it (a voice chat). */}
+          <WorkerVoiceRow worker={worker} />
           <div className="wd-row wd-row--split">
             <span className="wd-row__title">Freedom</span>
             <span className="wd-row__value" title={WORKER_ACCESS.find((a) => a.id === worker.access)?.description}>
