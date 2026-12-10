@@ -594,16 +594,14 @@
 
 /* -------------------------------------------- the composer's call button */
 
+/* The worker's own colour (--call, with an ink that reads on it), as Grok's bot
+   puts its call button beside the mic. */
 .composer--worker .send.send--call {
-  background: var(--worker, var(--fg));
-  color: var(--worker-ink, var(--bg));
+  background: var(--call, var(--send-bg));
+  color: var(--call-ink, var(--send-fg));
 }
 .composer--worker .send.send--call:hover {
   filter: brightness(1.08);
-}
-.composer--worker .composer__round.composer-mic {
-  width: 32px;
-  height: 32px;
 }
 
 body[data-reduce-motion='on'] :is(.call-card, .call-line, .call-task, .call-error, .call-record__lines) {
