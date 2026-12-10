@@ -17,6 +17,16 @@
 </p>
 
 <p align="center">
+  <sub>Sponsored by</sub><br>
+  <a href="https://www.coderabbit.ai">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/images/sponsors/coderabbit-dark.svg">
+      <img src="docs/images/sponsors/coderabbit-light.svg" alt="CodeRabbit" height="36">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/chat-dark.png">
     <img src="docs/images/chat-light.png" alt="Eaon's Chat tab: the agent finds a bug, edits two files, runs the tests and summarises what changed">
