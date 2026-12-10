@@ -229,6 +229,24 @@ body[data-see-through='on'] .btn:not(.btn--primary, .btn--accent, .btn--ghost, .
 body[data-see-through='on'] .switch:not([data-on='true']) {
   box-shadow: inset 0 0 0 0.5px var(--border);
 }
+/* The sidebar's tabs on its frosted glass: the track a shade under the
+   glass, the pill a step over it with the glass's own rim and hairline. */
+body[data-see-through='on'] .sidebar .mode-switch {
+  background: color-mix(in srgb, #000 18%, transparent);
+}
+body[data-see-through='on'] .sidebar .mode-switch__thumb {
+  background: color-mix(in srgb, var(--fg) 15%, transparent);
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim),
+    0 0 0 0.5px var(--glass-edge),
+    0 1px 3px rgb(0 0 0 / 0.18);
+}
+[data-theme='light'] body[data-see-through='on'] .sidebar .mode-switch {
+  background: color-mix(in srgb, #000 6%, transparent);
+}
+[data-theme='light'] body[data-see-through='on'] .sidebar .mode-switch__thumb {
+  background: color-mix(in srgb, #fff 82%, transparent);
+}
 body[data-see-through='on'] .mode-switch[data-place='top'] .mode-switch__option[data-active] {
   background: color-mix(in srgb, var(--fg) 14%, transparent);
   box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--fg) 14%, transparent);
