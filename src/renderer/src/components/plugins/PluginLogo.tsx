@@ -22,29 +22,40 @@ const APP_LOGOS = import.meta.glob('../../assets/app-logos/*', {
   import: 'default'
 }) as Record<string, string>
 
+// The brand's own version for a dark page (white where the light one is black), for the few that have one.
+const DARK_LOGOS = import.meta.glob('../../assets/app-logos/dark/*.svg', {
+  eager: true,
+  query: '?url',
+  import: 'default'
+}) as Record<string, string>
+
 /**
- * Colour marks drawn mostly in black or a deep shade, on a clear ground: bare
- * on a dark page they would all but vanish, so there they keep a white tile.
- * Measured from the files (average luminance of the drawn pixels under 0.36,
- * little colour, no background of their own); re-measure when a logo changes.
+ * Colour marks drawn mostly in black or a deep shade, on a clear ground, with
+ * no version for a dark page: bare on one they would all but vanish, so there
+ * they keep a white tile. Measured from the files (average luminance of the
+ * drawn pixels under 0.36, little colour, no background of their own);
+ * re-measure when a logo changes.
  */
 const DARK_MARKS: ReadonlySet<string> = new Set([
-  'github.svg',
-  'render.svg',
   'launchdarkly.svg',
   'intercom.svg',
   'mercury.svg',
   'datadog.svg',
-  'aws-knowledge.svg',
   'honeycomb.svg'
 ])
 
+const find = (files: Record<string, string>, name: string): string | undefined => {
+  const path = Object.keys(files).find((key) => key.endsWith(`/${name}`))
+  return path ? files[path] : undefined
+}
+
 /** An app's own icon (WorkerApp.logo), drawn as it is rather than as a mask. */
 export function appLogoFor(name: string | undefined): string | undefined {
-  if (!name) return undefined
-  const path = Object.keys(APP_LOGOS).find((key) => key.endsWith(`/${name}`))
-  return path ? APP_LOGOS[path] : undefined
+  return name ? find(APP_LOGOS, name) : undefined
 }
+
+/** An app's icon for a dark page, when its brand draws one. */
+export const darkLogoFor = (name: string | undefined): string | undefined => (name ? find(DARK_LOGOS, name) : undefined)
 
 /**
  * A plugin's mark on a neutral tile. The assets are single-colour marks
@@ -68,13 +79,15 @@ export function PluginLogo({
   icon?: ReactNode
   /**
    * tile: a vendor's colour mark on a white tile in both themes. bare: the mark
-   * on its own, as an app icon reads (Connect apps), except the few too dark
-   * to read bare on a dark page, which keep the white tile there.
+   * on its own, as an app icon reads (Connect apps): on a dark page the brand's
+   * own dark version where it has one, and a white tile behind the few too dark
+   * to read bare that have none.
    */
   look?: 'tile' | 'bare'
 }): JSX.Element {
   const art = appLogoFor(logo)
   if (art && logo?.endsWith('.svg') && look === 'bare') {
+    const dark = darkLogoFor(logo)
     return (
       // The white tile's inset in px (a percentage would be of the row's width, not the tile's).
       <span
@@ -83,7 +96,8 @@ export function PluginLogo({
         style={{ width: size, height: size, '--inset': `${Math.round(size * 0.17)}px` } as CSSProperties}
         aria-hidden="true"
       >
-        <img src={art} alt="" draggable={false} />
+        <img src={art} alt="" draggable={false} data-for={dark ? 'light' : undefined} />
+        {dark && <img src={dark} alt="" draggable={false} data-for="dark" />}
       </span>
     )
   }
