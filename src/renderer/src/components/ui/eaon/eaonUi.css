@@ -122,6 +122,8 @@
 /* ================================================================ Agent Plan */
 
 .eui-plan {
+  --eui-pop: cubic-bezier(0.34, 1.45, 0.64, 1);
+  --eui-rail-done: color-mix(in srgb, var(--eui-accent) 42%, transparent);
   overflow: hidden;
 }
 .eui-plan__head {
@@ -145,25 +147,58 @@
   font-variant-numeric: tabular-nums;
 }
 .eui-plan__count b {
+  display: inline-block;
   font-weight: 560;
   color: var(--eui-ink);
 }
-.eui-plan__now {
+/* A finished step rolls the count up. */
+.eui-plan__count b[data-bump] {
+  animation: eui-count-in 380ms var(--eui-ease) both;
+}
+@keyframes eui-count-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.55em);
+    filter: blur(2px);
+  }
+}
+.eui-plan__nowline {
   flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  transition: opacity 200ms var(--eui-ease);
+}
+.eui-plan__head[aria-expanded='true'] .eui-plan__nowline {
+  opacity: 0;
+}
+.eui-plan__now {
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--eui-text);
-  animation: eui-now-in 320ms var(--eui-ease) both;
+  animation: eui-now-in 360ms var(--eui-ease) both;
 }
-.eui-plan__head[aria-expanded='true'] .eui-plan__now {
-  visibility: hidden;
+.eui-plan__more {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 99px;
+  font-family: var(--eui-mono);
+  font-size: 11px;
+  line-height: 17px;
+  color: var(--eui-accent);
+  background: var(--eui-accent-soft);
+  font-variant-numeric: tabular-nums;
+  animation: eui-tag-in 320ms var(--eui-ease) both;
 }
 @keyframes eui-now-in {
   from {
     opacity: 0;
     transform: translateY(5px);
+    filter: blur(2px);
   }
 }
 .eui-plan__head .eui-chev {
@@ -184,6 +219,32 @@
   position: relative;
   overflow: hidden;
 }
+/* The step being worked on: a tinted segment, with light passing through it while the agent is live. */
+.eui-plan__meter i::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--eui-accent-soft);
+  opacity: 0;
+  transition: opacity 320ms var(--eui-ease);
+}
+.eui-plan__meter i[data-status='in_progress']::before {
+  opacity: 1;
+}
+.eui-plan[data-live] .eui-plan__meter i[data-status='in_progress']::before {
+  background:
+    linear-gradient(90deg, transparent, var(--eui-accent) 50%, transparent) no-repeat -150% 0 / 60% 100%,
+    var(--eui-accent-soft);
+  animation: eui-sweep 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+@keyframes eui-sweep {
+  to {
+    background-position:
+      250% 0,
+      0 0;
+  }
+}
+/* Done fills the segment across; it grows from the left the moment the step is finished. */
 .eui-plan__meter i::after {
   content: '';
   position: absolute;
@@ -191,7 +252,7 @@
   background: var(--eui-accent);
   transform: scaleX(0);
   transform-origin: left;
-  transition: transform 420ms var(--eui-ease);
+  transition: transform 560ms var(--eui-ease);
 }
 .eui-plan__meter i[data-status='done']::after {
   transform: scaleX(1);
@@ -199,18 +260,6 @@
 .eui-plan__meter i[data-status='failed']::after {
   transform: scaleX(1);
   background: var(--eui-red);
-}
-.eui-plan__meter i[data-status='in_progress']::after {
-  transform: scaleX(0.45);
-  opacity: 0.55;
-}
-.eui-plan[data-live] .eui-plan__meter i[data-status='in_progress']::after {
-  animation: eui-meter-breathe 1.6s ease-in-out infinite;
-}
-@keyframes eui-meter-breathe {
-  50% {
-    transform: scaleX(0.8);
-  }
 }
 
 .eui-plan__steps {
@@ -226,68 +275,172 @@
   gap: 10px;
   padding: 7px 0;
   color: var(--eui-text);
-  animation: eui-step-in 260ms var(--eui-ease) both;
-  animation-delay: calc(var(--i, 0) * 30ms);
+}
+/* Opening the plan lets the steps settle in, one after another. */
+.eui-plan[data-open] .eui-plan__step {
+  animation: eui-step-in 340ms var(--eui-ease) both;
+  animation-delay: calc(var(--i, 0) * 26ms + 50ms);
 }
 @keyframes eui-step-in {
   from {
     opacity: 0;
-    transform: translateX(-4px);
+    transform: translateY(-4px);
   }
 }
-/* The rail between one step's mark and the next: filled behind steps that are done. */
-.eui-plan__step:not(:last-child)::before {
+/* The rail from one step's mark to the next, which fills downward once the step is done. It stops 2.5px
+   short of each mark, and a waiting step's mark is smaller, so the ends follow the size of the mark. */
+.eui-plan__step:not(:last-child)::before,
+.eui-plan__step:not(:last-child)::after {
   content: '';
   position: absolute;
   left: 7.25px;
-  top: 25px;
-  bottom: -7px;
+  top: 26.5px;
+  bottom: -6.5px;
   width: 1.5px;
   border-radius: 1px;
+  transition:
+    top 380ms var(--eui-pop),
+    bottom 380ms var(--eui-pop);
+}
+.eui-plan__step[data-status='pending']:not(:last-child)::before,
+.eui-plan__step[data-status='pending']:not(:last-child)::after {
+  top: 24px;
+}
+.eui-plan__step:has(+ [data-status='pending'])::before,
+.eui-plan__step:has(+ [data-status='pending'])::after {
+  bottom: -9px;
+}
+.eui-plan__step:not(:last-child)::before {
   background: var(--eui-line);
 }
-.eui-plan__step[data-status='done']:not(:last-child)::before {
-  background: var(--eui-accent-soft);
+.eui-plan__step:not(:last-child)::after {
+  background: var(--eui-rail-done);
+  transform: scaleY(0);
+  transform-origin: top;
+  transition:
+    transform 520ms var(--eui-ease) 140ms,
+    top 380ms var(--eui-pop),
+    bottom 380ms var(--eui-pop);
 }
+.eui-plan__step[data-status='done']:not(:last-child)::after {
+  transform: scaleY(1);
+}
+
+/* The mark: ring (small when waiting, full round the step being worked on), centre dot, and when finished a solid disc with its glyph. */
 .eui-plan__mark {
+  position: relative;
   flex: none;
-  display: grid;
-  place-items: center;
   width: 16px;
   height: 16px;
   margin-top: 1.5px;
 }
 .eui-plan__mark svg {
+  position: relative;
   display: block;
+  overflow: visible;
 }
-.eui-plan__step[data-status='pending'] .eui-plan__ring {
+.eui-plan__ring {
+  fill: none;
   stroke: var(--eui-faint);
+  stroke-width: 1.5;
+  r: 4.25px;
+  transition:
+    r 380ms var(--eui-pop),
+    stroke-width 380ms var(--eui-pop),
+    stroke 280ms var(--eui-ease);
 }
-.eui-plan__step[data-status='in_progress'] .eui-plan__ring {
+.eui-plan__mark:not([data-status='pending']) .eui-plan__ring {
+  r: 6.75px;
+  stroke: var(--eui-accent);
+}
+.eui-plan[data-live] .eui-plan__mark[data-status='in_progress'] .eui-plan__ring {
   stroke: var(--eui-accent-soft);
 }
-.eui-plan__arc {
-  stroke: var(--eui-accent);
-  transform-origin: 8px 8px;
+.eui-plan__mark[data-status='failed'] .eui-plan__ring {
+  stroke: var(--eui-red);
 }
-.eui-plan[data-live] .eui-plan__arc {
-  animation: eui-spin 1s linear infinite;
+/* Done or failed: r and stroke-width move together, so the outer edge stays at 7.5 while the hole closes
+   (onto the centre dot, so no dark pinhole is left at the end). */
+.eui-plan__mark:is([data-status='done'], [data-status='failed']) .eui-plan__ring {
+  r: 3.25px;
+  stroke-width: 8.5;
+  transition:
+    r 400ms var(--eui-ease),
+    stroke-width 400ms var(--eui-ease),
+    stroke 200ms var(--eui-ease);
 }
-.eui-plan__disc {
+.eui-plan__core {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(0);
+}
+.eui-plan__core {
   fill: var(--eui-accent);
+  transition:
+    transform 300ms var(--eui-ease),
+    fill 200ms var(--eui-ease);
 }
-.eui-plan__step[data-status='failed'] .eui-plan__disc {
+.eui-plan__mark:not([data-status='pending']) .eui-plan__core {
+  transform: scale(1);
+}
+.eui-plan__mark[data-status='failed'] .eui-plan__core {
   fill: var(--eui-red);
 }
-.eui-plan__tick {
+.eui-plan__glyph {
+  fill: none;
   stroke: #fff;
-  stroke-dasharray: 12;
-  animation: eui-draw 360ms var(--eui-ease) both 80ms;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  transition:
+    stroke-dashoffset 340ms var(--eui-ease) 170ms,
+    opacity 1ms linear 170ms;
 }
+.eui-plan__mark:is([data-status='done'], [data-status='failed']) .eui-plan__glyph {
+  stroke-dashoffset: 0;
+  opacity: 1;
+}
+/* The comet: an arc that fades into its own tail, with a round head, running round the ring while the agent works. */
+.eui-plan__comet {
+  position: absolute;
+  inset: 0.5px;
+  opacity: 0;
+  transition: opacity 180ms var(--eui-ease);
+  pointer-events: none;
+}
+.eui-plan__comet::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 0turn, transparent 0turn 0.38turn, var(--eui-accent) 1turn);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 1.75px), #000 calc(100% - 1.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 1.75px), #000 calc(100% - 1.5px));
+}
+.eui-plan__comet::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 1.5px;
+  height: 1.5px;
+  margin-left: -0.75px;
+  border-radius: 50%;
+  background: var(--eui-accent);
+}
+.eui-plan[data-live] .eui-plan__mark[data-status='in_progress'] .eui-plan__comet {
+  opacity: 1;
+  animation: eui-spin 0.9s linear infinite;
+}
+
 .eui-plan__text {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
+  transition: color 280ms var(--eui-ease);
 }
 .eui-plan__step[data-status='in_progress'] .eui-plan__text {
   color: var(--eui-ink);
@@ -308,6 +461,13 @@
   font-weight: 560;
   color: var(--eui-accent);
   background: var(--eui-accent-soft);
+  animation: eui-tag-in 320ms var(--eui-ease) both 120ms;
+}
+@keyframes eui-tag-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
 }
 
 /* ================================================================ Agent Tree */
