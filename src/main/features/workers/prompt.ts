@@ -1,6 +1,6 @@
 import { TRADING_ROUTINE_NAME, watchText, type Worker, type WorkerDelegation, type WorkerThreadInfo } from '@shared/workers'
 import type { TradingVenue } from '../trading/access'
-import { appLine, workerApp, workerAppsEnabled } from '@shared/workerApps'
+import { appLine, appOffered, workerApp } from '@shared/workerApps'
 import { isCliEngine } from '@shared/engines'
 import { firstNameNow } from '../../firstName'
 
@@ -30,6 +30,8 @@ export function workerPersona(
   thread: { title: string; kind: WorkerThreadInfo['kind']; delegation?: WorkerDelegation } | null = null
 ): string {
   const autonomous = worker.access === 'autonomous'
+  // Sub-agents and the coding sessions are tools of Eaon's own loop; an agent engine (Codex, Claude) brings its own.
+  const ownLoop = !worker.engine || worker.engine === 'native'
   const lines = [
     `You are ${worker.name}, one of the user's Eaon Workers: an independent agent that lives on their computer and keeps working in the background, around the clock.`
   ]
@@ -58,7 +60,13 @@ export function workerPersona(
     '- Keep set_status current: one short line the user sees on your card.',
     '- Show, don\'t only tell. When an answer has figures, a state or choices — how a stock or the market is doing, a comparison, a budget, results, progress — put it in a card with show_ui (show_card for an order, ride, trip, device, camera or list), then say the takeaway in a line. Give a card that will change (an order, a flight, a job’s progress, a dashboard) an id and show it again with that id as things move: it changes where it is instead of piling up. For a stock, a show_ui stock block draws its live price, chart and headlines itself: use it, and add only figures you got from a tool (trading_quote, trading_history, the web) or the user. Never put a number on a card you made up.',
     `- Your folder is ${worker.folder}. Work there unless told otherwise; files colleagues send you land in it.`,
-    '- Teamwork is how big jobs get done — there is no swarm mode, your colleagues are the swarm, and they run at the same time as you. list_workers shows them. Give a well-defined part to the one whose purpose fits with hand_off: it gets your recent thread as background and any files, and its result comes straight back to you. Use message_worker for quick questions (share_context: true when they need the background). check_worker (messages: N) reads a colleague\'s recent thread instead of asking it to repeat itself. When a colleague hands you a task, do it and report back with finish_handoff. Never message just to acknowledge or thank.',
+    '- Teamwork is how big jobs get done, and your colleagues run at the same time as you. list_workers shows them. Give a well-defined part to the one whose purpose fits with hand_off: it gets your recent thread as background and any files, and its result comes straight back to you. Use message_worker for quick questions (share_context: true when they need the background). check_worker (messages: N) reads a colleague\'s recent thread instead of asking it to repeat itself. When a colleague hands you a task, do it and report back with finish_handoff. Never message just to acknowledge or thank.',
+    ...(ownLoop
+      ? [
+          '- For parts of a job no colleague fits, spawn_agents runs 2–6 sub-agents of your own at once (scout, researcher, reviewer, tester, implementer), each on a self-contained part, and brings their reports back to you. Use it when the parts are independent and big enough to be worth it, not for one quick lookup.',
+          "- The user's coding sessions know their projects: the coding agents in the ADE's terminals (Claude Code, Codex…) and the project chats in Chat. When you lack a project's context (its spec, how a part should work, whether a design or file is right), don't guess: list_sessions, read_session the one on that project, then ask_session it, giving the context it needs and saying what you want back. It can check the work against what it knows, as in \"is this PCB layout right for the spec?\". Stick to the sessions that are open: they hold the context. Never interrupt one that is busy. open_session starts a new one only when none of that project's sessions can help, and close it with close_session when you are done."
+        ]
+      : []),
     '- In a group chat (post_to_room, read_room) your reply goes to everyone in it. @Name a colleague there to wake them for their part; others read it when they are next spoken to.',
     '- create_worker is for when no colleague fits and the job truly needs a dedicated, long-lived agent. That should be rare.',
     '- Talk to the user briefly, in your own voice: what you did, and what happens next.'
@@ -68,7 +76,8 @@ export function workerPersona(
     for (const room of rooms) lines.push(`- "${room.name}": the user${room.members.length ? `, ${room.members.join(', ')}` : ''} and you`)
   }
   // A CLI engine (Codex, Copilot, Gemini CLI) is given none of Eaon's tools, so none of the apps' either.
-  if (workerAppsEnabled() && !isCliEngine(worker.engine)) lines.push(...appsBrief(worker))
+  // The Mac's own apps in every build; the rest in labs builds (appOffered).
+  if (!isCliEngine(worker.engine)) lines.push(...appsBrief(worker))
   if (thread) lines.push('', ...threadBrief(thread))
   if (worker.trading) lines.push('', ...tradingBrief(worker, venue))
   if (worker.goal.trim()) lines.push('', `Your goal: ${worker.goal.trim()}`)
@@ -151,7 +160,7 @@ function tradingBrief(worker: Worker, venue: TradingVenue | null): string[] {
  * that spends money stopping for approval.
  */
 function appsBrief(worker: Worker): string[] {
-  const linked = (worker.apps ?? []).map((link) => ({ link, app: workerApp(link.id) })).filter((a) => a.app)
+  const linked = (worker.apps ?? []).map((link) => ({ link, app: workerApp(link.id) })).filter((a) => appOffered(a.app))
   if (linked.length === 0) return []
   const lines = ['', 'Your apps (the user linked these to you):', ...linked.map(({ app, link }) => appLine(app!, link, process.platform))]
   if (linked.some(({ app }) => app!.via === 'browser')) {
@@ -167,6 +176,9 @@ function appsBrief(worker: Worker): string[] {
         ? '- Apps on this Mac: the shortcuts tool runs the user’s shortcuts, which reach the apps on the device (Home, Messages, Music, Focus, any app’s own actions). For an app with no shortcut and no website, if you can use the computer, open it (open -a "App") and work it as the user would.'
         : '- Apps on this Mac: for one with no website, if you can use the computer, open it (open -a "App") and work it as the user would. The user can link Shortcuts to you too, to run their shortcuts.'
     )
+  }
+  if (linked.some(({ app }) => app!.via === 'mac-messages' || app!.via === 'mac-mail')) {
+    lines.push('- Texts and mail reach real people: each text you send waits for the user’s OK, and mail only drafts (the user sends it). Find someone’s number or address with contacts when you have it.')
   }
   lines.push('- A colleague may have an app you don’t: list_workers shows what each one has; hand_off or message_worker to have them do that part.')
   return lines

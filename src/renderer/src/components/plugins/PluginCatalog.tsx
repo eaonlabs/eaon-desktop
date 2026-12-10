@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowUpRight, Check, ChevronDown, ChevronRight, ExternalLink, Plug, Plus, Search, TriangleAlert, X } from 'lucide-react'
+import { ArrowUpRight, Check, ChevronDown, ChevronRight, ExternalLink, Plug, Plus, Search, TriangleAlert, X } from '../icons'
 import { useApp } from '../../state/store'
 import { MenuItem, Popover, Section, Switch, useDisclosure } from '../ui'
 import { MCP_CATALOG, MCP_OAUTH_REDIRECT_URI, type McpCatalogEntry } from '@shared/mcpCatalog'
@@ -12,6 +12,7 @@ import type { McpServer } from '@shared/types'
 import type { Worker } from '@shared/workers'
 import { notify } from '../Notice'
 import { useWorkers } from '../workers/workersStore'
+import { macAppsFor, MacSection } from '../workers/MacApps'
 
 /**
  * The built-in plugin catalog: each entry is a hosted MCP server the model can
@@ -29,7 +30,8 @@ import { useWorkers } from '../workers/workersStore'
  */
 
 type Group = 'productivity' | 'communication' | 'design' | 'code' | 'business' | 'analytics' | 'research' | 'trading' | 'other'
-type Filter = 'all' | 'connected' | Group
+/** `mac`: this Mac's own apps (Messages, Mail, Notes…), in a worker's dialog on a Mac. */
+type Filter = 'all' | 'connected' | 'mac' | Group
 
 const GROUP_LABEL: Record<Group, string> = {
   productivity: 'Productivity',
@@ -80,7 +82,18 @@ interface UseSwitch {
   onChange: (on: boolean) => void
 }
 
-export function PluginCatalog({ variant = 'page', onLeave, worker }: { variant?: 'page' | 'dialog'; onLeave?: () => void; worker?: Worker }): JSX.Element {
+export function PluginCatalog({
+  variant = 'page',
+  onLeave,
+  worker,
+  initialFilter
+}: {
+  variant?: 'page' | 'dialog'
+  onLeave?: () => void
+  worker?: Worker
+  /** The kind of app to open on: `mac` from a worker's Mac app chip. */
+  initialFilter?: 'mac'
+}): JSX.Element {
   const setView = useApp((s) => s.setView)
   const servers = useApp((s) => s.mcpServers)
   const saveWorker = useWorkers((s) => s.save)
@@ -90,7 +103,9 @@ export function PluginCatalog({ variant = 'page', onLeave, worker }: { variant?:
   // Plugins whose sign-in asked for a hand-made OAuth app: their details open on that form.
   const [askClient, setAskClient] = useState<ReadonlySet<string>>(() => new Set())
   const [query, setQuery] = useState('')
-  const [filter, setFilter] = useState<Filter>('all')
+  // This Mac's apps are a worker's to connect (workers/macApps.ts), on a Mac.
+  const macHere = Boolean(worker) && document.body.dataset.platform === 'darwin'
+  const [filter, setFilter] = useState<Filter>(initialFilter === 'mac' && macHere ? 'mac' : 'all')
   const moreAnchor = useRef<HTMLButtonElement>(null)
   const more = useDisclosure()
 
@@ -104,6 +119,7 @@ export function PluginCatalog({ variant = 'page', onLeave, worker }: { variant?:
     (filter === 'all' || filter === 'connected' || groupOf(entry) === filter)
   const mine = MCP_CATALOG.filter((entry) => connectedIds.has(entry.id) && matches(entry))
   const others = filter === 'connected' ? [] : MCP_CATALOG.filter((entry) => !connectedIds.has(entry.id) && matches(entry))
+  const showMac = macHere && (filter === 'all' || filter === 'mac') && macAppsFor(q).length > 0
   const apps = others.filter((entry) => groupOf(entry) !== 'trading')
   // Brokers get their own group, last: a first look at the catalog shouldn't open on trading.
   const brokers = others.filter((entry) => groupOf(entry) === 'trading')
@@ -301,6 +317,7 @@ export function PluginCatalog({ variant = 'page', onLeave, worker }: { variant?:
 
       <div className="apps-chips" role="group" aria-label="Kinds of app">
         {chip('all', 'All')}
+        {macHere && chip('mac', 'Mac')}
         {CHIP_GROUPS.map((g) => chip(g, GROUP_LABEL[g]))}
         {moreGroups.length > 0 && (
           <>
@@ -339,6 +356,8 @@ export function PluginCatalog({ variant = 'page', onLeave, worker }: { variant?:
         </section>
       )}
 
+      {showMac && worker && <MacSection worker={worker} query={q} />}
+
       {apps.length > 0 && (
         <section className="apps-section">
           <h3 className="apps-section__title">Apps</h3>
@@ -353,7 +372,7 @@ export function PluginCatalog({ variant = 'page', onLeave, worker }: { variant?:
         </section>
       )}
 
-      {mine.length === 0 && custom.length === 0 && apps.length === 0 && brokers.length === 0 && (
+      {mine.length === 0 && custom.length === 0 && apps.length === 0 && brokers.length === 0 && !showMac && (
         <div className="apps-empty">
           {q ? `No apps match “${query.trim()}”` : filter === 'connected' ? 'Nothing is connected yet' : 'Every app here is connected'}
           {(q || filter !== 'all') && (

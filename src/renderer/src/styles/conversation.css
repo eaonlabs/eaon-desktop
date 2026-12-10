@@ -915,25 +915,15 @@
   position: absolute;
   width: 15px;
   height: 15px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
   transition:
     opacity 200ms ease,
     transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
     filter 200ms ease;
 }
-.code-block__copy-icon rect {
-  fill: currentColor;
-  stroke: none;
-}
 .code-block__copy .code-block__copy-done {
   opacity: 0;
   transform: scale(0.6);
   filter: blur(2px);
-  stroke-width: 1.7;
 }
 .code-block__copy[data-copied] {
   color: var(--text);

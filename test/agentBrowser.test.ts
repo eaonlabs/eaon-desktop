@@ -187,6 +187,28 @@ test('keys and credentials are never uploaded without the user; ordinary files a
   assert.equal(typeof tool.mutating === 'function' && tool.mutating({ action: 'download', url: 'https://a.test/x' }, ctx()), true)
 })
 
+test('typing into a ref from an older snapshot asks the page what the field is, rather than refusing it as unknown', async () => {
+  const { browsers, state } = fakeBrowser()
+  const tool = browserTool(browsers, { idOf: () => 'w1', signInHint: '' })
+  const typing = { action: 'type', ref: 'e282', text: 'Hi Joel and team, would you consider Eaon Code for the board?' }
+  // The post's body box, still on the page: an ordinary field.
+  state.probe = { found: true, tag: 'TEXTAREA', type: '', label: 'Description', disabled: false, editable: true }
+  assert.equal(await tool.catastrophic?.(typing, ctx()), false)
+  // A password box, or one labelled for a card, still waits for the user.
+  state.probe = { found: true, tag: 'INPUT', type: 'password', label: 'pw', disabled: false, editable: true }
+  assert.equal(await tool.catastrophic?.(typing, ctx()), true)
+  state.probe = { found: true, tag: 'INPUT', type: 'text', label: 'Card number', disabled: false, editable: true }
+  assert.equal(await tool.catastrophic?.(typing, ctx()), true)
+  // Gone from the page: the step fails before typing anything.
+  state.probe = { found: false }
+  assert.equal(await tool.catastrophic?.(typing, ctx()), false)
+  // The page couldn't be asked: it may be anything.
+  state.probe = null
+  assert.equal(await tool.catastrophic?.(typing, ctx()), true)
+  // A field the latest snapshot names is judged by that name, as before.
+  assert.equal(await tool.catastrophic?.({ action: 'type', ref: 'e5', text: 'a@b.test' }, ctx()), false)
+})
+
 test('a site the owner blocked is refused in words before the page is opened', async () => {
   const { browsers, calls } = fakeBrowser({ siteRefusal: (url) => (url.includes('blocked.test') ? 'blocked.test is blocked for this worker.' : null) })
   const tool = browserTool(browsers, { idOf: () => 'w1', signInHint: '' })
@@ -349,6 +371,19 @@ test('a browser shared by several chats is used by one run at a time, and the ne
   assert.match((after as { note: string }).note, /last used by another conversation \("Trip"\)/)
   // The same run again needs no wait and gets no note.
   assert.deepEqual(await browsers.claim('agent', { id: 'run-B', label: 'Groceries' }, (id) => live.has(id), signal, 0), { ok: true, note: null })
+})
+
+test('a worker’s next turn in the same thread isn’t told “another conversation” named after itself used its browser', async () => {
+  const { WorkerBrowsers } = await import('../src/main/features/workers/browser')
+  const browsers = new WorkerBrowsers()
+  const live = new Set<string>()
+  const signal = new AbortController().signal
+  const turn = (id: string, conversation: string) => browsers.claim('w1', { id, label: 'Amex', conversation }, (r) => live.has(r), signal, 0)
+  await turn('turn-1', 'worker:w1')
+  assert.deepEqual(await turn('turn-2', 'worker:w1'), { ok: true, note: null })
+  // Another of its threads (a routine) did move the page.
+  const other = await turn('turn-3', 'worker:w1:routine')
+  assert.match((other as { note: string }).note, /last used by another of your threads/)
 })
 
 test('a conversation that has left the shared browser alone lets another have it, though its reply is still going', async (t) => {

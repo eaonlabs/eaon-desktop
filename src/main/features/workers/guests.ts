@@ -75,6 +75,18 @@ const PRIVATE_REFUSAL =
   "You are answering a guest, and that tool can see the user's own accounts or screen, so a guest can't have you use it. Use web search or public pages instead."
 
 /**
+ * The user's coding sessions (workers/sessions.ts): their chats and the agents
+ * in their terminals know the user's code and act with the user's own access,
+ * so a guest's turn can't read or drive them at any level, "Same as you" too.
+ */
+const SESSIONS_REFUSAL = "You are answering a guest, and the user's coding sessions are the user's alone, so a guest can't have you read or ask them."
+
+/** A turn with a guest in it, at any level: `gate` (guestGate's) and the user's coding sessions closed. */
+export function closeSessions(gate: ToolGate | undefined): ToolGate {
+  return (tool, input) => (toolSourceOf(tool) === 'worker-sessions' ? SESSIONS_REFUSAL : (gate?.(tool, input) ?? null))
+}
+
+/**
  * The user's connected accounts (plugins: Gmail, Slack, Notion, GitHub…),
  * their card and their phone simulator. A guest can read the user's mail
  * through a "read-only" plugin tool as easily as through the browser.

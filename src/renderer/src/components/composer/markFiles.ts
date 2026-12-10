@@ -7,7 +7,7 @@
 /** Marks stored as white glyphs (the logo is one colour). */
 export const MONO = new Set([
   'baseten',
-  // Codex's mark is OpenAI's knot, in white (assets/providers/codex.svg is it on a black tile).
+  // Codex's own mark, in white (assets/providers/codex.svg is it on a white tile).
   'codex',
   'cursor',
   'droid',
@@ -19,6 +19,7 @@ export const MONO = new Set([
   'ollama',
   'openai',
   'opencode',
+  'openrouter',
   'vercel',
   'xai',
   'xiaomimimo',

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, Search } from 'lucide-react'
+import { Check, Search } from '../icons'
 import { withRecentsFirst } from '@shared/palette'
 import { paletteActions, recentActionIds, rememberAction, searchPalette, type PaletteAction } from '../../lib/commands'
 import { registerBuiltinPaletteSources } from '../../lib/paletteSources'

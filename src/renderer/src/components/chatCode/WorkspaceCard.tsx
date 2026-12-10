@@ -1,6 +1,6 @@
 import { useEffect, useState, type JSX } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { FileDiff as FileDiffIcon, SquareMenu } from 'lucide-react'
+import { FileDiff as FileDiffIcon, SquareMenu } from '../icons'
 import { ProjectPicker } from '../composer/ComposerBits'
 import { useChatChanges } from '../ide/changes'
 import { useIde } from '../ide/ideStore'

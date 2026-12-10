@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Bot, CalendarDays, CreditCard, PackageSearch, Plane, Repeat, ShieldCheck, ShoppingBag } from 'lucide-react'
+import { Bot, CalendarDays, CreditCard, PackageSearch, Plane, Repeat, ShieldCheck, ShoppingBag } from '../icons'
 import { useShallow } from 'zustand/react/shallow'
 import { formatMoney, type PaymentsStatus } from '@shared/payments'
 import type { Worker, WorkerRoutine } from '@shared/workers'

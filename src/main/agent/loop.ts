@@ -554,8 +554,26 @@ async function runTool(
 export function announcesIntent(text: string): boolean {
   const tail = text.trim().slice(-280)
   if (!tail || /\?\s*$/.test(tail)) return false
+  if (WAITS_ON_USER.test(text.trim().slice(-700))) return false
   return /\b(I'll|I will|I'm going to|Let me|Next,? I|Now I'll|I need to|I should)\b|(^|\n)\s*(Steps?|Plan):|(^|\n)\s*1\.\s+(Create|Make|Write|Add|Run|Check|Open|Build)/i.test(tail)
 }
+
+/**
+ * A reply that ends waiting on the user ("once you approve it, I'll post
+ * it", "I'll check the thread every three hours", "let me know") hasn't left
+ * work undone. Nudged to go ahead, a worker took the nudge for the user's
+ * yes: it posted publicly, and replied to an email, before anyone approved.
+ */
+const WAITS_ON_USER =
+  /\b(once|when|after|if|until) you(?:'ve|'re|'d| have| are| had)?\b|\byour (ok|okay|approval|go-ahead|answer|reply|sign-in|confirmation|decision|say-so)\b|\bapproval (request|card)\b|\b(let me know|just say|tell me|reply with|waiting (for|on) (you|your))\b|\b(I'll|I will|and will|then)\s+(check (back|again|in)\b|check\b[^.\n]*\b(every|daily|hourly|later|tomorrow|tonight)\b|keep (an eye|watching|checking)|watch\b|let you know|tell you|report back|ping you|wait\b)/i
+
+/**
+ * The nudge after a reply that announced work and stopped. It says plainly
+ * it is Eaon's and not the user's, so it can't stand in for an answer the
+ * reply was waiting for.
+ */
+export const GO_AHEAD_NUDGE =
+  "[Eaon, not the user] Your reply says what you'll do next, but you stopped without doing it. If it needs nothing from the user, do it now with your tools, then report back. If you are waiting for the user (an answer, an approval, a sign-in), end your turn instead: this message is not their answer."
 
 export async function runLoop(params: LoopParams): Promise<LoopOutcome> {
   const { messages, signal, request, emit } = params
@@ -572,6 +590,8 @@ export async function runLoop(params: LoopParams): Promise<LoopOutcome> {
    * card while its own stayed "running", and was replayed as interrupted.
    */
   const callIds = new Set(messages.flatMap((m) => (m.role === 'assistant' ? m.calls.map((c) => c.id) : [])))
+  /** Where this turn's own messages begin, after the history it was given. */
+  const turnStart = messages.length
   // Kept in the turn's thoughts, and said in the conversation at once: while
   // the turn runs its newest thought only reads "Thinking", so a retry's wait
   // ("The provider is busy (429) — retrying in 60s.") showed only afterwards.
@@ -693,10 +713,12 @@ export async function runLoop(params: LoopParams): Promise<LoopOutcome> {
       params.depth === 0 &&
       !announcedNudged &&
       !signal.aborted &&
+      // A turn that put a question to the user is waiting on them, whatever its last words say.
+      !messages.slice(turnStart).some((m) => m.role === 'assistant' && m.calls.some((c) => /(^|[._])ask_user$/.test(c.name))) &&
       announcesIntent(result.text)
     ) {
       announcedNudged = true
-      messages.push({ role: 'user', text: 'Go ahead and do it now with your tools, then report back.' })
+      messages.push({ role: 'user', text: GO_AHEAD_NUDGE })
       continue
     }
 

@@ -114,6 +114,37 @@ test('sign-in is read from `claude auth status`, never anything that names the p
   assert.match(missing.updateHint ?? '', /@anthropic-ai\/claude-code/)
 })
 
+test('a sign-in check that can’t tell keeps the last answer, so a worker isn’t failed as “turned off” between two turns that worked', async () => {
+  let reply: 'signed-in' | 'nothing' | 'signed-out' = 'signed-in'
+  let now = 1_000_000
+  const { engine: claude } = engine(async function* () {}, {
+    now: () => now,
+    run: async (_command, args) =>
+      args[0] === '--version'
+        ? reply === 'nothing'
+          ? { ok: false, stdout: '', stderr: '' }
+          : { ok: true, stdout: '2.1.304 (Claude Code)\n', stderr: '' }
+        : reply === 'nothing'
+          ? { ok: false, stdout: '', stderr: 'timed out' }
+          : { ok: reply === 'signed-in', stdout: JSON.stringify({ loggedIn: reply === 'signed-in', authMethod: 'claude.ai', subscriptionType: 'max' }), stderr: '' }
+  })
+  assert.equal((await claude.detect({ force: true })).auth.state, 'signed-in')
+  reply = 'nothing'
+  now += 60_000
+  const blip = await claude.detect({ force: true })
+  assert.equal(blip.auth.state, 'signed-in', 'a check that printed nothing')
+  assert.equal(blip.error, null)
+  // A real answer replaces it at once.
+  reply = 'signed-out'
+  assert.equal((await claude.detect({ force: true })).auth.state, 'signed-out')
+  // And it isn't kept forever: half an hour of checks that can't tell, and it's unknown again.
+  reply = 'signed-in'
+  await claude.detect({ force: true })
+  reply = 'nothing'
+  now += 31 * 60_000
+  assert.equal((await claude.detect({ force: true })).auth.state, 'unknown')
+})
+
 test('the model list is Claude Code’s own for this account, its default first, with each model’s efforts', async () => {
   const { engine: claude, calls } = engine(async function* () {})
   const list = await claude.listModels()

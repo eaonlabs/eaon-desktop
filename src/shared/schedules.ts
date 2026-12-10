@@ -8,7 +8,7 @@ import type { Worker } from './workers'
  * way to pause it. Pure, so the same answers come from a test as from the page.
  */
 
-export type ScheduleKind = 'automation' | 'routine' | 'wakeup'
+export type ScheduleKind = 'automation' | 'routine' | 'wakeup' | 'watch'
 
 export interface ScheduleRow {
   /** Stable across refreshes, so a row doesn't jump while it is clicked. */
@@ -33,6 +33,7 @@ export interface ScheduleRow {
   automationId?: string
   workerId?: string
   routineId?: string
+  watchId?: string
   threadId?: string
 }
 
@@ -118,9 +119,35 @@ function wakeupRows(worker: Worker): ScheduleRow[] {
     }))
 }
 
+/**
+ * What a worker watches on a clock (a page, a file, a command), looked at
+ * without the model and waking it only when it fires. Left out, a worker
+ * watching two things showed "Nothing is scheduled" here.
+ */
+function watchRows(worker: Worker): ScheduleRow[] {
+  const who = { id: worker.id, name: worker.name, color: worker.color }
+  return (worker.watches ?? []).map(
+    (watch): ScheduleRow => ({
+      key: `watch:${worker.id}:${watch.id}`,
+      kind: 'watch',
+      name: watch.name,
+      worker: who,
+      cadence: `Looks every ${everyText(watch.everyMs)}; wakes ${worker.name} when it ${watch.when === 'fails' ? 'fails' : watch.when === 'change' ? 'changes' : 'matches'}`,
+      nextAt: worker.paused ? null : watch.nextAt,
+      nextNote: worker.paused ? `${worker.name} is paused` : null,
+      paused: false,
+      control: 'stop',
+      last: watch.last ? { status: 'succeeded', at: watch.last.at, ...(watch.last.summary ? { detail: firstLine(watch.last.summary) } : {}) } : null,
+      workerId: worker.id,
+      watchId: watch.id,
+      ...(watch.threadId ? { threadId: watch.threadId } : {})
+    })
+  )
+}
+
 /** Soonest first; what isn't scheduled (paused, done, held) after, by name. */
 export function buildScheduleRows(tasks: ScheduledTask[], workers: Worker[], now: number): ScheduleRow[] {
-  const rows = [...tasks.map((t) => automationRow(t, now)), ...workers.flatMap((w) => [...routineRows(w), ...wakeupRows(w)])]
+  const rows = [...tasks.map((t) => automationRow(t, now)), ...workers.flatMap((w) => [...routineRows(w), ...wakeupRows(w), ...watchRows(w)])]
   return rows.sort((a, b) => {
     if (a.nextAt !== null && b.nextAt !== null) return a.nextAt - b.nextAt || a.name.localeCompare(b.name)
     if (a.nextAt !== null) return -1

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Camera, Check, ExternalLink, OctagonX, RotateCw } from 'lucide-react'
+import { Camera, Check, ExternalLink, OctagonX, RotateCw } from '../../icons'
 import type { ComputerTestResult, ComputerUseStatus, PermissionKind, PermissionState } from '@shared/computerUse'
 import { useApp } from '../../../state/store'
 import { Card, Row, Section, Segmented, Switch } from '../../ui'

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { CalendarClock, Plus, X } from 'lucide-react'
+import { CalendarClock, Plus, X } from './icons'
 import { useShallow } from 'zustand/react/shallow'
 import type { ScheduledTask, TaskRun } from '@shared/scheduler'
 import { buildScheduleRows, type ScheduleRow } from '@shared/schedules'
@@ -133,7 +133,10 @@ export function ScheduledPage(): JSX.Element {
       ),
     [attempt]
   )
-  const onStopRow = useCallback((row: ScheduleRow) => attempt(() => window.api.workers.stopWakeup(row.workerId!, row.threadId)), [attempt])
+  const onStopRow = useCallback(
+    (row: ScheduleRow) => attempt(() => (row.kind === 'watch' && row.watchId ? window.api.workers.removeWatch(row.workerId!, row.watchId) : window.api.workers.stopWakeup(row.workerId!, row.threadId))),
+    [attempt]
+  )
 
   // The same resolution the run itself uses (shared/modelSelection): a pinned
   // model that can't run says so here, before its next slot fails.
@@ -161,8 +164,8 @@ export function ScheduledPage(): JSX.Element {
           <h1 className="page__title">{view === 'all' ? 'All schedules' : 'Automations'}</h1>
           <p className="page__subtitle">
             {view === 'all'
-              ? 'Everything that runs on a clock, soonest first: your automations, and the routines and wake-ups your workers run on their own. Pause one here; it carries on from its next slot when you resume it.'
-              : 'Prompts that run on their own while Eaon is running: daily, weekly, every few minutes, once, or on a cron schedule. Each run lands in the sidebar as a new chat.'}
+              ? 'Everything that runs on a clock, soonest first: your automations, and the routines, wake-ups and watches your workers run on their own. Pause one here; it carries on from its next slot when you resume it.'
+              : 'Prompts that run on their own while Eaon is running: daily, weekly, every few minutes, once, or on a cron schedule. Each run lands in Chat as a new chat. What your workers run and watch on their own is under All schedules.'}
           </p>
           {/* What to show, then how: the week board shows whichever of the two is picked. */}
           <div className="sched-view sr-view-switch">
@@ -197,7 +200,7 @@ export function ScheduledPage(): JSX.Element {
             tasks === null ? null : scheduleRows.length === 0 ? (
               <Section>
                 <Card>
-                  <Row title="Nothing is scheduled" description="Automations, and routines or wake-ups your workers set, show up here with when they run next." />
+                  <Row title="Nothing is scheduled" description="Automations, and the routines, wake-ups and watches your workers set, show up here with when they run next." />
                 </Card>
               </Section>
             ) : layout === 'week' ? (

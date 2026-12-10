@@ -611,12 +611,12 @@ a:hover {
   margin-right: 2px;
 }
 
-/* The tabs (ModeSwitch.tsx): icons, each named in its tooltip. In the
-   sidebar they're a row of their own under the window controls, the tab in
-   front underlined by one bar that slides along to it (--at of --n). With
-   the sidebar hidden they sit among the top bar's buttons and the tab in
-   front is lit like a pressed one. The rows they're in are drag regions, so
-   they opt back out or a click would move the window. */
+/* The tabs (ModeSwitch.tsx), each named in its tooltip. In the sidebar
+   they're a row of their own under the window controls: a sunken track with
+   the tab in front raised in it as a pill that shows its name. With the
+   sidebar hidden they sit among the top bar's buttons and the tab in front
+   is lit like a pressed one. The rows they're in are drag regions, so they
+   opt back out or a click would move the window. */
 .mode-switch {
   position: relative;
   flex: none;
@@ -672,38 +672,101 @@ a:hover {
   box-shadow: 0 0 0 2px var(--bg);
 }
 
-/* In the sidebar: the full width, on a hairline. */
+/* In the sidebar: a sunken track the panel's width. The tab in front is open,
+   its name beside its icon, as wide as both and its padding (--tab-open; its
+   name's width is measured, ModeSwitch.tsx useTabSizes); the others are
+   icons sharing the rest equally, each lit on hover. The pill (the thumb) is
+   drawn under the open tab: past --at closed tabs, each that equal share. */
 .sidebar .mode-switch {
-  gap: 0;
-  margin: 0 12px 6px;
-  border-bottom: 1px solid var(--border-soft);
+  --tab-pad: 2px;
+  --tab-h: 32px;
+  --tab-open: calc(var(--open-name, 0px) + 16px + 24px);
+  gap: var(--tab-pad);
+  margin: 0 10px 8px;
+  padding: var(--tab-pad);
+  background: var(--sunken);
+  border-radius: calc(var(--tab-h) / 2 + var(--tab-pad));
+  box-shadow: inset 0 0 0 0.5px var(--border-soft);
 }
 .sidebar .mode-switch__option {
-  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 0 0;
+  min-width: 0;
   width: auto;
-  height: 34px;
-  border-radius: 0;
+  height: var(--tab-h);
+  border-radius: calc(var(--tab-h) / 2);
+}
+/* Dark's sunken is near black, heavy for a strip this small: half of it, over the panel. */
+[data-theme='dark'] .sidebar .mode-switch {
+  background: color-mix(in srgb, var(--sunken) 55%, transparent);
+}
+.sidebar .mode-switch__option:not([data-active]):hover {
+  background: var(--hover);
+  color: var(--text-2);
 }
 .sidebar .mode-switch__option[data-active] {
+  flex: 0 0 var(--tab-open);
   background: none;
+  color: var(--text);
+}
+/* Its name: closed to nothing (still read by screen readers), opened to its width in front. */
+.sidebar .mode-switch__label {
+  position: static;
+  width: 0;
+  height: auto;
+  clip-path: none;
+  opacity: 0;
+}
+.sidebar .mode-switch__option[data-active] .mode-switch__label {
+  width: var(--name-w, auto);
+  opacity: 1;
+}
+.sidebar .mode-switch__name {
+  display: inline-block;
+  padding-left: 6px;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  white-space: nowrap;
 }
 .sidebar .mode-switch__thumb {
   display: block;
   position: absolute;
-  left: 0;
-  bottom: -1px;
-  width: calc(100% / var(--n));
-  height: 2px;
-  border-radius: 1px;
-  background: var(--text);
-  transform: translateX(calc(var(--at) * 100%));
-  transition: transform 260ms var(--ease);
+  top: var(--tab-pad);
+  left: calc(
+    var(--tab-pad) + var(--at) * ((100% - 2 * var(--tab-pad) - var(--tab-open) - (var(--n) - 1) * var(--tab-pad)) / (var(--n) - 1) + var(--tab-pad))
+  );
+  width: var(--tab-open);
+  height: var(--tab-h);
+  border-radius: calc(var(--tab-h) / 2);
+  background: var(--surface-3);
+  box-shadow:
+    var(--edge-light),
+    0 0 0 0.5px var(--border-strong),
+    0 1px 2px color-mix(in srgb, var(--shadow-ink) 24%, transparent),
+    0 3px 6px -2px color-mix(in srgb, var(--shadow-ink) 18%, transparent);
   pointer-events: none;
 }
-@media (prefers-reduced-motion: reduce) {
-  .sidebar .mode-switch__thumb {
-    transition: none;
-  }
+/* Switching: the pill slides as the new tab opens to its name and the old
+   one closes to its icon. Only once the row is on screen (data-settled), so
+   it shows up in place. Reduce motion stops it (the rule at the top). */
+.sidebar .mode-switch[data-settled] .mode-switch__thumb {
+  transition:
+    left 300ms var(--ease),
+    width 300ms var(--ease);
+}
+.sidebar .mode-switch[data-settled] .mode-switch__option {
+  transition:
+    flex-grow 300ms var(--ease),
+    flex-basis 300ms var(--ease),
+    background var(--dur) var(--ease),
+    color var(--dur) var(--ease);
+}
+.sidebar .mode-switch[data-settled] .mode-switch__label {
+  transition:
+    width 300ms var(--ease),
+    opacity 300ms var(--ease);
 }
 
 /* The tabs moving between the sidebar and the top bar (ModeSwitch.tsx
@@ -806,8 +869,8 @@ a:hover {
   filter: brightness(0.58);
 }
 .sidebar .mode-switch__dot {
-  top: 7px;
-  right: calc(50% - 13px);
+  top: 6px;
+  right: calc(50% - 12px);
   box-shadow: none;
 }
 

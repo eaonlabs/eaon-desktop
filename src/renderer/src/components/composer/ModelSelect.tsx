@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useId, useMemo, useRef, useState, type JSX, type KeyboardEvent } from 'react'
-import { Check, ChevronDown, CircleAlert, Search } from 'lucide-react'
+import { Check, ChevronDown, CircleAlert, Search } from '../icons'
 import { useShallow } from 'zustand/react/shallow'
 import type { CliEngineId, EngineId, EngineModels, EngineStatus } from '@shared/engines'
 import { CLI_ENGINES, ENGINE_LABEL } from '@shared/engines'

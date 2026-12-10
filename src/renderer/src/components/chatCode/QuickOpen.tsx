@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import { createPortal } from 'react-dom'
 import { useShallow } from 'zustand/react/shallow'
-import { FileSearch } from 'lucide-react'
+import { FileSearch } from '../icons'
 import { FileIcon, splitPath } from '../agent/FileIcon'
 import { fuzzyFind, type FuzzyHit } from '../ide/fuzzy'
 import { openInCode } from '../ide/ideStore'

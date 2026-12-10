@@ -1,5 +1,5 @@
 import { useState, type JSX } from 'react'
-import { ChevronDown, ExternalLink, Landmark, Link2 } from 'lucide-react'
+import { ChevronDown, ExternalLink, Landmark, Link2 } from '../icons'
 import { CONNECTORS, type ConnectorSpec } from '@shared/workerConnectors'
 import { workerApp, workerAppsEnabled } from '@shared/workerApps'
 import { Section } from '../ui'

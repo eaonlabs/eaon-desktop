@@ -260,3 +260,10 @@ async function until(check: () => boolean, timeout = 5000): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, 10))
   }
 }
+
+test('what a worker watches is listed too, with a way to stop it', () => {
+  const watch = { id: 'x1', name: 'harness-board-38', kind: 'url', target: 'https://huggingface.co/api/spaces/a/b/discussions/38', when: 'change', text: '', note: '', everyMs: 3 * HOUR, nextAt: NOW + HOUR, last: null, firedAt: null, fires: 0 }
+  const rows = buildScheduleRows([], [worker({ id: 'w1', name: 'Amex', watches: [watch] } as never)], NOW)
+  const row = rows.find((r) => r.kind === 'watch')!
+  assert.deepEqual([row.name, row.nextAt, row.control, row.watchId, row.cadence], ['harness-board-38', NOW + HOUR, 'stop', 'x1', 'Looks every 3 hr; wakes Amex when it changes'])
+})

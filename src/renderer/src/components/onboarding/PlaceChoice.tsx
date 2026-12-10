@@ -1,5 +1,5 @@
 import { type CSSProperties, type JSX } from 'react'
-import { Check } from 'lucide-react'
+import { Check } from '../icons'
 import { useShallow } from 'zustand/react/shallow'
 import { shownTabs, TAB_LABEL, type AppTab } from '@shared/tabs'
 import { useApp } from '../../state/store'

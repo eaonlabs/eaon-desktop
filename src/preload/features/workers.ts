@@ -18,7 +18,7 @@ import type {
   WorkerRoutine
 } from '@shared/workers'
 import type { ChatMessage } from '@shared/types'
-import type { WorkerAppLink } from '@shared/workerApps'
+import type { MacCheck, PrivacyPane, WorkerAppLink } from '@shared/workerApps'
 import type { HouseholdList } from '@shared/workerLists'
 import type { ConnectorId, ConnectorStatus, ConnectorStatuses } from '@shared/workerConnectors'
 import type { VaultLogin, VaultLoginDraft, VaultState } from '@shared/workerVault'
@@ -26,6 +26,7 @@ import type { WorkerVersion } from '@shared/workerVersions'
 import type { WorkerTable } from '@shared/workerTables'
 import type { TriggerEvent, TriggerSource, WorkerTrigger } from '@shared/workerTriggers'
 import type { ChatHandoffUpdate } from '@shared/types'
+import type { ChatAskReply, ChatAskRequest } from '@shared/workerSessions'
 
 /**
  * Renderer bridge for Eaon Workers. Exposed as `window.api.workers`. Main owns
@@ -41,6 +42,8 @@ function subscribe<T>(channel: string, handler: (payload: T) => void): () => voi
 
 export const workersApi = {
   list: (): Promise<Worker[]> => ipcRenderer.invoke('workers:list'),
+  /** The first time the Workers tab opens: makes the worker called Worker when there are none (once). */
+  firstOpen: (): Promise<Worker | null> => ipcRenderer.invoke('workers:first-open'),
   /** A thread's transcript: the main one, or another of the worker's threads. */
   thread: (id: string, threadId?: string): Promise<WorkerThread> => ipcRenderer.invoke('workers:thread', id, threadId),
   /** Creates (no `id`) or updates. Rejects with a user-facing message when invalid. */
@@ -127,6 +130,9 @@ export const workersApi = {
   /** The latest of each recent hand-off, for a window that opens after one changed. */
   chatHandoffs: (): Promise<ChatHandoffUpdate[]> => ipcRenderer.invoke('workers:chat-handoffs'),
   onChatHandoff: (handler: (update: ChatHandoffUpdate) => void): (() => void) => subscribe('workers:chat-handoff', handler),
+  /** A worker asks one of the user's project chats something (main/features/workers/sessions.ts): this window sends it, then answers with the reply. */
+  onAskChat: (handler: (ask: ChatAskRequest) => void): (() => void) => subscribe('workers:ask-chat', handler),
+  chatAsked: (reply: ChatAskReply): Promise<void> => ipcRenderer.invoke('workers:chat-asked', reply),
   /** What in the user's tools wakes it: a pull request opened, an issue assigned (shared/workerTriggers.ts). */
   addTrigger: (id: string, draft: { source: TriggerSource; target: string; events: TriggerEvent[]; note: string }): Promise<WorkerTrigger> =>
     ipcRenderer.invoke('workers:add-trigger', id, draft),
@@ -167,6 +173,10 @@ export const workersApi = {
   /* Linked apps (labs builds only; see shared/workerApps.ts). */
   linkApp: (id: string, appId: string, options: { url?: string } = {}): Promise<WorkerAppLink> => ipcRenderer.invoke('workers:link-app', id, appId, options),
   unlinkApp: (id: string, appId: string): Promise<void> => ipcRenderer.invoke('workers:unlink-app', id, appId),
+  /** Asks macOS for a Mac app (connecting it), so its prompt comes up now; says what is still needed if not. */
+  macCheck: (appId: string): Promise<MacCheck> => ipcRenderer.invoke('workers:mac-check', appId),
+  /** Opens System Settings at the privacy pane a Mac app needs. */
+  openPrivacy: (pane: PrivacyPane): Promise<void> => ipcRenderer.invoke('workers:open-privacy', pane),
   /** Types the user's login into the worker's browser on the app's sign-in page. The password goes no further than that page. */
   appSignIn: (id: string, appId: string, login: { username: string; password: string; remember?: boolean }, threadId?: string): Promise<{ ok: boolean; message: string }> =>
     ipcRenderer.invoke('workers:app-sign-in', id, appId, login, threadId),

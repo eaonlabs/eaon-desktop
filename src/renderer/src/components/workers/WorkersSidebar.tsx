@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { Clock3, HardDrive, Inbox, KeyRound, Loader2, MessagesSquare, Monitor, Plus, Settings as SettingsIcon, Users, UsersRound } from 'lucide-react'
+import { Clock3, HardDrive, Inbox, KeyRound, Loader2, MessagesSquare, Monitor, Plus, Settings as SettingsIcon, Users, UsersRound } from '../icons'
 import { workerAppsEnabled } from '@shared/workerApps'
 import { useApp } from '../../state/store'
 import { useWorkers } from './workersStore'
@@ -353,16 +353,23 @@ function WorkerHostRow(): JSX.Element | null {
  */
 function rowPreview(worker: Worker, now: number): string {
   if (worker.paused || worker.status === 'working' || worker.status === 'failed' || worker.queued || worker.asks.length > 0 || !worker.preview) return describeWorker(worker, now)
-  return worker.preview
+  // A reply's links and bold were showing as `[discussion #38](https://…` under its name.
+  return plainLine(worker.preview)
 }
 
 /** A question written in Markdown, as one plain line for a row (here, and in the team table). */
 export function plainLine(text: string): string {
-  return text
-    .replace(/[*_`#>]+/g, '')
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/\s+/g, ' ')
-    .trim()
+  return (
+    text
+      // Headings and quotes at a line's start, not every # ("discussion #38").
+      .replace(/^\s*(#{1,6}\s+|>\s*)/gm, '')
+      .replace(/[*`]+|(^|\W)_+|_+(?=\W|$)/g, (_m, lead) => lead ?? '')
+      .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+      // A link the preview's length cut off before it closed.
+      .replace(/\[([^\]]*)\]\([^)]*$/, '$1…')
+      .replace(/\s+/g, ' ')
+      .trim()
+  )
 }
 
 /** "Nova, Chief and Vega" for a group chat's row. */

@@ -1,6 +1,6 @@
 // Adapted from MIT and Apache-2.0 components; see components/agent/LICENSES.txt.
 import { createContext, memo, useContext, useLayoutEffect, useMemo, useRef, useState, type JSX } from 'react'
-import { Ban, ChevronDown, ChevronRight, Code2, Pencil, SquareTerminal, TriangleAlert } from 'lucide-react'
+import { Ban, ChevronDown, ChevronRight, Code2, Pencil, SquareTerminal, TriangleAlert } from '../icons'
 import type { ChatToolPart } from '@shared/types'
 import { useApp, useIsWork } from '../../state/store'
 import { openInCode } from '../ide/ideStore'
@@ -11,6 +11,7 @@ import { splitPath } from './FileIcon'
 import { PeekLine } from './ToolPeek'
 import { Octicon } from '../pullRequests/octicons'
 import { isGitHubCommand } from './githubLink'
+import { refusalDetail, refusalLabel } from '@shared/refusals'
 
 /**
  * The two calls that keep a card of their own in the transcript, where the
@@ -85,7 +86,7 @@ export const EditCard = memo(function EditCard({ part }: { part: ChatToolPart })
         ? 'Writing'
         : 'Editing'
     : skipped
-      ? 'Skipped'
+      ? 'Held back'
       : failed
         ? write
           ? "Couldn't write"
@@ -158,7 +159,8 @@ export const CommandCard = memo(function CommandCard({ part }: { part: ChatToolP
   const skipped = part.status === 'denied'
   const failed = part.status === 'error'
   const { exit, signal, text: printed } = useMemo(() => splitCommandOutput(part.output), [part.output])
-  const output = running ? (part.progress ?? '') : skipped ? '' : printed
+  // Held back, it opens to why (the policy's reason), not to output it never had.
+  const output = running ? (part.progress ?? '') : skipped ? refusalDetail(part.output) : printed
   const [open, setOpen] = useState(false)
   const pane = useRef<HTMLPreElement>(null)
   // Folded, the output shows its tail: where a build or a test run says how it ended.
@@ -169,8 +171,8 @@ export const CommandCard = memo(function CommandCard({ part }: { part: ChatToolP
     el.dataset.overflow = String(el.scrollHeight > el.clientHeight + 1)
   }, [output, open])
 
-  const verb = waiting ? 'Run' : running ? 'Running' : skipped ? 'Skipped' : failed ? "Couldn't run" : background ? 'Started' : 'Ran'
-  const badExit = (exit !== null && exit !== 0) || signal !== null
+  const verb = waiting ? 'Run' : running ? 'Running' : skipped ? 'Held back' : failed ? "Couldn't run" : background ? 'Started' : 'Ran'
+  const badExit = !skipped && ((exit !== null && exit !== 0) || signal !== null)
   // GitHub's own command line (a pull request opened, a review read) shows GitHub's mark.
   const github = isGitHubCommand(command)
   // The line shows the command's first line; the whole of it is in the card a hover raises.
@@ -197,6 +199,8 @@ export const CommandCard = memo(function CommandCard({ part }: { part: ChatToolP
           <code className="step-card__cmd">{line}</code>
           {waiting ? (
             <span className="step-card__note">Waiting for approval</span>
+          ) : skipped ? (
+            <span className="step-card__note">{refusalLabel(part.output)}</span>
           ) : (
             badExit && <span className="step-card__exit">{signal ? signal : `exit ${exit}`}</span>
           )}

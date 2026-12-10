@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Check, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { Check, Pencil, Plus, Trash2, X } from '../../icons'
 import { MEMORY_COUNT_LIMIT, MEMORY_TEXT_LIMIT, type MemoryChange, type MemoryItem } from '@shared/personalize'
 import { Card, ConfirmDialog, Row, Section, Switch } from '../../ui'
 import { usePersonalize } from './usePersonalize'

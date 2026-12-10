@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { FolderOpen, Hammer, MessagesSquare, X } from 'lucide-react'
+import { FolderOpen, Hammer, MessagesSquare, X } from '../icons'
 import { useShallow } from 'zustand/react/shallow'
 import { draftError, type ScheduledTask, type TaskDraft } from '@shared/scheduler'
 import type { AgentMode } from '@shared/types'
@@ -32,7 +32,7 @@ export function TaskEditor({
 }): JSX.Element | null {
   const { current, workCwd } = useApp(
     useShallow((s) => ({
-      current: s.currentModel(),
+      current: s.defaultModel(),
       workCwd: agentWorkspace(s.workspaces)?.cwd ?? null
     }))
   )

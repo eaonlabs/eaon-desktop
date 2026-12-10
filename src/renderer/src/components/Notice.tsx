@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { create } from 'zustand'
-import { Check, CircleAlert, X } from 'lucide-react'
+import { Check, CircleAlert, X } from './icons'
 
 /**
  * A one-line result for an action that has nowhere else to say it: a menu

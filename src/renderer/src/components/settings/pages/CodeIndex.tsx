@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { RefreshCw, Trash2 } from 'lucide-react'
+import { RefreshCw, Trash2 } from '../../icons'
 import { useShallow } from 'zustand/react/shallow'
 import { codeFolder, useApp } from '../../../state/store'
 import { Card, Row, Section, Select, Switch } from '../../ui'

@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState, type JSX } from 'react'
-import { OctagonX, Play, RefreshCw, Shield, TriangleAlert } from 'lucide-react'
+import { OctagonX, Play, RefreshCw, Shield, TriangleAlert } from '../icons'
 import type { PositionExit, SessionDriver, TradingPosition, TradingSnapshot } from '@shared/trading'
 import { TopBar } from '../TopBar'
 import { AccountsModal } from './Accounts'

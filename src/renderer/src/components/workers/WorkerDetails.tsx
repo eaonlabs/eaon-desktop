@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { AlarmClock, CandlestickChart, HeartPulse, LayoutGrid, Pause, Play, SlidersHorizontal, X } from 'lucide-react'
+import { AlarmClock, CandlestickChart, HeartPulse, LayoutGrid, Pause, Play, SlidersHorizontal, X } from '../icons'
 import { resolveSelection } from '@shared/modelSelection'
 import { ENGINE_LABEL } from '@shared/engines'
 import { CHANNEL_LABEL } from '@shared/channels'
@@ -374,11 +374,15 @@ export function statusLine(worker: Worker): string {
   if (worker.status === 'failed') return worker.lastError ? `Stopped: ${worker.lastError}` : 'Last task failed'
   if (worker.inbox.length > 0) return `${worker.inbox.length} message${worker.inbox.length === 1 ? '' : 's'} waiting`
   if (worker.lastRunAt === null) return 'Ready for its first job'
-  if (worker.activity) return worker.activity
+  // What it said it is doing comes first; the first line of its last reply
+  // only when nothing is live, or the Status repeats the thread beside it.
+  if (worker.activity && !worker.activityFromReply) return worker.activity
+  if (worker.asks?.length) return worker.asks.length === 1 ? 'Has a question for you' : `Has ${worker.asks.length} questions for you`
   // A job or a watch wakes it, so it isn't asleep until the user writes.
   const jobs = (worker.jobs ?? []).filter((j) => j.endedAt === null)
   if (jobs.length > 0) return jobs.length === 1 ? `Waiting on ${jobs[0].name}` : `Waiting on ${jobs.length} jobs`
   const watches = worker.watches ?? []
   if (watches.length > 0) return watches.length === 1 ? `Watching ${watches[0].name}` : `Watching ${watches.length} things`
+  if (worker.activity) return worker.activity === 'Stopped' ? 'You stopped its last task' : worker.activity
   return worker.heartbeat.nextAt === null ? 'Asleep until you write' : 'Waiting for its next heartbeat'
 }

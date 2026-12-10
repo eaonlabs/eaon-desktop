@@ -1,5 +1,5 @@
 import { useRef, type JSX } from 'react'
-import { ChevronDown, Square } from 'lucide-react'
+import { ChevronDown, Square } from '../icons'
 import { useApp } from '../../state/store'
 import { Popover, useDisclosure } from '../ui'
 import { DotMatrix } from '../agent/Loaders'

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useSyncExternalStore, type JSX, type PointerEvent as ReactPointerEvent } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { ChevronDown, SquareTerminal, X } from 'lucide-react'
+import { ChevronDown, SquareTerminal, X } from '../icons'
 import { terminals } from '../code/terminal/registry'
 import { ScriptGlyph, ScriptsButton } from './CodeTools'
 import { folderTabs, groupOf, useChatCode, type DrawerTab } from './chatCodeStore'

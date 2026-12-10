@@ -1,5 +1,5 @@
 import type { JSX } from 'react'
-import { CornerDownRight, Paperclip, PencilLine, Play, X } from 'lucide-react'
+import { CornerDownRight, Paperclip, PencilLine, Play, X } from '../icons'
 import { useApp } from '../../state/store'
 import { resumeQueue, sendQueuedNow, unqueue, useQueue, useQueued } from '../../state/queue'
 

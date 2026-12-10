@@ -13,7 +13,7 @@ import {
   Smartphone,
   SquareTerminal,
   Trash2
-} from 'lucide-react'
+} from '../icons'
 import { isCatastrophicCommand, isRiskyCommand } from '@shared/commandRisk'
 import '../../styles/approval.css'
 

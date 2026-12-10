@@ -1,5 +1,5 @@
 import { useMemo, type JSX } from 'react'
-import { Loader2, Sparkles } from 'lucide-react'
+import { Loader2, Sparkles } from '../icons'
 import type { GitAssistModel } from '@shared/gitAssist'
 import { useApp } from '../../state/store'
 

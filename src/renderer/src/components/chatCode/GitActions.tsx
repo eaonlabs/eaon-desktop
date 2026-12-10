@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type JSX } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { ArrowDown, ArrowUp, ChevronDown, CloudUpload, ExternalLink, GitBranch, GitCommitHorizontal, GitCompareArrows, GitPullRequest, GitPullRequestCreate, Loader2, ScanSearch } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronDown, CloudUpload, ExternalLink, GitBranch, GitCommitHorizontal, GitCompareArrows, GitPullRequest, GitPullRequestCreate, Loader2, ScanSearch } from '../icons'
 import type { PullRequestInfo, ReviewFile } from '@shared/adeReview'
 import type { ChatGitStatus } from '@shared/chatCode'
 import { COMMIT_DIFF_CAP, PR_DIFF_CAP, describeSent, diffForModel } from '@shared/gitAssist'

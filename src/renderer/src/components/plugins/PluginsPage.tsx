@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, FolderOpen, Github, PencilLine, Plug, RefreshCw, Settings, Trash2 } from 'lucide-react'
+import { ChevronDown, FolderOpen, Github, PencilLine, Plug, RefreshCw, Settings, Trash2 } from '../icons'
 import { useShallow } from 'zustand/react/shallow'
 import { useApp } from '../../state/store'
 import { TopBar } from '../TopBar'

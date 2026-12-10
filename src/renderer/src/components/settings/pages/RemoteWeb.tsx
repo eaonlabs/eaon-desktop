@@ -1,5 +1,5 @@
 import { useEffect, useState, type JSX } from 'react'
-import { Copy, ExternalLink, FolderLock, Github, Loader2 } from 'lucide-react'
+import { Copy, ExternalLink, FolderLock, Github, Loader2 } from '../../icons'
 import { Card, Row, Section, Segmented, Select, Switch } from '../../ui'
 import type { LockedMode, LockedSupport, LockedTerminal, RcInfo, RcShare } from '@shared/rc'
 import type { TerminalAgent } from '@shared/terminals'

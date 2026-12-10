@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type JSX } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { Folder, GitBranch, Laptop, Server } from 'lucide-react'
+import { Folder, GitBranch, Laptop, Server } from '../icons'
 import { remoteLocation } from '@shared/adeRemote'
 import { LOCAL_ENVIRONMENT } from '@shared/environments'
 import { Modal, Select } from '../ui'

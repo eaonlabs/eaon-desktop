@@ -11,8 +11,10 @@
  * password never reaches the model. A few have a better door:
  *
  * - `hue`: the Philips Hue bridge's own local API, paired with its button.
- * - `mac-calendar` / `mac-reminders`: Calendar and Reminders on this Mac.
- * - `mac-shortcuts`: the user's Shortcuts on this Mac, which reach the apps on the device.
+ * - `mac-*`: the apps on this Mac (Messages, Mail, Notes, Reminders,
+ *   Calendar, Contacts, its location, and the user's Shortcuts), through
+ *   their own scripting or the Mac's own data. macOS asks the user once for
+ *   each. These work in every build, not only labs: see `appOffered`.
  * - `lists`: shared lists Eaon keeps itself, which every worker and the user
  *   can read and tick off.
  * - `plugin`: no website can drive it (a car, a robot vacuum): the worker
@@ -44,9 +46,34 @@ export function workerAppsEnabled(): boolean {
   }
 }
 
-export type WorkerAppCategory = 'food' | 'rides' | 'navigation' | 'payments' | 'shopping' | 'pickup' | 'security' | 'devices' | 'household'
+/** An app on this Mac (Messages, Mail, Calendar…), worked through the Mac itself rather than a website. */
+export function isMacApp(app: Pick<WorkerApp, 'via'>): boolean {
+  return app.via.startsWith('mac-')
+}
 
-export type WorkerAppVia = 'browser' | 'hue' | 'mac-calendar' | 'mac-reminders' | 'mac-shortcuts' | 'lists' | 'hub'
+/**
+ * Whether an app can be linked in this build. The Mac's own apps are in every
+ * build; the website apps, Hue, lists and the rest are still labs only.
+ */
+export function appOffered(app: WorkerApp | undefined): app is WorkerApp {
+  return Boolean(app) && (workerAppsEnabled() || isMacApp(app!))
+}
+
+export type WorkerAppCategory = 'mac' | 'food' | 'rides' | 'navigation' | 'payments' | 'shopping' | 'pickup' | 'security' | 'devices' | 'household'
+
+export type WorkerAppVia =
+  | 'browser'
+  | 'hue'
+  | 'mac-calendar'
+  | 'mac-reminders'
+  | 'mac-shortcuts'
+  | 'mac-messages'
+  | 'mac-mail'
+  | 'mac-notes'
+  | 'mac-contacts'
+  | 'mac-location'
+  | 'lists'
+  | 'hub'
 
 export interface WorkerApp {
   id: string
@@ -70,6 +97,8 @@ export interface WorkerApp {
   domains: string[]
   /** What a worker can do with it, in a few words each. */
   can: string[]
+  /** One line under its name where it is connected ("Read and reply to texts"); `can` joined when absent. */
+  tagline?: string
   /** Orders, rides or payments: real money, so each one waits for the user. */
   spends?: boolean
   /** One line the worker and the user should know. */
@@ -89,6 +118,7 @@ export interface WorkerApp {
 }
 
 export const APP_CATEGORIES: { id: WorkerAppCategory; label: string; blurb: string }[] = [
+  { id: 'mac', label: 'This Mac', blurb: 'Your texts, mail, notes, calendar and the people you know' },
   { id: 'food', label: 'Food delivery', blurb: 'Ordering dinner and tracking it' },
   { id: 'rides', label: 'Rides', blurb: 'Getting a car and following it' },
   { id: 'navigation', label: 'Navigation', blurb: 'Getting somewhere and checking traffic' },
@@ -424,24 +454,57 @@ export const WORKER_APPS: WorkerApp[] = [
   },
   // Household
   {
-    id: 'calendar',
-    name: 'Calendar',
-    category: 'household',
-    color: '#FF3B30',
-    mark: '31',
-    logo: 'applecalendar.png',
-    via: 'mac-calendar',
+    id: 'messages',
+    name: 'Messages',
+    category: 'mac',
+    color: '#34C759',
+    mark: '💬',
+    logo: 'applemessages.png',
+    via: 'mac-messages',
     url: '',
     signIn: null,
     domains: [],
-    can: ['what’s on today', 'add an event'],
+    can: ['read your recent texts', 'reply to one'],
+    tagline: 'Read and reply to texts',
     platforms: ['darwin'],
-    note: 'Uses Calendar on this Mac; macOS asks you once to allow it.'
+    note: 'Reading texts needs Full Disk Access for Eaon; every text it sends waits for your OK.'
+  },
+  {
+    id: 'mail',
+    name: 'Mail',
+    category: 'mac',
+    color: '#1E88FF',
+    mark: '✉',
+    logo: 'applemail.png',
+    via: 'mac-mail',
+    url: '',
+    signIn: null,
+    domains: [],
+    can: ['search your mail', 'read a message', 'draft a reply for you to send'],
+    tagline: 'Search mail and draft replies',
+    platforms: ['darwin'],
+    note: 'Uses Mail on this Mac. It drafts; you send.'
+  },
+  {
+    id: 'notes',
+    name: 'Notes',
+    category: 'mac',
+    color: '#FFCC00',
+    mark: '✎',
+    logo: 'applenotes.png',
+    via: 'mac-notes',
+    url: '',
+    signIn: null,
+    domains: [],
+    can: ['find a note', 'read it', 'save a new one'],
+    tagline: 'Find and save notes',
+    platforms: ['darwin'],
+    note: 'Uses Notes on this Mac; macOS asks you once to allow it.'
   },
   {
     id: 'reminders',
     name: 'Reminders',
-    category: 'household',
+    category: 'mac',
     color: '#FF9500',
     mark: '✓',
     logo: 'applereminders.png',
@@ -450,13 +513,61 @@ export const WORKER_APPS: WorkerApp[] = [
     signIn: null,
     domains: [],
     can: ['add a reminder', 'tick one off', 'what’s due'],
+    tagline: 'Set and check reminders',
     platforms: ['darwin'],
     note: 'Uses Reminders on this Mac; macOS asks you once to allow it.'
   },
   {
+    id: 'calendar',
+    name: 'Calendar',
+    category: 'mac',
+    color: '#FF3B30',
+    mark: '31',
+    logo: 'applecalendar.png',
+    via: 'mac-calendar',
+    url: '',
+    signIn: null,
+    domains: [],
+    can: ['what’s on today', 'add an event'],
+    tagline: 'See your day and add events',
+    platforms: ['darwin'],
+    note: 'Uses Calendar on this Mac; macOS asks you once to allow it.'
+  },
+  {
+    id: 'location',
+    name: 'Location',
+    category: 'mac',
+    color: '#0A84FF',
+    mark: '➤',
+    via: 'mac-location',
+    url: '',
+    signIn: null,
+    domains: [],
+    can: ['where you are', 'places near you'],
+    tagline: 'Find places near you',
+    platforms: ['darwin'],
+    note: 'This Mac’s location, when a worker asks for it; macOS asks you once to allow it.'
+  },
+  {
+    id: 'contacts',
+    name: 'Contacts',
+    category: 'mac',
+    color: '#8E8E93',
+    mark: '👤',
+    logo: 'applecontacts.png',
+    via: 'mac-contacts',
+    url: '',
+    signIn: null,
+    domains: [],
+    can: ['look up a person', 'their number, email and address'],
+    tagline: 'Look up the people you ask about',
+    platforms: ['darwin'],
+    note: 'Reads Contacts on this Mac; it never changes them.'
+  },
+  {
     id: 'shortcuts',
     name: 'Shortcuts',
-    category: 'household',
+    category: 'mac',
     color: '#3B5BDB',
     mark: '⌘',
     logo: 'shortcuts.png',
@@ -465,6 +576,7 @@ export const WORKER_APPS: WorkerApp[] = [
     signIn: null,
     domains: [],
     can: ['run your shortcuts', 'use the apps on this Mac that add actions to Shortcuts'],
+    tagline: 'Run your shortcuts',
     platforms: ['darwin'],
     note: 'Runs the shortcuts you make in the Shortcuts app: a Home scene, a Message, Music, a Focus, or any app’s own actions.'
   },
@@ -560,6 +672,24 @@ export function onDomain(url: string, domains: string[]): boolean {
   return domains.some((d) => host === d || host.endsWith(`.${d}`))
 }
 
+/** Where in System Settings the user allows what a Mac app needs. */
+export type PrivacyPane = 'fullDisk' | 'automation' | 'location' | 'contacts'
+
+/** What connecting a Mac app found: ready, or what macOS still needs and where to allow it. */
+export type MacCheck = { ok: true } | { ok: false; error: string; pane?: PrivacyPane }
+
+/** The tool each Mac app is worked with (main/features/workers/macApps.ts and apps.ts). */
+export const MAC_TOOL: Partial<Record<WorkerAppVia, string>> = {
+  'mac-calendar': 'household',
+  'mac-reminders': 'household',
+  'mac-shortcuts': 'shortcuts',
+  'mac-messages': 'messages',
+  'mac-mail': 'mail',
+  'mac-notes': 'notes',
+  'mac-contacts': 'contacts',
+  'mac-location': 'location'
+}
+
 /** What the worker is told about an app it has, one line. */
 export function appLine(app: WorkerApp, link: WorkerAppLink, platform: string): string {
   // Linked on a Mac, then moved with its worker to a worker computer that isn't one.
@@ -577,10 +707,8 @@ export function appLine(app: WorkerApp, link: WorkerAppLink, platform: string): 
         ? 'through the Hue bridge (hue tool)'
         : app.via === 'lists'
           ? 'shared lists (lists tool)'
-          : app.via === 'mac-shortcuts'
-            ? 'the user’s shortcuts on this Mac (shortcuts tool)'
           : app.via === 'hub'
             ? 'through its connection (see Connected services)'
-            : 'on this Mac (household tool)'
+            : `on this Mac (${MAC_TOOL[app.via] ?? 'household'} tool)`
   return `- ${app.name}: ${app.can.join(', ')} — ${state}${app.spends ? '; anything that spends money waits for the user’s approval' : ''}.`
 }

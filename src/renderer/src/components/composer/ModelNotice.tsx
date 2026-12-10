@@ -1,5 +1,5 @@
 import { useState, type JSX } from 'react'
-import { CircleAlert } from 'lucide-react'
+import { CircleAlert } from '../icons'
 import type { ResolvedSelection } from '@shared/modelSelection'
 import { LinkAccounts } from '../LinkAccounts'
 import { actionLabel } from './ModelPicker'

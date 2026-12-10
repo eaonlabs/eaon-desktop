@@ -1,4 +1,4 @@
-import { Bot, CalendarClock, Repeat, Square, Timer } from 'lucide-react'
+import { Bot, CalendarClock, Eye, Repeat, Square, Timer } from '../icons'
 import type { ScheduleRow } from '@shared/schedules'
 import { Switch } from '../ui'
 import { formatRelative, formatWhen, STATUS_LABEL } from './format'
@@ -10,8 +10,8 @@ import { formatRelative, formatWhen, STATUS_LABEL } from './format'
  * a wake-up the worker set itself, cancelled).
  */
 
-const ICON = { automation: CalendarClock, routine: Repeat, wakeup: Timer } as const
-const KIND = { automation: 'Automation', routine: 'Worker routine', wakeup: 'Worker wake-up' } as const
+const ICON = { automation: CalendarClock, routine: Repeat, wakeup: Timer, watch: Eye } as const
+const KIND = { automation: 'Automation', routine: 'Worker routine', wakeup: 'Worker wake-up', watch: 'Worker watch' } as const
 
 function nextText(row: ScheduleRow, now: number): string {
   if (row.nextAt !== null) return `${formatWhen(row.nextAt, now)} · ${formatRelative(row.nextAt, now)}`
@@ -83,9 +83,9 @@ export function ScheduleList({
                 <Switch label={`${row.paused ? 'Resume' : 'Pause'} ${row.name}`} checked={!row.paused && row.nextNote !== 'Done'} disabled={row.nextNote === 'Done'} onChange={(on) => onPause(row, !on)} />
               )}
               {row.control === 'stop' && (
-                <button className="btn btn--sm" title="The worker set this wake-up for itself; this cancels it" onClick={() => onStop(row)}>
+                <button className="btn btn--sm" title={row.kind === 'watch' ? 'The worker set this watch for itself; this stops it' : 'The worker set this wake-up for itself; this cancels it'} onClick={() => onStop(row)}>
                   <Square size={11} strokeWidth={2.4} />
-                  Cancel
+                  {row.kind === 'watch' ? 'Stop watching' : 'Cancel'}
                 </button>
               )}
               {row.control === null && row.controlNote && <span className="sched-muted sched-all__note">{row.controlNote}</span>}

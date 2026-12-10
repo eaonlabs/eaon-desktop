@@ -1,5 +1,5 @@
 import type { Dispatch, SetStateAction } from 'react'
-import { CalendarClock, TriangleAlert } from 'lucide-react'
+import { CalendarClock, TriangleAlert } from '../icons'
 import { describeCron } from '@shared/cron'
 import {
   DAY_NAMES,

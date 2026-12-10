@@ -322,6 +322,23 @@ export interface ChatHandoffUpdate {
   handoff: ChatHandoff
 }
 
+/**
+ * A chat's model: a provider's model, an agent engine's (Codex, Copilot,
+ * Gemini CLI, pi), or Adaptive, which picks per message. The same choice
+ * Settings keeps as the default (`selectedModelId`, `selectedProviderId`,
+ * `selectedEngine`, `selectedEngineModel`, `adaptiveModel`).
+ */
+export interface ChatModelPick {
+  /** A provider's model; null for the default model, which the providers decide. */
+  providerId: string | null
+  modelId: string | null
+  /** Set when the chat runs on an agent engine instead; `engineModel` is its model, '' for its default. */
+  engine: Exclude<EngineId, 'native'> | null
+  engineModel: string
+  /** Adaptive: each message goes to the model that suits it; the model above comes back when it's off. */
+  adaptive: boolean
+}
+
 export interface Chat {
   id: string
   workspaceId: string
@@ -335,6 +352,13 @@ export interface Chat {
   unread: boolean
   modelId: string | null
   effort: EffortLevel
+  /**
+   * The model this chat runs on, picked in its model menu. Each chat keeps
+   * its own, so picking in one leaves the others as they were; a chat
+   * without one (from before, or started outside the composer) runs on the
+   * default, Settings' selected model (shared/chatModel.ts).
+   */
+  modelPick?: ChatModelPick | null
   /** Goal mode: the objective this chat keeps working toward. */
   goal?: GoalState | null
   /**

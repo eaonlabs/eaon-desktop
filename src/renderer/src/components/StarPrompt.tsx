@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ExternalLink, Star, X } from 'lucide-react'
+import { ExternalLink, Star, X } from './icons'
 import { askAfterMs, FIRST_ASK_AFTER_MS, type StarResult } from '@shared/star'
 import { useApp } from '../state/store'
 import { onboardingShowing, useOnboardingShowing } from './onboarding/onboardingStore'

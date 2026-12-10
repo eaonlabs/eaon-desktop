@@ -1,5 +1,5 @@
 import { useState, type JSX } from 'react'
-import { CalendarClock, ChevronDown, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react'
+import { CalendarClock, ChevronDown, ChevronRight, Pencil, Plus, Trash2 } from '../icons'
 import { cadenceText, type TradingSchedule, type TradingScheduleDraft, type TradingSession, type TradingSnapshot } from '@shared/trading'
 import { Modal, Select, Switch } from '../ui'
 import { clock, dayAndTime, direction, signedUsd, useTrading } from './tradingStore'

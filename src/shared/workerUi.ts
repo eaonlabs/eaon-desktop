@@ -22,7 +22,7 @@
  * renderer read it through `normalizeUi`, which drops what it doesn't know.
  */
 
-import { cardActions, type CardAction } from './workerCards'
+import { cardActions, structured, type CardAction } from './workerCards'
 
 export type UiTone = 'up' | 'down' | 'neutral' | 'good' | 'warn' | 'bad' | 'info'
 export type ChartStyle = 'line' | 'area' | 'bar'
@@ -114,7 +114,10 @@ const MAX_POINTS = 400
 const MAX_TEXT = 1200
 
 type Raw = Record<string, unknown>
-const obj = (value: unknown): Raw | null => (value && typeof value === 'object' && !Array.isArray(value) ? (value as Raw) : null)
+const obj = (value: unknown): Raw | null => {
+  const v = structured(value)
+  return v && typeof v === 'object' && !Array.isArray(v) ? (v as Raw) : null
+}
 const text = (value: unknown, max = 160): string => {
   const s = typeof value === 'string' ? value : typeof value === 'number' && Number.isFinite(value) ? String(value) : ''
   const trimmed = s.trim()
@@ -126,7 +129,7 @@ const num = (value: unknown): number | null => {
   const n = typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value.replace(/[,$%\s]/g, '')) : NaN
   return Number.isFinite(n) ? n : null
 }
-const list = (value: unknown, max: number): unknown[] => (Array.isArray(value) ? value.slice(0, max) : [])
+const list = (value: unknown, max: number): unknown[] => ((v) => (Array.isArray(v) ? v.slice(0, max) : []))(structured(value))
 
 /** A series' points: `[{x, y}]`, `[[x, y]]`, or bare numbers (counted 1, 2, 3…). */
 function points(value: unknown): UiPoint[] {

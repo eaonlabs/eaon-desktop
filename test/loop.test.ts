@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import '../src/main/agent/sources'
-import { announcesIntent, pauseGoal, runAgent } from '../src/main/agent/loop'
+import { announcesIntent, GO_AHEAD_NUDGE, pauseGoal, runAgent } from '../src/main/agent/loop'
 import { registerToolSource, type AgentTool } from '../src/main/agent/tools'
 import { powerSaveBlocker } from 'electron'
 import { store } from '../src/main/store'
@@ -360,6 +360,14 @@ test('a Work reply that only announces its plan is sent back to act, once', asyn
   assert.equal(requests.length, 3)
 })
 
+test('a turn that asked the user something is not sent back to act, whatever its last words', async () => {
+  const req = request()
+  const { server, requests } = await setup((_b, i) => (i === 0 ? toolCall('ask_user', { question: 'May I post it?' }) : say("Asked. I'll post it now.")))
+  await runAgent(req, () => {}, { approver: async () => true })
+  server.close()
+  assert.equal(requests.length, 2, 'no “go ahead” after asking')
+})
+
 test('a Work turn that stops with its checklist still open is asked once to mark it, and the panel gets the update', async () => {
   const req = request()
   const plan = (a: string, b: string): string[] => toolCall('update_plan', { items: [{ text: 'Read', status: a }, { text: 'Write', status: b }] })
@@ -398,6 +406,22 @@ test('intent detection leaves real answers and questions alone', () => {
   assert.equal(announcesIntent('Done. The file is at notes/todo.md.'), false)
   assert.equal(announcesIntent('Which folder should I use?'), false)
   assert.equal(announcesIntent('Should I also add a README? I will wait for you?'), false)
+})
+
+test('a reply waiting on the user is never nudged to “go ahead”, which a worker took for the user’s approval', () => {
+  // Word for word what two workers said before the nudge made them act on their own.
+  for (const reply of [
+    "Sanshray, it's **not posted yet**. A safety check blocked me from typing the body.\n\nI've sent you an approval request with the exact text. Once you approve it, I'll type it, publish it, check that it appears and watch for replies.",
+    'One needs a reply from you: the sample photos to approve. I\'ll draft the reply once you\'ve looked at them.',
+    "It's posted. I'll check the thread every three hours and will tell you about any real reply.",
+    "That's everything for now. Let me know and I'll send it."
+  ]) {
+    assert.equal(announcesIntent(reply), false, reply)
+  }
+  assert.equal(announcesIntent("I've read the README. Next I'll run the tests and fix what fails."), true)
+  // The nudge itself can't be read as the user speaking.
+  assert.match(GO_AHEAD_NUDGE, /^\[Eaon, not the user\]/)
+  assert.match(GO_AHEAD_NUDGE, /not their answer/)
 })
 
 test('the same failing call is refused after three identical failures instead of run again', async () => {

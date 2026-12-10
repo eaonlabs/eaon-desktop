@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState, type JSX } from 'react'
-import { Ban, Check, Copy, FolderOpen, ImagePlus, TriangleAlert } from 'lucide-react'
+import { Ban, Check, Copy, FolderOpen, ImagePlus, TriangleAlert } from '../icons'
 import type { ChatToolPart } from '@shared/types'
 import { aspectRatio } from '@shared/images'
 import { fileName, fileUrl, revealLabel } from '../../lib/files'

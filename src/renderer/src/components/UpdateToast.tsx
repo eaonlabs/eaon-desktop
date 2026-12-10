@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Download, X } from 'lucide-react'
+import { Download, X } from './icons'
 import { useApp } from '../state/store'
 import { updateLabel } from '@shared/version'
 

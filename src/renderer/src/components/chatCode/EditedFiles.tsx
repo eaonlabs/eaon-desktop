@@ -1,5 +1,5 @@
 import { memo, useMemo, useState, type JSX } from 'react'
-import { ChevronRight, ChevronsDownUp, ChevronsUpDown, FileDiff as FileDiffIcon, Folder, FolderOpen, Redo2, TriangleAlert, Undo2 } from 'lucide-react'
+import { ChevronRight, ChevronsDownUp, ChevronsUpDown, FileDiff as FileDiffIcon, Folder, FolderOpen, Redo2, TriangleAlert, Undo2 } from '../icons'
 import { FileIcon } from '../agent/FileIcon'
 import type { FileChange } from '../agent/FilesChanged'
 import { useApp } from '../../state/store'
@@ -55,12 +55,15 @@ export const EditedFiles = memo(function EditedFiles({
   messageId,
   changes,
   work,
-  undone
+  undone,
+  base
 }: {
   messageId: string
   changes: FileChange[]
   work: boolean
   undone: boolean
+  /** The folder paths are shown from, when it isn't the chat's: a worker's own (its files read "Users/me/Eaon/Workers/Amex" from the root). */
+  base?: string | null
 }): JSX.Element | null {
   const root = useIde((s) => s.root)
   const folder = useChatCode((s) => s.folder)
@@ -72,7 +75,7 @@ export const EditedFiles = memo(function EditedFiles({
   const files = useMemo(() => {
     if (disk)
       return disk.map((file): EditedFile => ({
-        path: relativePath(folder ?? root, file.path),
+        path: relativePath(base ?? folder ?? root, file.path),
         changes: [],
         added: file.added,
         removed: file.removed,
@@ -81,7 +84,7 @@ export const EditedFiles = memo(function EditedFiles({
       }))
     const byFile = new Map<string, FileChange[]>()
     for (const change of changes) {
-      const path = relativePath(folder ?? root, change.file)
+      const path = relativePath(base ?? folder ?? root, change.file)
       byFile.set(path, [...(byFile.get(path) ?? []), change])
     }
     // A file's changes count once: written twice, it's one change from how it was to how it ended.
@@ -91,7 +94,7 @@ export const EditedFiles = memo(function EditedFiles({
       ...changeCounts(list),
       created: list[0].write === true && list[0].created === true
     }))
-  }, [disk, changes, folder, root])
+  }, [disk, changes, folder, root, base])
   const tree = useMemo(() => fileTree(files), [files])
   const hasFolders = tree.some((n) => !n.file)
   // Decided by the size of the list until the reader chooses: the files the

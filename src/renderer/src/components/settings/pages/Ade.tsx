@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type JSX } from 'react'
-import { Download, FolderSearch, Loader2 } from 'lucide-react'
+import { Download, FolderSearch, Loader2 } from '../../icons'
 import { useShallow } from 'zustand/react/shallow'
 import { setTabShown, useApp } from '../../../state/store'
 import { shownTabs } from '@shared/tabs'

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { ArrowLeft, ArrowUp, Check, FileText, Loader2, MessagesSquare, MoreHorizontal, Paperclip, PencilLine, Trash2, Users, X } from 'lucide-react'
+import { ArrowLeft, ArrowUp, Check, FileText, Loader2, MessagesSquare, MoreHorizontal, Paperclip, PencilLine, Trash2, Users, X } from '../icons'
 import { TopBar } from '../TopBar'
 import { ContextMenu } from '../Sidebar'
 import { Modal } from '../ui'

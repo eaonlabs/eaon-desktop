@@ -1,6 +1,6 @@
 import { useEffect, type JSX } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { Folder, FolderOpen, X } from 'lucide-react'
+import { Folder, FolderOpen, X } from '../icons'
 import { CodeHeader, folderName } from './CodeHeader'
 import { useCode } from './codeStore'
 import { TerminalWorkspace, useAdeTheme } from './terminal/TerminalWorkspace'

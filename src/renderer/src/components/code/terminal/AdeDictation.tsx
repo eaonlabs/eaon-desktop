@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type JSX } from 'react'
-import { Mic, X } from 'lucide-react'
+import { Mic, X } from '../../icons'
 import { useApp } from '../../../state/store'
 import { useDictation } from '../../composer/useDictation'
 import { typingElsewhere, useHoldToTalk } from '../../composer/useHoldToTalk'

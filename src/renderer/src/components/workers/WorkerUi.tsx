@@ -44,8 +44,8 @@ import {
   User,
   Utensils,
   Wallet,
-  type LucideIcon
-} from 'lucide-react'
+  type IconComponent
+} from '../icons'
 import type { Bar, BarRange, Quote, StockHeadline } from '@shared/trading'
 import type { ChatMessage, ChatToolPart } from '@shared/types'
 import {
@@ -117,7 +117,7 @@ function useTicketNotches(card: React.RefObject<HTMLElement>): void {
   })
 }
 
-const ICON: Record<UiIcon, LucideIcon> = {
+const ICON: Record<UiIcon, IconComponent> = {
   plane: Plane, train: TrainFront, car: Car, bus: Bus, ship: Ship, package: Package, truck: Truck, chart: ChartLine, dollar: DollarSign,
   wallet: Wallet, calendar: Calendar, clock: Clock, cloud: Cloud, sun: Sun, home: House, server: Server, git: GitBranch, bug: Bug,
   check: Check, alert: AlertTriangle, rocket: Rocket, user: User, music: Music, food: Utensils, ticket: Ticket, mail: Mail, globe: Globe,
@@ -346,7 +346,7 @@ function FieldsBlock({ items, columns }: { items: UiField[]; columns?: number })
   )
 }
 
-const MODE: Record<RouteMode, LucideIcon> = { plane: Plane, train: TrainFront, car: Car, bus: Bus, ship: Ship, walk: Footprints, bike: Bike, arrow: ArrowRight }
+const MODE: Record<RouteMode, IconComponent> = { plane: Plane, train: TrainFront, car: Car, bus: Bus, ship: Ship, walk: Footprints, bike: Bike, arrow: ArrowRight }
 
 /** From → to: each end's code large, its name and time under it, the way between them in the middle. */
 function RouteBlock({ from, to, mode, detail }: { from: UiPlace; to: UiPlace; mode: RouteMode; detail?: string }): JSX.Element {

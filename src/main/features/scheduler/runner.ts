@@ -65,10 +65,13 @@ export function resolveModel(
     const provider = providers.find((p) => p.id === task.model!.providerId && isProviderUsable(p))
     if (!provider) {
       const known = providers.find((p) => p.id === task.model!.providerId)
+      // Which of the two it is, and the model by the name the pickers show ("Sonnet 5.5", not "sonnet").
+      const why = !known ? '' : !known.enabled ? 'is turned off' : known.auth === 'oauth' ? "isn't signed in" : 'has no key'
+      const model = known ? (findModel(known.models, task.model.modelId)?.label ?? task.model.modelId) : task.model.modelId
       return {
         ok: false,
         error: known
-          ? `${known.name} is turned off or has no key, so this ${noun}'s model (${task.model.modelId}) is unavailable. Fix it in Settings → Model providers, or edit the ${noun} to use another model.`
+          ? `${known.name} ${why}, so this ${noun}'s model (${model}) can't be used right now. Fix it in Settings → Model providers, or pick another model for the ${noun}.`
           : `This ${noun}'s model provider (${task.model.providerId}) no longer exists. Edit the ${noun} to pick another model.`
       }
     }

@@ -1,5 +1,5 @@
 import { useEffect, useState, type JSX } from 'react'
-import { ExternalLink } from 'lucide-react'
+import { ExternalLink } from '../icons'
 import { connectorSpec, type ConnectorId, type ConnectorStatuses } from '@shared/workerConnectors'
 import { workerAppsEnabled } from '@shared/workerApps'
 import { errorText } from './workersStore'

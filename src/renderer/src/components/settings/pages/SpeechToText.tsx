@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Check, Download, Info, Mic, RefreshCw, Trash2, TriangleAlert, X } from 'lucide-react'
+import { Check, Download, Info, Mic, RefreshCw, Trash2, TriangleAlert, X } from '../../icons'
 import { useShallow } from 'zustand/react/shallow'
 import { useApp } from '../../../state/store'
 import { BrandIcon } from '../../../icons/brand'

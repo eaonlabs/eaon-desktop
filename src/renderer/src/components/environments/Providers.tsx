@@ -1,5 +1,5 @@
 import { useEffect, useState, type JSX } from 'react'
-import { Check, Copy, Loader2, RefreshCw } from 'lucide-react'
+import { Check, Copy, Loader2, RefreshCw } from '../icons'
 import type { ProviderId, ProviderMachine, ProviderStatus } from '@shared/environments'
 import { CLIPBOARD_FAILED, copyText } from '../../lib/clipboard'
 import { notify } from '../Notice'
@@ -11,19 +11,20 @@ const clean = (error: unknown): string =>
 const files = import.meta.glob('../../assets/environments/*.{png,svg}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>
 const LOGOS: Record<string, string> = Object.fromEntries(Object.entries(files).map(([path, url]) => [path.split('/').pop()!.replace(/\.(png|svg)$/, ''), url]))
 // Azure's is the one Model providers already ships.
-const azure = Object.values(import.meta.glob('../../assets/providers/azure.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>)[0]
+const azure = Object.values(import.meta.glob('../../assets/providers/azure.svg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>)[0]
 
 /**
  * Each provider's logo (assets/environments): a white mark on a tile of the
- * brand's colour, or (`full`) the logo as the provider draws it, filling the
- * tile. `text` stands in should the file be missing.
+ * brand's colour (Google Cloud's is in its own colours, on white), or (`full`)
+ * the logo as the provider draws it, filling the tile. `text` stands in should
+ * the file be missing.
  */
 const MARKS: Record<ProviderId, { color: string; text: string; full?: boolean }> = {
   exe: { color: '#ffffff', text: 'exe', full: true },
   freestyle: { color: '#121212', text: 'Fs' },
   codespaces: { color: '#24292f', text: 'GH' },
   aws: { color: '#232f3e', text: 'AWS' },
-  gcp: { color: '#4285f4', text: 'GC' },
+  gcp: { color: '#ffffff', text: 'GC' },
   azure: { color: '#ffffff', text: 'Az', full: true },
   digitalocean: { color: '#0080ff', text: 'DO' },
   hetzner: { color: '#d50c2d', text: 'Hz' },

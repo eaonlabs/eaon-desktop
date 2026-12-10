@@ -287,8 +287,8 @@ test('every logo an app or connection names is a bundled 128px app icon', async 
   const dir = join(process.cwd(), 'src/renderer/src/assets/app-logos')
   const logos = [...WORKER_APPS.map((a) => a.logo), ...CONNECTORS.map((c) => c.logo)].filter((l): l is string => Boolean(l))
   assert.ok(logos.length >= 25)
-  // Only the two that aren't one brand go without.
-  assert.deepEqual(WORKER_APPS.filter((a) => !a.logo).map((a) => a.id), ['bank', 'lists'])
+  // Only the ones that aren't one brand go without: your bank, this Mac's location, shared lists.
+  assert.deepEqual(WORKER_APPS.filter((a) => !a.logo).map((a) => a.id), ['bank', 'location', 'lists'])
   assert.ok(CONNECTORS.every((c) => c.logo))
   for (const logo of new Set(logos)) {
     const file = join(dir, logo)

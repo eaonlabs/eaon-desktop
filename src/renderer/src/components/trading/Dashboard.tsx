@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX, type PointerEvent } from 'react'
-import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, Minus } from '../icons'
 import { brokerInfo, type Bar, type EquityPoint, type Quote, type TradingSnapshot } from '@shared/trading'
 import { Segmented } from '../ui'
 import { EquityChart } from './EquityChart'

@@ -116,7 +116,11 @@ mac:
     # What macOS's Automation prompt says when Eaon first controls another app
     # (Calendar and Reminders for workers, Terminal for Connect apps). Without
     # it, and the apple-events entitlement, macOS refuses without asking.
-    NSAppleEventsUsageDescription: Eaon controls Calendar, Reminders and Terminal only when you or a worker ask it to.
+    NSAppleEventsUsageDescription: Eaon controls Messages, Mail, Notes, Contacts, Calendar, Reminders and Terminal only when you or a worker you connected to them asks it to.
+    # What macOS's Location prompt says, the first time a worker connected to
+    # Location asks where the Mac is (workers/macApps.ts).
+    NSLocationUsageDescription: Eaon shares this Mac's location with a worker you connected to Location, when it needs it to find places near you.
+    NSLocationWhenInUseUsageDescription: Eaon shares this Mac's location with a worker you connected to Location, when it needs it to find places near you.
     # What macOS's Files and Folders prompt says. The ADE's terminals and agents
     # are Eaon as far as macOS is concerned: refused here, nothing started in a
     # project in Downloads can read it (main/features/terminals.ts says so).

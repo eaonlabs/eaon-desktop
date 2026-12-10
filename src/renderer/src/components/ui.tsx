@@ -13,7 +13,7 @@ import {
   type RefObject
 } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, ChevronDown, ChevronRight, Search, X } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, Search, X } from './icons'
 
 /* ------------------------------------------------------------------ Popover */
 

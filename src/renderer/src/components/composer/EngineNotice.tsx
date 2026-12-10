@@ -1,5 +1,5 @@
 import { useState, type JSX } from 'react'
-import { CircleAlert } from 'lucide-react'
+import { CircleAlert } from '../icons'
 import { ENGINE_LABEL } from '@shared/engines'
 import type { ChatEngineChoice } from './chatEngine'
 

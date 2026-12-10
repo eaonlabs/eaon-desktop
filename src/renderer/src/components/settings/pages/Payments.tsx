@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { CreditCard, ShieldAlert, Trash2 } from 'lucide-react'
+import { CreditCard, ShieldAlert, Trash2 } from '../../icons'
 import {
   formatMoney,
   ORDER_STAGE_LABEL,

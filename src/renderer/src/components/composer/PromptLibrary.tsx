@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { Pencil, Plus, Trash2 } from '../icons'
 import { nameFor, PROMPT_NAME_LIMIT, PROMPT_TEXT_LIMIT, previewOf, searchPrompts, type SavedPrompt } from '@shared/savedPrompts'
 import { usePrompts } from '../../state/prompts'
 import { ConfirmDialog, Modal, SearchField } from '../ui'

@@ -1,5 +1,5 @@
 import { useEffect, type JSX } from 'react'
-import { CornerDownLeft, X } from 'lucide-react'
+import { CornerDownLeft, X } from '../icons'
 import { answerAsQuote } from '@shared/sideQuestion'
 import { useApp } from '../../state/store'
 import { useSideQuestion } from '../../state/sideQuestion'

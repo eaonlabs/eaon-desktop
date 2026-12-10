@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { PauseCircle } from 'lucide-react'
+import { PauseCircle } from '../icons'
 import { Select } from '../ui'
 import { useWorkers } from './workersStore'
 import {
@@ -39,14 +39,33 @@ export function limitsOf(worker: Worker | null): LimitsDraft {
 /** Whether any limit is set, so the section starts open for a worker that has one. */
 const anySet = (value: LimitsDraft): boolean => Boolean(value.budget || value.retry || value.sites || value.toolRules)
 
-export function WorkerLimitsFields({ worker, value, onChange }: { worker: Worker | null; value: LimitsDraft; onChange: (next: LimitsDraft) => void }): JSX.Element {
+/**
+ * The spend cap and retries. `bare` leaves out the fold, for a section that
+ * already says "Limits and safety" (a worker's Settings tab): there it was a
+ * heading over a second, collapsed "Limits and safety".
+ */
+export function WorkerLimitsFields({
+  worker,
+  value,
+  onChange,
+  bare = false
+}: {
+  worker: Worker | null
+  value: LimitsDraft
+  onChange: (next: LimitsDraft) => void
+  bare?: boolean
+}): JSX.Element {
+  const body = (
+    <div className="worker-limits__body">
+      <SpendCapField worker={worker} value={value.budget} onChange={(budget) => onChange({ ...value, budget })} />
+      <RetryField value={value.retry} onChange={(retry) => onChange({ ...value, retry })} what="Each attempt is a run of its own in Activity." />
+    </div>
+  )
+  if (bare) return body
   return (
     <details className="worker-limits" open={anySet(value) || undefined}>
       <summary className="worker-limits__summary">Limits and safety</summary>
-      <div className="worker-limits__body">
-        <SpendCapField worker={worker} value={value.budget} onChange={(budget) => onChange({ ...value, budget })} />
-        <RetryField value={value.retry} onChange={(retry) => onChange({ ...value, retry })} what="Each attempt is a run of its own in Activity." />
-      </div>
+      {body}
     </details>
   )
 }

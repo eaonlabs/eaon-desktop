@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, Copy, Loader2, TriangleAlert } from 'lucide-react'
+import { Check, Copy, Loader2, TriangleAlert } from '../../icons'
 import { Card, Modal, Row, Section, Segmented, Switch } from '../../ui'
 import { HOST_DISK_LOW, type HostInstallProgress, type HostPairing, type WorkerHostState } from '@shared/workerHost'
 import { versionLabel } from '@shared/version'

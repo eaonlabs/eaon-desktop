@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from 'react'
 import QRCode from 'qrcode'
-import { Check, Copy, ExternalLink, Plus, Trash2, TriangleAlert, UserRound, UsersRound, X } from 'lucide-react'
+import { Check, Copy, ExternalLink, Plus, Trash2, TriangleAlert, UserRound, UsersRound, X } from '../../icons'
 import {
   CHANNEL_GROUP_WORD,
   CHANNEL_LABEL,

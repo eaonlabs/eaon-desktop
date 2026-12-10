@@ -20,8 +20,8 @@ import {
   Sparkles,
   SquareTerminal,
   Wand2,
-  type LucideIcon
-} from 'lucide-react'
+  type IconComponent
+} from '../icons'
 import { notesSince, parseChangelog, previewGroups, type NoteGroup, type NoteGroupKind, type NoteItem, type NoteTopic, type ReleaseNotes, type UpdateNotes as Notes } from '@shared/releaseNotes'
 import { versionLabel } from '@shared/version'
 import { RELEASES_URL } from '@shared/links'
@@ -85,7 +85,7 @@ export async function openUpdateNotes(): Promise<void> {
   else void window.api.app.openReleaseNotes()
 }
 
-const TOPIC_ICON: Record<NoteTopic, LucideIcon> = {
+const TOPIC_ICON: Record<NoteTopic, IconComponent> = {
   chat: MessageSquare,
   model: Cpu,
   terminal: SquareTerminal,
@@ -105,7 +105,7 @@ const TOPIC_ICON: Record<NoteTopic, LucideIcon> = {
 }
 
 /** An item about nothing in particular takes its group's mark. */
-const GROUP_ICON: Record<NoteGroupKind, LucideIcon> = {
+const GROUP_ICON: Record<NoteGroupKind, IconComponent> = {
   new: Sparkles,
   better: Wand2,
   fixed: Check,
@@ -114,7 +114,7 @@ const GROUP_ICON: Record<NoteGroupKind, LucideIcon> = {
   other: Sparkles
 }
 
-function iconFor(item: NoteItem, kind: NoteGroupKind): LucideIcon {
+function iconFor(item: NoteItem, kind: NoteGroupKind): IconComponent {
   if (kind === 'fixed' && item.topic === 'general') return Check
   return item.topic === 'general' ? GROUP_ICON[kind] : TOPIC_ICON[item.topic]
 }

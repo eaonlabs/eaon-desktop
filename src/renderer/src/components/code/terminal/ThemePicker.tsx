@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { Check, X } from 'lucide-react'
+import { Check, X } from '../../icons'
 import { useApp } from '../../../state/store'
 import { Slider, Switch } from '../../ui'
 import { appTheme, terminals } from './registry'

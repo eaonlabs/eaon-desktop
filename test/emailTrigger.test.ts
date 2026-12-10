@@ -423,7 +423,9 @@ test('with “Same as you” an email may use everything the worker may', async 
   await until(() => agent.requests.length === 1)
   await workers.engine.whenIdle()
   assert.equal(agent.options[0].unattended, 'autonomous')
-  assert.equal(agent.options[0].toolGate, undefined)
+  // Everything the worker may, except the user's own coding sessions, which no one else's turn reaches (workerSessions.test.ts).
+  const gate = agent.options[0].toolGate!
+  for (const name of ['run_command', 'web_browser', 'email_send', 'computer']) assert.equal(gate({ name } as never, {}), null, name)
 })
 
 test('an email for a worker that is gone says so instead of starting anything', async () => {

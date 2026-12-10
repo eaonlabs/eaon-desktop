@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent, type RefObject } from 'react'
-import { Check, CircleAlert, Info, Plus, Search, Sparkles, Star } from 'lucide-react'
+import { Check, CircleAlert, Info, Plus, Search, Sparkles, Star } from '../icons'
 import { FREE_PROVIDER_ID } from '@shared/freeCredits'
 import { useShallow } from 'zustand/react/shallow'
 import type { ModelInfo, Provider } from '@shared/types'
@@ -68,14 +68,14 @@ export function ModelPicker({
   /** A first row that goes back to following the app's model, with its label; set when `onPick` is. */
   follow?: { label: string; on: boolean; run: () => void }
 }): JSX.Element {
-  const { settings, selectModel, setEffort, toggleFavorite, providers, patchSettings } = useApp(
+  const { settings, selectModel, setChatModel, setEffort, toggleFavorite, providers } = useApp(
     useShallow((s) => ({
       settings: s.settings,
       selectModel: s.selectModel,
+      setChatModel: s.setChatModel,
       setEffort: s.setEffort,
       toggleFavorite: s.toggleFavorite,
-      providers: s.providers,
-      patchSettings: s.patchSettings
+      providers: s.providers
     }))
   )
   const selection = useApp((s) => s.modelSelection())
@@ -121,7 +121,8 @@ export function ModelPicker({
   const groups = useMemo(() => groupOptions(options, prefs), [options, prefs])
   const favorites = useMemo(() => new Set(prefs.favorites ?? []), [prefs.favorites])
   // Adaptive picks per message, so no one model is the current one.
-  const adaptive = !onPick && Boolean(settings?.adaptiveModel)
+  const chatAdaptive = useApp((s) => s.chatPick(s.activeChatId).adaptive)
+  const adaptive = !onPick && chatAdaptive
   const currentKey = adaptive ? null : engineChoice ? engineChoice.key : current ? modelKey(current.providerId, current.id) : null
 
   /** Providers with models to offer, in the providers list's order. */
@@ -182,12 +183,8 @@ export function ModelPicker({
 
   const pick = (option: ModelOption): void => {
     if (option.engine !== 'native') {
-      // An engine's model: Chat runs on that engine from the next message.
-      void patchSettings({
-        selectedEngine: option.engine,
-        selectedEngineModel: option.modelId,
-        adaptiveModel: false
-      })
+      // An engine's model: this chat runs on that engine from the next message.
+      setChatModel({ engine: option.engine, engineModel: option.modelId, adaptive: false })
       onClose()
       return
     }
@@ -407,7 +404,7 @@ export function ModelPicker({
               data-current={adaptive || undefined}
               title="Each message goes to the model that suits it: a fast one for quick questions, a strong one for coding, the most capable for hard problems. Your chosen model comes back when you turn it off."
               onClick={() => {
-                void patchSettings({ adaptiveModel: !adaptive })
+                setChatModel({ adaptive: !adaptive })
                 onClose()
               }}
             >

@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import { createPortal } from 'react-dom'
-import { CaseSensitive, Loader2, Regex, Replace, Search, WholeWord, X } from 'lucide-react'
+import { CaseSensitive, Loader2, Regex, Replace, Search, WholeWord, X } from '../icons'
 import type { SearchMatch, SearchOptions, SearchResult } from '@shared/chatCode'
 import { replaceLine, replacedSummary, searchPattern, type ReplaceResult } from '@shared/searchReplace'
 import { FileIcon, splitPath } from '../agent/FileIcon'

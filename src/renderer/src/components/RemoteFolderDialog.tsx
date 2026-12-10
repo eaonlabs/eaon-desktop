@@ -1,5 +1,5 @@
 import { useEffect, useState, type JSX } from 'react'
-import { Plus, Server } from 'lucide-react'
+import { Plus, Server } from './icons'
 import { Modal, Select } from './ui'
 import type { SshHost } from '@shared/adeRemote'
 

@@ -1,5 +1,5 @@
 import { useRef, type JSX, type KeyboardEvent } from 'react'
-import { Check, ChevronLeft, ChevronRight, Pipette } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Pipette } from '../icons'
 import { WORKER_COLORS, type WorkerMood } from '@shared/workers'
 import { shapeSpec, WORKER_SHAPES, type WorkerShape } from '@shared/workerLook'
 import { WorkerFace } from './WorkerFace'

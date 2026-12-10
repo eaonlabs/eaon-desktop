@@ -50,6 +50,7 @@ import {
   type WorkerHeartbeat,
   type WorkerAsk,
   type WorkerMail,
+  type WorkerMailAnswer,
   type WorkerMood,
   type WorkerGoalRun,
   type WorkerJob,
@@ -67,7 +68,9 @@ import {
   type WorkerThreadInfo,
   type WorkerExecution,
   type ExecutionTrigger,
-  type WorkerDelegation
+  type WorkerDelegation,
+  type WorkerControl,
+  normalizeControl
 } from '@shared/workers'
 import type { GuestAccess } from '@shared/channels'
 import type { ToolGate, TurnOrigin } from '../../agent/policy'
@@ -583,6 +586,7 @@ function normalize(raw: Partial<Worker> & { id: string; name: string; handoffs?:
     access: raw.access === 'read-only' || raw.access === 'autonomous' ? raw.access : 'safe',
     trading: normalizeTrading(raw.trading),
     ...limitsOf(raw, raw.paused === true),
+    control: normalizeControl(raw.control),
     versions: normalizeVersions(raw.versions),
     heartbeat,
     routines: Array.isArray(raw.routines)
@@ -604,6 +608,8 @@ function normalize(raw: Partial<Worker> & { id: string; name: string; handoffs?:
     triggers: normalizeTriggers(raw.triggers),
     status: STATUSES.includes(raw.status as Worker['status']) ? (raw.status as Worker['status']) : 'idle',
     activity: typeof raw.activity === 'string' ? raw.activity : '',
+    // Saved before the flag: a line that is its last reply's opening is one.
+    ...(raw.activityFromReply === true || repliedLine(raw.activity, raw.preview) ? { activityFromReply: true } : {}),
     moodHint: raw.moodHint && typeof raw.moodHint.until === 'number' && typeof raw.moodHint.mood === 'string' ? raw.moodHint : null,
     lastRunAt: finite(raw.lastRunAt),
     lastOutcome: raw.lastOutcome && typeof raw.lastOutcome.at === 'number' ? { at: raw.lastOutcome.at, ok: raw.lastOutcome.ok === true } : null,
@@ -1074,6 +1080,8 @@ export class WorkersEngine {
     const retry = draft.retry === undefined ? (existing?.retry ?? null) : normalizeRetry(draft.retry)
     const sites = draft.sites === undefined ? (existing?.sites ?? null) : normalizeSites(draft.sites)
     const toolRules = draft.toolRules === undefined ? (existing?.toolRules ?? null) : normalizeToolRules(draft.toolRules)
+    // The user's own browsers and computer: only what the user switched on for this worker.
+    const control = draft.control === undefined ? (existing?.control ?? null) : normalizeControl(draft.control)
     // Linking keeps what an app already knew (its sign-in); unlinking drops it.
     const apps =
       draft.apps === undefined
@@ -1092,7 +1100,7 @@ export class WorkersEngine {
       const rewired = existing.engine !== engine || existing.model?.providerId !== model?.providerId || existing.model?.modelId !== model?.modelId
       const budgetBefore = existing.budget
       const settingsBefore = settingsOf(existing)
-      Object.assign(existing, { name, color, shape, apps, plugins, personality, purpose, model, engine, effort, access, trading, budget, retry, sites, toolRules })
+      Object.assign(existing, { name, color, shape, apps, plugins, personality, purpose, model, engine, effort, access, trading, budget, retry, sites, toolRules, control })
       existing.versions = withVersion(existing.versions, settingsBefore, existing, randomUUID(), this.now())
       // A cap just set counts what the worker already used in the period; one removed forgets the count.
       if (!budget) existing.spend = null
@@ -1144,6 +1152,7 @@ export class WorkersEngine {
       retry,
       sites,
       toolRules,
+      control,
       heartbeat: { nextAt: null, everyMs: null, note: '' },
       routines: [],
       goal: '',
@@ -2295,6 +2304,7 @@ export class WorkersEngine {
         this.watches.delete(key)
         const line = status === 'paused' ? 'Goal paused' : 'Goal cleared'
         worker.activity = line
+        delete worker.activityFromReply
         const info = this.info(worker, MAIN_THREAD)
         if (info) info.activity = line
       }
@@ -2348,6 +2358,7 @@ export class WorkersEngine {
     const info = this.info(worker, threadId)
     if (info) info.activity = line
     worker.activity = line
+    delete worker.activityFromReply
     this.commit()
     return {
       until: wakeAt,
@@ -2363,6 +2374,7 @@ export class WorkersEngine {
     const run = this.running.get(slotKey(id, threadId))
     if (run) run.activitySet = true
     worker.activity = str(activity).replace(/\s+/g, ' ').slice(0, 140)
+    delete worker.activityFromReply
     const info = this.info(worker, threadId)
     if (info) info.activity = worker.activity
     if (mood && HINT_MOODS.includes(mood as WorkerMood)) worker.moodHint = { mood: mood as WorkerMood, until: this.now() + HINT_MS }
@@ -2615,22 +2627,18 @@ export class WorkersEngine {
     const ask = worker.asks.find((a) => a.id === askId)
     if (!ask) throw new Error('That question was already answered.')
     worker.asks = worker.asks.filter((a) => a.id !== askId)
-    let text: string
-    if (ask.approve) {
-      if (answer.approved) {
-        const grants = (this.grants.get(id) ?? []).filter((g) => g.expires > this.now())
-        grants.push({ key: approvalKey(ask.approve.tool, ask.approve.input), expires: this.now() + DAY })
-        this.grants.set(id, grants)
-      }
-      text = `${answer.approved ? 'Approved' : 'Declined'}: ${ask.approve.summary}${answer.text ? ` — ${answer.text}` : ''}${
-        answer.approved ? ' You may now make exactly that call once.' : ''
-      }`
-    } else {
-      text = str(answer.text) || '(no answer)'
+    if (ask.approve && answer.approved) {
+      const grants = (this.grants.get(id) ?? []).filter((g) => g.expires > this.now())
+      grants.push({ key: approvalKey(ask.approve.tool, ask.approve.input), expires: this.now() + DAY })
+      this.grants.set(id, grants)
     }
+    // What the user wrote stays the mail's text; the question (and for an
+    // approval, the decision) rides along, so the thread shows an answer and
+    // not the line the model reads (runner.ts answerLine).
+    const reply: WorkerMailAnswer = ask.approve ? { question: ask.question, approved: Boolean(answer.approved), action: ask.approve.summary } : { question: ask.question }
     // The answer goes back to the thread that asked (a delegated job, a side task), if it still exists.
     const back = ask.threadId && this.info(worker, ask.threadId) ? ask.threadId : MAIN_THREAD
-    this.deliverMail(worker, { id: randomUUID(), from: 'user', fromName: 'You', text: `[Answer to "${ask.question.slice(0, 120)}"] ${text}`, files: [], at: this.now() }, back)
+    this.deliverMail(worker, { id: randomUUID(), from: 'user', fromName: 'You', text: str(answer.text), files: [], at: this.now(), answer: reply }, back)
     this.commit()
     this.tick()
   }
@@ -3157,6 +3165,7 @@ export class WorkersEngine {
         const note = `Resting — woke ${this.deps.maxTurnsPerHour ?? MAX_TURNS_PER_HOUR} times in the last hour`
         if (worker.activity !== note) {
           worker.activity = note
+          delete worker.activityFromReply
           changed = true
         }
         continue
@@ -3653,6 +3662,11 @@ export class WorkersEngine {
     return worker.trading && this.tradingOn() && worker.trading.via !== TRADING_DESK ? [...worker.plugins, worker.trading.via] : [...worker.plugins]
   }
 
+  /** Whether the user let this worker use their own browsers or their whole computer; read on every tool listing, so not cloned. */
+  mayControl(id: string, what: keyof WorkerControl): boolean {
+    return this.workers.find((w) => w.id === id)?.control?.[what] === true
+  }
+
   /**
    * The worker reacts to the user's latest message in a thread with an emoji
    * (react): a thumbs-up to "send it", a heart to a thank-you. Kept on that
@@ -3913,7 +3927,7 @@ export class WorkersEngine {
               : fromUser
                 ? { kind: 'message', label: mail.some((m) => m.channel) ? 'Message from a chat app' : 'Your message' }
                 : mail.length > 0
-                  ? { kind: 'mail', label: mail[0].email ? `Email from ${mail[0].fromName}` : `Message from ${mail[0].fromName}` }
+                  ? { kind: 'mail', label: mail[0].event ? clip(mail[0].event.title, 80) : mail[0].email ? `Email from ${mail[0].fromName}` : `Message from ${mail[0].fromName}` }
                   : goalRun
                     ? { kind: 'goal', label: 'Working toward its goal' }
                     : { kind: 'heartbeat', label: 'Heartbeat' }
@@ -3964,6 +3978,7 @@ export class WorkersEngine {
     worker.lastRunAt = now
     // The previous turn's line would read as what it is doing now.
     worker.activity = ''
+    delete worker.activityFromReply
     if (info) {
       info.activity = ''
       info.updatedAt = now
@@ -4190,11 +4205,15 @@ export class WorkersEngine {
       } else {
         worker.lastOutcome = { at: now, ok: true }
         worker.lastError = null
-        if (!run.activitySet) worker.activity = summary
+        if (!run.activitySet) {
+          worker.activity = summary
+          worker.activityFromReply = true
+        }
         if (outcome.text) worker.preview = previewOf(outcome.answer || outcome.text)
       }
     } else if (!run.activitySet && !outcome.error && !outcome.cancelled && summary) {
       worker.activity = summary
+      worker.activityFromReply = true
     }
     // The face: working while any thread works; failed only when the main
     // conversation's last turn failed — a routine failing doesn't knock the
@@ -4320,3 +4339,10 @@ export class WorkersEngine {
 
 /** A tool's own name without a namespace a model put in front of it; see agent/approvalKey. */
 export { bareToolName as toolName } from '../../agent/approvalKey'
+
+/** Whether a status line is only the start of the worker's last reply (workers saved before `activityFromReply`). */
+function repliedLine(activity: unknown, preview: unknown): boolean {
+  if (typeof activity !== 'string' || typeof preview !== 'string' || activity.length < 24 || preview.length < 24) return false
+  const head = (s: string): string => s.replace(/[*_`#[\]()]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40)
+  return head(activity) === head(preview)
+}

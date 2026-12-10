@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Check, ExternalLink, ScanSearch, Trash2 } from 'lucide-react'
+import { Check, ExternalLink, ScanSearch, Trash2 } from '../../icons'
 import type { AppControlStatus, AppControlTraceEntry, AppInfo } from '@shared/appControl'
 import { useApp } from '../../../state/store'
 import { Card, Row, Section, Switch } from '../../ui'

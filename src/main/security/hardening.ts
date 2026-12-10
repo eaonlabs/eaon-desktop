@@ -122,8 +122,12 @@ export function guardIpc(ipc: IpcMain, isTrusted: (event: IpcMainEvent | IpcMain
     })) as IpcMain['on']
 }
 
-/** Permissions Eaon's own page uses: dictation and the terminal's paste. */
-const APP_PERMISSIONS = new Set(['media', 'clipboard-read', 'clipboard-sanitized-write', 'fullscreen', 'notifications'])
+/**
+ * Permissions Eaon's own page uses: dictation, the terminal's paste, and the
+ * Mac's location for a worker connected to Location (workers/macApps.ts).
+ * Web pages never get the location.
+ */
+const APP_PERMISSIONS = new Set(['media', 'clipboard-read', 'clipboard-sanitized-write', 'fullscreen', 'notifications', 'geolocation'])
 /** Permissions a web page in the in-app or agent browser gets without asking. */
 const WEB_PERMISSIONS = new Set(['clipboard-sanitized-write', 'fullscreen', 'pointerLock'])
 

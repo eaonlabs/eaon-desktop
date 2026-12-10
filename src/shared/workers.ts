@@ -218,11 +218,55 @@ export interface WorkerMail {
   /** A colleague finished (or failed, or dropped) a task this worker delegated. */
   handoffResult?: { id: string; task: string; ok: boolean; state?: DelegationState }
   /**
+   * The user answering a question this worker asked (ask_user): `text` is
+   * only what they wrote, if anything. For an approval, whether they allowed
+   * it and the action it was for. The transcript shows it as an answer; the
+   * model reads it with the question it answers (runner.ts).
+   */
+  answer?: WorkerMailAnswer
+  /**
    * Not a message from anyone: something the worker set up reporting back —
    * a background job that ended, a watch that fired, a timed goal running
    * out. `from` is 'eaon'; the thread shows it as an event, not a bubble.
    */
   event?: { kind: 'job' | 'watch' | 'goal' | 'app' | 'trigger'; title: string }
+}
+
+export interface WorkerMailAnswer {
+  question: string
+  /** Set for an approval: allowed or not. */
+  approved?: boolean
+  /** An approval's action, as the worker put it ("Email the report to Bill"). */
+  action?: string
+}
+
+/** How long a quoted question may run: cut at a word, never mid-word ("no passwor"). */
+export function clipWords(text: string, max: number): string {
+  const flat = text.replace(/\s+/g, ' ').trim()
+  if (flat.length <= max) return flat
+  const cut = flat.slice(0, max - 1)
+  const space = cut.lastIndexOf(' ')
+  return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,;:.!?—-]+$/, '')}…`
+}
+
+const LEGACY_ANSWER = /^\[Answer to "([\s\S]*?)"\] ([\s\S]*)$/
+const LEGACY_DECISION = /^(Approved|Declined): ([\s\S]*?)(?: — ([\s\S]*?))?(?: You may now make exactly that call once\.)?$/
+
+/**
+ * A mail's answer to a worker's question, as the transcript shows it. Answers
+ * from before `answer` existed carried it all in their text, written for the
+ * model ("[Answer to "…"] Approved: … You may now make exactly that call
+ * once."); those are read back out of it.
+ */
+export function answerOf(mail: Pick<WorkerMail, 'text' | 'answer'>): (WorkerMailAnswer & { said: string }) | null {
+  if (mail.answer) return { ...mail.answer, said: mail.text.trim() }
+  const legacy = LEGACY_ANSWER.exec(mail.text)
+  if (!legacy) return null
+  // Those quoted at most 120 characters, cut wherever that fell.
+  const question = legacy[1].length >= 120 ? clipWords(legacy[1], 119) : legacy[1]
+  const decided = LEGACY_DECISION.exec(legacy[2].trim())
+  if (decided) return { question, approved: decided[1] === 'Approved', action: decided[2].trim(), said: (decided[3] ?? '').trim() }
+  return { question, said: legacy[2].trim() === '(no answer)' ? '' : legacy[2].trim() }
 }
 
 /**
@@ -836,7 +880,7 @@ export const WORKER_ACCESS: { id: WorkerAccess; label: string; description: stri
     id: 'autonomous',
     label: 'Autonomous',
     description:
-      'Acts on its own: files, commands, plugins, its own browser and your computer. It never spends money, types card numbers or passwords, uses sudo or force-pushes; it asks you instead.'
+      'Acts on its own: files, commands, plugins, its own browser, and your browsers and computer if you let it. It never spends money, types card numbers or passwords, uses sudo or force-pushes; it asks you instead.'
   },
   { id: 'safe', label: 'Careful', description: 'Makes ordinary changes on its own; anything risky is refused and reported to you.' },
   { id: 'read-only', label: 'Look only', description: 'Reads, searches and reports; it never changes anything.' }
@@ -1015,6 +1059,12 @@ export interface Worker {
   status: WorkerStatus
   /** One line on what it is doing, kept current by the worker itself. */
   activity: string
+  /**
+   * `activity` is only the first line of its last reply (it didn't say what
+   * it is doing with set_status). The Status shows what is live instead (a
+   * watch, a job) rather than repeat the reply under it.
+   */
+  activityFromReply?: boolean
   /** A mood the worker chose for itself (set_status), until `until`. */
   moodHint: { mood: WorkerMood; until: number } | null
   lastRunAt: number | null
@@ -1050,6 +1100,36 @@ export interface Worker {
   sites?: SiteRules | null
   /** Tools it has to ask about, or never gets. Null or absent: its freedom level decides. */
   toolRules?: ToolRules | null
+  /** What of the user's own computer it may use beyond its own browser. Null or absent: none of it. */
+  control?: WorkerControl | null
+}
+
+/**
+ * What of the user's own computer a worker may use, beyond the browser it has
+ * of its own (its Settings tab, "Where it works"). Each is off until the user
+ * switches it on for that worker; the app's own switch (Settings → Browser
+ * control, Computer use, App control) has to be on too.
+ */
+export interface WorkerControl {
+  /** The user's own browsers, signed in as them (Browser control, through Browser Use). */
+  browsers: boolean
+  /** The whole computer: its screen, mouse and keyboard (Computer use) and its apps (App control). */
+  computer: boolean
+}
+
+/** The tool sources each switch opens to a worker (main/agent/tools.ts source ids); the rest aren't held back. */
+export const CONTROL_SOURCES: Readonly<Record<string, keyof WorkerControl>> = {
+  'browser-use': 'browsers',
+  computer: 'computer',
+  'app-control': 'computer'
+}
+
+/** A saved or sent `control`, repaired: null when nothing is switched on. */
+export function normalizeControl(raw: unknown): WorkerControl | null {
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as Partial<Record<keyof WorkerControl, unknown>>
+  const out: WorkerControl = { browsers: r.browsers === true, computer: r.computer === true }
+  return out.browsers || out.computer ? out : null
 }
 
 export interface WorkerThread {
@@ -1089,6 +1169,8 @@ export interface WorkerDraft {
   sites?: SiteRules | null
   /** Undefined keeps what is set; null clears every rule. */
   toolRules?: ToolRules | null
+  /** Undefined keeps what is set; null switches it all off. */
+  control?: WorkerControl | null
 }
 
 /** `workers:event` — a stream event from one worker's running turn. */
@@ -1105,6 +1187,18 @@ export interface WorkerMessageEvent {
   /** Absent for the main thread. */
   threadId?: string
   message: ChatMessage
+}
+
+/**
+ * The worker that is there the first time the Workers tab opens: Worker, on
+ * Auto, ready for whatever it's asked. Its colour and face are the first free
+ * ones, as for any new worker.
+ */
+export const FIRST_WORKER: WorkerDraft = {
+  name: 'Worker',
+  color: '',
+  personality: 'Friendly and to the point. Gets on with things, says what it did, and asks when something needs you.',
+  purpose: ''
 }
 
 /** Hard ceiling on how many workers can exist at once. */
@@ -1287,5 +1381,6 @@ export function describeWorker(worker: Worker, now = Date.now()): string {
   const watches = worker.watches ?? []
   if (watches.length > 0) return watches.length === 1 ? `Watching ${watches[0].name}` : `Watching ${watches.length} things`
   if (worker.lastRunAt === null) return 'Ready for its first job'
-  return worker.activity || 'Asleep — wakes when you message it'
+  // "Stopped" on its own read as broken; it was the user who stopped the last task.
+  return worker.activity === 'Stopped' ? 'You stopped its last task' : worker.activity || 'Asleep — wakes when you message it'
 }

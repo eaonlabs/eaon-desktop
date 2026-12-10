@@ -1,4 +1,4 @@
-import { Binary, Brain, Check, CircleAlert, CodeXml, Download, Eye, Loader2, Wrench, X } from 'lucide-react'
+import { Binary, Brain, Check, CircleAlert, CodeXml, Download, Eye, Loader2, Wrench, X } from '../icons'
 import { useApp } from '../../state/store'
 import { downloadPercent } from '../../lib/format'
 import { progressId, useLibrary } from './libraryStore'

@@ -1,4 +1,4 @@
-import { type CSSProperties, type JSX } from 'react'
+import { type CSSProperties, type JSX, type RefObject, useEffect, useLayoutEffect, useRef } from 'react'
 import { flushSync } from 'react-dom'
 import { useApp, useTabs } from '../state/store'
 import { useWorkers } from './workers/workersStore'
@@ -123,9 +123,14 @@ export function useTabsPlace(): 'sidebar' | 'top' {
 }
 
 /**
- * `place`: the sidebar's row of icons (gone with the sidebar while it's
- * hidden), or the named switch centred in the top bar (the look from before
- * the sidebar row, for those who keep it).
+ * `place`: the sidebar's row (gone with the sidebar while it's hidden), or
+ * the named switch centred in the top bar (the look from before the sidebar
+ * row, for those who keep it).
+ *
+ * In the sidebar the row is a sunken track. The tab in front is a raised
+ * pill with its icon and its name; the others are icons sharing what's left.
+ * Switching slides the pill to the new tab while that tab opens to its name
+ * and the old one closes to its icon, as one motion (app.css).
  */
 export function ModeSwitch({ place }: { place: 'sidebar' | 'top' }): JSX.Element | null {
   const { tabs, active, visiting } = useTabs()
@@ -137,13 +142,24 @@ export function ModeSwitch({ place }: { place: 'sidebar' | 'top' }): JSX.Element
   const workersAttention = useWorkers((s) => s.workers.some((w) => w.unread > 0 || w.status === 'failed'))
 
   const row = visiting ? [...tabs, visiting] : tabs
+  const ref = useRef<HTMLDivElement>(null)
+  useTabSizes(ref, place, row.length > 1, `${active} ${row.join(' ')}`)
   // One tab is nowhere to switch to.
   if (row.length < 2) return null
-  // The underline slides to the tab in front.
+  // The pill slides to the tab in front.
   const at = row.indexOf(active)
+  // A touch larger in the sidebar's taller row.
+  const iconSize = place === 'sidebar' ? 16 : 15
 
   return (
-    <div className="mode-switch" data-place={place} role="tablist" aria-label="Tabs" style={{ '--at': at, '--n': row.length } as CSSProperties}>
+    <div
+      ref={ref}
+      className="mode-switch"
+      data-place={place}
+      role="tablist"
+      aria-label="Tabs"
+      style={{ '--at': at, '--n': row.length } as CSSProperties}
+    >
       {at >= 0 && <span className="mode-switch__thumb" aria-hidden="true" />}
       {row.map((tab, place) => {
         const on = tab === active
@@ -166,8 +182,10 @@ export function ModeSwitch({ place }: { place: 'sidebar' | 'top' }): JSX.Element
               if (view !== 'chat') setView('chat')
             }}
           >
-            {TAB_ICON[tab](15)}
-            <span className="mode-switch__label">{TAB_LABEL[tab]}</span>
+            {TAB_ICON[tab](iconSize)}
+            <span className="mode-switch__label">
+              <span className="mode-switch__name">{TAB_LABEL[tab]}</span>
+            </span>
             {tab === 'workers' && workersAttention && !on && <span className="mode-switch__dot" role="img" aria-label="Needs attention" />}
           </button>
         )
@@ -176,8 +194,54 @@ export function ModeSwitch({ place }: { place: 'sidebar' | 'top' }): JSX.Element
   )
 }
 
+/**
+ * The sidebar row's sizes, which its motion needs as lengths: each tab's
+ * name as wide as it is drawn (`--name-w` on the tab, what its name opens
+ * to) and the one in front's (`--open-name` on the row, which sizes the pill
+ * and places it). Measured again when a name changes size (Appearance's text
+ * size, the font arriving) and when the tab in front or the row changes.
+ *
+ * The row moves only from its second frame on (`data-settled`): showing up
+ * (the app opening, the tabs coming back from the top bar) it is simply
+ * there, with no pill sliding in from nowhere.
+ */
+function useTabSizes(ref: RefObject<HTMLDivElement | null>, place: 'sidebar' | 'top', shown: boolean, key: string): void {
+  useLayoutEffect(() => {
+    const row = ref.current
+    if (!row || place !== 'sidebar') return
+    const names = [...row.querySelectorAll<HTMLElement>('.mode-switch__name')]
+    const measure = (): void => {
+      let open = 0
+      for (const name of names) {
+        const tab = name.closest<HTMLElement>('.mode-switch__option')
+        if (!tab) continue
+        const width = Math.ceil(name.getBoundingClientRect().width)
+        tab.style.setProperty('--name-w', `${width}px`)
+        if (tab.dataset.active !== undefined) open = width
+      }
+      row.style.setProperty('--open-name', `${open}px`)
+    }
+    measure()
+    const resized = new ResizeObserver(measure)
+    for (const name of names) resized.observe(name)
+    return () => resized.disconnect()
+  }, [ref, place, shown, key])
+
+  useEffect(() => {
+    const row = ref.current
+    if (!row || place !== 'sidebar') return
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => (row.dataset.settled = ''))
+    })
+    return () => {
+      cancelAnimationFrame(frame)
+      delete row.dataset.settled
+    }
+  }, [ref, place, shown])
+}
+
 /*
- * The tabs' marks, one family on lucide's 24-unit grid: a line outline and,
+ * The tabs' marks, one family on the icons' 24-unit grid: a line outline and,
  * a small filled mark inside it, as the worker's eyes.
  */
 type GlyphProps = { size: number; strokeWidth: number }

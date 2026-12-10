@@ -12,7 +12,7 @@ import {
   Trash2,
   TriangleAlert,
   X
-} from 'lucide-react'
+} from '../icons'
 import type { Chat, ChatMessage, GoalState, PlanProposal, SubagentRun, TodoItem, TokenUsage } from '@shared/types'
 import { useApp } from '../../state/store'
 import { MAX_PLAN_STEPS, MAX_STEP_CHARS, cleanPlanSteps, moveStep } from '@shared/planEdit'

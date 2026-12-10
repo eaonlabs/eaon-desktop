@@ -1,5 +1,5 @@
 import { useState, type JSX } from 'react'
-import { CircleCheck, CircleMinus, CircleX, ExternalLink, Loader2, Send } from 'lucide-react'
+import { CircleCheck, CircleMinus, CircleX, ExternalLink, Loader2, Send } from '../icons'
 import { actionsRunOf, formatCheckFailure, type ReviewCheck, type ReviewLog } from '@shared/adeReview'
 
 /**

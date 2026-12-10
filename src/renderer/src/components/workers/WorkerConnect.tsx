@@ -1,11 +1,12 @@
 import { useEffect, useState, type JSX } from 'react'
-import { Plus, Trash2, Zap } from 'lucide-react'
+import { Plus, Trash2, Zap } from '../icons'
 import { useShallow } from 'zustand/react/shallow'
 import { mcpCatalogEntry } from '@shared/mcpCatalog'
 import { CHANNEL_LABEL } from '@shared/channels'
 import { GITHUB_EVENTS, LINEAR_EVENTS, triggerText, type TriggerEvent, type TriggerSource, type WorkerTrigger } from '@shared/workerTriggers'
 import type { LinearStatus } from '@shared/linear'
 import type { Worker } from '@shared/workers'
+import { appOffered, isMacApp, workerApp, workerAppsEnabled, type WorkerApp } from '@shared/workerApps'
 import { useApp } from '../../state/store'
 import { Modal, Switch } from '../ui'
 import { notify } from '../Notice'
@@ -15,6 +16,7 @@ import { ChannelLogo } from '../channels/ChannelLogo'
 import { useChannels } from '../channels/channelsStore'
 import { useWorkers } from './workersStore'
 import { WorkerFace } from './WorkerFace'
+import { AppMark } from './WorkerCards'
 
 /**
  * Everything a worker is connected to, set up from the worker itself: what
@@ -43,7 +45,7 @@ const SOURCE_LOGO: Record<TriggerSource, { name: string; logo?: string }> = {
 /** Opens the Connect sheet for a worker. */
 export const openConnect = (workerId: string): void => useWorkers.getState().openConnect(workerId)
 
-type ConnectTab = 'apps' | 'triggers' | 'chat' | 'mac'
+type ConnectTab = 'apps' | 'triggers' | 'chat'
 
 export function WorkerConnectSheet(): JSX.Element | null {
   const id = useWorkers((s) => s.connectFor)
@@ -59,20 +61,20 @@ export function WorkerConnectSheet(): JSX.Element | null {
 
 /**
  * One thing at a time, in tabs: the apps it may use (the Connect apps grid,
- * with a switch on each connected app for this worker), what wakes it, the
- * chat apps it answers in, and what it can do on this Mac. A trigger being
- * set up (a suggestion that runs on one) opens on Triggers.
+ * with a switch on each connected app for this worker, and this Mac's own
+ * apps under Mac), what wakes it, and the chat apps it answers in. A trigger
+ * being set up (a suggestion that runs on one) opens on Triggers.
  */
 function ConnectBody({ worker, onLeave }: { worker: Worker; onLeave: () => void }): JSX.Element {
   const draft = useWorkers((s) => s.connectDraft) ?? null
-  const mac = document.body.dataset.platform === 'darwin'
-  const [tab, setTab] = useState<ConnectTab>(draft ? 'triggers' : 'apps')
+  const asked = useWorkers((s) => s.connectTab)
+  // This Mac's apps are a kind of app in the Apps tab (its Mac chip), as in Connect apps.
+  const [tab, setTab] = useState<ConnectTab>(draft ? 'triggers' : asked && asked !== 'mac' ? asked : 'apps')
   const triggers = (worker.triggers ?? []).length
   const tabs: { id: ConnectTab; label: string; count?: number }[] = [
     { id: 'apps', label: 'Apps' },
     { id: 'triggers', label: 'Triggers', count: triggers || undefined },
-    { id: 'chat', label: 'Chat apps' },
-    ...(mac ? [{ id: 'mac' as const, label: 'This Mac' }] : [])
+    { id: 'chat', label: 'Chat apps' }
   ]
   return (
     <div className="wconnect2">
@@ -91,7 +93,7 @@ function ConnectBody({ worker, onLeave }: { worker: Worker; onLeave: () => void 
         ))}
       </div>
       <div className="wconnect2__body" role="tabpanel" key={tab}>
-        {tab === 'apps' && <PluginCatalog variant="dialog" worker={worker} onLeave={onLeave} />}
+        {tab === 'apps' && <PluginCatalog variant="dialog" worker={worker} onLeave={onLeave} initialFilter={asked === 'mac' ? 'mac' : undefined} />}
         {tab === 'triggers' && (
           <div className="wconnect">
             <TriggersSection worker={worker} />
@@ -100,11 +102,6 @@ function ConnectBody({ worker, onLeave }: { worker: Worker; onLeave: () => void 
         {tab === 'chat' && (
           <div className="wconnect">
             <ChatAppsSection worker={worker} onLeave={onLeave} />
-          </div>
-        )}
-        {tab === 'mac' && (
-          <div className="wconnect">
-            <MacSection worker={worker} />
           </div>
         )}
       </div>
@@ -348,24 +345,6 @@ function ChatAppsSection({ worker, onLeave }: { worker: Worker; onLeave: () => v
 
 /* ----------------------------------------------------------------- the Mac */
 
-function MacSection({ worker }: { worker: Worker }): JSX.Element | null {
-  const mac = document.body.dataset.platform === 'darwin'
-  if (!mac) return null
-  const can = worker.access === 'autonomous' ? 'can use' : worker.access === 'safe' ? 'can use, asking you before it changes anything,' : 'can read, but not change,'
-  return (
-    <section className="wconnect__section">
-      <h3 className="wconnect__title">
-        On this Mac
-        <span>No setup: macOS asks you the first time</span>
-      </h3>
-      <p className="wconnect__hint">
-        {worker.name} {can} Mail, Calendar, Reminders, Notes and your Shortcuts through AppleScript, its own browser, and the files in its folder. Ask it in a message, or put it in a trigger’s
-        instructions.
-      </p>
-    </section>
-  )
-}
-
 /* --------------------------------------------------------- on its profile */
 
 /** The plugins and triggers a worker has, as facts on its profile, and the way to connect more. */
@@ -374,8 +353,16 @@ export function ConnectionFacts({ worker }: { worker: Worker }): JSX.Element {
   const usable = servers.filter((s) => s.enabled && (worker.plugins === null || worker.plugins.includes(s.id)))
   const shown = usable.slice(0, 3)
   const triggers = worker.triggers ?? []
+  // Labs builds list every linked app (AppFacts); elsewhere the Mac apps are the ones there are.
+  const macApps = workerAppsEnabled() ? [] : worker.apps.map((l) => workerApp(l.id)).filter((a): a is WorkerApp => appOffered(a) && isMacApp(a))
   return (
     <>
+      {macApps.map((app) => (
+        <button key={app.id} className="worker-fact worker-fact--app" title={`${worker.name} can use ${app.name} on this Mac`} onClick={() => useWorkers.getState().openConnect(worker.id, undefined, 'mac')}>
+          <AppMark app={app} tiny />
+          {app.name}
+        </button>
+      ))}
       {triggers.map((trigger) => (
         <button
           key={trigger.id}

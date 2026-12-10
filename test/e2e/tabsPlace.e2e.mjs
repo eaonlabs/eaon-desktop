@@ -17,13 +17,47 @@ const switches = (page) =>
     }))
   )
 
+/**
+ * The sidebar's pill has landed on `tab`, which shows its name and no other does.
+ * @param {import('./harness.mjs').Page} page @param {string} tab @param {string} name
+ */
+const pillOn = (page, tab, name) =>
+  page.waitFor(
+    (tab, name) => {
+      const row = document.querySelector('.sidebar .mode-switch')
+      const pill = row?.querySelector('.mode-switch__thumb')?.getBoundingClientRect()
+      const on = row?.querySelector(`.mode-switch__option[data-tab="${tab}"]`)?.getBoundingClientRect()
+      const named = [...(row?.querySelectorAll('.mode-switch__label') ?? [])].filter((label) => label.getBoundingClientRect().width > 1)
+      return (
+        Boolean(pill && on) &&
+        Math.abs(pill.left - on.left) < 1 &&
+        Math.abs(pill.width - on.width) < 1 &&
+        named.length === 1 &&
+        named[0].textContent === name &&
+        // The name is shown whole, not cut off.
+        named[0].getBoundingClientRect().width >= named[0].scrollWidth
+      )
+    },
+    { args: [tab, name], message: `the pill on ${name}` }
+  )
+
 scenario('the tabs sit in the sidebar, or in the top bar as before', { timeout: 90_000 }, async (s) => {
   const app = await s.launch({ seed: { 'settings.json': { general: { tabs: ['chat', 'workers', 'ade'] } } } })
   const page = app.page
 
-  // The default: icons in the sidebar, names only in their tooltips.
+  // The default: in the sidebar, the tab in front a pill with its name, the others icons.
   await page.find('.sidebar .mode-switch[data-place="sidebar"]')
-  assert.deepEqual(await switches(page), [{ place: 'sidebar', inSidebar: true, inTopBar: false, names: [] }])
+  assert.deepEqual(await switches(page), [{ place: 'sidebar', inSidebar: true, inTopBar: false, names: ['Chat'] }])
+  await pillOn(page, 'chat', 'Chat')
+
+  // Switching slides the pill along and opens the new tab to its name.
+  await page.click('.sidebar .mode-switch__option', { text: 'ADE' })
+  await pillOn(page, 'ade', 'ADE')
+  await page.click('.sidebar .mode-switch__option', { text: 'Workers' })
+  await pillOn(page, 'workers', 'Workers')
+  await s.shot(page, 'sidebar')
+  await page.click('.sidebar .mode-switch__option', { text: 'Chat' })
+  await pillOn(page, 'chat', 'Chat')
 
   // Top bar: the named switch, centred, and none in the sidebar.
   await openSettings(page, 'General')

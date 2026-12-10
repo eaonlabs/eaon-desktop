@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react'
-import { Check, CircleCheck, Copy, EyeOff, Eye, MoreHorizontal, Plus, RefreshCw, RotateCw } from 'lucide-react'
+import { Check, CircleCheck, Copy, EyeOff, Eye, MoreHorizontal, Plus, RefreshCw, RotateCw } from '../../icons'
 import { accountName, CLAUDE_LIMITS_NOTE, usageKey, type CliAccount, type CliTool, type UsageWindow } from '@shared/cliAccounts'
 import { usageProvider } from '@shared/providerUsage'
 import { useApp } from '../../../state/store'

@@ -53,6 +53,7 @@ import { togglePalette } from './components/palette/paletteStore'
 import { usePresence } from './lib/presence'
 import { SeeThrough } from './components/SeeThrough'
 import { installControl } from './lib/control'
+import { installChatAsks } from './components/workers/chatAsks'
 import { StarPrompt } from './components/StarPrompt'
 import { Onboarding } from './components/onboarding/Onboarding'
 import { Tour } from './components/onboarding/Tour'
@@ -95,6 +96,8 @@ export default function App(): JSX.Element {
 
   // What Eaon CLI asks of the window (tabs, ADE folders and terminals, settings).
   useEffect(() => installControl(), [])
+  // A worker's question to a project chat, sent into it in the background (components/workers/chatAsks.ts).
+  useEffect(() => installChatAsks(), [])
 
   // At launch, and when the tabs are changed in Settings: off a hidden tab, and
   // Chat and the IDE each holding their own chats. Not on every switch, so a

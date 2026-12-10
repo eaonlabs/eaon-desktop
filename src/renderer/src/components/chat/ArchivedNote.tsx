@@ -1,4 +1,4 @@
-import { Archive } from 'lucide-react'
+import { Archive } from '../icons'
 import { useApp } from '../../state/store'
 import './temporary.css'
 

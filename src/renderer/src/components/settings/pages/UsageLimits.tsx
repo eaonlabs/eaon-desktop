@@ -1,6 +1,6 @@
 import { useEffect, type JSX } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { ArrowLeft, RotateCcw } from 'lucide-react'
+import { ArrowLeft, RotateCcw } from '../../icons'
 import { USAGE_PROVIDERS, type UsageProviderId } from '@shared/providerUsage'
 import type { Settings } from '@shared/types'
 import { useApp } from '../../../state/store'

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type JSX } from 'react'
-import { Check, ExternalLink, Loader2, RefreshCw } from 'lucide-react'
+import { Check, ExternalLink, Loader2, RefreshCw } from '../../icons'
 import type { BrowserControlStatus } from '@shared/browserUse'
 import { useApp } from '../../../state/store'
 import { notify } from '../../Notice'

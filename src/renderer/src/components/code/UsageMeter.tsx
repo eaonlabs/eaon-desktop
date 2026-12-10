@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type JSX } from 'react'
-import { ChevronRight, Gauge, Plus, RefreshCw } from 'lucide-react'
+import { ChevronRight, Gauge, Plus, RefreshCw } from '../icons'
 import {
   CLI_TOOLS,
   CLI_TOOL_NAME,

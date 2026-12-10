@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
-import { Loader2, RotateCw } from 'lucide-react'
+import { Loader2, RotateCw } from '../icons'
 import type { VmStatus } from '@shared/vms'
 import { appTheme } from '../code/terminal/registry'
 import { cleanVmError } from './useVmDevices'

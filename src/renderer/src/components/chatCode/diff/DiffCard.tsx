@@ -1,6 +1,6 @@
 import { hunkFingerprint } from '@shared/hunks'
 import { Fragment, memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type JSX, type ReactNode } from 'react'
-import { ChevronDown, ChevronUp, MessageSquarePlus, UnfoldVertical } from 'lucide-react'
+import { ChevronDown, ChevronUp, MessageSquarePlus, UnfoldVertical } from '../../icons'
 import { FileIcon } from '../../agent/FileIcon'
 import type { Token } from '../../agent/highlight'
 import { splitPairs, wordMarks, type DiffBlock, type DiffFileModel, type DiffRow, type Span } from './model'

@@ -501,7 +501,7 @@ export class WorkerBrowsers {
    * uses its own, so its logins are never a worker's.
    */
   /** Runs sharing one browser (the chat agent's, used by every chat): which one is using it now. */
-  private holders = new Map<string, { runId: string; label: string; at: number }>()
+  private holders = new Map<string, { runId: string; label: string; at: number; conversation?: string }>()
 
   constructor(
     private readonly options: {
@@ -1153,7 +1153,8 @@ export class WorkerBrowsers {
    */
   async claim(
     workerId: string,
-    run: { id: string; label: string },
+    /** `conversation`: the chat or thread the run belongs to. Its own earlier turns left the page where it knows. */
+    run: { id: string; label: string; conversation?: string },
     alive: (runId: string) => boolean,
     signal: AbortSignal,
     waitMs = 30_000
@@ -1163,9 +1164,12 @@ export class WorkerBrowsers {
       const holder = this.holders.get(workerId)
       const idle = holder && Date.now() - holder.at > HOLD_IDLE_MS && !this.sessions.get(workerId)?.busy
       if (!holder || holder.runId === run.id || !alive(holder.runId) || idle) {
-        this.holders.set(workerId, { runId: run.id, label: run.label, at: Date.now() })
-        const handedOver = holder && holder.runId !== run.id ? holder : null
-        return { ok: true, note: handedOver ? `Your browser was last used by another conversation${handedOver.label ? ` ("${handedOver.label}")` : ''}, so its page may not be where you left it.` : null }
+        this.holders.set(workerId, { runId: run.id, label: run.label, at: Date.now(), ...(run.conversation ? { conversation: run.conversation } : {}) })
+        // A worker's next turn in the same thread is the same conversation, not "another" one named after itself.
+        const sameConversation = Boolean(holder?.conversation && holder.conversation === run.conversation)
+        const handedOver = holder && holder.runId !== run.id && !sameConversation ? holder : null
+        const who = !handedOver ? '' : handedOver.label && handedOver.label === run.label ? 'another of your threads' : `another conversation${handedOver.label ? ` ("${handedOver.label}")` : ''}`
+        return { ok: true, note: handedOver ? `Your browser was last used by ${who}, so its page may not be where you left it.` : null }
       }
       if (signal.aborted) throw new Error('Stopped by the user.')
       if (Date.now() >= until) {
@@ -1397,10 +1401,16 @@ export class WorkerBrowsers {
    * (a stale ref used to cost 18 s before failing with a call log). Null
    * when it couldn't be told; the step then goes ahead as before.
    */
-  async probe(workerId: string, ref: string): Promise<{ found: false } | { found: true; tag: string; type: string; disabled: boolean; editable: boolean } | null> {
+  async probe(
+    workerId: string,
+    ref: string
+  ): Promise<{ found: false } | { found: true; tag: string; type: string; label: string; disabled: boolean; editable: boolean } | null> {
+    // `label` is what the field is for, in the page's own words: judging a
+    // ref from an older snapshot (see `catastrophic`) needs it.
     const code =
       `const loc = ${this.locator(workerId, ref)}; if ((await loc.count()) === 0) return JSON.stringify({ found: false });` +
       ` return JSON.stringify(await loc.first().evaluate((el) => ({ found: true, tag: el.tagName, type: (el.getAttribute('type') || '').toLowerCase(),` +
+      ` label: [el.getAttribute('aria-label'), el.labels && el.labels[0] ? el.labels[0].innerText : '', el.getAttribute('placeholder'), el.getAttribute('name'), el.getAttribute('autocomplete'), el.id].filter(Boolean).join(' ').slice(0, 200),` +
       ` disabled: Boolean(el.disabled || (el.closest && el.closest('fieldset[disabled]')) || el.getAttribute('aria-disabled') === 'true'),` +
       ` editable: Boolean(el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || /^(textbox|combobox|searchbox|spinbutton|listbox)$/.test(el.getAttribute('role') || '')) }), null, { timeout: 3000 }))`
     try {
@@ -2378,7 +2388,18 @@ export function browserTool(browsers: WorkerBrowsers, options: BrowserToolOption
       const el = browsers.describe(id, input.ref)
       // No ref: the element is found by the words given, so judge by those words.
       const name = el?.name ?? targetWords(input)
-      if (action === 'type') return (!el && !name) || SENSITIVE.test(name) || /password/i.test(el?.role ?? '')
+      if (action === 'type') {
+        if (el || name) return SENSITIVE.test(name) || /password/i.test(el?.role ?? '')
+        // A ref the latest snapshot doesn't list (one from before the page
+        // changed) is asked about on the page itself, rather than refused as
+        // a field nobody can name: a post's body box is not a password.
+        if (!isRef(input.ref)) return true
+        // Gone, the step fails before typing a thing; unreadable, it may be anything.
+        return browsers.probe(id, str(input.ref)).then(
+          (found) => (!found ? true : found.found ? found.type === 'password' || SENSITIVE.test(found.label) : false),
+          () => true
+        )
+      }
       // A purchase authorized for this site through payment_card already had its say.
       if (action === 'click') {
         const click = { messageId: ctx.request.messageId, name }
@@ -2404,7 +2425,7 @@ export function browserTool(browsers: WorkerBrowsers, options: BrowserToolOption
       const notes: string[] = []
       // A browser several conversations share is used by one at a time.
       if (options.shared) {
-        const claim = await browsers.claim(id, { id: ctx.request.messageId, label: ctx.request.chatTitle ?? '' }, options.shared.alive, ctx.signal, options.shared.waitMs)
+        const claim = await browsers.claim(id, { id: ctx.request.messageId, label: ctx.request.chatTitle ?? '', conversation: ctx.request.chatId }, options.shared.alive, ctx.signal, options.shared.waitMs)
         if (!claim.ok) return { text: claim.text, isError: true }
         if (claim.note) notes.push(claim.note)
       }

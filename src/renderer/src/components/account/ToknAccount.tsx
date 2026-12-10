@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type JSX } from 'react'
-import { Check, Loader2 } from 'lucide-react'
+import { Check, Loader2 } from '../icons'
 import type { UsageAccountState } from '@shared/usage'
 
 /**

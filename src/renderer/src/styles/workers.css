@@ -762,26 +762,6 @@ body[data-idle] .wf .wf-attention {
   background: #e7a627;
 }
 
-.team-hint {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 4px;
-  padding: 10px 10px 10px 14px;
-  border-radius: var(--r-lg);
-  background: var(--surface-1);
-  box-shadow: 0 0 0 1px var(--border-soft);
-  font-size: var(--fs-sm);
-  color: var(--text-2);
-}
-.team-hint > svg {
-  flex: none;
-  color: var(--text-3);
-}
-.team-hint > span {
-  flex: 1;
-}
-
 .team-empty {
   display: flex;
   flex-direction: column;
@@ -1075,6 +1055,69 @@ body[data-idle] .wf .wf-attention {
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
+}
+
+/* An answer to the worker's question: the question as a quiet line, then the decision and the user's words. */
+.msg-answer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  max-width: 78%;
+  min-width: 0;
+}
+.msg-answer__re {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  min-width: 0;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.msg-answer__re svg {
+  flex: none;
+}
+.msg-answer__question {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.msg-answer__decision {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  max-width: 100%;
+  padding: 7px 12px;
+  border-radius: 14px;
+  background: var(--surface-1);
+  box-shadow: 0 0 0 1px var(--border-soft);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.msg-answer__decision b {
+  font-weight: 600;
+  color: var(--danger);
+}
+.msg-answer__decision[data-approved] b {
+  color: var(--git-added);
+}
+.msg-answer__decision svg {
+  flex: none;
+  align-self: center;
+  color: var(--danger);
+}
+.msg-answer__decision[data-approved] svg {
+  color: var(--git-added);
+}
+.msg-answer .msg--user {
+  max-width: 100%;
+}
+.msg-answer__none {
+  color: var(--text-3);
+  font-style: italic;
 }
 .msg-attachments {
   display: flex;
@@ -1445,6 +1488,7 @@ button.msg-attachment:hover {
 .worker-memory__body {
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 .worker-memory__actions {
   flex: none;
@@ -4687,6 +4731,16 @@ button.vault-row:hover {
 .wui-table tbody tr:first-child td {
   border-top: 0;
 }
+/* Words break between words, never inside them: an inherited overflow-wrap: anywhere
+   let a narrow card squeeze columns to "Eff ort" and "Potentia l"; the card scrolls instead. */
+.wui-table th,
+.wui-table td {
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+.wui-table th {
+  white-space: nowrap;
+}
 .wui-list {
   display: flex;
   flex-direction: column;
@@ -5530,6 +5584,77 @@ body[data-reduce-motion='on'] .wui-plot--empty {
   color: var(--text-3);
   line-height: 1.5;
 }
+/* This Mac: its apps two to a row, each with Connect (WorkerConnect.tsx MacSection). */
+.mac-apps {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 4px 28px;
+  margin-top: 6px;
+}
+.mac-app {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 10px 0;
+}
+.mac-app__text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+}
+.mac-app__name {
+  font-size: var(--fs-base);
+  font-weight: 500;
+  color: var(--text-1);
+}
+.mac-app__line {
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mac-app__problem {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+  font-size: var(--fs-xs, 12px);
+  line-height: 1.45;
+  color: var(--warning, var(--danger));
+}
+.mac-app__fix {
+  display: flex;
+  gap: 12px;
+}
+.mac-app > .btn {
+  flex: none;
+}
+.mac-app__on {
+  color: var(--text-2);
+}
+.mac-app__tick {
+  color: var(--success, #34c759);
+}
+.mac-app__disconnect {
+  display: none;
+}
+.mac-app__on:hover .mac-app__connected,
+.mac-app__on:focus-visible .mac-app__connected {
+  display: none;
+}
+.mac-app__on:hover .mac-app__disconnect,
+.mac-app__on:focus-visible .mac-app__disconnect {
+  display: inline;
+}
+.mac-app__on:hover .mac-app__tick,
+.mac-app__on:focus-visible .mac-app__tick {
+  display: none;
+}
+
 .wconnect__error {
   margin: 0;
   font-size: var(--fs-sm);
@@ -5556,4 +5681,21 @@ body[data-reduce-motion='on'] .wui-plot--empty {
 }
 .plugin-picker__connect {
   align-self: flex-start;
+}
+
+/* Under a worker's failed turn: Try again, and Model providers when the model was the problem. */
+.msg__error:has(.msg__error-actions) {
+  flex-wrap: wrap;
+}
+.msg__error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  flex-basis: 100%;
+  padding-left: 23px;
+}
+.msg__error-problem {
+  color: var(--text-2);
+  font-size: var(--fs-xs);
 }

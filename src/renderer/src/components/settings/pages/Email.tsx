@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type JSX } from 'react'
-import { Check, Cloud, Copy, ExternalLink, Globe, Inbox, Mail, RefreshCw, Trash2 } from 'lucide-react'
+import { Check, Cloud, Copy, ExternalLink, Globe, Inbox, Mail, RefreshCw, Trash2 } from '../../icons'
 import {
   CLOUDFLARE_TOKEN_PERMISSIONS,
   CLOUDFLARE_TOKEN_URL,

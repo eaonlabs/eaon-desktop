@@ -26,8 +26,8 @@ import {
   TrendingUp,
   X,
   Minus,
-  type LucideIcon
-} from 'lucide-react'
+  type IconComponent
+} from '../icons'
 import type { ChatToolPart } from '@shared/types'
 import {
   CAMERA_LIVE_MS,
@@ -392,7 +392,7 @@ function renderCard(card: WorkerCard, image: string | null, app: WorkerApp | und
 /** A ride's stages, short enough for five to sit side by side. */
 const RIDE_STEP_LABEL: Record<string, string> = { requesting: 'Requested', matched: 'Matched', arriving: 'Arriving', 'on-trip': 'On trip', 'dropped-off': 'Arrived' }
 
-const DEVICE_ICON: Record<DeviceKind, LucideIcon> = {
+const DEVICE_ICON: Record<DeviceKind, IconComponent> = {
   light: Lightbulb,
   vacuum: Bot,
   car: Car,
@@ -511,7 +511,7 @@ function DeviceCard({ card, app }: { card: Extract<WorkerCard, { kind: 'device' 
 }
 
 /** The top line of a card: the app's mark and name (or an icon and a label), with a status at the end. */
-function Eyebrow({ app, label, icon: Icon, children }: { app?: WorkerApp; label?: string; icon?: LucideIcon; children?: ReactNode }): JSX.Element {
+function Eyebrow({ app, label, icon: Icon, children }: { app?: WorkerApp; label?: string; icon?: IconComponent; children?: ReactNode }): JSX.Element {
   return (
     <div className="wcard-eyebrow">
       {app ? <AppMark app={app} tiny /> : Icon ? <Icon size={14} strokeWidth={1.75} className="wcard-eyebrow__icon" /> : null}
@@ -687,13 +687,13 @@ const initials = (name: string): string => {
 }
 
 /** Apps with no logo of their own get a plain icon for what they are, not an imitation of a logo. */
-const APP_ICON: Partial<Record<string, LucideIcon>> = { bank: Landmark, lists: ListChecks }
+const APP_ICON: Partial<Record<string, IconComponent>> = { bank: Landmark, lists: ListChecks, location: Navigation }
 
 /**
  * An app's mark: its own icon, in its real colours; else, on a tile of its
  * colour, an icon for what it is (a bank), else its initials.
  */
-export function AppMark({ app, fallback, icon: Icon, small, tiny }: { app: WorkerApp | undefined; fallback?: string; icon?: LucideIcon; small?: boolean; tiny?: boolean }): JSX.Element {
+export function AppMark({ app, fallback, icon: Icon, small, tiny }: { app: WorkerApp | undefined; fallback?: string; icon?: IconComponent; small?: boolean; tiny?: boolean }): JSX.Element {
   const art = appLogoFor(app?.logo)
   if (art) {
     return (

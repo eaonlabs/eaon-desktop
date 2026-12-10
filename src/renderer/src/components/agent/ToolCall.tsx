@@ -32,7 +32,7 @@ import {
   Receipt,
   MessagesSquare,
   ImagePlus
-} from 'lucide-react'
+} from '../icons'
 import type { ChatToolPart } from '@shared/types'
 import type { ActivityCall } from './Activity'
 import { FileDiff } from './FileDiff'
@@ -46,6 +46,7 @@ import { ToolCallCard, type ToolCallStatus } from '../ui/affect/tool-call-card-c
 import { isPatchCall, patchChanges } from '../chatCode/changes/patch'
 import { livePhrase, pluginSteps, renderPhrase } from '../chat/pluginSteps'
 import { PluginLogo } from '../plugins/PluginLogo'
+import { refusalDetail, refusalLabel } from '@shared/refusals'
 
 /**
  * One tool call in the transcript.
@@ -100,7 +101,12 @@ const ICONS: Record<string, typeof Search> = {
   trading_cancel: Receipt,
   trading_session: CalendarClock,
   send_chat_message: MessagesSquare,
-  generate_image: ImagePlus
+  generate_image: ImagePlus,
+  list_sessions: SquareTerminal,
+  read_session: Eye,
+  ask_session: MessagesSquare,
+  open_session: SquareTerminal,
+  close_session: SquareTerminal
 }
 
 /** Tools whose detail is a sentence, not a path or a command — set in the UI face, not mono. */
@@ -121,7 +127,8 @@ const PROSE = new Set([
   'trading_order',
   'trading_session',
   'send_chat_message',
-  'generate_image'
+  'generate_image',
+  'ask_session'
 ])
 
 /** The single argument worth putting next to the tool's name. */
@@ -158,6 +165,10 @@ function summarise(name: string, input: Record<string, unknown>): string {
   }
   if (name === 'trading_session') return first('action')
   if (name === 'send_chat_message') return first('chat')
+  // The user's coding sessions (main/features/workers/sessions.ts): what was asked, the project a new one opened in.
+  if (name === 'ask_session') return first('message')
+  if (name === 'open_session') return first('project')
+  if (name === 'list_sessions') return first('project')
   // A linked app by its name ("DoorDash"), not its id.
   if (name === 'open_app' || name === 'app_signed_in' || name === 'request_sign_in') return workerApp(first('app'))?.name ?? first('app')
   if (name === 'sign_in_saved') return first('site')
@@ -283,6 +294,20 @@ const LIVE: Record<string, string> = {
   web_fetch: 'Reading',
   load_skill: 'Loading skill'
 }
+/** The same calls when they failed: a skill that wasn't there read "Loaded skill list". */
+const FAILED: Record<string, string> = {
+  read_file: 'Couldn’t read',
+  list_dir: 'Couldn’t list',
+  grep: 'Couldn’t search',
+  codebase_search: 'Couldn’t search',
+  find_file: 'Couldn’t find',
+  find_symbol: 'Couldn’t find',
+  delete_file: 'Couldn’t delete',
+  move_file: 'Couldn’t move',
+  web_search: 'Couldn’t search the web',
+  web_fetch: 'Couldn’t read',
+  load_skill: 'Couldn’t load skill'
+}
 
 /** The call as its activity line counts it. */
 export function describeToolPart(part: ChatToolPart): ActivityCall {
@@ -354,7 +379,7 @@ const ToolRow = memo(function ToolRow({ part }: { part: ChatToolPart }): JSX.Ele
   // A plugin call reads as what it did in its app, under that app's logo and its tool's own name.
   const plugin = useMemo(() => pluginSteps(part.name, part.input), [part.name, part.input])
   const step = plugin?.find((s) => !s.lookup) ?? plugin?.[0]
-  const label = (running ? LIVE[part.name] : PAST[part.name]) ?? LABELS[part.name] ?? part.name
+  const label = (running ? LIVE[part.name] : part.status === 'error' ? (FAILED[part.name] ?? PAST[part.name]) : PAST[part.name]) ?? LABELS[part.name] ?? part.name
   const detail = summarise(part.name, part.input)
   const shown = PATH_DETAIL.has(part.name) ? splitPath(detail).name || detail : detail
   const range = lineRange(part)
@@ -378,7 +403,7 @@ const ToolRow = memo(function ToolRow({ part }: { part: ChatToolPart }): JSX.Ele
         status={CARD_STATUS[part.status]}
         args={Object.keys(part.input).length > 0 ? part.input : undefined}
         result={failed ? undefined : result}
-        error={failed ? part.output || (part.status === 'denied' ? 'Not allowed' : 'Failed') : undefined}
+        error={failed ? (part.status === 'denied' ? `${refusalLabel(part.output)}: ${refusalDetail(part.output)}` : part.output || 'Failed') : undefined}
         onOpenChange={setOpen}
       />
       {open && after !== null && <FileDiff file={String(part.input.path ?? 'file')} before={before ?? ''} after={after} />}

@@ -17,7 +17,7 @@ import {
   Search,
   Trash2,
   X
-} from 'lucide-react'
+} from '../icons'
 import {
   DELEGATION_LABEL,
   MAIN_THREAD,

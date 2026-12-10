@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type JSX } from 'react'
-import { ExternalLink, Loader2, MessageSquarePlus, ScanSearch, X } from 'lucide-react'
+import { ExternalLink, Loader2, MessageSquarePlus, ScanSearch, X } from '../icons'
 import type { ReviewFile } from '@shared/adeReview'
 import { REVIEW_DIFF_CAP, describeSent, diffForModel, findingMessage, findingsMessage, groupFindings, type Finding, type LocalReview as Review } from '@shared/gitAssist'
 import { Modal } from '../ui'

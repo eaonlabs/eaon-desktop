@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type JSX } from 'react'
-import { ArrowDown, ArrowUp, ChevronDown, Cloud, GitBranch, GitBranchPlus, Loader2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronDown, Cloud, GitBranch, GitBranchPlus, Loader2 } from '../icons'
 import type { ChatBranch, ChatGitResult } from '@shared/chatCode'
 import { MenuItem, MenuSearch, MenuSeparator, Popover, useDisclosure } from '../ui'
 import { notify } from '../Notice'

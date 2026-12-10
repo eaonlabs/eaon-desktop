@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type JSX } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown } from '../icons'
 import { useApp, type ChatCompaction } from '../../state/store'
 
 /**

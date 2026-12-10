@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ChevronDown, Download, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, Download, Pencil, Plus, Trash2 } from '../../icons'
 import { useApp } from '../../../state/store'
 import { Card, ConfirmDialog, Modal, Row, Section, Select, Switch } from '../../ui'
 import type { McpServer, McpServerStatus, McpTool } from '@shared/types'

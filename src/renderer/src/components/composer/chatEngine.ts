@@ -22,8 +22,8 @@ export interface ChatEngineChoice {
 
 /** The engine model Chat is set to, with whether it can run now; null when Chat uses a provider's model. */
 export function useChatEngine(): ChatEngineChoice | null {
-  const engine = useApp((s) => s.settings?.selectedEngine ?? null)
-  const modelId = useApp((s) => s.settings?.selectedEngineModel ?? '')
+  const engine = useApp((s) => s.chatPick(s.activeChatId).engine)
+  const modelId = useApp((s) => s.chatPick(s.activeChatId).engineModel)
   // 'native' lists nothing, so the hook is always called (one engine at a time).
   const { status, models } = useEngineModels(engine ?? 'native')
   return useMemo(() => {

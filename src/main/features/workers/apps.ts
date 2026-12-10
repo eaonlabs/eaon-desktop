@@ -3,7 +3,7 @@ import { isAbsolute, join, resolve } from 'node:path'
 import { MAIN_THREAD } from '@shared/workers'
 import { CARD_KINDS, normalizeCard } from '@shared/workerCards'
 import type { Shortcuts } from './shortcuts'
-import { findWorkerApp, needsSignIn, signInTarget, workerApp, workerAppsEnabled, type WorkerApp, type WorkerAppLink } from '@shared/workerApps'
+import { findWorkerApp, MAC_TOOL, needsSignIn, signInTarget, workerApp, workerAppsEnabled, type WorkerApp, type WorkerAppLink } from '@shared/workerApps'
 import type { AgentTool, ToolContext, ToolSource } from '../../agent/tools'
 import { uiTool } from '../../agent/cardTool'
 import type { WorkersEngine } from './engine'
@@ -11,6 +11,7 @@ import type { WorkerBrowsers } from './browser'
 import type { Hue } from './hue'
 import { listText, type Lists } from './lists'
 import type { Household } from './household'
+import { macAppTools, type MacApps } from './macApps'
 import { connectedLines, connectorTools, type Connectors } from './connectors'
 import type { Vault } from './vault'
 import { VaultLocked } from './vaultSeal'
@@ -37,6 +38,8 @@ export interface AppsDeps {
   hue: Hue
   lists: Lists
   household: Household
+  /** Messages, Mail, Notes, Contacts and the Mac's location (macApps.ts), for a worker connected to them on a Mac. */
+  mac?: MacApps
   /** Connected services (connectors.ts); without them only websites, Hue, lists and the Mac apps work. */
   connectors?: Connectors
   /** The password vault (vault.ts); without it workers have no saved logins or passkeys. */
@@ -384,6 +387,8 @@ export function appsToolSource(deps: AppsDeps): ToolSource {
     }
   }
 
+  const macTools = deps.mac ? macAppTools(deps.mac, (ctx, appId) => linksOf(engine, ctx.request.workerId).some((l) => l.id === appId)) : null
+
   const vault = deps.vault
   const savedLogins: AgentTool = {
     name: 'saved_logins',
@@ -471,14 +476,24 @@ export function appsToolSource(deps: AppsDeps): ToolSource {
       const workerId = query.request.workerId
       if (query.mode !== 'work' || query.depth !== 0 || !workerId) return []
       const tools: AgentTool[] = [show, uiTool]
-      if (!workerAppsEnabled()) return tools
       const links = linksOf(engine, workerId)
       const apps = links.map((l) => workerApp(l.id)).filter((a): a is WorkerApp => Boolean(a))
+      // The Mac's own apps, in every build (labs or not), each tool only for the apps it has.
+      if (platform === 'darwin') {
+        if (apps.some((a) => a.via === 'mac-calendar' || a.via === 'mac-reminders')) tools.push(householdTool)
+        if (deps.shortcuts && apps.some((a) => a.via === 'mac-shortcuts')) tools.push(shortcutsTool(deps.shortcuts))
+        if (macTools) {
+          for (const app of apps) {
+            const name = MAC_TOOL[app.via]
+            const tool = name && name in macTools ? macTools[name as keyof typeof macTools] : undefined
+            if (tool && !tools.includes(tool)) tools.push(tool)
+          }
+        }
+      }
+      if (!workerAppsEnabled()) return tools
       if (apps.some((a) => a.via === 'browser')) tools.push(openApp, requestSignIn, appSignedIn)
       if (apps.some((a) => a.via === 'hue')) tools.push(hueTool)
       if (apps.some((a) => a.via === 'lists')) tools.push(listsTool)
-      if (platform === 'darwin' && apps.some((a) => a.via === 'mac-calendar' || a.via === 'mac-reminders')) tools.push(householdTool)
-      if (platform === 'darwin' && deps.shortcuts && apps.some((a) => a.via === 'mac-shortcuts')) tools.push(shortcutsTool(deps.shortcuts))
       if (deps.connectors) tools.push(...connectorTools(engine, deps.connectors, links))
       if (vault) {
         try {

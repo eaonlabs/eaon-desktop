@@ -24,7 +24,7 @@ import {
   SquarePen,
   SquareTerminal,
   Trash2
-} from 'lucide-react'
+} from '../icons'
 import { ContextMenu } from '../Sidebar'
 import { useCode } from './codeStore'
 import { openNewSession, orderedGroups, paneLife, useAdeSessions } from './sessionsStore'

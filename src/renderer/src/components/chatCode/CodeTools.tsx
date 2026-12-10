@@ -14,7 +14,7 @@ import {
   SquareTerminal,
   Trash2,
   Wand2
-} from 'lucide-react'
+} from '../icons'
 import type { OpenTarget, ProjectScript, ScriptIcon } from '@shared/chatCode'
 import { scriptIcon } from '@shared/chatCode'
 import { MenuItem, MenuSeparator, Modal, Popover, useDisclosure } from '../ui'

@@ -201,6 +201,23 @@ export function registerToolSource(source: ToolSource): void {
 }
 
 /**
+ * Which sources a worker's turn may be offered: the user's own browsers and
+ * computer only to the workers the user switched them on for
+ * (shared/workers.ts WorkerControl; set by workers/service.ts). Chats and
+ * scheduled runs aren't workers' and aren't held back.
+ */
+let workerSourceFilter: ((workerId: string, sourceId: string) => boolean) | null = null
+
+export function setWorkerSourceFilter(filter: ((workerId: string, sourceId: string) => boolean) | null): void {
+  workerSourceFilter = filter
+}
+
+const sourceAllowed = (query: ToolQuery, source: ToolSource): boolean => {
+  const workerId = query.request.workerId
+  return !workerId || !workerSourceFilter || workerSourceFilter(workerId, source.id)
+}
+
+/**
  * Names providers accept are `^[a-zA-Z0-9_-]{1,64}$`; MCP servers are not
  * bound by that and routinely use dots and slashes.
  */
@@ -224,6 +241,7 @@ export function toolsFor(query: ToolQuery): AgentTool[] {
   const seen = new Set<string>()
   const out: AgentTool[] = []
   for (const source of sources) {
+    if (!sourceAllowed(query, source)) continue
     let offered: AgentTool[]
     try {
       offered = source.tools(query)
@@ -255,6 +273,7 @@ export function toolsFor(query: ToolQuery): AgentTool[] {
 export function guidanceFor(query: ToolQuery, offer?: (name: string) => boolean): string[] {
   const out: string[] = []
   for (const source of sources) {
+    if (!sourceAllowed(query, source)) continue
     try {
       const text = source.guidance?.(query)
       if (text && source.tools(query).some((tool) => !offer || offer(tool.name))) out.push(text)

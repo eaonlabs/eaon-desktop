@@ -1,5 +1,5 @@
 import { useState, type JSX } from 'react'
-import { Download, X } from 'lucide-react'
+import { Download, X } from '../../icons'
 import { LOCAL_SPEECH_ID, LOCAL_SPEECH_MODELS, offeredSpeechModel } from '@shared/speech'
 import { useApp } from '../../../state/store'
 import { SPEECH_SETTINGS, chooseLocalSpeech, downloadSpeechModel, downloadedOf, megabytes, useLocalSpeech, useSpeechInUse } from '../../../lib/localSpeech'

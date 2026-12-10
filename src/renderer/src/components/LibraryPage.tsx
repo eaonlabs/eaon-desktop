@@ -10,7 +10,7 @@ import {
   LibraryBig,
   MessageSquare,
   Play
-} from 'lucide-react'
+} from './icons'
 import { useApp } from '../state/store'
 import { TopBar } from './TopBar'
 import { SearchField, Segmented } from './ui'

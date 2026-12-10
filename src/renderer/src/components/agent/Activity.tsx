@@ -52,6 +52,10 @@ type Kind =
   | 'trade'
   | 'session'
   | 'chatpost'
+  | 'coding'
+  | 'codingask'
+  | 'codingopen'
+  | 'codingclose'
   | 'vault'
   | 'signin'
   | 'app'
@@ -126,6 +130,12 @@ const KIND: Record<string, Kind> = {
   trading_cancel: 'trade',
   trading_session: 'session',
   send_chat_message: 'chatpost',
+  // The user's coding sessions (main/features/workers/sessions.ts).
+  list_sessions: 'coding',
+  read_session: 'coding',
+  ask_session: 'codingask',
+  open_session: 'codingopen',
+  close_session: 'codingclose',
   // A worker's linked apps and connections (main/features/workers/apps.ts, connectors.ts).
   saved_logins: 'vault',
   sign_in_saved: 'signin',
@@ -186,6 +196,10 @@ const PHRASE: Record<Kind, (n: number, targets: string[]) => string> = {
   trade: (n) => (n === 1 ? 'placed an order' : `placed ${n} orders`),
   session: () => 'set up trading',
   chatpost: (n) => (n === 1 ? 'posted in a chat' : `posted ${n} times in chats`),
+  coding: () => 'looked at your coding sessions',
+  codingask: (n) => (n === 1 ? 'asked a coding session' : `asked coding sessions ${n} times`),
+  codingopen: (n) => (n === 1 ? 'opened a coding session' : `opened ${n} coding sessions`),
+  codingclose: (n) => (n === 1 ? 'closed a coding session' : `closed ${n} coding sessions`),
   vault: () => 'checked its saved logins',
   signin: (n, targets) => (targets.length ? `signed in to ${names(targets)}` : 'signed in with a saved login'),
   app: (n, targets) => (targets.length ? `used ${names(targets)}` : `used ${plural(n, 'app')}`),

@@ -1,5 +1,5 @@
 import type { JSX } from 'react'
-import { ArrowDown, ArrowUp } from 'lucide-react'
+import { ArrowDown, ArrowUp } from '../icons'
 import { useApp } from '../../state/store'
 import { APP_TABS, shownTabs, TAB_HINT, TAB_LABEL, type AppTab } from '@shared/tabs'
 import { effectiveBinding, formatBinding } from '@shared/keybindings'

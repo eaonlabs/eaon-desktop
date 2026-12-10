@@ -25,7 +25,7 @@ import {
   Terminal,
   TriangleAlert,
   X
-} from 'lucide-react'
+} from '../icons'
 import {
   MAX_GOAL_CHARS,
   MAX_NOTES_CHARS,
@@ -517,13 +517,52 @@ function JobRow({ worker, job, now }: { worker: Worker; job: WorkerJob; now: num
   )
 }
 
+/** "every 3 h", "every 20 min". */
+function everyText(ms: number): string {
+  const minutes = Math.max(1, Math.round(ms / 60_000))
+  if (minutes < 60 || minutes % 60 !== 0) return `every ${minutes} min`
+  return minutes === 60 ? 'every hour' : minutes === 1440 ? 'every day' : `every ${minutes / 60} h`
+}
+
+/**
+ * What a watch looks at, short enough for its row: a page by its site and
+ * the end of its path, a file by its name, a command as "a command". The
+ * whole target is in the row's tooltip. The shell line itself, backticks
+ * and all, used to fill the row (and run off a narrow panel).
+ */
+function watchedThing(watch: WorkerWatch): string {
+  if (watch.kind === 'command') return 'a command'
+  if (watch.kind === 'file') return watch.target.split(/[\\/]/).pop() || watch.target
+  try {
+    const url = new URL(watch.target)
+    const parts = url.pathname.split('/').filter(Boolean)
+    return parts.length === 0 ? url.host : parts.length === 1 ? `${url.host}/${parts[0]}` : `${url.host}/…/${parts[parts.length - 1]}`
+  } catch {
+    return watch.target
+  }
+}
+
+function watchCondition(watch: WorkerWatch): string {
+  const thing = watchedThing(watch)
+  switch (watch.when) {
+    case 'change':
+      return `checks ${thing} for changes`
+    case 'contains':
+      return `waits for “${watch.text}” on ${thing}`
+    case 'missing':
+      return `waits for “${watch.text}” to leave ${thing}`
+    case 'fails':
+      return watch.kind === 'url' ? `checks ${thing} is up` : watch.kind === 'file' ? `checks ${thing} is there` : `checks ${thing} still passes`
+  }
+}
+
 function WatchRow({ worker, watch, now }: { worker: Worker; watch: WorkerWatch; now: number }): JSX.Element {
   const failing = watch.when === 'fails' && watch.last?.met
   return (
-    <div className="worker-memory__row" title={watch.note ? `When it fires: ${watch.note}` : undefined}>
+    <div className="worker-memory__row" title={`${watchText(watch)}${watch.note ? `\nWhen it fires: ${watch.note}` : ''}`}>
       <Eye size={14} strokeWidth={2} />
       <span className="worker-memory__body">
-        <span className="worker-memory__label">{watch.name}</span> {watchText(watch)} · every {Math.round(watch.everyMs / 60_000)} min
+        <span className="worker-memory__label">{watch.name}</span> {watchCondition(watch)} {everyText(watch.everyMs)}
         {watch.last ? (
           <span className={failing ? 'worker-memory__failed' : undefined}>
             {' '}

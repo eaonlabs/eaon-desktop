@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowLeft, ArrowRight, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, X } from '../icons'
 import { WHATS_NEW_RELEASE } from '@shared/whatsNew'
 import { shownTabs, type AppTab } from '@shared/tabs'
 import { shortcutLabel } from '../../lib/platform'

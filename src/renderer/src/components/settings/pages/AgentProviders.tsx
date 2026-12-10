@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type JSX } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { ChevronDown, ChevronRight, Download, ExternalLink, GripVertical, RefreshCw, RotateCcw } from 'lucide-react'
+import { ChevronDown, ChevronRight, Download, ExternalLink, GripVertical, RefreshCw, RotateCcw } from '../../icons'
 import { AGENT_USAGE_ID, type AgentTool, type AgentToolsState } from '@shared/agentProviders'
 import {
   AGENT_PERMISSIONS,

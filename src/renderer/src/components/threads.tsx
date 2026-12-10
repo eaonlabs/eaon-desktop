@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useRef, useState, useSyncExternalStore, type JSX, type ReactNode } from 'react'
-import { ChevronDown, CircleCheck, Folder, Pin, Search, X } from 'lucide-react'
+import { ChevronDown, CircleCheck, Folder, Pin, Search, X } from './icons'
 import { heldOrder, workingFor } from '@shared/threadList'
 
 /**

@@ -17,7 +17,7 @@ import {
   Info,
   Link2,
   Wrench
-} from 'lucide-react'
+} from '../../icons'
 import { useShallow } from 'zustand/react/shallow'
 import { useApp } from '../../../state/store'
 import { BrandIcon, hasBrandLogo } from '../../../icons/brand'

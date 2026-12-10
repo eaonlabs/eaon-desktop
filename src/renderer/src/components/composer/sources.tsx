@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { BookOpen, Globe, Laptop } from 'lucide-react'
+import { BookOpen, Globe, Laptop } from '../icons'
 import type { McpServer, McpServerStatus } from '@shared/types'
 import type { SkillInfo } from '@shared/skills'
 import { mcpCatalogEntry } from '@shared/mcpCatalog'

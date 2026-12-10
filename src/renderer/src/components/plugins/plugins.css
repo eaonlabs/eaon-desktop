@@ -262,8 +262,16 @@
 /* ---------------- Bare colour marks (PluginLogo look="bare") ----------------
  * The vendor's mark on its own, as an app icon reads, the way Connect apps
  * lists them. Marks with a ground of their own keep it, rounded like an icon;
- * the few too dark to read bare on a dark page get the white tile there.
+ * on a dark page a brand's own dark version takes over where it has one, and
+ * the few too dark to read bare that have none get the white tile there.
  */
+.plugin-logo--bare > img[data-for='dark'],
+[data-theme='dark'] .plugin-logo--bare > img[data-for='light'] {
+  display: none;
+}
+[data-theme='dark'] .plugin-logo--bare > img[data-for='dark'] {
+  display: block;
+}
 .plugin-logo--bare {
   border-radius: 22.5%;
   background: none;

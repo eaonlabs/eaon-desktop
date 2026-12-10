@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { ChatMessage, GoalState, Provider, Settings, StreamEvent, StreamRequest, TokenUsage } from '@shared/types'
 import { clampEffort } from '@shared/effort'
-import { MAIN_THREAD, threadKey, type Worker, type WorkerMail, type WorkerRoutine, type WorkerThread } from '@shared/workers'
+import { MAIN_THREAD, threadKey, type Worker, type WorkerMail, type WorkerRoutine, clipWords, type WorkerThread } from '@shared/workers'
 import { CHANNEL_LABEL, type GuestAccess } from '@shared/channels'
 import { handoffNote } from '@shared/chatHandoff'
 import type { RunOptions, RunOutcome } from '../../agent/loop'
@@ -11,7 +11,7 @@ import { ENGINE_LABEL } from '@shared/engines'
 import { isCatastrophicCommand, isRiskyCommand } from '@shared/commandRisk'
 import { resolveModel, STALL_MS } from '../scheduler/runner'
 import { applyStreamEvent } from '../scheduler/transcript'
-import { guestGate, guestNote, guestPolicy } from './guests'
+import { closeSessions, guestGate, guestNote, guestPolicy } from './guests'
 import { claudeCodeStatus } from '../../engines/claude/status'
 import { listProviders } from '../../providers'
 import { hideEaonAddress } from '../../eaonAddress'
@@ -133,7 +133,7 @@ export function buildTurnMessage(
       item.handoff?.deadlineAt ? `\nDeadline: ${new Date(item.handoff.deadlineAt).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}.` : '',
       item.handoff ? `\nWhen it's done (or you can't do it), report back with finish_handoff {task_id: "${item.handoff.id}", result}; the result goes straight to ${item.fromName}.` : ''
     ].join('')
-    lines.push(`${mailHeader(item)} ${item.text.trim()}${files}${mentions}${extra}`)
+    lines.push(`${mailHeader(item)} ${item.answer ? answerLine(item) : item.text.trim()}${files}${mentions}${extra}`)
   }
   if (mail.some((m) => m.room)) {
     lines.push('[Group chat] Your final reply is posted to the group chat. Write it for everyone there; @Name a colleague in the room to wake them for their part.')
@@ -159,6 +159,20 @@ export function buildTurnMessage(
           : {}),
     ...(userFiles.length > 0 ? { attachments: userFiles } : {})
   }
+}
+
+/**
+ * The user's answer to a question the worker asked, as the model reads it:
+ * the question it answers, then what they said, or for an approval whether
+ * they allowed it (and that the call may now be made once).
+ */
+export function answerLine(mail: Pick<WorkerMail, 'text' | 'answer'>): string {
+  const answer = mail.answer!
+  const said = mail.text.trim()
+  const asked = `[Answer to "${clipWords(answer.question, 160)}"]`
+  if (answer.approved === undefined) return `${asked} ${said || '(no answer)'}`
+  const action = (answer.action ?? '').trim().replace(/[\s.]*$/, '')
+  return `${asked} ${answer.approved ? 'Approved' : 'Declined'}: ${action}${said ? ` — ${said}` : ''}.${answer.approved ? ' You may now make exactly that call once.' : ''}`
 }
 
 /** "3 h 20 min", "45 min" — the time a timed goal has left. */
@@ -357,10 +371,11 @@ export async function runWorkerTurn(input: TurnInput): Promise<TurnOutcome> {
     summary: thread.summary?.text ?? null,
     projectInstructions: '',
     cwd: worker.folder,
-    // Swarm sub-agents build their own approval gate, which knows nothing of
-    // the unattended policy, and plan mode would stop at a plan nobody can
-    // approve — the same reasons scheduled runs use neither.
-    work: { swarm: false, plan: false },
+    // Sub-agents (spawn_agents) split a big job into parts that run at once,
+    // each held to exactly the worker's own limits (agent/swarm.ts hands the
+    // run's policy on). Not on a guest's turn: a guest doesn't get to multiply
+    // the user's spend. Plan mode would stop at a plan nobody can approve.
+    work: { swarm: !hasGuest(input), plan: false },
     goal: input.goal ?? null,
     workerId: worker.id,
     ...(threadId ? { workerThreadId: threadId } : {}),
@@ -369,7 +384,8 @@ export async function runWorkerTurn(input: TurnInput): Promise<TurnOutcome> {
 
   // A guest's message holds the whole turn to what that guest may do.
   const access = input.guestCap ? guestPolicy(input.guestCap) : worker.access
-  const guest = input.guestCap ? guestGate(input.guestCap) : undefined
+  // At any level, a guest's turn can't reach the user's coding sessions.
+  const guest = hasGuest(input) ? closeSessions(input.guestCap ? guestGate(input.guestCap) : undefined) : undefined
   const own = input.toolGate
   const gate: ToolGate | undefined = guest && own ? (tool, args) => guest(tool, args) ?? own(tool, args) : (guest ?? own)
   const stallMs = input.stallMs ?? STALL_MS

@@ -22,7 +22,7 @@ import {
   SquareDashedMousePointer,
   TriangleAlert,
   X
-} from 'lucide-react'
+} from '../icons'
 import { browserKey, type BrowserKeyAction, type DesignNote, type PickedElement } from '@shared/browser'
 import { bindingOf, isKey, useBinding } from '../../lib/bindings'
 import { useApp } from '../../state/store'

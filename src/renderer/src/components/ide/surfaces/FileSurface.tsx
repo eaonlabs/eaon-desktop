@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type JSX, type PointerEvent as ReactPointerEvent } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { ChevronRight, FileWarning, FolderTree, WrapText } from 'lucide-react'
+import { ChevronRight, FileWarning, FolderTree, WrapText } from '../../icons'
 import { OpenInButton } from '../../chatCode/CodeTools'
 import { languageOf } from '../../chatCode/diff/tokens'
 import { FileIcon } from '../../agent/FileIcon'

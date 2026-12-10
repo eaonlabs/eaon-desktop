@@ -1,15 +1,15 @@
 import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type JSX } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { ArrowLeft, ArrowRight, ArrowRightLeft, ChevronDown, Columns2, Eraser, LockOpen, Maximize2, Minimize2, Minus, PanelTop, PencilLine, Plus, RotateCcw, Search, SquareTerminal, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ArrowRightLeft, ChevronDown, Columns2, Eraser, LockOpen, Maximize2, Minimize2, Minus, PanelTop, PencilLine, Plus, RotateCcw, Search, SquareTerminal, X } from '../../icons'
 import claudeCodeLogo from '../../../assets/providers/claude.webp'
 import codexLogo from '../../../assets/providers/codex.svg'
-import antigravityLogo from '../../../assets/providers/antigravity.png'
+import antigravityLogo from '../../../assets/providers/antigravity.svg'
 import openCodeLogo from '../../../assets/providers/opencode.svg'
 import eaonLogo from '../../../assets/providers/eaon.png'
 import cursorLogo from '../../../assets/providers/cursor.svg'
 import geminiCliLogo from '../../../assets/providers/geminicli.svg'
 import grokLogo from '../../../assets/providers/grok.svg'
-import warpLogo from '../../../assets/providers/warp.png'
+import warpLogo from '../../../assets/providers/warp.svg'
 import qwenLogo from '../../../assets/providers/qwen.svg'
 import copilotLogo from '../../../assets/providers/githubcopilot.svg'
 import ampLogo from '../../../assets/providers/amp.svg'
@@ -27,7 +27,7 @@ import traeLogo from '../../../assets/providers/trae.svg'
 import mistralLogo from '../../../assets/providers/mistral.svg'
 import hermesLogo from '../../../assets/providers/hermes.svg'
 import openClawLogo from '../../../assets/providers/openclaw.svg'
-import ollamaLogo from '../../../assets/providers/ollama.png'
+import ollamaLogo from '../../../assets/providers/ollama.svg'
 import piLogo from '../../../assets/apps/pi.svg'
 import { useApp } from '../../../state/store'
 import { HandoffDialog } from './HandoffDialog'
@@ -38,6 +38,8 @@ import { useAdeSessions } from '../sessionsStore'
 import { ageLabel, sessionTitle, type AdeConversation, type AdeSession } from '@shared/adeSessions'
 import { terminals, type PaneStatus } from './registry'
 import { folderTabs, shownTab, useTerminals } from './terminalStore'
+import { workerOfRef } from '@shared/workerSessions'
+import { useWorkers } from '../../workers/workersStore'
 import { FIRST_TAB, minimizedPanes, openPanes, paneTab, type TerminalAgent, type TerminalAgentId, type TerminalPaneSpec } from '@shared/terminals'
 import { ThemePicker } from './ThemePicker'
 import { closeTerminals } from './CloseTerminal'
@@ -247,8 +249,10 @@ export function useAdeTheme(): { theme: ReturnType<typeof findTheme>; themed: CS
   return { theme, themed }
 }
 
-/** A pane's name, wherever in the layout it is. */
+/** A pane's name, wherever in the layout it is; a worker's, when one opened or typed into the pane (main/features/workers/sessions.ts). */
 function paneName(layout: Record<string, TerminalPaneSpec[]>, paneId: string): string | null {
+  const worker = workerOfRef(paneId)
+  if (worker) return useWorkers.getState().workers.find((w) => w.id === worker)?.name ?? 'a worker'
   for (const panes of Object.values(layout)) {
     const found = panes.find((p) => p.id === paneId)
     if (found) return found.name
@@ -775,7 +779,7 @@ const TerminalPane = memo(function TerminalPane({
         )}
         <span className="term-pane__dot motion" role="img" aria-label={STATUS_LABEL[status]} title={STATUS_LABEL[status]} />
         {via && !touchedBy && (
-          <span className="term-pane__via" title={`Opened by the agent in ${via}`}>
+          <span className="term-pane__via" title={workerOfRef(pane.openedBy) ? `Opened by ${via}, one of your workers` : `Opened by the agent in ${via}`}>
             via {via}
           </span>
         )}

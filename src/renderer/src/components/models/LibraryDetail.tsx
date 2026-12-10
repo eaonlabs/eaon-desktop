@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { ArrowLeft, CircleAlert, ExternalLink, Sparkles } from 'lucide-react'
+import { ArrowLeft, CircleAlert, ExternalLink, Sparkles } from '../icons'
 import { useLibrary } from './libraryStore'
 import { Capabilities, DEVICE, ErrorLine, FitBadge, GetButton, InstalledMark, fitExplanation, releasedLabel, useVariantError } from './parts'
 import { ConfirmDelete } from './InstalledView'

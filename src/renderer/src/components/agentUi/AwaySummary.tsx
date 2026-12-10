@@ -1,5 +1,5 @@
 import { useEffect, useState, type JSX } from 'react'
-import { Check, CircleAlert, X } from 'lucide-react'
+import { Check, CircleAlert, X } from '../icons'
 import { revealChat, useApp } from '../../state/store'
 import { openRun } from './agentRuns'
 import { useAway, type AwayItem, type AwaySummaryData } from './awayLog'

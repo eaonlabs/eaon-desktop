@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { HardDrive, SquareTerminal, Trash2 } from 'lucide-react'
+import { HardDrive, SquareTerminal, Trash2 } from '../icons'
 import { useApp } from '../../state/store'
 import { openInAde } from '../code/terminal/terminalStore'
 import { useLibrary } from './libraryStore'

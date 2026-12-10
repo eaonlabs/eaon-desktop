@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type JSX, type MouseEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { AppWindow, ArrowLeft, ArrowUpRight, Check, CornerDownLeft, FolderInput, Laptop, LayoutGrid, LayoutPanelTop, Loader2, Moon, Palette, Sun } from 'lucide-react'
+import { AppWindow, ArrowLeft, ArrowUpRight, Check, CornerDownLeft, FolderInput, Laptop, LayoutGrid, LayoutPanelTop, Loader2, Moon, Palette, Sun } from '../icons'
 import { TabsPicker } from '../settings/TabsPicker'
 import { PlaceChoice } from './PlaceChoice'
 import { useShallow } from 'zustand/react/shallow'

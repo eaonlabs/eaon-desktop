@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react'
-import { RefreshCw } from 'lucide-react'
+import { RefreshCw } from './icons'
 import { TopBar } from './TopBar'
 import { MenuItem, Popover, useDisclosure } from './ui'
 import { notify } from './Notice'

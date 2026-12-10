@@ -1,5 +1,5 @@
 import { memo, useMemo, useState, type JSX } from 'react'
-import { Bot, Brain, Check, ChevronRight, Eye, FolderSearch, Globe, Hammer, MonitorSmartphone, Puzzle, Search, SquarePen, Terminal, Wrench } from 'lucide-react'
+import { Bot, Brain, Check, ChevronRight, Eye, FolderSearch, Globe, Hammer, MonitorSmartphone, Puzzle, Search, SquarePen, Terminal, Wrench } from '../icons'
 import type { ChatToolPart, TodoItem } from '@shared/types'
 import { Markdown } from '../agent/Markdown'
 import { describeToolPart, ToolCall } from '../agent/ToolCall'
@@ -62,7 +62,8 @@ export const ToolRun = memo(function ToolRun({ parts }: { parts: ChatToolPart[] 
   const running: StepCall | null = at < 0 ? null : calls[at]
   const Icon = ICON[running ? stepKind(running.name) : summary.kind]
   // Commands that worked on GitHub (`gh pr create`) show its mark, as its links in the reply do.
-  const github = running ? gh(parts[at]) : summary.kind === 'command' && parts.some(gh)
+  // Only when they all did: one `gh api` among curl and grep put GitHub's logo on the lot.
+  const github = running ? gh(parts[at]) : summary.kind === 'command' && parts.every((p) => p.name !== 'run_command' || gh(p))
   const label = running ? liveStep(running) : summary.text
   // A plugin call shows its app's logo: the one running now, or every app the finished run used.
   const runningApp = running?.plugin?.find((s) => !s.lookup && s.app)?.app ?? running?.plugin?.find((s) => s.app)?.app
@@ -83,7 +84,11 @@ export const ToolRun = memo(function ToolRun({ parts }: { parts: ChatToolPart[] 
         {!running && <DiffStat added={lines.added} removed={lines.removed} className="wl-row__stat" />}
         {!running && summary.failed > 0 && <span className="wl-row__failed">{summary.failed} failed</span>}
         {/* Stopped by you or refused by the run's rules: not a failure, and not red. */}
-        {!running && summary.skipped > 0 && <span className="wl-row__failed" data-skipped>{summary.skipped} skipped</span>}
+        {!running && summary.skipped > 0 && (
+          <span className="wl-row__failed" data-skipped title="Held back by the safety rules or by you. Open the steps to see why.">
+            {summary.skipped} held back
+          </span>
+        )}
         {/* All of it went through: a quiet tick says so, as nothing else on the line does. */}
         {!running && summary.failed === 0 && summary.skipped === 0 && <Check size={14} strokeWidth={2.2} className="wl-row__done" aria-label="Done" />}
         <ChevronRight size={14} strokeWidth={2} className="wl-row__chev" aria-hidden />

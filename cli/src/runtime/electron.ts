@@ -261,6 +261,14 @@ export const screen = {
   screenToDipPoint: (p: { x: number; y: number }) => p
 }
 export const desktopCapturer = { getSources: async () => [] }
+// No system clipboard under plain Node: App control's clipboard commands run only in the desktop app.
+// It's here because Workers reach the terminals feature, which reaches App control.
+export const clipboard = {
+  readText: () => '',
+  writeText: (_text: string) => {},
+  clear: () => {},
+  readImage: () => ({ isEmpty: () => true })
+}
 export const globalShortcut = { register: () => false, unregister: () => {}, unregisterAll: () => {}, isRegistered: () => false }
 export const nativeImage = {
   createFromBuffer: () => ({ getSize: () => ({ width: 1, height: 1 }), resize: () => ({ toJPEG: () => Buffer.alloc(0) }), toJPEG: () => Buffer.alloc(0), toPNG: () => Buffer.alloc(0) }),
@@ -295,6 +303,7 @@ export default {
   systemPreferences,
   screen,
   desktopCapturer,
+  clipboard,
   globalShortcut,
   nativeImage,
   Tray,

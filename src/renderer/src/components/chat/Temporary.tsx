@@ -1,4 +1,4 @@
-import { Ghost, X } from 'lucide-react'
+import { Ghost, X } from '../icons'
 import { useApp } from '../../state/store'
 import { useBindingLabel } from '../../lib/bindings'
 import './temporary.css'
@@ -66,7 +66,7 @@ export function TemporaryPill(): JSX.Element {
 
 /** The top of a temporary conversation. */
 export function TemporaryNote(): JSX.Element {
-  const engine = useApp((s) => Boolean(s.settings?.selectedEngine))
+  const engine = useApp((s) => Boolean(s.chatPick(s.activeChatId).engine))
   return (
     <div className="thread-note" role="note">
       <Ghost size={14} strokeWidth={1.9} />

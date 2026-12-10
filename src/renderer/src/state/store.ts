@@ -4,6 +4,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { useMemo } from 'react'
 import type {
   Chat,
+  ChatModelPick,
   ChatHandoffUpdate,
   ChatMessage,
   ChatToolPart,
@@ -38,6 +39,7 @@ import {
   type ResolvedSelection
 } from '@shared/modelSelection'
 import { CLI_ENGINES } from '@shared/engines'
+import { pickSettings, samePick, settingsPick, withModelPick } from '@shared/chatModel'
 import { environmentsOf, LOCAL_ENVIRONMENT, providerOf, type SessionPlace } from '@shared/environments'
 import { classifyTask, pickModel, routeRecord, type AdaptiveRoute } from '@shared/adaptive'
 import { lastTurnFailed } from './chatStatus'
@@ -230,7 +232,14 @@ interface AppState {
   /** Brings a top-bar tab to the front, with the chat it had open when it was left. */
   setTab: (tab: AppTab) => void
 
+  /** A provider's model for the open chat (and the default for new chats); see `setChatModel`. */
   selectModel: (modelId: string, providerId?: string) => void
+  /**
+   * Changes the open chat's model: it runs on it from now on, and new chats
+   * start on it. Other chats keep theirs (shared/chatModel.ts). On a new
+   * chat, only the default changes.
+   */
+  setChatModel: (change: Partial<ChatModelPick>, extra?: DeepPartial<Settings>) => void
   /** Stars or unstars a model; starred models head the model menu. */
   toggleFavorite: (modelId: string, providerId: string) => void
   downloadModel: (repoId: string, filename: string) => Promise<DownloadedModel>
@@ -245,8 +254,16 @@ interface AppState {
    * shared/modelSelection). Never another model in place of the chosen one.
    */
   modelSelection: () => ResolvedSelection
-  /** The model the next turn runs on; null when the choice is unavailable or nothing is connected. */
+  /** The model the open chat's next turn runs on; null when the choice is unavailable or nothing is connected. */
   currentModel: () => ModelInfo | null
+  /**
+   * A chat's model choice: its own, else the default. `chatId` null is the
+   * default itself, what a new chat starts on. Keeps its identity while the
+   * choice is unchanged, so selectors can return it.
+   */
+  chatPick: (chatId: string | null) => ChatModelPick
+  /** The default model (Settings' choice), which workers and scheduled tasks on Auto run on. */
+  defaultModel: () => ModelInfo | null
   activeChat: () => Chat | null
   visibleChats: () => Chat[]
   /** The sidebar's view of `visibleChats()`, which keeps its identity while only message content changes. */
@@ -330,7 +347,30 @@ let listenersBound = false
 
 /** Identity caches for the derived selectors below — see `availableModels`. */
 let modelsCache: { providers: Provider[]; models: ModelInfo[] } | null = null
-let selectionCache: { providers: Provider[]; settings: Settings | null; selection: ResolvedSelection } | null = null
+/** The default's pick, kept while Settings' choice is unchanged. */
+let defaultPickCache: { settings: Settings | null; pick: ChatModelPick } | null = null
+/** What each pick resolves to, for as long as the providers and the starred and recent models don't change. */
+const selectionCache = new WeakMap<ChatModelPick, { providers: Provider[]; favorites?: string[]; recents?: string[]; selection: ResolvedSelection }>()
+
+function defaultPickOf(settings: Settings | null): ChatModelPick {
+  if (defaultPickCache && defaultPickCache.settings === settings) return defaultPickCache.pick
+  const next = settingsPick(settings ?? {})
+  // Settings change identity on every patch: the same choice keeps the same object.
+  const pick = defaultPickCache && samePick(defaultPickCache.pick, next) ? defaultPickCache.pick : next
+  defaultPickCache = { settings, pick }
+  return pick
+}
+
+/** What a model choice resolves to (shared/modelSelection): its model, the default, or why it can't run. */
+function selectionOf(pick: ChatModelPick, providers: Provider[], settings: Settings | null): ResolvedSelection {
+  const favorites = settings?.favoriteModels
+  const recents = settings?.recentModels
+  const hit = selectionCache.get(pick)
+  if (hit && hit.providers === providers && hit.favorites === favorites && hit.recents === recents) return hit.selection
+  const selection = resolveSelection({ providerId: pick.providerId, modelId: pick.modelId }, providers, { favorites, recents })
+  selectionCache.set(pick, { providers, favorites, recents, selection })
+  return selection
+}
 /** The chat each tab had open when it was last left, by workspace id. */
 const lastChatByWorkspace = new Map<string, string>()
 
@@ -919,17 +959,18 @@ async function cliOptions(): Promise<ModelOption[]> {
  * the message asks and where the chat is: a chat the agent has worked in only
  * moves up. Ties go to the model selected before, then starred and recent ones.
  */
-function adaptiveRoute(text: string, attachments: string[], chat: Chat | null, state: AppState, cli: ModelOption[]): AdaptiveRoute | null {
+function adaptiveRoute(text: string, attachments: string[], chat: Chat | null, pick: ChatModelPick, state: AppState, cli: ModelOption[]): AdaptiveRoute | null {
   const settings = state.settings!
   const messages = chat?.messages ?? []
   const last = messages.findLast((m) => m.role === 'assistant' && m.routed)?.routed ?? null
   const toolWork = messages.some((m) => m.role === 'assistant' && m.parts.some((p) => p.type === 'tool'))
   const inProject = Boolean(chat ? chat.projectId : !state.pendingTemporary && state.pendingProjectId)
   const task = classifyTask(text, { images: attachments.some((path) => IMAGE.test(path)), inProject, toolWork, previous: last?.kind ?? null })
-  const selected = settings.selectedEngine
-    ? engineModelKey(settings.selectedEngine, settings.selectedEngineModel ?? '')
-    : settings.selectedProviderId && settings.selectedModelId
-      ? modelKey(settings.selectedProviderId, settings.selectedModelId)
+  // The chat's own model, which Adaptive stands in for.
+  const selected = pick.engine
+    ? engineModelKey(pick.engine, pick.engineModel)
+    : pick.providerId && pick.modelId
+      ? modelKey(pick.providerId, pick.modelId)
       : null
   const prefer = [...(selected ? [selected] : []), ...(settings.favoriteModels ?? []), ...(settings.recentModels ?? [])]
   return pickModel({ task, options: [...nativeOptions(state.providers), ...cli], providers: state.providers, stay: toolWork ? last : null, prefer })
@@ -1249,7 +1290,8 @@ export const useApp = create<AppState>((set, get) => ({
 
   async send(text, options = {}) {
     // Adaptive weighs the agent CLIs' models too, whose sign-ins main knows.
-    const cli = get().settings?.adaptiveModel ? await cliOptions() : []
+    const aimed = get()
+    const cli = aimed.chatPick(options.chatId ?? aimed.activeChatId).adaptive ? await cliOptions() : []
     const state = get()
     const settings = state.settings
     if (!settings || (!text.trim() && !options.attachments?.length)) return
@@ -1263,22 +1305,28 @@ export const useApp = create<AppState>((set, get) => ({
     // Sent into a chat that isn't on screen: it runs there, and the screen stays where it is.
     const background = Boolean(options.chatId && options.chatId !== state.activeChatId)
 
-    const selection = state.modelSelection()
+    // The chat's own model; a new chat (or one from before chats had their own) starts on the default.
+    const ownPick = into?.modelPick ?? null
+    const pick = ownPick ?? state.chatPick(null)
+    const selection = selectionOf(pick, state.providers, settings)
     // Adaptive: the model and effort this message needs (shared/adaptive.ts); the selected model when nothing fits.
-    const route = settings.adaptiveModel ? adaptiveRoute(text, options.attachments ?? [], into, state, cli) : null
+    const route = pick.adaptive ? adaptiveRoute(text, options.attachments ?? [], into, pick, state, cli) : null
     // Chat on an agent engine (a Codex model): the engine's own model, not a provider's.
-    const engine = route ? (route.option.engine === 'native' ? null : route.option.engine) : (settings.selectedEngine ?? null)
-    const engineModel = route ? route.option.modelId : (settings.selectedEngineModel ?? '')
+    const engine = route ? (route.option.engine === 'native' ? null : route.option.engine) : pick.engine
+    const engineModel = route ? route.option.modelId : pick.engineModel
     const model = route ? route.option.model : engine ? null : selection.model
     const effort = route?.effort ?? settings.effort
+    // A default the user never picked becomes the chat's choice once it runs,
+    // so connecting another provider later doesn't move the chat to its model.
+    // The chat keeps it as its own from here on, as a new chat keeps the default it started on.
+    const kept: ChatModelPick = model && !route && selection.status === 'default' ? { ...pick, providerId: model.providerId, modelId: model.id } : pick
     // Adaptive's picks are its own, not the user's: they don't become the selected or a recent model.
     if (model && !route) {
-      // A default the user never picked becomes their choice once they use it,
-      // so connecting another provider later doesn't move the chat to its model.
-      // Whatever runs counts as a recent pick, newest first.
+      // Whatever runs counts as a recent pick, newest first. Running on the
+      // default makes it the user's choice there too, as it was before chats had their own.
       const key = modelKey(model.providerId, model.id)
       const patch: DeepPartial<Settings> = {
-        ...(selection.status === 'default' ? { selectedModelId: model.id, selectedProviderId: model.providerId } : {}),
+        ...(selection.status === 'default' && !ownPick ? { selectedModelId: model.id, selectedProviderId: model.providerId } : {}),
         ...(settings.recentModels?.[0] !== key ? { recentModels: withRecent(settings.recentModels, key) } : {})
       }
       if (Object.keys(patch).length > 0) void get().patchSettings(patch)
@@ -1319,6 +1367,7 @@ export const useApp = create<AppState>((set, get) => ({
         unread: false,
         modelId: engine ? engineModel || engine : (model?.id ?? null),
         effort,
+        modelPick: kept,
         ...(state.pendingTemporary ? { temporary: true } : {}),
         ...(goal ? { goal } : {})
       }
@@ -1330,7 +1379,13 @@ export const useApp = create<AppState>((set, get) => ({
       const target = chat
       chats = state.chats.map((c) =>
         c.id === target.id
-          ? { ...c, messages: [...c.messages, userMessage, assistantMessage], updatedAt: now, ...(goal ? { goal } : {}) }
+          ? {
+              ...c,
+              messages: [...c.messages, userMessage, assistantMessage],
+              updatedAt: now,
+              ...(c.modelPick === kept ? {} : { modelPick: kept }),
+              ...(goal ? { goal } : {})
+            }
           : c
       )
     }
@@ -1482,8 +1537,10 @@ export const useApp = create<AppState>((set, get) => ({
         archived: false,
         pinned: false,
         unread: false,
-        modelId: state.modelSelection().model?.id ?? null,
+        modelId: state.defaultModel()?.id ?? null,
         effort: settings.effort,
+        // Started from a new chat: it goes on with the model the composer showed, the default.
+        modelPick: state.chatPick(null),
         ...(state.pendingTemporary ? { temporary: true } : {})
       }
       const made = chat
@@ -1748,14 +1805,28 @@ export const useApp = create<AppState>((set, get) => ({
     // The effort stays as chosen: each request clamps it to what the model
     // takes (shared/effort.ts), so switching to a model without Max and back
     // does not quietly lose the Max the user picked.
-    void get().patchSettings({
-      selectedModelId: modelId,
-      selectedProviderId: chosenProvider,
-      // A provider's model: Chat no longer runs on an engine, nor picks for itself.
-      selectedEngine: null,
-      adaptiveModel: false,
-      ...(chosenProvider ? { recentModels: withRecent(get().settings?.recentModels, modelKey(chosenProvider, modelId)) } : {})
-    })
+    // A provider's model: the chat no longer runs on an engine, nor picks for itself.
+    get().setChatModel(
+      { providerId: chosenProvider, modelId, engine: null, engineModel: '', adaptive: false },
+      chosenProvider ? { recentModels: withRecent(get().settings?.recentModels, modelKey(chosenProvider, modelId)) } : {}
+    )
+  },
+
+  setChatModel(change, extra = {}) {
+    const state = get()
+    if (!state.settings) return
+    const chat = state.activeChat()
+    const before = state.chatPick(null)
+    const next: ChatModelPick = { ...(chat?.modelPick ?? before), ...change }
+    // The open chat runs on it from now on; chats that ran on the default keep the model they had.
+    const chats = withModelPick(state.chats, chat?.id ?? null, before, next)
+    if (chats !== state.chats) {
+      set({ chats })
+      persistChats()
+    }
+    // And the next new chat starts on it.
+    const patch: DeepPartial<Settings> = { ...(samePick(before, next) ? {} : pickSettings(next)), ...extra }
+    if (Object.keys(patch).length > 0) void state.patchSettings(patch)
   },
 
   toggleFavorite(modelId, providerId) {
@@ -1805,20 +1876,25 @@ export const useApp = create<AppState>((set, get) => ({
   },
 
   modelSelection() {
-    const { providers, settings } = get()
-    // Cached like `availableModels`: settings change identity on every patch, providers on every refresh.
-    if (selectionCache && selectionCache.providers === providers && selectionCache.settings === settings) return selectionCache.selection
-    const selection = resolveSelection(
-      { providerId: settings?.selectedProviderId ?? null, modelId: settings?.selectedModelId ?? null },
-      providers,
-      { favorites: settings?.favoriteModels, recents: settings?.recentModels }
-    )
-    selectionCache = { providers, settings, selection }
-    return selection
+    const state = get()
+    // Cached like `availableModels`, on the open chat's choice: the same choice gives the same object.
+    return selectionOf(state.chatPick(state.activeChatId), state.providers, state.settings)
   },
 
   currentModel() {
     return get().modelSelection().model
+  },
+
+  chatPick(chatId) {
+    const { chats, settings } = get()
+    const fallback = defaultPickOf(settings)
+    if (!chatId) return fallback
+    return chats.find((c) => c.id === chatId)?.modelPick ?? fallback
+  },
+
+  defaultModel() {
+    const { providers, settings } = get()
+    return selectionOf(defaultPickOf(settings), providers, settings).model
   },
 
   activeChat() {

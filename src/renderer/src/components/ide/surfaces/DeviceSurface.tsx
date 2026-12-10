@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react'
-import { RefreshCw, RotateCcwSquare, Smartphone, Tablet } from 'lucide-react'
+import { RefreshCw, RotateCcwSquare, Smartphone, Tablet } from '../../icons'
 import { isMac } from '../../../lib/platform'
 import { useBrowser, hostOf } from '../../browser/browserStore'
 import { useDockPlace } from '../dockPlace'

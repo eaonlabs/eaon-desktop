@@ -1,7 +1,19 @@
 # Provider logos
 
-The `.svg` tiles in this folder (all but `mistral.svg`) are built from
-[Lobe Icons](https://github.com/lobehub/lobe-icons)
+These are each brand's own mark, built by `scripts/make-brand-logos.mjs`:
+the tiles `openai.svg`, `anthropic.svg`, `azure.svg`, `groq.svg`, `xai.svg`,
+`huggingface.svg`, `ollama.svg`, `openrouter.svg`, `mistral.svg`,
+`deepseek.svg`, `cohere.svg`, `perplexity.svg`, `cerebras.svg`,
+`cloudflare.svg`, `kimi.svg`, `codex.svg`, `opencode.svg`, `vercel.svg`,
+`githubcopilot.svg`, `grok.svg`, `cursor.svg`, `kilocode.svg`, `kiro.svg`,
+`openclaw.svg` and `warp.svg`; `gemini.svg` and `antigravity.svg`, bare;
+and in `marks/`, `openai`, `azure`, `gemini`, `xai`, `grok`,
+`huggingface`, `mistral`, `ollama`, `openrouter`, `deepseek`, `cohere`,
+`perplexity`, `cerebras`, `cloudflare`, `codex`, `vercel`,
+`githubcopilot`, `cursor`, `pi` and `claudecode`.
+
+The other `.svg` tiles in this folder, and the marks in `marks/` cut from
+them, are built from [Lobe Icons](https://github.com/lobehub/lobe-icons)
 (`@lobehub/icons-static-svg` 1.95.1) by `scripts/make-provider-tiles.py`,
 under the MIT License:
 
@@ -34,28 +46,17 @@ beyond that, so check before using them anywhere else, such as marketing.
 team, and identifies Claude Code wherever Eaon shows it (the ADE, Connect apps,
 Link accounts). It replaced the Lobe Icons tile `claudecode.svg`.
 
-In `marks/`, `cursor.svg`, `grok.svg` and `amp.svg` are Lobe Icons' `cursor`,
-`grok` and `amp-color` from the same package, bare (no tile), for the coding
-CLIs Settings → Usage counts. `droid.svg` is Factory's own favicon
+In `marks/`, `amp.svg` is Lobe Icons' `amp-color` from the same package,
+bare (no tile), for the coding CLIs Settings → Usage counts. `droid.svg` is Factory's own favicon
 (factory.ai/favicon.svg, as in `../apps/droid.svg`) with its black tile taken
 out.
 
-The terminal tiles `cursor.svg`, `grok.svg`, `amp.svg`, `cline.svg`,
-`goose.svg`, `kilocode.svg`, `junie.svg`, `kiro.svg` and `openhands.svg` are
-Lobe Icons' `cursor`, `grok`, `amp-color`, `cline`, `goose`, `kilocode`,
-`junie-color`, `kiro-color` and `openhands-color` from the same package, laid
-on a tile like the others (Kiro's has its own). `droid.svg` is the mark in
-`marks/droid.svg` on a black tile.
-`codebuddy.svg`, `qoder.svg`, `trae.svg`, `hermes.svg` and `openclaw.svg`
-are Lobe Icons' `codebuddy-color`, `qoder-color`, `trae-color`, `hermesagent`
-and `openclaw-color`, on the same black tile.
-
-`warp.png` is Warp's own app icon (from Warp.app's `AppIcon.icns`, cropped
-to the icon), as Lobe Icons has no Warp mark. It belongs to Warp and
-identifies its CLI in the ADE.
+The terminal tiles `amp.svg`, `cline.svg`, `goose.svg`, `junie.svg` and
+`openhands.svg` are Lobe Icons' `amp-color`, `cline`, `goose`,
+`junie-color` and `openhands-color` from the same package, laid on a tile like
+the others. `droid.svg` is the mark in `marks/droid.svg` on a black tile.
+`codebuddy.svg`, `qoder.svg`, `trae.svg` and `hermes.svg` are Lobe Icons'
+`codebuddy-color`, `qoder-color`, `trae-color` and `hermesagent`, on the
+same black tile.
 
 `marks/generic-agent.svg` is an original mark drawn for Eaon (a rounded square and a dot). It belongs to no one else.
-
-`marks/pi.svg` is Pi's own logo (https://pi.dev/logo-auto.svg, as Pi's README
-shows it), cropped to the mark. It belongs to Pi's owners and identifies the
-coding agent in Usage & limits.

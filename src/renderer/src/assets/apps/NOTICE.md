@@ -10,7 +10,7 @@ the app Eaon connects to.
 | `droid.svg` | Droid (Factory) | factory.ai/favicon.svg |
 | `hermes.png` | Hermes Agent / Hermes Desktop (Nous Research) | hermes-agent.nousresearch.com/icon.png |
 | `ohmypi.svg` | Oh My Pi | omp.sh/favicon.svg |
-| `openclaw.svg` | OpenClaw | openclaw.ai/favicon.svg |
+| `openclaw.svg` | OpenClaw | its own mark, built by `scripts/make-brand-logos.mjs` |
 | `pi.svg` | Pi | pi.dev/favicon.svg, the same paths on a fixed dark tile (the original switches colour with the system theme) |
 | `poolside.png` | Poolside | poolside.ai/favicon/apple-touch-icon.png, resized to 128px |
 
