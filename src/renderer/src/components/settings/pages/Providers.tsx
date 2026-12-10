@@ -36,11 +36,14 @@ import { LinkAccounts } from '../../LinkAccounts'
 import { matchesSearch } from '@shared/searchWords'
 import { formatAllowance, formatEndDay, FREE_PROVIDER_ID, type FreeCreditsStatus } from '@shared/freeCredits'
 import { SpeechMark, SpeechToTextDetail } from './SpeechToText'
+import { TextToSpeechDetail, TtsMark } from './TextToSpeech'
 import { SPEECH_SETTINGS } from '../../../lib/localSpeech'
 
 /** The list's Speech to text row, which isn't a provider: it picks one for dictation. */
 /** Speech to text's row: not a provider, but where the speech model is picked. */
 const SPEECH = SPEECH_SETTINGS
+/** Text to speech's row: not a provider either, but where the voice that reads replies aloud is picked. */
+const TTS = '__tts'
 
 /** The plan's own CLI, named for the button that opens it in the ADE. */
 const PLAN_CLI = { claude: 'Claude Code', antigravity: 'Antigravity', codex: 'Codex' } as const
@@ -199,11 +202,13 @@ export function ProvidersPage(): JSX.Element {
   const showingEvent = offeringEvent && (selectedId === EVENT_ROW || selectedId === FREE_PROVIDER_ID)
   // Speech to text isn't a provider: a row of its own that picks one for dictation.
   const speechMatches = matchesSearch(query, 'speech to text dictation voice whisper transcribe')
+  const ttsMatches = matchesSearch(query, 'text to speech read aloud voice tts')
   // The Codex row sits with the subscriptions, so their heading stays for it when no subscription matches.
   const listed = groups.filter((group) => group !== eaonGroup)
   if (codexMatches && !listed.some((group) => group.id === 'subscription'))
     listed.splice(0, 0, { ...GROUPS.find((group) => group.id === 'subscription')!, providers: [] })
   const showingSpeech = selectedId === SPEECH
+  const showingTts = selectedId === TTS
 
   return (
     <div className="providers-shell">
@@ -241,19 +246,27 @@ export function ProvidersPage(): JSX.Element {
                   key={provider.id}
                   provider={provider}
                   pending={auth[provider.id]?.state === 'pending'}
-                  active={!showingCodex && !showingSpeech && !showingEvent && provider.id === selected?.id}
+                  active={!showingCodex && !showingSpeech && !showingTts && !showingEvent && provider.id === selected?.id}
                   onClick={() => setSelectedId(provider.id)}
                 />
               ))}
             </div>
           )}
-          {speechMatches && (
+          {(speechMatches || ttsMatches) && (
             <div>
               <div className="providers-list__group">Voice</div>
-              <button className="provider-row" data-active={showingSpeech || undefined} onClick={() => setSelectedId(SPEECH)}>
-                <SpeechMark size={ROW_LOGO} />
-                <span className="provider-row__label">Speech to text</span>
-              </button>
+              {speechMatches && (
+                <button className="provider-row" data-active={showingSpeech || undefined} onClick={() => setSelectedId(SPEECH)}>
+                  <SpeechMark size={ROW_LOGO} />
+                  <span className="provider-row__label">Speech to text</span>
+                </button>
+              )}
+              {ttsMatches && (
+                <button className="provider-row" data-active={showingTts || undefined} onClick={() => setSelectedId(TTS)}>
+                  <TtsMark size={ROW_LOGO} />
+                  <span className="provider-row__label">Text to speech</span>
+                </button>
+              )}
             </div>
           )}
           {listed.map((group) => (
@@ -267,7 +280,7 @@ export function ProvidersPage(): JSX.Element {
                   key={provider.id}
                   provider={provider}
                   pending={auth[provider.id]?.state === 'pending'}
-                  active={!showingCodex && !showingSpeech && !showingEvent && provider.id === selected?.id}
+                  active={!showingCodex && !showingSpeech && !showingTts && !showingEvent && provider.id === selected?.id}
                   onClick={() => setSelectedId(provider.id)}
                 />
               ))}
@@ -285,6 +298,8 @@ export function ProvidersPage(): JSX.Element {
           <CodexEngineDetail engine={codex} onOpenProvider={(id) => setSelectedId(id)} />
         ) : showingSpeech ? (
           <SpeechToTextDetail onOpenProvider={setSelectedId} />
+        ) : showingTts ? (
+          <TextToSpeechDetail onOpenProvider={setSelectedId} />
         ) : selected && (
           <ProviderDetail
             key={selected.id}
