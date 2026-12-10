@@ -3,6 +3,7 @@
 import type { AskQuestion } from './askQuestions'
 import type { AppControlSettings } from './appControl'
 import type { WorkerMail } from './workers'
+import type { CallSettings, VoiceCallRecord } from './voiceCall'
 import type { ProviderHealth, ProviderIssue } from './providers'
 import type { EngineId, ModelSource } from './engines'
 import type { AgentPermission, AgentPermissionChoice } from './agentPermissions'
@@ -288,6 +289,8 @@ export interface ChatMessage {
   mail?: WorkerMail[]
   /** Workers: set when a scheduled heartbeat woke this turn — the worker's own note. */
   heartbeat?: string
+  /** Workers: a voice chat that ended. The thread shows "Voice chat · 01:08"; the model reads its transcript. */
+  call?: VoiceCallRecord
   /** Chat: work handed to a worker from here, and what it said back (a card in place of the reply). */
   handoff?: ChatHandoff
 }
@@ -856,6 +859,8 @@ export interface Settings {
     speechModelId: string | null
     /** Text to speech: what reads replies aloud (shared/tts.ts). Absent picks automatically. */
     tts?: TtsSettings
+    /** Voice chat with workers (shared/voiceCall.ts). Absent until first changed. */
+    call?: CallSettings
   }
   codeIndex: {
     /** Provider used for embeddings; null means keyword-only search. */
