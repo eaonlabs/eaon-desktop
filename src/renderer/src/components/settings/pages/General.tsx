@@ -101,6 +101,13 @@ export function GeneralPage(): JSX.Element {
           <Row title="Prevent sleep while running" description="Keep the computer awake while the assistant works on a task">
             <Switch label="Prevent sleep while running" checked={g.preventSleep} onChange={(on) => void patchSettings({ general: { preventSleep: on } })} />
           </Row>
+          <Row
+            title="Carry on interrupted work"
+            description="When Eaon closes or crashes while an agent is working, it picks up where it left off the next time Eaon opens"
+            more="A chat’s unfinished reply goes on, and on a Mac or Linux so does an agent in an ADE terminal: Claude Code, Codex, OpenCode or Eaon Code, back in its own conversation. Work cut off more than a day earlier stays as it is."
+          >
+            <Switch label="Carry on interrupted work" checked={g.carryOn !== false} onChange={(on) => void patchSettings({ general: { carryOn: on } })} />
+          </Row>
           <Row title="Notify me when an agent needs me" description="A system notification when a task finishes or an agent waits for your OK, while Eaon isn’t in front">
             <Switch
               label="Notify me when an agent needs me"

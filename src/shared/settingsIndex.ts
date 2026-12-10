@@ -63,6 +63,7 @@ export const SETTINGS_ROWS: SettingsRowEntry[] = [
   { page: "general", title: "Open on launch", description: "The tab Eaon opens in", section: "Startup" },
   { page: "general", title: "Launch at login", description: "Start Eaon in the background when you log in, so scheduled tasks run", section: "Startup" },
   { page: "general", title: "Prevent sleep while running", description: "Keep the computer awake while the assistant works on a task", section: "Startup" },
+  { page: "general", title: "Carry on interrupted work", description: "When Eaon closes or crashes while an agent is working, it picks up where it left off the next time Eaon opens", section: "Startup" },
   { page: "general", title: "Notify me when an agent needs me", description: "A system notification when a task finishes or an agent waits for your OK, while Eaon isn’t in front", section: "Startup" },
   { page: "general", title: "Quick chat shortcut", description: "Open a new chat from any app with", section: "Chat" },
   { page: "general", title: "Auto-compact long chats", description: "Summarize older messages when a chat nears the model’s limit, so it can keep going", section: "Chat" },

@@ -163,6 +163,7 @@ interface SwitchSpec {
 
 const SWITCHES: SwitchSpec[] = [
   { id: 'preventSleep', title: 'Prevent sleep while running', keywords: 'awake caffeinate', read: (s) => s.general.preventSleep, patch: (on) => ({ general: { preventSleep: on } }) },
+  { id: 'carryOn', title: 'Carry on interrupted work', keywords: 'resume restart reopen quit crash continue', read: (s) => s.general.carryOn !== false, patch: (on) => ({ general: { carryOn: on } }) },
   { id: 'autoCompact', title: 'Auto-compact long chats', keywords: 'context summarize', read: (s) => s.context.autoCompact, patch: (on) => ({ context: { autoCompact: on } }) },
   { id: 'pointerCursors', title: 'Use pointer cursors', keywords: 'hand cursor hover', read: (s) => s.appearance.pointerCursors, patch: (on) => ({ appearance: { pointerCursors: on } }) },
   { id: 'fontSmoothing', title: 'Font smoothing', keywords: 'anti-aliasing text', read: (s) => s.appearance.fontSmoothing, patch: (on) => ({ appearance: { fontSmoothing: on } }) },

@@ -6,6 +6,7 @@ All notable changes to Eaon are documented here. Format loosely follows
 ## [Unreleased]
 
 ### Added
+- **Interrupted work carries on when Eaon opens.** Close Eaon (or have it crash, or the computer restart) while an agent is working, and the next time Eaon opens it picks up where it left off. A chat's unfinished reply goes on. On a Mac or Linux, so does a Claude Code, Codex, OpenCode or Eaon Code agent in an ADE terminal: it comes back in its own conversation and is told to carry on, even in a session you haven't opened yet. Each agent is asked to check what had already finished before repeating anything. Work cut off more than a day earlier stays as it is, and Settings → General → Carry on interrupted work turns it off.
 - **Choose the account Swarm runs on.** Settings → Agent swarm picks which connected account and model Swarm's sub-agents use, apart from the chat's, and how many work at once (2 to 6, 4 as before). With no model chosen they use the chat's model when that account has it. The Swarm chip in the composer names the choice, turns amber with the reason when that account isn't ready, and opens the page when clicked.
 
 ### Changed
