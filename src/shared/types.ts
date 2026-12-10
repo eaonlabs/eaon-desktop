@@ -8,6 +8,7 @@ import type { EngineId, ModelSource } from './engines'
 import type { AgentPermission, AgentPermissionChoice } from './agentPermissions'
 import type { CloudEnvironment, SessionPlace } from './environments'
 import type { AppTab } from './tabs'
+import type { TtsSettings } from './tts'
 
 /**
  * Wire format a provider speaks. `openai-responses` is OpenAI's Responses API
@@ -853,6 +854,8 @@ export interface Settings {
   voice: {
     speechProviderId: string | null
     speechModelId: string | null
+    /** Text to speech: what reads replies aloud (shared/tts.ts). Absent picks automatically. */
+    tts?: TtsSettings
   }
   codeIndex: {
     /** Provider used for embeddings; null means keyword-only search. */
