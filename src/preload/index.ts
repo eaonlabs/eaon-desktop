@@ -56,6 +56,7 @@ import { agentBrowserApi } from './features/agentBrowser'
 import { emailApi } from './features/email'
 import { tradingApi } from './features/trading'
 import { voiceApi } from './features/voice'
+import { voiceCallApi } from './features/voiceCall'
 import { providerUsageApi } from './features/providerUsage'
 import { agentProvidersApi } from './features/agentProviders'
 import { gatewayApi } from './features/gateway'
@@ -392,6 +393,7 @@ const fullApi = {
   email: emailApi,
   trading: tradingApi,
   voice: voiceApi,
+  call: voiceCallApi,
   providerUsage: providerUsageApi,
   agentProviders: agentProvidersApi,
   gateway: gatewayApi,
