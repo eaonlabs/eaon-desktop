@@ -5,7 +5,8 @@ import type { Feature } from './types'
 import { loginShell, PtyManager, type RestorePlan } from './terminals/ptyManager'
 import { quoteArg, quoteCommand, shellKindOf, type ShellKind } from './terminals/shellQuote'
 import { AGENT_KINDS, setAgentScript, setExtraAgentBin } from './terminals/agentSessions'
-import { PaneRecords, restoredScreen } from './terminals/paneRecords'
+import { PaneRecords, restoredScreen, type PaneRecord } from './terminals/paneRecords'
+import { CARRY_ON_MS, CARRY_ON_PROMPT } from '@shared/carryOn'
 import { outsidePaneEnv } from './terminals/outsidePanes'
 import { cwdsOf, SessionWatch } from './terminals/sessionWatch'
 import { onPath, refreshWindowsPath } from '../shellEnv'
@@ -262,14 +263,26 @@ function isDir(dir: string | undefined): dir is string {
  * the pane's shell whole, so nothing in it is run; one line, as the ADE makes it.
  */
 export function promptLine(req: TerminalSpawnRequest, kind: ShellKind = paneShellKind()): TerminalSpawnRequest {
-  let prompt = req.prompt?.replace(/[\r\n]+/g, ' ').trim()
-  const style = req.agent ? PROMPT_ARG[req.agent] : undefined
-  if (!prompt || req.resume || !req.command || !style) return req
+  if (!req.prompt || req.resume || !req.command || !req.agent) return req
+  const command = withTask(req.command, req.agent, req.prompt, kind)
+  return command ? { ...req, command } : req
+}
+
+/**
+ * `command` with a task on it, the way `agent` takes one on its command line
+ * (PROMPT_ARG): null for an agent that takes none, or an empty task. After a
+ * resume too (`claude --resume <id> '<task>'`, `codex resume <id> '<task>'`),
+ * which is how an agent cut off by a quit is told to carry on.
+ */
+export function withTask(command: string, agent: TerminalAgentId, task: string, kind: ShellKind = paneShellKind()): string | null {
+  let prompt = task.replace(/[\r\n]+/g, ' ').trim()
+  const style = PROMPT_ARG[agent]
+  if (!prompt || !style) return null
   // Windows PowerShell 5.1 hands an argument's double quotes to the program
   // unescaped, and cmd can't escape one inside quotes: either way the task
   // would arrive cut in pieces. It reads the same with single ones.
   if (kind !== 'posix') prompt = prompt.replace(/"/g, "'")
-  return { ...req, command: `${req.command} ${style === 'positional' ? '' : `${style} `}${quoteArg(prompt, kind)}` }
+  return `${command} ${style === 'positional' ? '' : `${style} `}${quoteArg(prompt, kind)}`
 }
 
 export function resumeLine(req: TerminalSpawnRequest): TerminalSpawnRequest {
@@ -304,7 +317,17 @@ export interface TerminalsOptions {
   settleMs?: number
   /** Where `eaon-term` and the panes' MCP files go (default: userData/ade). */
   bridgeDir?: string
+  /** How long after starting the panes a quit cut off mid-task are started again (default: a couple of seconds, once the window is up). */
+  carryOnDelayMs?: number
 }
+
+/** How often each pane's agent is checked for being at work, for the record a crash leaves behind. */
+const BUSY_CHECK_MS = 5000
+/** Panes cut off mid-task start this long after Eaon does, so the window comes up first. */
+const CARRY_ON_DELAY_MS = 2500
+
+/** Whether Settings → General says to carry on interrupted work (shared/carryOn.ts). */
+const carryOnWanted = (): boolean => store.getSettings().general?.carryOn !== false
 
 /**
  * The ADE's terminals: shells for the grid, and bringing them back after a
@@ -356,6 +379,15 @@ export function createTerminals(options: TerminalsOptions = {}): Feature & {
   const codexHomes = new Map<string, string | null>()
   /** Panes on other machines, by id, for ending their tmux session there when they are closed. */
   const remotePanes = new Map<string, SshHost>()
+  /**
+   * Each pane's start while it is under way: the window asking for a pane
+   * that is being started already (a pane cut off mid-task starts as Eaon
+   * does) joins that start rather than making a second shell beside it.
+   */
+  const starting = new Map<string, Promise<TerminalSpawnResult>>()
+  /** Eaon is quitting: the shells it ends are not agents finishing their work. */
+  let quitting = false
+  let busyTimer: NodeJS.Timeout | null = null
 
   const paneRecords = (): PaneRecords => {
     if (!records) {
@@ -417,6 +449,10 @@ export function createTerminals(options: TerminalsOptions = {}): Feature & {
     const commandOf = (id: TerminalAgentId): string | null => installed.find((a) => a.id === id && a.installed)?.command ?? null
 
     if (rec) {
+      // Its agent was cut off mid-task: back in its conversation, it is told to
+      // carry on (shared/carryOn.ts). Once — this launch has used it up.
+      const carryOn = cutOff(rec)
+      if (rec.busy) paneRecords().setBusy(req.paneId, false)
       const cwd = isDir(rec.cwd) ? rec.cwd : req.cwd
       if (rec.agent === 'shell') return { agent: 'shell', plan: { cwd, command: rec.program ?? null, screen } }
       const command = commandOf(rec.agent)
@@ -429,8 +465,9 @@ export function createTerminals(options: TerminalsOptions = {}): Feature & {
       }
       const kind = AGENT_KINDS[rec.agent]
       if (rec.sessionId && (await kind.resumable(cwd, rec.sessionId).catch(() => false))) {
+        const line = kind.resume(command, rec.sessionId)
         // The agent draws its own conversation again; the old screen would only repeat it.
-        return { agent: rec.agent, plan: { cwd, command: kind.resume(command, rec.sessionId), screen: null } }
+        return { agent: rec.agent, plan: { cwd, command: (carryOn && withTask(line, rec.agent, CARRY_ON_PROMPT)) || line, screen: null } }
       }
       return { agent: rec.agent, plan: { cwd, command, screen } }
     }
@@ -451,8 +488,44 @@ export function createTerminals(options: TerminalsOptions = {}): Feature & {
     return { agent, plan: { cwd: req.cwd, command: line, screen } }
   }
 
+  /** Whether a pane's record says its agent was cut off mid-task recently enough, and Settings say, to carry on. */
+  const cutOff = (rec: PaneRecord): boolean =>
+    rec.busy === true && rec.agent !== 'shell' && Date.now() - rec.at <= CARRY_ON_MS && carryOnWanted()
+
+  /** Notes which panes' agents are at work, so a crash too leaves the next launch knowing whom it cut off. */
+  const noteBusy = (working: (paneId: string) => boolean): void => {
+    if (!records) return
+    for (const paneId of manager.pids().keys()) {
+      const rec = records.get(paneId)
+      if (rec && rec.agent !== 'shell') records.setBusy(paneId, working(paneId))
+    }
+  }
+  const isWorking = (paneId: string): boolean => control.status(paneId) === 'working'
+
+  /**
+   * The panes whose agent the last quit (or a crash) cut off mid-task start
+   * now, rather than when the window first shows them, so the work goes on in
+   * sessions nobody has opened yet. Their restore tells them to carry on.
+   */
+  const carryOnAtLaunch = async (): Promise<void> => {
+    if (quitting || !carryOnWanted()) return
+    for (const [cwd, list] of Object.entries(readLayout())) {
+      if (remoteLocation(cwd)) continue
+      for (const pane of list) {
+        const rec = paneRecords().get(pane.id)
+        if (quitting || !rec || rec.agent === 'shell' || !cutOff(rec) || !rec.sessionId || !PROMPT_ARG[rec.agent]) continue
+        if (manager.has(pane.id) || restored.has(pane.id) || starting.has(pane.id)) continue
+        // Only one there is a conversation to go back to: a fresh agent nobody asked for would be no help.
+        if (!(await AGENT_KINDS[rec.agent].resumable(isDir(rec.cwd) ? rec.cwd : cwd, rec.sessionId).catch(() => false))) continue
+        await launchFor(cwd, pane).catch(() => undefined)
+      }
+    }
+  }
+
   /** Puts down what each live pane was doing, for its next launch. Before the shells are killed. */
   const rememberPanes = async (): Promise<void> => {
+    // Which agents are at work as Eaon closes, read before the looks below take their time.
+    const working = new Set([...manager.pids().keys()].filter(isWorking))
     // One last look — an agent quit in the last few seconds is not still running.
     if (watch) await Promise.race([watch.tick(), new Promise((resolve) => setTimeout(resolve, 1000))])
     watch?.stop()
@@ -468,6 +541,8 @@ export function createTerminals(options: TerminalsOptions = {}): Feature & {
         if (!rec || rec.agent === 'shell') recs.set(paneId, { agent: 'shell', ...(rec?.program ? { program: rec.program } : {}), cwd: cwds.get(pid) ?? rec?.cwd })
       }
     }
+    // The agents this quit cuts off mid-task carry on when Eaon opens again (shared/carryOn.ts).
+    noteBusy((paneId) => working.has(paneId))
     for (const paneId of live.keys()) recs.saveScrollback(paneId, manager.historyOf(paneId))
     recs.flush()
   }
@@ -537,8 +612,23 @@ export function createTerminals(options: TerminalsOptions = {}): Feature & {
     return out
   }
 
-  /** Starts a pane's shell (its restore, the first time this run), or reattaches to the one it has. */
-  const spawnPane = async (req: TerminalSpawnRequest): Promise<TerminalSpawnResult> => {
+  /**
+   * Starts a pane's shell (its restore, the first time this run), or
+   * reattaches to the one it has. A pane already being started (one cut off
+   * mid-task starts as Eaon does, while the window may be asking for it too)
+   * is joined once that start is done, so it gets the shell made, not another.
+   */
+  const spawnPane = (req: TerminalSpawnRequest): Promise<TerminalSpawnResult> => {
+    const under = starting.get(req.paneId)
+    if (under) return under.then(() => spawnPane(req), () => spawnPane(req))
+    const run = spawnPaneNow(req).finally(() => {
+      if (starting.get(req.paneId) === run) starting.delete(req.paneId)
+    })
+    starting.set(req.paneId, run)
+    return run
+  }
+
+  const spawnPaneNow = async (req: TerminalSpawnRequest): Promise<TerminalSpawnResult> => {
       // A friend's terminal (rc/guestTerminals.ts) only ever runs in its sandbox,
       // started by startGuest. One of yours under its id is a shell they could type into.
       if (/^guest-/.test(req.paneId)) return { ok: false, error: 'That terminal is a friend’s. It only runs locked, in its own sandbox.' }
@@ -599,6 +689,8 @@ export function createTerminals(options: TerminalsOptions = {}): Feature & {
     if (channel === 'terminal:exit') {
       st.exited = true
       st.working = false
+      // Its shell ended (closed, restarted, put to sleep): nothing there was cut off. Not so for the shells a quit ends.
+      if (!quitting) records?.setBusy(paneId, false)
       return
     }
     if (typeof data !== 'string') return
@@ -747,6 +839,11 @@ export function createTerminals(options: TerminalsOptions = {}): Feature & {
         (paneId, agent, program) => send('terminal:agent', { paneId, agent, ...(program ? { program } : {}) })
       )
       watch.start()
+      // Which agents are at work, kept as it changes: a crash gives no warning to note it then.
+      busyTimer = setInterval(() => noteBusy(isWorking), BUSY_CHECK_MS)
+      busyTimer.unref?.()
+      // Agents the last quit or a crash cut off mid-task pick up again (shared/carryOn.ts).
+      setTimeout(() => void carryOnAtLaunch().catch(() => undefined), options.carryOnDelayMs ?? CARRY_ON_DELAY_MS).unref?.()
 
       // Asked again whenever the ADE is looked at, so a CLI installed since shows up. On
       // Windows the PATH Eaon started with doesn't have what was installed after it.
@@ -806,6 +903,8 @@ export function createTerminals(options: TerminalsOptions = {}): Feature & {
       })
     },
     shutdown: async () => {
+      quitting = true
+      if (busyTimer) clearInterval(busyTimer)
       await rememberPanes().catch(() => undefined)
       await manager.shutdown()
       await bridge?.close()

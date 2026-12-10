@@ -15,7 +15,9 @@ import {
 } from '../src/main/features/terminals/agentSessions'
 import { PaneRecords, restoredScreen, SCROLLBACK_BYTES } from '../src/main/features/terminals/paneRecords'
 import { agentUnder, byParent, foregroundUnder, programLine, SessionWatch, type Proc, type WatchDeps } from '../src/main/features/terminals/sessionWatch'
-import { createTerminals } from '../src/main/features/terminals'
+import { createTerminals, withTask } from '../src/main/features/terminals'
+import { store } from '../src/main/store'
+import { CARRY_ON_MS, CARRY_ON_PROMPT } from '@shared/carryOn'
 import { currentPane, knownAgent, TERMINAL_AGENT_IDS, type TerminalAgent, type TerminalAgentId, type TerminalSpawnResult } from '@shared/terminals'
 
 /**
@@ -702,6 +704,195 @@ setInterval(() => {}, 1000)
   // Quit again: the screen it came back with is kept along with what it printed since.
   const kept = readFileSync(join(dir, 'scrollback', 'pane-b.log'), 'utf8')
   assert.ok(kept.includes('MARKER-42') && kept.includes(sub))
+})
+
+/* --------------------------------------------------------------- carrying on */
+
+test('a pane records whether its agent is at work, keeps it across a move, and drops it for another conversation', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'eaon-busy-'))
+  const recs = new PaneRecords(dir)
+  recs.set('pane-a', { agent: 'claude', sessionId: ID_A, cwd: project })
+  recs.setBusy('pane-a', true)
+  recs.setBusy('pane-nobody', true)
+  assert.equal(recs.get('pane-nobody'), null, 'only a pane with a record is marked')
+  recs.flush()
+  assert.equal(new PaneRecords(dir).get('pane-a')?.busy, true, 'a crash leaves it on disk')
+
+  // The same conversation, somewhere else: still at work.
+  recs.set('pane-a', { agent: 'claude', sessionId: ID_A, cwd: join(project, 'sub') })
+  assert.equal(recs.get('pane-a')?.busy, true)
+  // Another conversation is another task.
+  recs.set('pane-a', { agent: 'claude', sessionId: ID_B, cwd: project })
+  assert.equal(recs.get('pane-a')?.busy, undefined)
+  recs.setBusy('pane-a', true)
+  recs.setBusy('pane-a', false)
+  recs.flush()
+  assert.equal('busy' in JSON.parse(readFileSync(join(dir, 'panes.json'), 'utf8'))['pane-a'], false)
+  rmSync(dir, { recursive: true, force: true })
+})
+
+test('an agent is told to carry on after its resume, the way it takes a task', () => {
+  const claude = withTask(AGENT_KINDS.claude.resume('claude', ID_A), 'claude', CARRY_ON_PROMPT, 'posix')
+  assert.equal(claude, `claude --resume ${ID_A} '${CARRY_ON_PROMPT}'`)
+  // `codex resume [SESSION_ID] [PROMPT]`.
+  assert.equal(withTask(AGENT_KINDS.codex.resume('codex', ID_A), 'codex', 'go on', 'posix'), `codex resume ${ID_A} 'go on'`)
+  assert.equal(withTask(AGENT_KINDS.opencode.resume('opencode', 'ses_abc'), 'opencode', 'go on', 'posix'), "opencode --session ses_abc --prompt 'go on'")
+  // An agent with no way to take a task on its command line comes back in its conversation, and no more.
+  assert.equal(withTask(AGENT_KINDS.antigravity.resume('agy', ID_A), 'antigravity', 'go on', 'posix'), null)
+  assert.equal(withTask('claude', 'claude', '  \n ', 'posix'), null)
+})
+
+test('quitting with an agent at work starts it again on its own, told to carry on; an idle one just comes back', { skip: process.platform === 'win32', timeout: 60_000 }, async () => {
+  const bin = join(home, 'bin-carry')
+  const fakeClaude = write(
+    join(bin, 'claude'),
+    `#!/usr/bin/env node
+const fs = require('fs'), path = require('path')
+const home = ${JSON.stringify(home)}
+const args = process.argv.slice(2)
+const flag = (name) => (args.indexOf(name) >= 0 ? args[args.indexOf(name) + 1] : null)
+const id = flag('--resume') || flag('--session-id')
+const cwd = process.cwd()
+const projects = path.join(home, '.claude', 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'))
+fs.mkdirSync(projects, { recursive: true })
+fs.appendFileSync(path.join(projects, id + '.jsonl'), JSON.stringify({ type: 'user', message: 'hi' }) + '\\n')
+fs.mkdirSync(path.join(home, '.claude', 'sessions'), { recursive: true })
+fs.writeFileSync(path.join(home, '.claude', 'sessions', process.pid + '.json'), JSON.stringify({ pid: process.pid, sessionId: id, cwd }))
+process.stdout.write('FAKE CLAUDE ' + args.join(' ') + '\\n')
+// At work: a spinner that keeps printing, as an agent mid-turn does.
+if (args.includes('--spin')) setInterval(() => process.stdout.write('*'), 100)
+else setInterval(() => {}, 1000)
+`
+  )
+  chmodSync(fakeClaude, 0o755)
+  const agents = (): TerminalAgent[] => [
+    { id: 'claude', label: 'Claude Code', command: fakeClaude, installed: true },
+    { id: 'shell', label: 'Shell', command: null, installed: true }
+  ]
+  const dir = join(home, 'carry-terminals')
+  const layout = { [project]: [{ id: 'pane-busy', name: 'Cynthia', agent: 'shell' }, { id: 'pane-idle', name: 'Andy', agent: 'shell' }] }
+
+  const run = (carryOnDelayMs: number) => {
+    const feature = createTerminals({ dir, agents, settleMs: 1500, carryOnDelayMs })
+    const handlers = new Map<string, (...args: unknown[]) => unknown>()
+    const listeners = new Map<string, (...args: unknown[]) => void>()
+    const output = new Map<string, string>()
+    const ipcMain = {
+      handle: (channel: string, fn: (...args: unknown[]) => unknown) => handlers.set(channel, fn),
+      on: (channel: string, fn: (...args: unknown[]) => void) => listeners.set(channel, fn)
+    }
+    const send = (channel: string, payload: unknown): void => {
+      if (channel !== 'terminal:data') return
+      const { paneId, data } = payload as { paneId: string; data: string }
+      output.set(paneId, (output.get(paneId) ?? '') + data)
+    }
+    void feature.register({ ipcMain, send, getWindow: () => null, emitStream: () => {} } as never)
+    return {
+      feature,
+      output,
+      spawn: (paneId: string) => handlers.get('terminal:spawn')!({}, { paneId, cwd: project, cols: 100, rows: 30, command: null, agent: 'shell' }) as Promise<TerminalSpawnResult>,
+      type: (paneId: string, text: string) => listeners.get('terminal:write')!({}, paneId, text),
+      saveLayout: async () => handlers.get('terminal:save-layout')!({}, layout)
+    }
+  }
+  const until = async (what: string, check: () => boolean, ms = 20_000): Promise<void> => {
+    const end = Date.now() + ms
+    while (!check()) {
+      if (Date.now() > end) throw new Error(`timed out waiting for ${what}`)
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    }
+  }
+  /** The agent's own report of what it was started with, one per start (the shell's echo of the command isn't one). */
+  const starts = (text: string | undefined): string[] => (text ?? '').split('\n').filter((line) => line.includes('FAKE CLAUDE '))
+
+  // First run: one agent mid-turn, one at its prompt. Then Eaon quits.
+  const first = run(60_000)
+  try {
+    assert.equal((await first.spawn('pane-busy')).ok, true)
+    assert.equal((await first.spawn('pane-idle')).ok, true)
+    await first.saveLayout()
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    first.type('pane-busy', `${fakeClaude} --session-id ${ID_C} --spin\r`)
+    first.type('pane-idle', `${fakeClaude} --session-id ${ID_A}\r`)
+    await until('both agents to start', () => starts(first.output.get('pane-busy')).length > 0 && starts(first.output.get('pane-idle')).length > 0)
+    await until('the watch to find both conversations', () => {
+      void first.feature.tick()
+      const saved = existsSync(join(dir, 'panes.json')) ? JSON.parse(readFileSync(join(dir, 'panes.json'), 'utf8')) : {}
+      return saved['pane-busy']?.sessionId === ID_C && saved['pane-idle']?.sessionId === ID_A
+    })
+    await until('the busy agent to count as working', () => first.feature.control.status('pane-busy') === 'working')
+    assert.equal(first.feature.control.status('pane-idle'), 'idle')
+  } finally {
+    await first.feature.shutdown!()
+  }
+  const saved = JSON.parse(readFileSync(join(dir, 'panes.json'), 'utf8'))
+  assert.equal(saved['pane-busy'].busy, true, 'the quit cut the busy agent off')
+  assert.equal(saved['pane-idle'].busy, undefined, 'the idle one was cut off from nothing')
+
+  // Second run: nobody asks for either pane. The one cut off starts by itself, told to carry on.
+  const second = run(0)
+  try {
+    await until('the cut-off agent to start by itself', () => starts(second.output.get('pane-busy')).length > 0)
+    // The window asks for it meanwhile, as it does once that session is opened: it joins the shell already there.
+    const joined = await second.spawn('pane-busy')
+    assert.equal(joined.ok, true)
+    const [line] = starts(second.output.get('pane-busy'))
+    assert.ok(line.includes(`--resume ${ID_C} ${CARRY_ON_PROMPT}`), `resumed and told to carry on: ${line}`)
+    assert.equal(second.feature.control.running('pane-idle'), false, 'the idle pane waits to be shown, as before')
+    // Shown, the idle one comes back in its conversation and nothing more.
+    assert.equal((await second.spawn('pane-idle')).ok, true)
+    await until('the idle agent to be resumed', () => starts(second.output.get('pane-idle')).length > 0)
+    const [idle] = starts(second.output.get('pane-idle'))
+    assert.ok(idle.includes(`--resume ${ID_A}`) && !idle.includes('Eaon closed'), idle)
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    assert.equal(starts(second.output.get('pane-busy')).length, 1, 'started once, not again for the window')
+  } finally {
+    await second.feature.shutdown!()
+  }
+  // Carried on once: it was at its prompt when this run ended, so the next launch leaves it be.
+  assert.equal(JSON.parse(readFileSync(join(dir, 'panes.json'), 'utf8'))['pane-busy'].busy, undefined)
+})
+
+test('carrying on waits for the setting, and for work cut off within the day', { skip: process.platform === 'win32', timeout: 30_000 }, async () => {
+  // A stand-in that only says it started, and a conversation for it to go back to.
+  const quiet = write(join(home, 'bin-quiet', 'claude'), '#!/bin/sh\necho QUIET-STARTED\nsleep 30\n')
+  chmodSync(quiet, 0o755)
+  write(join(home, '.claude', 'projects', claudeSlug(project), `${ID_A}.jsonl`), `${JSON.stringify({ type: 'user', message: 'hi' })}\n`)
+
+  /** Eaon opening with one pane its last quit cut off `ago` ms back: whether it starts that pane by itself within `waitMs`. */
+  const startsByItself = async (ago: number, waitMs = 2000): Promise<boolean> => {
+    const dir = mkdtempSync(join(tmpdir(), 'eaon-carry-'))
+    const recs = new PaneRecords(dir)
+    recs.set('pane-cut', { agent: 'claude', sessionId: ID_A, cwd: project })
+    recs.setBusy('pane-cut', true)
+    recs.flush()
+    const file = join(dir, 'panes.json')
+    const raw = JSON.parse(readFileSync(file, 'utf8'))
+    raw['pane-cut'].at = Date.now() - ago
+    writeFileSync(file, JSON.stringify(raw))
+    // The window's saved grid, as the last run left it.
+    store.setJson('ade-terminals.json', { [project]: [{ id: 'pane-cut', name: 'Cynthia', agent: 'claude' }] })
+    const feature = createTerminals({ dir, agents: () => [{ id: 'claude', label: 'Claude Code', command: quiet, installed: true }], carryOnDelayMs: 0 })
+    void feature.register({ ipcMain: { handle: () => {}, on: () => {} }, send: () => {}, getWindow: () => null, emitStream: () => {} } as never)
+    try {
+      const end = Date.now() + waitMs
+      while (!feature.control.running('pane-cut') && Date.now() < end) await new Promise((resolve) => setTimeout(resolve, 100))
+      return feature.control.running('pane-cut')
+    } finally {
+      await feature.shutdown!()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+
+  try {
+    assert.equal(await startsByItself(60_000, 15_000), true, 'cut off a minute ago: it carries on')
+    assert.equal(await startsByItself(2 * CARRY_ON_MS), false, 'two days ago: left for the person')
+    store.patchSettings({ general: { carryOn: false } })
+    assert.equal(await startsByItself(60_000), false, 'switched off in Settings')
+  } finally {
+    store.patchSettings({ general: { carryOn: true } })
+    store.setJson('ade-terminals.json', {})
+  }
 })
 
 test('away from Eaon the process table is read every 25 s rather than every 4; back at it, every beat', async () => {

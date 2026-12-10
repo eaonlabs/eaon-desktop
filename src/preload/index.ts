@@ -137,7 +137,9 @@ const api = {
     /** Another window (or a scheduled run) changed these chats. */
     onChanged: (handler: (change: { upserts: Chat[]; removed: string[] }) => void): (() => void) => on('chats:changed', handler),
     /** Replies being written right now, in any window: not to be marked interrupted on load. */
-    activeRuns: (): Promise<string[]> => ipcRenderer.invoke('chat:active-runs')
+    activeRuns: (): Promise<string[]> => ipcRenderer.invoke('chat:active-runs'),
+    /** The chats the last quit or a crash cut off mid-reply, for this window to carry on: each goes to one window (shared/carryOn.ts). */
+    claimCarryOn: (): Promise<string[]> => ipcRenderer.invoke('chats:claim-carry-on')
   },
   window: {
     /** Opens another Eaon window. */

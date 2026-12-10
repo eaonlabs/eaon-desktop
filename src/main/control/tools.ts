@@ -86,6 +86,11 @@ const SETTINGS: Record<string, { read: (s: ReturnType<typeof store.getSettings>)
     check: (v) => (typeof v === 'boolean' ? null : 'must be true or false'),
     patch: (v) => ({ general: { preventSleep: v } })
   },
+  'general.carryOn': {
+    read: (s) => s.general.carryOn !== false,
+    check: (v) => (typeof v === 'boolean' ? null : 'must be true or false'),
+    patch: (v) => ({ general: { carryOn: v } })
+  },
   'localServer.port': { read: (s) => s.localServer.port }
 }
 
