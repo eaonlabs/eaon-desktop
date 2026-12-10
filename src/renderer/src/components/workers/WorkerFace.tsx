@@ -1,13 +1,19 @@
-import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore, type JSX, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
+import { memo, useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type JSX, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import type { WorkerMood } from '@shared/workers'
 import { shapeSpec, type WorkerShape } from '@shared/workerLook'
+import { faceTones } from './faceTones'
 
 /**
- * A worker's face: a flat body in the colour and shape the user picked
- * (shared/workerLook.ts — a pebble, a ghost, a heart…), with two soft
- * rounded-rectangle eyes. Drawn on a 100×100 grid measured from the design
- * spec — on the round body, eyes centred at x 33.3 / 66.7, y 40, 13.5 wide
- * and 25 tall; each shape moves and scales them to sit right in it.
+ * A worker's face, in the manner of ChatGPT's Dot: a soft, matte,
+ * stuffed-looking body in the colour and shape the user picked
+ * (shared/workerLook.ts — a pebble, a ghost, a heart…), lit broadly from
+ * above and going a cool violet underneath (faceTones.ts), with pillowy
+ * shading along its edges and a soft shadow on the ground, and two small,
+ * close-set, near-black eyes with a catchlight each. Drawn on a 100×100
+ * grid measured from the design spec — on the round body, eye shapes 13.5
+ * wide and 25 tall centred at x 33.3 / 66.7, y 40; each shape moves and
+ * scales them to sit right in it, and dotEyes draws them in smaller and
+ * closer.
  *
  * The body keeps its outline, so a face is always recognisably the same
  * face; it breathes, a scale too small to notice except as "alive", and only
@@ -163,7 +169,7 @@ export const WorkerFace = memo(function WorkerFace({
   const [reacting, react] = useReaction(nudge)
   // Finishing well is the happy pop's moment; no passing reaction talks over it.
   const reaction = ending === 'done' ? null : reacting
-  const spec = shapeSpec(shape)
+  const spec = dotEyes(shapeSpec(shape))
   // Working is derived as "serious", whose flat-lidded eyes read as grumpy on
   // a busy face; at work the pills narrow into focus instead (see .wf-focus).
   // Keeping the same key also means starting work doesn't replay the blink.
@@ -184,8 +190,17 @@ export const WorkerFace = memo(function WorkerFace({
   const [breathDelay] = useState(() => `${(-Math.random() * 4.8).toFixed(2)}s`)
 
   const eye = eyeColor(color)
+  // Gradient and filter ids are per face: two faces in one colour still each need their own.
+  const uid = `wf${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
+  const tones = faceTones(color)
+  // The pillowy shading is a blur; on a small face it would only smudge.
+  const pillow = size >= PILLOW_MIN_SIZE
+  const glints = size >= CATCHLIGHT_MIN_SIZE && eye !== '#ffffff'
   // Thin strokes vanish at avatar sizes; keep them at least ~1.2px on screen.
   const lineWidth = Math.max(2.2, 120 / size)
+  /** The body's outline as an element: the pebble is a true circle, every other shape a path. */
+  const body = (fill: string, extra: Record<string, string> = {}): JSX.Element =>
+    spec.id === 'pebble' ? <circle cx="50" cy="50" r="50" fill={fill} {...extra} /> : <path d={spec.path} fill={fill} {...extra} />
   const ring = (busy || ending !== null) && size >= RING_MIN_SIZE
   // Between 2 and 3px on screen whatever the size, within reason.
   const ringWidth = Math.min(4.5, Math.max(3, 280 / size))
@@ -224,6 +239,48 @@ export const WorkerFace = memo(function WorkerFace({
       aria-label={title ?? `${mood} face${busy ? ', working' : ''}${attention ? ', needs you' : ''}`}
     >
       {title && <title>{title}</title>}
+      <defs>
+        {/* The body: a broad pale light across the top, the colour through the middle, a cool shade underneath. */}
+        <radialGradient id={`${uid}-base`} cx="0.46" cy="0.26" r="0.86">
+          <stop offset="0" style={{ stopColor: tones.top }} />
+          <stop offset="0.5" style={{ stopColor: tones.base }} />
+          <stop offset="1" style={{ stopColor: tones.shade }} />
+        </radialGradient>
+        {/* A soft glow where the light is strongest: matte, so no hard shine. */}
+        <radialGradient id={`${uid}-glow`} cx="0.45" cy="0.2" r="0.5">
+          <stop offset="0" stopColor="#ffffff" stopOpacity="0.5" />
+          <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
+        </radialGradient>
+        {/*
+          Pillowy edges: the outline's own shadow, blurred and nudged up, leaves
+          a soft shade along the bottom of every lobe and in the dips between
+          them; nudged down, a soft light along their tops. What makes a body
+          look stuffed rather than cut out.
+        */}
+        {pillow && (
+          <filter id={`${uid}-pillow`} x="-20%" y="-20%" width="140%" height="140%" colorInterpolationFilters="sRGB">
+            <feGaussianBlur in="SourceAlpha" stdDeviation="5.5" result="blur" />
+            <feOffset in="blur" dy="-3.5" result="raised" />
+            <feComposite in="SourceAlpha" in2="raised" operator="out" result="under" />
+            <feFlood style={{ floodColor: tones.crease }} floodOpacity="0.55" />
+            <feComposite in2="under" operator="in" result="shade" />
+            <feOffset in="blur" dy="3" result="lowered" />
+            <feComposite in="SourceAlpha" in2="lowered" operator="out" result="over" />
+            <feFlood floodColor="#ffffff" floodOpacity="0.55" />
+            <feComposite in2="over" operator="in" result="light" />
+            <feMerge>
+              <feMergeNode in="shade" />
+              <feMergeNode in="light" />
+            </feMerge>
+          </filter>
+        )}
+        <radialGradient id={`${uid}-ground`} cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stopColor="#000000" stopOpacity="0.38" />
+          <stop offset="1" stopColor="#000000" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      {/* Its shadow on the ground, which stays put while the body breathes. */}
+      <ellipse className="wf-ground" cx="50" cy="100" rx="30" ry="4.5" fill={`url(#${uid}-ground)`} />
       {ring && (
         <g className="wf-ring" data-ending={busy ? undefined : (ending ?? undefined)} aria-hidden="true">
           <circle className="wf-ring__track" cx="50" cy="50" r={RING_R} fill="none" stroke={color} strokeWidth={ringWidth} />
@@ -244,7 +301,10 @@ export const WorkerFace = memo(function WorkerFace({
       )}
       <g className="wf-body">
         <g className="wf-move">
-          {spec.id === 'pebble' ? <circle cx="50" cy="50" r="50" fill={color} /> : <path d={spec.path} fill={color} />}
+          {/* One outline drawn in layers, so all the light stays inside the body. */}
+          {body(`url(#${uid}-base)`)}
+          {body(`url(#${uid}-glow)`)}
+          {pillow && body('#000000', { filter: `url(#${uid}-pillow)` })}
           <g ref={look} className="wf-look">
             <g ref={gaze} className="wf-gaze">
               <g ref={focus} className="wf-focus" data-wink={reaction === 'wink' || undefined}>
@@ -254,7 +314,10 @@ export const WorkerFace = memo(function WorkerFace({
                   <g key={face} className="wf-eyes">
                     {spec.eyes.x.map((x, side) => (
                       <g key={side} transform={`translate(${x} ${spec.eyes.y}) scale(${side === 1 ? -spec.eyes.scale : spec.eyes.scale} ${spec.eyes.scale})`}>
-                        <g className="wf-eye">{eyeShape(face, side, eye, lineWidth / spec.eyes.scale)}</g>
+                        <g className="wf-eye">
+                          {eyeShape(face, side, eye, lineWidth / spec.eyes.scale)}
+                          {glints && <Catchlight mood={face} side={side} />}
+                        </g>
                       </g>
                     ))}
                   </g>
@@ -644,17 +707,53 @@ function usePetting(enabled: boolean, onPet: () => void): ((event: ReactPointerE
   return enabled ? handler : undefined
 }
 
-/** White eyes, unless the body is so light that white would disappear into it. */
+/** Dot eyes, near-black, on every body but the very darkest, which gets white ones. */
 function eyeColor(hex: string): string {
   const match = /^#?([0-9a-f]{6})$/i.exec(hex.trim())
-  if (!match) return '#ffffff'
+  if (!match) return '#15171d'
   const n = parseInt(match[1], 16)
   const channel = (v: number): number => {
     const c = v / 255
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
   }
   const luminance = 0.2126 * channel((n >> 16) & 255) + 0.7152 * channel((n >> 8) & 255) + 0.0722 * channel(n & 255)
-  return luminance > 0.62 ? '#1d2127' : '#ffffff'
+  return luminance < 0.06 ? '#ffffff' : '#15171d'
+}
+
+/** Faces at least this big get the pillowy shading (an SVG filter). */
+const PILLOW_MIN_SIZE = 30
+/** Faces smaller than this get no catchlight: it would only blur the eye. */
+const CATCHLIGHT_MIN_SIZE = 30
+
+/**
+ * Small, close-set eyes a little lower, as on ChatGPT's Dot: big and far
+ * apart reads as a mask, small and close as cute. Each shape's own eye line
+ * is kept and drawn in toward the middle, so the eyes still sit right on
+ * every body, and the shades and extras placed from it move with them.
+ */
+function dotEyes(spec: ReturnType<typeof shapeSpec>): ReturnType<typeof shapeSpec> {
+  const closer = (x: number): number => 50 + (x - 50) * 0.57
+  return { ...spec, eyes: { x: [closer(spec.eyes.x[0]), closer(spec.eyes.x[1])], y: spec.eyes.y + 6 * spec.eyes.scale, scale: spec.eyes.scale * 0.62 } }
+}
+
+/**
+ * Where the catchlight sits in each eye shape, upper left, kept clear of the
+ * lids so it never shows outside the eye. Moods whose lids would cut it, and
+ * the ones drawn as lines, go without.
+ */
+const GLINT: Partial<Record<WorkerMood, { cx: number; cy: number; rx: number; ry: number }>> = {
+  neutral: { cx: -2.2, cy: -3, rx: 2, ry: 2.4 },
+  happy: { cx: -2.2, cy: -5, rx: 2, ry: 2.2 },
+  serious: { cx: -2.2, cy: -1.4, rx: 1.9, ry: 2.2 },
+  curious: { cx: -2.4, cy: -3.4, rx: 2.1, ry: 2.5 },
+  surprised: { cx: -3.2, cy: -4.8, rx: 2.8, ry: 3.4 }
+}
+
+/** A dot of light in the eye, lit from the same side on both (the right eye is drawn mirrored). */
+function Catchlight({ mood, side }: { mood: WorkerMood; side: number }): JSX.Element | null {
+  const glint = GLINT[mood]
+  if (!glint || (mood === 'curious' && side === 1)) return null
+  return <ellipse className="wf-catch" cx={side === 1 ? -glint.cx : glint.cx} cy={glint.cy} rx={glint.rx} ry={glint.ry} fill="#ffffff" opacity="0.9" />
 }
 
 /**
