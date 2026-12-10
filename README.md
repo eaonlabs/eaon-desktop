@@ -42,7 +42,6 @@
 - [Computer and browser control](#computer-and-browser-control)
 - [Privacy and security](#privacy-and-security)
 - [Develop](#develop)
-- [Sponsors](#sponsors)
 
 ## What's inside
 
@@ -340,19 +339,6 @@ docs/          enterprise deployment, remote API, screenshots
 and writes a PNG per screen. Point `EAON_CAPTURE_STEPS` at a JSON file of
 `[{ "name", "script" }]` steps to capture your own. It resets the store first,
 so give it its own `--user-data-dir`. It does nothing without the env var.
-
-## Sponsors
-
-Thank you to our sponsors for supporting Eaon.
-
-<p align="center">
-  <a href="https://www.coderabbit.ai">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="docs/images/sponsors/coderabbit-dark.svg">
-      <img src="docs/images/sponsors/coderabbit-light.svg" alt="CodeRabbit" height="40">
-    </picture>
-  </a>
-</p>
 
 ## License
 
