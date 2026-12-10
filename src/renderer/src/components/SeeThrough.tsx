@@ -285,8 +285,10 @@ export function SeeThrough(): JSX.Element | null {
   useEffect(() => {
     if (!on || video || displayId === undefined) return
     let live = true
+    // No picture back (main couldn't make one just then) leaves the one up as it is: dropping it
+    // only had the same picture come back as new on the next ask, and drawn all over again.
     const load = (): void => {
-      void window.api.wallpaper.picture(displayId, light).then((url) => live && setPicture((current) => (current === url ? current : url)))
+      void window.api.wallpaper.picture(displayId, light).then((url) => live && url && setPicture((current) => (current === url ? current : url)))
     }
     load()
     window.addEventListener('focus', load)
