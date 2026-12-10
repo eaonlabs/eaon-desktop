@@ -4,6 +4,7 @@ import { useShallow } from 'zustand/react/shallow'
 import {
   Archive,
   ArrowDown,
+  AudioLines,
   CalendarClock,
   Check,
   ChevronDown,
@@ -77,6 +78,7 @@ import { openInCode } from './ide/ideStore'
 import { CHANNEL_LABEL } from '@shared/channels'
 import { answerOf, type WorkerMail } from '@shared/workers'
 import { AnswerMail } from './workers/AnswerMail'
+import { CallRecord } from './workers/call/CallRecord'
 import { datedError, WorkerErrorActions } from './workers/WorkerErrorActions'
 import { fileUrl, isImagePath, isVideoPath } from '../lib/files'
 import { CLIPBOARD_FAILED, copyText } from '../lib/clipboard'
@@ -901,6 +903,14 @@ export const MessageRow = memo(function MessageRow({
   }, [items])
 
   if (message.role === 'user') {
+    // A voice chat that ended: one quiet line, its transcript a click away.
+    if (message.call) {
+      return (
+        <div className="msg-row" data-fresh={fresh || undefined}>
+          <CallRecord messageId={message.id} call={message.call} />
+        </div>
+      )
+    }
     // A worker's turn: each piece of mail is its own bubble, and a heartbeat
     // is a quiet marker rather than something the user seems to have said.
     if (message.mail || message.heartbeat) {
@@ -924,6 +934,12 @@ export const MessageRow = memo(function MessageRow({
               <div key={mail.id} className="msg-user-block">
                 <Attachments paths={mail.files} />
                 {answerOf(mail) ? <AnswerMail answer={answerOf(mail)!} /> : mail.text && <div className="msg--user">{mail.text}</div>}
+                {mail.call && (
+                  <span className="msg__via">
+                    <AudioLines size={13} strokeWidth={2} />
+                    Asked on a voice chat
+                  </span>
+                )}
                 {/* The worker's reaction (react), on the last thing the user said in this turn. */}
                 {bubbles && message.feedback?.reaction && mail === rest.filter((m) => m.from === 'user' && !m.event).at(-1) && (
                   <span className="msg__reaction" role="img" aria-label={`Reacted ${message.feedback.reaction}`}>
