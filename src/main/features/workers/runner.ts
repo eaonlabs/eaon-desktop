@@ -54,6 +54,7 @@ function mailHeader(mail: WorkerMail): string {
     return `[${mail.fromName} ${mail.handoffResult.ok ? 'finished' : 'could not finish'} task ${mail.handoffResult.id} you handed over ("${task}")]`
   }
   if (mail.from !== 'user') return `[From ${mail.fromName}, a fellow worker]`
+  if (mail.call) return '[From the user, on a voice call with you right now: your voice took this on and handed it to you. Do it, and end with a short plain summary of the outcome: your voice tells the user from it]'
   if (mail.via) return `[From the user, in a message to ${mail.via.name} that @mentioned you]`
   return mail.goal ? '[From the user, set as your goal]' : '[From the user]'
 }
@@ -129,6 +130,7 @@ export function buildTurnMessage(
           : `\n${item.fromName}'s recent thread, shared with you so you have the background:\n${item.context}`
         : '',
       item.roomContext ? `\nSaid in "${item.room?.name}" since you last looked:\n${item.roomContext}` : '',
+      item.callContext ? `\nWhat had been said on the call when it was handed over:\n${item.callContext}` : '',
       item.handoff?.requiredOutput ? `\nWhat to send back: ${item.handoff.requiredOutput}` : '',
       item.handoff?.deadlineAt ? `\nDeadline: ${new Date(item.handoff.deadlineAt).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}.` : '',
       item.handoff ? `\nWhen it's done (or you can't do it), report back with finish_handoff {task_id: "${item.handoff.id}", result}; the result goes straight to ${item.fromName}.` : ''

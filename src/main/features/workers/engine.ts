@@ -93,6 +93,7 @@ import { approvalKey } from '../../agent/approvalKey'
 import { weakerAccess } from '@shared/channels'
 import { currentZone } from '../../timezone'
 import { DEFAULT_SHAPE, isWorkerShape, WORKER_SHAPES } from '@shared/workerLook'
+import { callTranscriptText, type VoiceCallRecord } from '@shared/voiceCall'
 import { workerApp, type WorkerAppLink } from '@shared/workerApps'
 import {
   importAccess,
@@ -992,6 +993,12 @@ export class WorkersEngine {
 
   list(): Worker[] {
     return clone(this.workers)
+  }
+
+  /** One worker, or null when it is gone. */
+  get(id: string): Worker | null {
+    const worker = this.find(id)
+    return worker ? clone(worker) : null
   }
 
   has(id: string): boolean {
@@ -3701,6 +3708,66 @@ export class WorkersEngine {
     this.deps.saveThread(thread)
     this.deps.onMessage?.(id, clone(message), key)
     return clone(message)
+  }
+
+  /**
+   * A task the worker's voice took on during a voice call (start_task). It
+   * arrives in the main thread as the user's mail, marked as from the call
+   * and carrying what had been said so far, and wakes a turn like any
+   * message from the user. Returns the mail's id, which `turnEnded` reports.
+   */
+  callTask(id: string, input: { callId: string; task: string; context: string }): string {
+    const worker = this.require(id)
+    const task = str(input.task).slice(0, 4000)
+    if (!task) throw new Error('Say what the task is.')
+    const mailId = randomUUID()
+    const context = str(input.context)
+    this.deliverMail(worker, {
+      id: mailId,
+      from: 'user',
+      fromName: 'You',
+      text: task,
+      files: [],
+      at: this.now(),
+      call: { id: input.callId },
+      ...(context ? { callContext: context.length > 6000 ? `${context.slice(0, 5999)}…` : context } : {})
+    })
+    this.commit()
+    this.tick()
+    return mailId
+  }
+
+  /**
+   * A voice call that ended, kept in the main thread as one record. It is the
+   * user's side of the thread (the worker reads its transcript on its next
+   * turn) but wakes nothing: the call already answered what was said, and
+   * the tasks it handed over went as their own mail.
+   */
+  recordCall(id: string, record: VoiceCallRecord): ChatMessage {
+    this.require(id)
+    const thread = this.thread(id, MAIN_THREAD)
+    const message: ChatMessage = {
+      id: randomUUID(),
+      role: 'user',
+      parts: [{ type: 'text', text: callTranscriptText(record) }],
+      createdAt: record.startedAt + record.durationMs,
+      call: clone(record)
+    }
+    thread.messages.push(message)
+    this.deps.saveThread(thread)
+    this.deps.onMessage?.(id, clone(message), MAIN_THREAD)
+    return clone(message)
+  }
+
+  /** Thumbs up or down on a call, from its record in the thread. */
+  rateCall(id: string, messageId: string, rating: 'up' | 'down' | null): void {
+    this.require(id)
+    const thread = this.thread(id, MAIN_THREAD)
+    const message = thread.messages.find((m) => m.id === messageId)
+    if (!message?.call) throw new Error('That call is no longer in the thread.')
+    message.call = { ...message.call, rating }
+    this.deps.saveThread(thread)
+    this.deps.onMessage?.(id, clone(message), MAIN_THREAD)
   }
 
   /** The apps linked to a worker. */

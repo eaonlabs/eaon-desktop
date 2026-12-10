@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { ArrowUp, AtSign, Eye, FileText, Globe, Laptop, Mic, Paperclip, Plus, ShieldCheck, ShoppingBag, Square, Target, X, Zap } from '../icons'
+import { ArrowUp, AtSign, AudioLines, Eye, FileText, Globe, Laptop, Mic, Paperclip, Plus, ShieldCheck, ShoppingBag, Square, Target, X, Zap } from '../icons'
+import { inkOn, useCall } from './call/callStore'
 import { useApp } from '../../state/store'
 import { errorText, useWorkers } from './workersStore'
 import { WorkerFace } from './WorkerFace'
@@ -95,6 +96,8 @@ export function WorkerComposer({ worker, threadId = MAIN_THREAD }: { worker: Wor
   const voice = useVoiceWriting(text, setText, box)
   const dictation = useDictation(voice.onText, { live: true, onDiscard: voice.onDiscard })
   const dictating = dictation.state !== 'idle'
+  // A voice chat with this worker is on: the call button gives way to the plain mic.
+  const inCall = useCall((s) => s.phase !== 'idle' && s.workerId === worker.id)
   useEffect(() => {
     if (!dictating) voice.done()
   }, [dictating, voice.done])
@@ -406,16 +409,30 @@ export function WorkerComposer({ worker, threadId = MAIN_THREAD }: { worker: Wor
               <ArrowUp size={17} strokeWidth={2.2} />
             </button>
           ) : working ? (
-            <button
-              key="stop"
-              className="send send--stop"
-              onClick={() => void stop(worker.id, threadId)}
-              aria-label="Stop"
-              title={isMain ? `Stop what ${worker.name} is doing in this conversation; its other tasks carry on` : `Stop this task; ${worker.name}'s other work carries on`}
-            >
-              <Square size={11} strokeWidth={0} fill="currentColor" />
-            </button>
-          ) : (
+            <>
+              {/* Talking to it doesn't need it idle: its voice can say what it's doing. */}
+              {!inCall && (
+                <button
+                  key="call"
+                  className="composer__round composer__call"
+                  onClick={() => void useCall.getState().start(worker.id)}
+                  aria-label={`Voice chat with ${worker.name}`}
+                  title={`Talk to ${worker.name} while it works`}
+                >
+                  <AudioLines size={16} strokeWidth={2} />
+                </button>
+              )}
+              <button
+                key="stop"
+                className="send send--stop"
+                onClick={() => void stop(worker.id, threadId)}
+                aria-label="Stop"
+                title={isMain ? `Stop what ${worker.name} is doing in this conversation; its other tasks carry on` : `Stop this task; ${worker.name}'s other work carries on`}
+              >
+                <Square size={11} strokeWidth={0} fill="currentColor" />
+              </button>
+            </>
+          ) : inCall ? (
             <button
               key="mic"
               className="send send--mic"
@@ -425,6 +442,29 @@ export function WorkerComposer({ worker, threadId = MAIN_THREAD }: { worker: Wor
             >
               <Mic size={16} strokeWidth={2} />
             </button>
+          ) : (
+            // The mic for dictating, and beside it, in the worker's colour, the way to talk to it out loud.
+            <>
+              <button
+                key="mic"
+                className="composer__round composer__dictate"
+                onClick={() => void dictation.start()}
+                aria-label="Dictate"
+                title={hold.enabled ? `Dictate a message (or hold ${holdKeyLabel(hold.key, isMac)})` : 'Dictate a message'}
+              >
+                <Mic size={16} strokeWidth={2} />
+              </button>
+              <button
+                key="call"
+                className="send send--call"
+                style={{ ['--call' as string]: worker.color, ['--call-ink' as string]: inkOn(worker.color) }}
+                onClick={() => void useCall.getState().start(worker.id)}
+                aria-label={`Voice chat with ${worker.name}`}
+                title={`Talk to ${worker.name}`}
+              >
+                <AudioLines size={17} strokeWidth={2.1} />
+              </button>
+            </>
           )}
         </div>
       </div>

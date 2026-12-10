@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { isVideoWallpaper, type WallpaperFrame } from '@shared/types'
 import { WALLPAPER_SCHEME, WALLPAPERS, wallpaperFile, wallpaperSource } from '@shared/wallpaper'
 import { fileResponse } from '../fileResponse'
+import { lastAnswer } from '../lastAnswer'
 import { store } from '../store'
 import type { Feature } from './types'
 
@@ -52,10 +53,18 @@ interface MacScreen {
   path: string | null
 }
 
-const run = (file: string, args: string[]): Promise<string> =>
+const run = (file: string, args: string[], timeout = 5000): Promise<string> =>
   new Promise((resolve, reject) =>
-    execFile(file, args, { timeout: 5000, windowsHide: true }, (error, stdout) => (error ? reject(error) : resolve(String(stdout))))
+    execFile(file, args, { timeout, windowsHide: true }, (error, stdout) => (error ? reject(error) : resolve(String(stdout))))
   )
+
+/**
+ * How long the OS gets to say which picture the desktop shows. It answers in
+ * a fraction of a second, but starting osascript on a machine that is out of
+ * memory and swapping can take many seconds, and a window waits for the
+ * answer with its picture still up.
+ */
+const DESKTOP_ASK_MS = 20_000
 
 /** Where Eaon keeps the user's own wallpaper. */
 const customDir = (): string => join(app.getPath('userData'), 'wallpapers')
@@ -171,10 +180,18 @@ async function desktopPicture(display: Display): Promise<{ path: string | null; 
   return { path, readable }
 }
 
-/** The picture on `display`, or null when the OS won't say. */
-async function desktopPath(display: Display): Promise<string | null> {
+/**
+ * The picture on `display`, or null when the OS won't say. Every window asks
+ * again each time it comes forward, and an ask that fails (osascript out of
+ * time on a busy machine) says nothing about the wallpaper: the last answer
+ * for the display stands rather than Eaon's stepping in, which put Eaon's
+ * picture behind the app until the next ask came back with the desktop's.
+ */
+const desktopPath = lastAnswer(askDesktopPath, (display: Display) => String(display.id))
+
+async function askDesktopPath(display: Display): Promise<string | null> {
   if (process.platform === 'darwin') {
-    const screens = JSON.parse(await run('osascript', ['-l', 'JavaScript', '-e', MAC_SCREENS])) as MacScreen[]
+    const screens = JSON.parse(await run('osascript', ['-l', 'JavaScript', '-e', MAC_SCREENS], DESKTOP_ASK_MS)) as MacScreen[]
     // AppKit measures up from the primary screen's bottom; Electron, down from its top.
     const primaryHeight = screens[0]?.h ?? 0
     const { x, y, width, height } = display.bounds
@@ -182,7 +199,7 @@ async function desktopPath(display: Display): Promise<string | null> {
     return (match ?? screens[0])?.path ?? null
   }
   if (process.platform === 'win32') {
-    const out = await run('reg', ['query', 'HKCU\\Control Panel\\Desktop', '/v', 'WallPaper'])
+    const out = await run('reg', ['query', 'HKCU\\Control Panel\\Desktop', '/v', 'WallPaper'], DESKTOP_ASK_MS)
     const path = /WallPaper\s+REG_SZ\s+(.+)/i.exec(out)?.[1]?.trim()
     return path || null
   }
@@ -222,8 +239,13 @@ async function pictureFor(display: Display, light: boolean): Promise<string | nu
   const key = `${display.id}:${display.bounds.width}x${display.bounds.height}:${path}:${modified}`
   let picture = cache.get(key)
   if (!picture) {
-    picture = loadPicture(path, display).catch(() => null)
-    cache.set(key, picture)
+    const made = loadPicture(path, display).catch(() => null)
+    picture = made
+    cache.set(key, made)
+    // One that couldn't be made (short of memory, say) is made again next time, not kept as nothing.
+    void made.then((url) => {
+      if (url === null && cache.get(key) === made) cache.delete(key)
+    })
     // A few displays' worth is plenty; older versions go.
     while (cache.size > 4) cache.delete(cache.keys().next().value as string)
   }

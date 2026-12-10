@@ -1,4 +1,6 @@
 import { test } from 'node:test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import assert from 'node:assert/strict'
 import { MAX_AUDIO_BYTES, NO_KEY_MESSAGE, pickTranscriber, transcribe } from '../src/main/features/voice/transcribe'
 import { followLevel, formatElapsed, levelFromSamples } from '../src/renderer/src/components/composer/voiceLevel'
@@ -188,4 +190,13 @@ test('chat-only runtimes are never offered for speech, and speech repos are told
   assert.equal(isSpeechRepo({ id: 'someone/voxtral-gguf', pipeline_tag: 'automatic-speech-recognition' }), true)
   assert.equal(isSpeechRepo({ id: 'unsloth/Qwen3-8B-GGUF', pipeline_tag: 'text-generation', tags: ['gguf'] }), false)
   assert.equal(isSpeechRepo({ id: 'bartowski/Mistral-Small-Instruct-GGUF' }), false)
+})
+
+test('the page may play audio it fetched: blob: media isn’t blocked by its security policy', () => {
+  const html = readFileSync(join(process.cwd(), 'src/renderer/index.html'), 'utf8')
+  const policy = /Content-Security-Policy"\s+content="([^"]+)"/.exec(html)?.[1] ?? ''
+  const media = policy.split(';').map((d) => d.trim()).find((d) => d.startsWith('media-src'))
+  // Without one, default-src 'self' refuses blob: audio and a reply read by a provider plays nothing, with no error.
+  assert.ok(media, 'a media-src directive')
+  assert.match(media!, /\bblob:/)
 })

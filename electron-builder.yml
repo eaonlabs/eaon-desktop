@@ -205,6 +205,30 @@ mac:
   # The team ID comes from APPLE_TEAM_ID (exported by scripts/release-mac.sh)
   # rather than `notarize.teamId`, which electron-builder 25 deprecates.
   notarize: true
+# The window the DMG opens to: Eaon beside Applications, with no background
+# picture on purpose. Finder can't switch a picture between light and dark,
+# but a window with none it draws in the viewer's own appearance, labels
+# included. electron-builder always fills a picture-less window with
+# backgroundColor, so the hook below has scripts/dmg/dmgbuild.cjs take the
+# fill out again; the colour here only puts electron-builder on that path,
+# the one where it honours window. Without the hook the window is plain white.
+dmg:
+  title: ${productName} ${version}
+  backgroundColor: '#ffffff'
+  window:
+    width: 560
+    height: 320
+  iconSize: 128
+  iconTextSize: 13
+  contents:
+    - x: 150
+      y: 142
+      type: file
+    - x: 410
+      y: 142
+      type: link
+      path: /Applications
+artifactBuildStarted: scripts/dmg/follow-theme.cjs
 # Stamps Eaon.exe's icon and version with resedit instead of rcedit-under-wine
 # (see the script for why); only acts on Windows builds.
 afterPack: scripts/win-exe-resources.cjs

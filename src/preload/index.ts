@@ -56,6 +56,7 @@ import { agentBrowserApi } from './features/agentBrowser'
 import { emailApi } from './features/email'
 import { tradingApi } from './features/trading'
 import { voiceApi } from './features/voice'
+import { voiceCallApi } from './features/voiceCall'
 import { providerUsageApi } from './features/providerUsage'
 import { agentProvidersApi } from './features/agentProviders'
 import { gatewayApi } from './features/gateway'
@@ -137,7 +138,9 @@ const api = {
     /** Another window (or a scheduled run) changed these chats. */
     onChanged: (handler: (change: { upserts: Chat[]; removed: string[] }) => void): (() => void) => on('chats:changed', handler),
     /** Replies being written right now, in any window: not to be marked interrupted on load. */
-    activeRuns: (): Promise<string[]> => ipcRenderer.invoke('chat:active-runs')
+    activeRuns: (): Promise<string[]> => ipcRenderer.invoke('chat:active-runs'),
+    /** The chats the last quit or a crash cut off mid-reply, for this window to carry on: each goes to one window (shared/carryOn.ts). */
+    claimCarryOn: (): Promise<string[]> => ipcRenderer.invoke('chats:claim-carry-on')
   },
   window: {
     /** Opens another Eaon window. */
@@ -390,6 +393,7 @@ const fullApi = {
   email: emailApi,
   trading: tradingApi,
   voice: voiceApi,
+  call: voiceCallApi,
   providerUsage: providerUsageApi,
   agentProviders: agentProvidersApi,
   gateway: gatewayApi,

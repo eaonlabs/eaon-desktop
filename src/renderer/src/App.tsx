@@ -28,6 +28,7 @@ import { CodeView } from './components/code/CodeView'
 import { useAdeAutoSleep } from './components/code/sessionsStore'
 import { LibraryPage } from './components/LibraryPage'
 import { WorkersView } from './components/workers/WorkersView'
+import { VoiceCallDock } from './components/workers/call/VoiceCallDock'
 import { WorkerBrowserPanel } from './components/workers/WorkerAutonomy'
 import { WorkerActivityPanel } from './components/workers/WorkerThreads'
 import { WorkerDetailsPanel } from './components/workers/WorkerDetails'
@@ -266,6 +267,10 @@ export default function App(): JSX.Element {
               {view === 'trading' && tradingOn && <TradingDesk />}
               {view === 'models' && <ModelsPage />}
               {view === 'computers' && <ComputersPage />}
+            </ErrorBoundary>
+            {/* A voice chat with a worker floats over whatever page is open, and carries on across them. */}
+            <ErrorBoundary area="voice chat" fallback={() => null}>
+              <VoiceCallDock />
             </ErrorBoundary>
           </div>
           {dock.mounted && (

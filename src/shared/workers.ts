@@ -230,6 +230,10 @@ export interface WorkerMail {
    * out. `from` is 'eaon'; the thread shows it as an event, not a bubble.
    */
   event?: { kind: 'job' | 'watch' | 'goal' | 'app' | 'trigger'; title: string }
+  /** Asked for on a voice call with the user: the worker's voice handed this task over (start_task). */
+  call?: { id: string }
+  /** With `call`: what had been said on the call when the task was handed over. */
+  callContext?: string
 }
 
 export interface WorkerMailAnswer {

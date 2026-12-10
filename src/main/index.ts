@@ -32,6 +32,7 @@ import { activeRunIds, cancelRun, pauseGoal, runAgent } from './agent/loop'
 import { capture as captureCheckpoint, captureBefore } from './features/chatCheckpoints'
 import { writeChatTitle, type ChatTitleRequest } from './agent/chatTitle'
 import { approvalGate, approvalNotice, finishedNotice, type NoticeText } from '@shared/chatNotice'
+import { chatsToCarryOn } from '@shared/carryOn'
 import './agent/sources'
 // Cards an agent draws in Chat (show_ui): the desktop's alone, since only it draws them.
 import './agent/cardTool'
@@ -132,6 +133,10 @@ const SERVABLE_IMAGES = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.hei
 const appWindows = new Set<BrowserWindow>()
 /** The Eaon window last in front, for dialogs, notifications and "bring Eaon forward". */
 let lastFocused: BrowserWindow | null = null
+/** When this run began: a reply cut off before then was cut off by the last quit or a crash (shared/carryOn.ts). */
+const launchedAt = Date.now()
+/** The chats a window has carried on this run, so each goes to one window, once. */
+const carriedOn = new Set<string>()
 
 function openWindows(): BrowserWindow[] {
   return [...appWindows].filter((window) => !window.isDestroyed())
@@ -697,6 +702,13 @@ function registerIpc(): void {
     if (checkpoint !== true) broadcast('chats:changed', { upserts, removed }, e.sender)
   })
   ipcMain.handle('chat:active-runs', (): string[] => activeRunIds())
+  // The chats a quit or a crash cut off mid-reply, for the window asking to carry on (shared/carryOn.ts).
+  ipcMain.handle('chats:claim-carry-on', (): string[] => {
+    if (store.getSettings().general.carryOn === false) return []
+    const ids = chatsToCarryOn(store.getChats(), launchedAt, Date.now(), new Set(activeRunIds())).filter((id) => !carriedOn.has(id))
+    for (const id of ids) carriedOn.add(id)
+    return ids
+  })
   ipcMain.handle('window:new', () => void createWindow())
   ipcMain.handle('mcp:get', (): McpServer[] => store.getMcpServers())
   ipcMain.handle('mcp:save', (_e, raw: McpServer[]) => {

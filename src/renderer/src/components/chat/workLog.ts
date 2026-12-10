@@ -330,3 +330,12 @@ export function thoughtLine(text: string): string {
   const end = /[.?!]["'”’)]?(?=\s)/.exec(plain)
   return end ? plain.slice(0, end.index + end[0].length) : plain
 }
+
+/**
+ * What a worker's thread shows of a turn: what it said, its cards, events and
+ * stock cards, and a picture it made. Its thinking, its reads and runs, and
+ * the code it wrote are left out; Activity keeps them.
+ */
+export function workerThreadItems(items: LogItem[]): LogItem[] {
+  return items.filter((item) => item.kind === 'text' || item.kind === 'card' || item.kind === 'event' || item.kind === 'stocks' || (item.kind === 'own' && item.part.name === 'generate_image'))
+}

@@ -39,8 +39,14 @@ async function pick(page, label) {
   }
   await page.click('.mp__search input')
   await page.type(label)
-  await page.click('.mp__list .mp__row:not(.mp__row--follow)', { text: label })
-  await chipShows(page, label, `the chip to show ${label} once picked`)
+  // The list redraws as the search narrows it, and a click that lands mid-redraw picks nothing: click again until the chip says it.
+  for (let attempt = 0; ; attempt++) {
+    const open = await page.eval(() => Boolean(document.querySelector('.mp')))
+    if (open) await page.click('.mp__list .mp__row:not(.mp__row--follow)', { text: label })
+    const picked = await chipShows(page, label, `the chip to show ${label} once picked`).then(() => true, () => false)
+    if (picked) return
+    if (attempt === 2) assert.fail(`picking ${label} never reached the chip`)
+  }
 }
 
 scenario('each chat in a project keeps its own model', { timeout: 150_000 }, async (s) => {

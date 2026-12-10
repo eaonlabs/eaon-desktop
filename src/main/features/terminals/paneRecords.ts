@@ -26,6 +26,13 @@ export interface PaneRecord {
   cwd?: string
   /** A terminal program open in the shell (vim, htop…), to start again. */
   program?: string
+  /**
+   * Its agent was at work when last seen. Still set on the next launch, Eaon
+   * closed (or crashed) with the agent mid-task, and it is told to carry on
+   * (shared/carryOn.ts). Kept while the pane runs, not only at a quit, so a
+   * crash leaves it too.
+   */
+  busy?: boolean
   /** When it was last seen, so records for panes long gone can be dropped. */
   at: number
 }
@@ -67,7 +74,7 @@ export class PaneRecords {
       // An agent this version no longer has (Gemini CLI) comes back as the shell it ran in.
       if (entry && typeof entry.agent === 'string' && entry.at > cutoff) {
         const agent = knownAgent(entry.agent)
-        this.map.set(paneId, agent === entry.agent ? entry : { ...entry, agent, sessionId: undefined })
+        this.map.set(paneId, agent === entry.agent ? entry : { ...entry, agent, sessionId: undefined, busy: undefined })
       }
     }
   }
@@ -97,7 +104,18 @@ export class PaneRecords {
       prev.at = clean.at
       return
     }
+    // Still the same agent in the same conversation (it moved folder): still at work, if it was.
+    if (prev?.busy && prev.agent === clean.agent && prev.sessionId === clean.sessionId) clean.busy = true
     this.map.set(paneId, clean)
+    this.schedule()
+  }
+
+  /** Records whether a pane's agent is at work. Written only when that changes: once a turn, not once a poll. */
+  setBusy(paneId: string, busy: boolean): void {
+    const record = this.map.get(paneId)
+    if (!record || Boolean(record.busy) === busy) return
+    if (busy) record.busy = true
+    else delete record.busy
     this.schedule()
   }
 

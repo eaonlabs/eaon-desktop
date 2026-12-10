@@ -17,6 +17,8 @@ import {
   warmLocalSpeech
 } from './voice/localWhisper'
 import { searchSpeechHub } from './voice/speechHub'
+import { synthesizeSpeech, SystemVoice, type TtsChoice } from './voice/speak'
+import { AUTO_TTS_PROVIDERS, SYSTEM_TTS_ID, ttsProvider, ttsSettings, type SpeakResult } from '@shared/tts'
 import type { Feature } from './types'
 
 /**
@@ -78,7 +80,45 @@ export const voiceFeature: Feature = {
         return { ok: false as const, error: (error as Error).message }
       }
     })
+
+    // A reply read aloud, by what Settings → Model providers → Text to speech picks (or `override`,
+    // Settings' sample): automatically Grok, then OpenAI, then this computer's own voice (the page speaks it).
+    ipcMain.handle('voice:speak', async (_e, text: unknown, override?: unknown): Promise<SpeakResult> => {
+      const choice = override && typeof override === 'object' ? ttsChoice(ttsSettings(override as Record<string, string>)) : ttsChoice()
+      try {
+        const spoken = await synthesizeSpeech(String(text ?? ''), { getKey: (id) => secrets.get(id), choice, systemFallback: true })
+        return { ok: true, audio: spoken.audio, mimeType: spoken.mimeType, provider: spoken.provider }
+      } catch (error) {
+        if (error instanceof SystemVoice) return { ok: true, system: true, voice: error.voice }
+        return { ok: false, error: (error as Error).message }
+      }
+    })
+    // What reads replies aloud now ("Grok · Eve"), for Settings.
+    ipcMain.handle('voice:speaker', () => speakerLabel())
   }
+}
+
+/** The text-to-speech choice in settings, with what reaching a custom provider needs; null when automatic. */
+function ttsChoice(settings = ttsSettings(store.getSettings().voice?.tts)): TtsChoice | null {
+  if (!settings.providerId) return null
+  if (settings.providerId === SYSTEM_TTS_ID) return settings
+  const provider = getProvider(settings.providerId)
+  return { ...settings, label: provider?.name, baseUrl: provider?.baseUrl, keyless: Boolean(provider?.local) || provider?.auth === 'none' }
+}
+
+/** What would read a reply aloud now, in a few words. */
+function speakerLabel(): string {
+  const choice = ttsChoice()
+  const voiceName = (id: string | null | undefined): string => (id ? id.charAt(0).toUpperCase() + id.slice(1) : '')
+  if (choice?.providerId === SYSTEM_TTS_ID) return `This computer’s voice${choice.voice ? ` · ${choice.voice}` : ''}`
+  if (choice?.providerId) {
+    const known = ttsProvider(choice.providerId)
+    return [choice.label ?? choice.providerId, choice.modelId ?? known?.models[0]?.id, voiceName(choice.voice ?? known?.defaultVoice)].filter(Boolean).join(' · ')
+  }
+  const linked = AUTO_TTS_PROVIDERS.find((id) => secrets.get(id)?.trim())
+  if (!linked) return 'This computer’s voice'
+  const known = ttsProvider(linked)!
+  return [linked === 'xai' ? 'Grok' : 'OpenAI', known.models[0]?.id, voiceName(known.defaultVoice)].filter(Boolean).join(' · ')
 }
 
 /** A model picked for one place, from the renderer: a provider id and maybe a model, or nothing. */

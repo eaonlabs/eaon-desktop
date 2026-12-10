@@ -3,11 +3,13 @@
 import type { AskQuestion } from './askQuestions'
 import type { AppControlSettings } from './appControl'
 import type { WorkerMail } from './workers'
+import type { CallSettings, VoiceCallRecord } from './voiceCall'
 import type { ProviderHealth, ProviderIssue } from './providers'
 import type { EngineId, ModelSource } from './engines'
 import type { AgentPermission, AgentPermissionChoice } from './agentPermissions'
 import type { CloudEnvironment, SessionPlace } from './environments'
 import type { AppTab } from './tabs'
+import type { TtsSettings } from './tts'
 
 /**
  * Wire format a provider speaks. `openai-responses` is OpenAI's Responses API
@@ -287,6 +289,8 @@ export interface ChatMessage {
   mail?: WorkerMail[]
   /** Workers: set when a scheduled heartbeat woke this turn — the worker's own note. */
   heartbeat?: string
+  /** Workers: a voice chat that ended. The thread shows "Voice chat · 01:08"; the model reads its transcript. */
+  call?: VoiceCallRecord
   /** Chat: work handed to a worker from here, and what it said back (a card in place of the reply). */
   handoff?: ChatHandoff
 }
@@ -544,6 +548,13 @@ export interface Settings {
     showInMenuBar: boolean
     bottomPanel: boolean
     preventSleep: boolean
+    /**
+     * When Eaon opens, work its last quit (or a crash) cut off mid-task picks
+     * up again: a chat's unfinished reply, and an agent in an ADE terminal,
+     * each told to carry on where it left off (shared/carryOn.ts). On unless
+     * switched off; never for work cut off more than a day before.
+     */
+    carryOn: boolean
     /** A system-wide key (⌘⇧Space, Ctrl+Shift+Space) that brings Eaon to the front on a new chat. Off until switched on. */
     quickChat?: boolean
     /** The Trading desk, its tools and trading workers. Off unless switched on; takes effect after a restart. */
@@ -846,6 +857,10 @@ export interface Settings {
   voice: {
     speechProviderId: string | null
     speechModelId: string | null
+    /** Text to speech: what reads replies aloud (shared/tts.ts). Absent picks automatically. */
+    tts?: TtsSettings
+    /** Voice chat with workers (shared/voiceCall.ts). Absent until first changed. */
+    call?: CallSettings
   }
   codeIndex: {
     /** Provider used for embeddings; null means keyword-only search. */

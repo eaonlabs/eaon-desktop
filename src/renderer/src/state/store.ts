@@ -25,6 +25,7 @@ import type {
   Workspace
 } from '@shared/types'
 import { mergeRunChat } from '@shared/scheduler'
+import { CARRY_ON_PROMPT } from '@shared/carryOn'
 import { isLastingIssue, isLongLimit, type ProviderIssue } from '@shared/providers'
 import {
   engineModelKey,
@@ -1041,6 +1042,14 @@ export const useApp = create<AppState>((set, get) => ({
       listenersBound = true
 
       window.api.chat.onEvent(applyStreamEvent)
+      // Replies the last quit or a crash cut off go on where they stopped (shared/carryOn.ts).
+      // Main hands each chat to one window, and only when Settings → General says to.
+      void window.api.chats
+        .claimCarryOn()
+        .then((ids) => {
+          for (const chatId of ids) void get().send(CARRY_ON_PROMPT, { chatId })
+        })
+        .catch(() => undefined)
       // A cloud environment being got ready says each step, on the session and as its reply's notice.
       window.api.environments.onProgress(({ key, step }) => notePlaceStep(key, step))
 

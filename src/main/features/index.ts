@@ -35,6 +35,7 @@ import { tradingFeature } from './trading'
 import { pluginsFeature } from './plugins'
 import { providerAuthFeature } from './providerAuth'
 import { voiceFeature } from './voice'
+import { voiceCallFeature } from './voiceCall'
 import { providerUsageFeature } from './providerUsage'
 import { agentProvidersFeature } from './agentProviders'
 import { gatewayFeature } from './gateway'
@@ -113,6 +114,8 @@ export const FEATURES: Feature[] = [
   emailFeature,
   tradingFeature,
   voiceFeature,
+  // Voice chat with a worker; built on the workers engine.
+  voiceCallFeature,
   providerUsageFeature,
   agentProvidersFeature,
   gatewayFeature,

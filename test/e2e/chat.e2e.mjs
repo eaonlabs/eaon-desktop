@@ -82,7 +82,9 @@ scenario('chat streams a reply, Stop ends one mid-stream, and both survive quit 
 
 scenario('a crash mid-stream leaves nothing stuck streaming after relaunch', { timeout: 120_000 }, async (s) => {
   const fake = await s.fake()
-  const app = await s.launch()
+  // Carry on interrupted work off: here the cut-off reply has to say so and stay the last one
+  // (with it on, the chat goes on by itself; the next scenario).
+  const app = await s.launch({ seed: { 'settings.json': { general: { carryOn: false } } } })
   const page = app.page
   await useFakeModel(page, fake)
   fake.route(() => reply.hold('These words were on screen when Eaon died. '))
@@ -132,6 +134,39 @@ scenario('a crash mid-stream leaves nothing stuck streaming after relaunch', { t
   await sendMessage(page2, 'Are you back?')
   await waitForReply(page2, { text: 'Back after the crash', streaming: false })
   await s.shot(page2, 'recovered')
+})
+
+scenario('a reply a crash cut off carries on by itself when Eaon opens again', { timeout: 120_000 }, async (s) => {
+  const fake = await s.fake()
+  const app = await s.launch()
+  const page = app.page
+  await useFakeModel(page, fake)
+  fake.route(() => reply.hold('Halfway through the work when Eaon died. '))
+  await sendMessage(page, 'Start something long')
+  const held = await fake.nextHeld()
+  await waitForReply(page, { text: 'Halfway through the work', streaming: true })
+  // Wait for the reply's first save, as a real crash would come some seconds into a long one.
+  const checkpointed = Date.now()
+  while (!/Halfway through the work/.test(JSON.stringify(app.readStore('chats.json')))) {
+    if (Date.now() - checkpointed > 8000) throw new Error('the streaming reply was not saved within 8 s')
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+  await app.kill()
+  await held.closed
+
+  // Nothing is typed after the relaunch: the chat is told to pick up where it left off, and answers.
+  fake.route(() => reply.text('Picked up where I left off.'))
+  const again = await s.relaunch(app)
+  const page2 = again.page
+  await page2.click('.nav-item, .chat-thread', { text: 'Start something long' })
+  await waitForReply(page2, { text: 'Picked up where I left off', streaming: false, timeout: 30_000 })
+  await s.shot(page2, 'carried-on')
+
+  await s.t.test('what was said before the crash stays above the reply that carries on', async () => {
+    const thread = await page2.eval(() => document.body.textContent ?? '')
+    assert.match(thread, /Halfway through the work/)
+    assert.equal(await page2.eval(() => document.querySelectorAll('[data-streaming], [aria-label="Stop"]').length), 0, 'nothing is left streaming')
+  })
 })
 
 scenario('provider errors end the reply with a specific message', { timeout: 150_000 }, async (s) => {

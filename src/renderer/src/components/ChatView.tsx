@@ -4,6 +4,7 @@ import { useShallow } from 'zustand/react/shallow'
 import {
   Archive,
   ArrowDown,
+  AudioLines,
   CalendarClock,
   Check,
   ChevronDown,
@@ -40,11 +41,12 @@ import { HandoffCard } from './chat/HandoffCard'
 import { EditedFiles } from './chatCode/EditedFiles'
 import { ThinkingPill } from './agentUi/ThinkingPill'
 import { toolPartChanges } from './agent/ToolCall'
+import { WorkerOutputs } from './workers/WorkerOutputs'
 import { TurnLive } from './agent/StepCards'
 import { TurnHeader } from './agent/TurnSteps'
 import { ToolCall } from './agent/ToolCall'
 import { PlanRow, ThoughtRow, ToolRun } from './chat/WorkRows'
-import { workLog } from './chat/workLog'
+import { workLog, workerThreadItems } from './chat/workLog'
 import { TopBar } from './TopBar'
 import { AsciiField } from './AsciiField'
 import { RowBoundary } from './ErrorBoundary'
@@ -76,6 +78,7 @@ import { openInCode } from './ide/ideStore'
 import { CHANNEL_LABEL } from '@shared/channels'
 import { answerOf, type WorkerMail } from '@shared/workers'
 import { AnswerMail } from './workers/AnswerMail'
+import { CallRecord } from './workers/call/CallRecord'
 import { datedError, WorkerErrorActions } from './workers/WorkerErrorActions'
 import { fileUrl, isImagePath, isVideoPath } from '../lib/files'
 import { CLIPBOARD_FAILED, copyText } from '../lib/clipboard'
@@ -841,13 +844,19 @@ export const MessageRow = memo(function MessageRow({
   // A worker's files are shown from its own folder, not the chat's.
   const workerFolder = useWorkers((s) => (workerThread ? (s.workers.find((w) => w.id === workerThread.workerId)?.folder ?? null) : null))
   // Sentences, thoughts and runs of calls in the order they happened; see chat/workLog.ts.
-  const items = useMemo(() => workLog(message.parts, bubbles), [message.parts, bubbles])
+  // A worker's thread reads as a conversation: what it said, the cards and
+  // pictures it showed, never its thinking, its reads and runs, or the code it
+  // wrote. Those stay in Activity, and "is working" under the thread covers the wait.
+  const items = useMemo(() => {
+    const all = workLog(message.parts, bubbles)
+    return bubbles ? workerThreadItems(all) : all
+  }, [message.parts, bubbles])
   // A turn that only thought or called tools and said nothing still has
   // content to show; testing the joined text alone would render it as "No response".
   const hasContent = items.length > 0
   // A turn that did work — thought, read, ran — gets the "Worked for" line over it; a plain answer doesn't.
   // A worker's card or event line is something it said, not work.
-  const didWork = useMemo(() => items.some((item) => item.kind !== 'text' && item.kind !== 'card' && item.kind !== 'event' && item.kind !== 'stocks'), [items])
+  const didWork = useMemo(() => !bubbles && items.some((item) => item.kind !== 'text' && item.kind !== 'card' && item.kind !== 'event' && item.kind !== 'stocks'), [items, bubbles])
   // What this turn is asking the user, in the conversation (a chat's own
   // replies only: a worker asks through its own card), and how many more wait.
   const ask = useApp((s) =>
@@ -894,6 +903,14 @@ export const MessageRow = memo(function MessageRow({
   }, [items])
 
   if (message.role === 'user') {
+    // A voice chat that ended: one quiet line, its transcript a click away.
+    if (message.call) {
+      return (
+        <div className="msg-row" data-fresh={fresh || undefined}>
+          <CallRecord messageId={message.id} call={message.call} />
+        </div>
+      )
+    }
     // A worker's turn: each piece of mail is its own bubble, and a heartbeat
     // is a quiet marker rather than something the user seems to have said.
     if (message.mail || message.heartbeat) {
@@ -917,6 +934,12 @@ export const MessageRow = memo(function MessageRow({
               <div key={mail.id} className="msg-user-block">
                 <Attachments paths={mail.files} />
                 {answerOf(mail) ? <AnswerMail answer={answerOf(mail)!} /> : mail.text && <div className="msg--user">{mail.text}</div>}
+                {mail.call && (
+                  <span className="msg__via">
+                    <AudioLines size={13} strokeWidth={2} />
+                    Asked on a voice chat
+                  </span>
+                )}
                 {/* The worker's reaction (react), on the last thing the user said in this turn. */}
                 {bubbles && message.feedback?.reaction && mail === rest.filter((m) => m.from === 'user' && !m.event).at(-1) && (
                   <span className="msg__reaction" role="img" aria-label={`Reacted ${message.feedback.reaction}`}>
@@ -969,7 +992,9 @@ export const MessageRow = memo(function MessageRow({
     )
   }
 
-  if (!hasContent && !streaming && !message.error && !message.plan && quietWhenEmpty) return null
+  // A worker's turn that only made files still shows what it made.
+  const outputs = bubbles && changes.length > 0
+  if (!hasContent && !streaming && !message.error && !message.plan && quietWhenEmpty && !outputs) return null
   if (bubbles && !hasContent && streaming && !message.error && !message.plan) return null
 
   return (
@@ -1033,7 +1058,7 @@ export const MessageRow = memo(function MessageRow({
           ) : (
             <ThinkingPill since={message.createdAt} />
           )
-        ) : message.error ? null : message.interrupted ? null : (
+        ) : message.error || message.interrupted || outputs ? null : (
           <div className="msg__status" style={{ color: 'var(--text-3)' }}>
             No response
           </div>
@@ -1084,7 +1109,9 @@ export const MessageRow = memo(function MessageRow({
           <PlanRow todos={message.todos} />
         )}
 
-        {!streaming && (changes.length > 0 || (isWork && calledTools)) && (
+        {/* A worker shows what it made as things to open; a chat reviews its changes as code. */}
+        {!streaming && outputs && <WorkerOutputs changes={changes} folder={workerFolder} />}
+        {!streaming && !bubbles && (changes.length > 0 || (isWork && calledTools)) && (
           <EditedFiles messageId={message.id} changes={changes} work={isWork} undone={message.undone === true} base={workerFolder} />
         )}
 
