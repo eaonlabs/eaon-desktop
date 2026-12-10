@@ -1,16 +1,16 @@
 import type { ReactNode } from 'react'
-import openaiLogo from '../assets/providers/openai.png'
-import azureLogo from '../assets/providers/azure.png'
-import anthropicLogo from '../assets/providers/anthropic.png'
-import openrouterLogo from '../assets/providers/openrouter.png'
+import openaiLogo from '../assets/providers/openai.svg'
+import azureLogo from '../assets/providers/azure.svg'
+import anthropicLogo from '../assets/providers/anthropic.svg'
+import openrouterLogo from '../assets/providers/openrouter.svg'
 import mistralLogo from '../assets/providers/mistral.svg'
-import groqLogo from '../assets/providers/groq.png'
-import xaiLogo from '../assets/providers/xai.png'
-import geminiLogo from '../assets/providers/gemini.png'
+import groqLogo from '../assets/providers/groq.svg'
+import xaiLogo from '../assets/providers/xai.svg'
+import geminiLogo from '../assets/providers/gemini.svg'
 import minimaxLogo from '../assets/providers/minimax.png'
-import huggingfaceLogo from '../assets/providers/huggingface.png'
+import huggingfaceLogo from '../assets/providers/huggingface.svg'
 import nvidiaLogo from '../assets/providers/nvidia.png'
-import ollamaLogo from '../assets/providers/ollama.png'
+import ollamaLogo from '../assets/providers/ollama.svg'
 import llamaCppLogo from '../assets/providers/llama-cpp.png'
 import deepseekLogo from '../assets/providers/deepseek.svg'
 import cohereLogo from '../assets/providers/cohere.svg'
@@ -324,7 +324,7 @@ export function OpenRouterIcon(props: TileProps): JSX.Element {
 }
 
 export function MistralIcon(props: TileProps): JSX.Element {
-  return <ImageTile {...props} src={mistralLogo} bg="#ffffff" />
+  return <ImageTile {...props} src={mistralLogo} />
 }
 
 export function GroqIcon(props: TileProps): JSX.Element {
@@ -464,9 +464,10 @@ export function GenericIcon({ size = 40, letter, color }: TileProps & { letter: 
 }
 
 /**
- * The rest of the providers' marks, from Lobe Icons (MIT, @lobehub/icons-static-svg
- * 1.95.1), baked into square tiles by scripts/make-provider-tiles.py: colour
- * marks on white, single-colour marks in white on the brand's own colour.
+ * The rest of the providers' marks, baked into square tiles: colour marks on
+ * white, single-colour marks in white on the brand's own colour, built by
+ * scripts/make-brand-logos.mjs from each brand's own mark or by
+ * scripts/make-provider-tiles.py from Lobe Icons (MIT, @lobehub/icons-static-svg 1.95.1).
  * The brands themselves belong to their owners; they identify the provider.
  */
 const logo =

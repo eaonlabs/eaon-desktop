@@ -7,7 +7,7 @@ import { Card, Row, Section } from '../../ui'
 import codexLogo from '../../../assets/providers/codex.svg'
 import copilotLogo from '../../../assets/providers/githubcopilot.svg'
 import geminiCliLogo from '../../../assets/providers/geminicli.svg'
-import anthropicLogo from '../../../assets/providers/anthropic.png'
+import anthropicLogo from '../../../assets/providers/anthropic.svg'
 import piLogo from '../../../assets/apps/pi.svg'
 import '../../../styles/engines.css'
 

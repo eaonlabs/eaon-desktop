@@ -11,7 +11,7 @@ const clean = (error: unknown): string =>
 const files = import.meta.glob('../../assets/environments/*.{png,svg}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>
 const LOGOS: Record<string, string> = Object.fromEntries(Object.entries(files).map(([path, url]) => [path.split('/').pop()!.replace(/\.(png|svg)$/, ''), url]))
 // Azure's is the one Model providers already ships.
-const azure = Object.values(import.meta.glob('../../assets/providers/azure.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>)[0]
+const azure = Object.values(import.meta.glob('../../assets/providers/azure.svg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>)[0]
 
 /**
  * Each provider's logo (assets/environments): a white mark on a tile of the
