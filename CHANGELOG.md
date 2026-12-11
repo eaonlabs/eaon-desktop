@@ -27,7 +27,7 @@ All notable changes to Eaon are documented here. Format loosely follows
 - **No outline when you click into a field.** The message box and the text fields in Settings no longer draw a ring or a brighter edge when you click into them; the caret shows where you're typing.
 
 ### Fixed
-- **The Workers sidebar fits.** The round buttons along its top no longer push New worker off the edge, a worker waiting on you shows one amber dot instead of a second blue one on its face, and the line under each name runs to two lines so what a worker asks reads in full.
+- **A calmer Workers sidebar.** The places along its top are a quiet row of icons, with only + in a circle, and + now starts a worker, a team or a group chat from one menu. The "Workers" heading is gone, Group chats shows only once you have one, and each worker is one line, its face, name and last line, with one amber dot when it waits on you. The New worker button no longer falls off the edge, and Settings and Connect apps at the foot lose their outlines.
 - **See-through's picture holds still on a busy Mac.** When the Mac was too busy to say quickly which picture the desktop shows, Eaon's own picture stood in behind the app until the next answer came, so the wallpaper seemed to change and change back. It now keeps the desktop's picture.
 - **Each chat keeps its own model.** Switching models in one chat, or one session in a project, used to switch every other chat with it. Now the model you pick applies to that chat only, and new chats start on the one you picked last. Chats from before keep the model they were on.
 

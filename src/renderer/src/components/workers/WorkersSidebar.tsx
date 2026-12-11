@@ -45,9 +45,26 @@ export function WorkersNav({ part }: { part: 'menu' | 'list' | 'foot' }): JSX.El
   return <WorkersList />
 }
 
+/** About the + menu's width ("New group chat" and its icon), to open it under the button. */
+const NEW_MENU_WIDTH = 180
+
 function WorkersPlaces(): JSX.Element {
   const { view, setView } = useApp(useShallow((s) => ({ view: s.view, setView: s.setView })))
-  const { workers, selectedId, select, openEditor, selectedRoomId, selectRoom, vaultOpen, setVaultOpen, creating, inboxOpen, setInboxOpen } = useWorkers(
+  const {
+    workers,
+    selectedId,
+    select,
+    openEditor,
+    selectedRoomId,
+    selectRoom,
+    vaultOpen,
+    setVaultOpen,
+    creating,
+    inboxOpen,
+    setInboxOpen,
+    openTeamDialog,
+    openRoomEditor
+  } = useWorkers(
     useShallow((s) => ({
       workers: s.workers,
       selectedId: s.selectedId,
@@ -59,7 +76,9 @@ function WorkersPlaces(): JSX.Element {
       setVaultOpen: s.setVaultOpen,
       creating: s.creating,
       inboxOpen: s.inboxOpen,
-      setInboxOpen: s.setInboxOpen
+      setInboxOpen: s.setInboxOpen,
+      openTeamDialog: s.openTeamDialog,
+      openRoomEditor: s.openRoomEditor
     }))
   )
   const waiting = waitingCount(workers)
@@ -67,6 +86,9 @@ function WorkersPlaces(): JSX.Element {
   const toChat = (): void => {
     if (view !== 'chat') setView('chat')
   }
+  // Everything new starts from the one + (as a list heading's own buttons did): a worker, a team, a group chat.
+  const [newMenu, setNewMenu] = useState<{ x: number; y: number } | null>(null)
+  const full = workers.length >= MAX_WORKERS
   return (
     <>
       <div className="wk-places" role="toolbar" aria-label="Workers">
@@ -118,18 +140,60 @@ function WorkersPlaces(): JSX.Element {
           </Place>
         )}
         <Place
-          label="New worker"
-          hint="A new worker: a name, a look, a personality and a job"
-          active={view === 'chat' && creating}
+          label="New worker, team or group chat"
+          hint="Start a worker, a team of specialists, or a group chat"
+          active={(view === 'chat' && creating) || newMenu !== null}
           primary
-          onClick={() => {
-            toChat()
-            openEditor(null)
+          onClick={(e) => {
+            // Opens under the +, its right edge on the button's, so it stays over the sidebar.
+            const at = e.currentTarget.getBoundingClientRect()
+            setNewMenu(newMenu ? null : { x: Math.max(8, at.right - NEW_MENU_WIDTH), y: at.bottom + 6 })
           }}
         >
           <Plus size={18} strokeWidth={2} />
         </Place>
       </div>
+      {newMenu && (
+        <ContextMenu
+          x={newMenu.x}
+          y={newMenu.y}
+          onClose={() => setNewMenu(null)}
+          items={[
+            ...(full
+              ? []
+              : [
+                  {
+                    icon: <Plus size={15} strokeWidth={1.9} />,
+                    label: 'New worker',
+                    action: () => {
+                      toChat()
+                      openEditor(null)
+                    }
+                  }
+                ]),
+            {
+              icon: <UsersRound size={15} strokeWidth={1.9} />,
+              label: 'New team',
+              action: () => {
+                toChat()
+                openTeamDialog(true)
+              }
+            },
+            ...(workers.length > 1
+              ? [
+                  {
+                    icon: <MessagesSquare size={15} strokeWidth={1.9} />,
+                    label: 'New group chat',
+                    action: () => {
+                      toChat()
+                      openRoomEditor(null)
+                    }
+                  }
+                ]
+              : [])
+          ]}
+        />
+      )}
       <WorkerHostRow />
     </>
   )
@@ -150,7 +214,7 @@ function Place({
   active?: boolean
   badge?: number
   primary?: boolean
-  onClick: () => void
+  onClick: (e: MouseEvent<HTMLButtonElement>) => void
   children: ReactNode
 }): JSX.Element {
   return (
@@ -173,23 +237,19 @@ function Place({
 
 function WorkersList(): JSX.Element {
   const { view, setView } = useApp(useShallow((s) => ({ view: s.view, setView: s.setView })))
-  const { workers, selectedId, select, openEditor, now, rooms, selectedRoomId, selectRoom, openRoomEditor, openTeamDialog, setVaultOpen } = useWorkers(
+  const { workers, selectedId, select, now, rooms, selectedRoomId, selectRoom, setVaultOpen } = useWorkers(
     useShallow((s) => ({
       workers: s.workers,
       selectedId: s.selectedId,
       select: s.select,
-      openEditor: s.openEditor,
       now: s.now,
       rooms: s.rooms,
       selectedRoomId: s.selectedRoomId,
       selectRoom: s.selectRoom,
-      openRoomEditor: s.openRoomEditor,
-      openTeamDialog: s.openTeamDialog,
       setVaultOpen: s.setVaultOpen
     }))
   )
   const setPlace = useWorkers((s) => s.setPlace)
-  const full = workers.length >= MAX_WORKERS
   const show = (id: string): void => {
     select(id)
     setVaultOpen(false)
@@ -293,28 +353,8 @@ function WorkersList(): JSX.Element {
           </div>
         )
       )}
-      <div className="wk-listed" {...dropOn('list')}>
-      <div className="sidebar__section sidebar__section--action">
-        <span>Workers</span>
-        <span className="sidebar__section-btns">
-          <button
-            className="sidebar__section-btn"
-            aria-label="New team"
-            title="New team: several specialists and a group chat, in one go"
-            onClick={() => {
-              if (view !== 'chat') setView('chat')
-              openTeamDialog(true)
-            }}
-          >
-            <UsersRound size={14} strokeWidth={2} />
-          </button>
-          {!full && (
-            <button className="sidebar__section-btn" aria-label="New worker" title="New worker" onClick={() => openEditor(null)}>
-              <Plus size={14} strokeWidth={2} />
-            </button>
-          )}
-        </span>
-      </div>
+      {/* No heading over the list: it is the workers, and New worker, New team and New group chat are on the + above. */}
+      <div className="wk-listed" aria-label="Workers" role="group" {...dropOn('list')}>
       {workers.length === 0 ? (
         <div className="sidebar__empty">No workers yet</div>
       ) : listed.length === 0 ? (
@@ -362,18 +402,13 @@ function WorkersList(): JSX.Element {
         />
       )}
 
-      {(rooms.length > 0 || workers.length > 1) && (
+      {/* Only once there is one: an empty "No group chats yet" was the busiest thing in a quiet list. New group chat is on the +. */}
+      {rooms.length > 0 && (
         <>
-          <div className="sidebar__section sidebar__section--action">
+          <div className="sidebar__section">
             <span>Group chats</span>
-            <button className="sidebar__section-btn" aria-label="New group chat" title="New group chat" onClick={() => openRoomEditor(null)}>
-              <Plus size={14} strokeWidth={2} />
-            </button>
           </div>
-          {rooms.length === 0 ? (
-            <div className="sidebar__empty">No group chats yet</div>
-          ) : (
-            rooms.map((room) => {
+          {rooms.map((room) => {
               const answering = workers.some((w) => w.runningRooms?.includes(room.id))
               const members = room.members.map((id) => workers.find((w) => w.id === id)).filter((w): w is Worker => Boolean(w))
               return (
@@ -403,8 +438,7 @@ function WorkersList(): JSX.Element {
                   ) : null}
                 </button>
               )
-            })
-          )}
+            })}
         </>
       )}
     </>

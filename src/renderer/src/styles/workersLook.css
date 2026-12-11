@@ -882,17 +882,43 @@ body[data-reduce-motion='on'] .team-row {
   gap: 8px;
 }
 /*
- * The places share whatever width the sidebar has: each stays round and
- * shrinks a little on a narrow one, rather than New worker being cut off at
- * the edge (four places and New worker at 40px need 232px; the default
- * sidebar gives them 210px).
+ * The places: a quiet row of icons spread across the width, not a row of
+ * bubbles. A circle shows on hover, a soft tint marks where you are, and
+ * only + keeps a filled circle, as the one thing to start. They share
+ * whatever width the sidebar has, shrinking a little on a narrow one rather
+ * than + being cut off at the edge.
  */
+.app[data-look='workers'] .wk-places {
+  justify-content: space-between;
+  gap: 4px;
+  margin: 2px 0 12px;
+}
 .app[data-look='workers'] .wk-places > .wk-round {
-  flex: 0 1 40px;
+  flex: 0 1 36px;
   min-width: 30px;
   width: auto;
   height: auto;
   aspect-ratio: 1;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-2);
+}
+.app[data-look='workers'] .wk-places > .wk-round:hover {
+  background: color-mix(in srgb, var(--fg) 7%, transparent);
+  color: var(--text);
+}
+.app[data-look='workers'] .wk-places > .wk-round[data-active] {
+  background: var(--wk-tint);
+  box-shadow: none;
+  color: var(--text);
+}
+.app[data-look='workers'] .wk-places > .wk-place[data-primary] {
+  background: var(--surface-1);
+  color: var(--text);
+}
+.app[data-look='workers'] .wk-places > .wk-place[data-primary]:hover,
+.app[data-look='workers'] .wk-places > .wk-place[data-primary][data-active] {
+  background: color-mix(in srgb, var(--surface-1), var(--fg) 8%);
 }
 .app[data-look='workers'] .wk-round {
   width: 40px;
@@ -951,14 +977,6 @@ body[data-reduce-motion='on'] .team-row {
   font-size: var(--fs-sm);
   line-height: 18px;
   color: var(--text-2);
-}
-/* Up to two lines, so what a worker asks or last said reads as more than a word or two. */
-.app[data-look='workers'] .worker-row:not(.worker-row--room) .worker-row__preview {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  white-space: normal;
-  overflow-wrap: anywhere;
 }
 /*
  * A waiting worker's row already says so with its amber line and dot; the
@@ -1192,11 +1210,15 @@ body[data-reduce-motion='on'] .wk-dropzone {
   width: 36px;
   height: 36px;
 }
+/* The foot's two buttons are filled, with no outline: fewer lines in a quiet sidebar. */
+.app[data-look='workers'] .wk-foot .wk-round {
+  box-shadow: none;
+}
 .app[data-look='workers'] .wk-connect {
   height: 36px;
   padding: 0 12px 0 14px;
   background: var(--surface-1);
-  box-shadow: inset 0 0 0 1px var(--wk-edge);
+  box-shadow: none;
   font-size: var(--fs-sm);
   font-weight: 500;
 }
