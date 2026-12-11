@@ -99,7 +99,6 @@ function WorkersPlaces(): JSX.Element {
             <KeyRound {...ICON} />
           </Place>
         )}
-        <span className="wk-places__gap" />
         <Place
           label="New worker"
           hint="A new worker: a name, a look, a personality and a job"
@@ -220,7 +219,13 @@ function WorkersList(): JSX.Element {
               data-active={(view === 'chat' && selectedId === worker.id) || undefined}
               data-unread={worker.unread > 0 || undefined}
               data-waiting={(ask && !working) || undefined}
-              title={at !== null ? `${worker.name} · last active ${shortTime(at, now)}` : worker.name}
+              title={
+                ask && !working
+                  ? `${worker.name} is waiting for you: ${plainLine(ask.question)}`
+                  : at !== null
+                    ? `${worker.name} · last active ${shortTime(at, now)}`
+                    : worker.name
+              }
               onClick={() => show(worker.id)}
             >
               <span className="worker-row__face">
@@ -228,7 +233,8 @@ function WorkersList(): JSX.Element {
               </span>
               <span className="worker-row__text">
                 <span className="worker-row__name">{worker.name}</span>
-                <span className="worker-row__preview">{ask && !working ? `Waiting for you: ${plainLine(ask.question)}` : rowPreview(worker, now)}</span>
+                {/* What it asks, in amber beside its amber dot: "Waiting for you:" in front left the question one word. */}
+                <span className="worker-row__preview">{ask && !working ? plainLine(ask.question) : rowPreview(worker, now)}</span>
               </span>
               {working ? (
                 <Loader2 size={13} strokeWidth={2} className="spinner worker-row__trail" />

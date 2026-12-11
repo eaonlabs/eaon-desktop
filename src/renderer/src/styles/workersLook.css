@@ -76,10 +76,8 @@
   align-items: center;
   gap: 6px;
 }
-.wk-places__gap {
-  flex: 1;
-}
 .wk-place[data-primary] {
+  margin-left: auto;
   background: var(--send-bg);
   color: var(--send-fg);
   box-shadow: none;
@@ -761,6 +759,19 @@ body[data-reduce-motion='on'] .team-row {
 .app[data-look='workers'] .wk-places {
   gap: 8px;
 }
+/*
+ * The places share whatever width the sidebar has: each stays round and
+ * shrinks a little on a narrow one, rather than New worker being cut off at
+ * the edge (four places and New worker at 40px need 232px; the default
+ * sidebar gives them 210px).
+ */
+.app[data-look='workers'] .wk-places > .wk-round {
+  flex: 0 1 40px;
+  min-width: 30px;
+  width: auto;
+  height: auto;
+  aspect-ratio: 1;
+}
 .app[data-look='workers'] .wk-round {
   width: 40px;
   height: 40px;
@@ -818,6 +829,22 @@ body[data-reduce-motion='on'] .team-row {
   font-size: var(--fs-sm);
   line-height: 18px;
   color: var(--text-2);
+}
+/* Up to two lines, so what a worker asks or last said reads as more than a word or two. */
+.app[data-look='workers'] .worker-row:not(.worker-row--room) .worker-row__preview {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/*
+ * A waiting worker's row already says so with its amber line and dot; the
+ * face's blue "needs you" ping on top of that read as unread, and sat on the
+ * face's edge.
+ */
+.worker-row .wf-attention {
+  display: none;
 }
 .app[data-look='workers'] .worker-row[data-unread] .worker-row__preview {
   color: var(--text);
