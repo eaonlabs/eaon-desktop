@@ -47,6 +47,8 @@ let moving: ReturnType<NonNullable<ViewTransitionDocument['startViewTransition']
 
 /** A switch to another tab under way, if any. */
 let switching: ReturnType<NonNullable<ViewTransitionDocument['startViewTransition']>> | null = null
+/** Counts the switches made, so one taken over before it showed its tab never shows it late. */
+let switches = 0
 
 /** A view transition other than `own` is running. */
 const otherTransition = (own: unknown): boolean => {
@@ -120,6 +122,7 @@ export function switchTab(tab: AppTab): void {
   const doc = document as ViewTransitionDocument
   // The whole page: from Settings, what arrives is the app around the tab too.
   const scope = document.body
+  const turn = ++switches
   if (!canAnimate() || otherTransition(switching)) return go()
   const root = document.documentElement
   // The pill is drawn by the transition itself, the way it looks now, so it
@@ -141,6 +144,8 @@ export function switchTab(tab: AppTab): void {
   const show = (): void => {
     if (shown) return
     shown = true
+    // Taken over before it got to show its tab: the newer switch shows its own.
+    if (turn !== switches) return
     flushSync(go)
     settleEntrances(scope)
     document.addEventListener('animationstart', arriving, true)
