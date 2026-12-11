@@ -76,10 +76,8 @@
   align-items: center;
   gap: 6px;
 }
-.wk-places__gap {
-  flex: 1;
-}
 .wk-place[data-primary] {
+  margin-left: auto;
   background: var(--send-bg);
   color: var(--send-fg);
   box-shadow: none;
@@ -560,6 +558,128 @@ body[data-see-through='on'] .wk-connect {
   line-height: 1.5;
   color: var(--text-2);
 }
+
+/* A section title with a quiet action at its end ("Try" … "Hide"). */
+.wd-section__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0 4px 8px 0;
+}
+/* Its title keeps its own left margin, so it lines up with every other section's. */
+.wd-section__head > .wd-section__title {
+  margin-bottom: 0;
+}
+.wd-section__link {
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+  transition: color var(--dur) var(--ease);
+}
+.wd-section__link:hover {
+  color: var(--text);
+}
+
+/* Things to try: rows that write a question into the message box. */
+.wd-suggest__item {
+  width: 100%;
+  text-align: left;
+  transition:
+    background var(--dur) var(--ease),
+    transform var(--dur) var(--ease);
+}
+.wd-suggest__item:hover {
+  background: var(--surface-3);
+}
+.wd-suggest__item:active {
+  transform: scale(0.985);
+}
+.wd-suggest__item:hover .wd-row__lead {
+  color: var(--worker, var(--text));
+}
+
+/* Library: what the worker has made. Pictures as tiles, everything else as rows. */
+.wd-library__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.wd-library__picture {
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+  transition: transform var(--dur) var(--ease);
+}
+.wd-library__picture:hover {
+  transform: scale(1.03);
+}
+.wd-library__picture > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.wd-library__file {
+  position: relative;
+}
+.wd-library__open {
+  width: 100%;
+  text-align: left;
+  padding-right: 40px;
+  transition: background var(--dur) var(--ease);
+}
+.wd-library__open:hover {
+  background: var(--surface-3);
+}
+.wd-library__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--surface-3);
+}
+.wd-library__open .wd-row__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wd-library__arrow {
+  flex: none;
+  color: var(--text-3);
+}
+/* Shown on hover over its row, in place of the arrow: the file in Finder rather than opened. */
+.wd-library__reveal {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--text-2);
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+  opacity: 0;
+  transform: translateY(-50%);
+  transition: opacity var(--dur) var(--ease);
+}
+.wd-library__file:hover .wd-library__reveal,
+.wd-library__reveal:focus-visible {
+  opacity: 1;
+}
+.wd-library__file:hover .wd-library__arrow {
+  opacity: 0;
+}
+.wd-library__empty {
+  align-items: center;
+  padding: 18px 14px 12px;
+  text-align: center;
+  color: var(--text-3);
+}
 /* The memory list keeps its own rows; inside a card it loses its own frame and centring. */
 .wd-card--memory .worker-memory {
   margin: 0;
@@ -761,6 +881,45 @@ body[data-reduce-motion='on'] .team-row {
 .app[data-look='workers'] .wk-places {
   gap: 8px;
 }
+/*
+ * The places: a quiet row of icons spread across the width, not a row of
+ * bubbles. A circle shows on hover, a soft tint marks where you are, and
+ * only + keeps a filled circle, as the one thing to start. They share
+ * whatever width the sidebar has, shrinking a little on a narrow one rather
+ * than + being cut off at the edge.
+ */
+.app[data-look='workers'] .wk-places {
+  justify-content: space-between;
+  gap: 4px;
+  margin: 2px 0 12px;
+}
+.app[data-look='workers'] .wk-places > .wk-round {
+  flex: 0 1 36px;
+  min-width: 30px;
+  width: auto;
+  height: auto;
+  aspect-ratio: 1;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-2);
+}
+.app[data-look='workers'] .wk-places > .wk-round:hover {
+  background: color-mix(in srgb, var(--fg) 7%, transparent);
+  color: var(--text);
+}
+.app[data-look='workers'] .wk-places > .wk-round[data-active] {
+  background: var(--wk-tint);
+  box-shadow: none;
+  color: var(--text);
+}
+.app[data-look='workers'] .wk-places > .wk-place[data-primary] {
+  background: var(--surface-1);
+  color: var(--text);
+}
+.app[data-look='workers'] .wk-places > .wk-place[data-primary]:hover,
+.app[data-look='workers'] .wk-places > .wk-place[data-primary][data-active] {
+  background: color-mix(in srgb, var(--surface-1), var(--fg) 8%);
+}
 .app[data-look='workers'] .wk-round {
   width: 40px;
   height: 40px;
@@ -819,6 +978,15 @@ body[data-reduce-motion='on'] .team-row {
   line-height: 18px;
   color: var(--text-2);
 }
+/*
+ * A waiting worker's row already says so with its amber line and dot; the
+ * face's blue "needs you" ping on top of that read as unread, and sat on the
+ * face's edge.
+ */
+.worker-row .wf-attention,
+.wk-pin .wf-attention {
+  display: none;
+}
 .app[data-look='workers'] .worker-row[data-unread] .worker-row__preview {
   color: var(--text);
 }
@@ -830,6 +998,211 @@ body[data-reduce-motion='on'] .team-row {
   height: 8px;
 }
 
+/* ---------------------------------------------------------------- Pinned, hidden, and dragging between them */
+
+/* Pinned workers: tiles across the top, three to a row, centred when there are fewer. */
+.wk-pins {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 4px 0 2px;
+  padding: 4px;
+  border-radius: 16px;
+  transition:
+    background var(--dur) var(--ease),
+    box-shadow var(--dur) var(--ease);
+}
+.wk-pin {
+  position: relative;
+  flex: 0 0 calc((100% - 12px) / 3);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 10px 4px 8px;
+  border-radius: 14px;
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--wk-edge, var(--border-soft));
+  transition:
+    background var(--dur) var(--ease),
+    transform var(--dur) var(--ease),
+    opacity var(--dur) var(--ease);
+}
+.wk-pin:hover {
+  background: color-mix(in srgb, var(--surface-1), var(--fg) 6%);
+}
+.wk-pin:active {
+  transform: scale(0.96);
+}
+.wk-pin[data-active] {
+  background: var(--wk-tint, var(--surface-3));
+}
+.wk-pin__face {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+}
+.wk-pin__name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+.wk-pin__mark {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+}
+.wk-pin > .spinner.wk-pin__mark {
+  color: var(--text-3);
+}
+
+/* A place to drop a worker, shown only while one is being dragged. */
+.wk-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  margin: 4px 0;
+  padding: 18px 12px;
+  border: 1.5px dashed color-mix(in srgb, var(--fg) 22%, transparent);
+  border-radius: 16px;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+  text-align: center;
+  animation: wk-dropzone-in 180ms var(--ease) both;
+  transition:
+    background var(--dur) var(--ease),
+    border-color var(--dur) var(--ease),
+    color var(--dur) var(--ease);
+}
+.wk-dropzone--hide {
+  align-items: flex-start;
+  padding: 12px 14px;
+  text-align: left;
+}
+.wk-dropzone__title {
+  font-size: var(--fs-base);
+  color: var(--text-2);
+}
+@keyframes wk-dropzone-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+/* Under the pointer: the place lights up, as a promise of where it lands. */
+.wk-dropzone[data-over],
+.wk-pins[data-over],
+.wk-hidden[data-over] {
+  background: color-mix(in srgb, var(--wk-unread) 10%, transparent);
+  border-color: color-mix(in srgb, var(--wk-unread) 55%, transparent);
+  color: var(--text);
+}
+.wk-pins[data-over],
+.wk-hidden[data-over] {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--wk-unread) 55%, transparent);
+}
+.wk-listed {
+  border-radius: 16px;
+  transition: background var(--dur) var(--ease);
+}
+.wk-listed[data-over] {
+  background: color-mix(in srgb, var(--wk-unread) 7%, transparent);
+}
+
+/* Hidden: folded away under the list, a count on its heading. */
+.wk-hidden {
+  margin-top: 10px;
+  padding: 2px 0;
+  border-radius: 16px;
+  transition:
+    background var(--dur) var(--ease),
+    box-shadow var(--dur) var(--ease);
+}
+.wk-hidden__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  transition:
+    background var(--dur) var(--ease),
+    color var(--dur) var(--ease);
+}
+.wk-hidden__head:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+}
+.wk-hidden__chevron {
+  flex: none;
+  transition: transform var(--dur) var(--ease);
+}
+.wk-hidden__head[aria-expanded='true'] .wk-hidden__chevron {
+  transform: rotate(90deg);
+}
+.wk-hidden__count {
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.wk-hidden__head > .worker-row__dot {
+  margin-left: auto;
+}
+.wk-hidden .worker-row {
+  opacity: 0.72;
+}
+.wk-hidden .worker-row:hover,
+.wk-hidden .worker-row[data-active] {
+  opacity: 1;
+}
+
+/* The row or tile being dragged stays where it was, faded, until it lands. */
+.worker-row[data-dragging],
+.wk-pin[data-dragging],
+.wk-hidden .worker-row[data-dragging] {
+  opacity: 0.35;
+}
+
+/* What follows the pointer: the worker as a tile. Laid out off screen for the browser to picture. */
+.wk-drag-tile {
+  position: fixed;
+  top: -400px;
+  left: -400px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 92px;
+  padding: 12px 8px 10px;
+  border-radius: 18px;
+  background: var(--surface-2, #232323);
+  box-shadow:
+    inset 0 0 0 1px var(--border-soft, rgba(255, 255, 255, 0.08)),
+    0 12px 28px rgba(0, 0, 0, 0.35);
+  font: 500 12.5px/1.2 var(--font-ui, system-ui);
+  color: var(--text, #fff);
+  pointer-events: none;
+}
+.wk-drag-tile > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+body[data-reduce-motion='on'] .wk-dropzone {
+  animation: none;
+}
+
 .app[data-look='workers'] .wk-foot {
   padding: 8px 12px 12px;
 }
@@ -837,11 +1210,15 @@ body[data-reduce-motion='on'] .team-row {
   width: 36px;
   height: 36px;
 }
+/* The foot's two buttons are filled, with no outline: fewer lines in a quiet sidebar. */
+.app[data-look='workers'] .wk-foot .wk-round {
+  box-shadow: none;
+}
 .app[data-look='workers'] .wk-connect {
   height: 36px;
   padding: 0 12px 0 14px;
   background: var(--surface-1);
-  box-shadow: inset 0 0 0 1px var(--wk-edge);
+  box-shadow: none;
   font-size: var(--fs-sm);
   font-weight: 500;
 }

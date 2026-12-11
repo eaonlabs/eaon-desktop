@@ -15,7 +15,7 @@
 #   ./scripts/build-whisper.sh windows      # win32-x64 and win32-arm64, from upstream's releases
 #
 # Needs: git, cmake and a C++ compiler (macOS: brew install cmake, plus the
-# Xcode command line tools; Linux: build-essential). Windows: curl and unzip.
+# Xcode command line tools; Linux: build-essential). Windows: curl, and unzip or PowerShell.
 
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -32,12 +32,24 @@ want="${1:-$host}"
 if [ "$want" = "windows" ]; then
   TMP="$(mktemp -d)"
   trap 'rm -rf "$TMP"' EXIT
+  # Unzips $1 into $2: with unzip where there is one; on Windows without it (GitHub's
+  # runners no longer have it), with PowerShell's Expand-Archive; else with Python.
+  unzip_to() {
+    if command -v unzip >/dev/null 2>&1; then
+      unzip -q -o "$1" -d "$2"
+    elif command -v powershell.exe >/dev/null 2>&1; then
+      mkdir -p "$2"
+      powershell.exe -NoProfile -NonInteractive -Command "Expand-Archive -LiteralPath '$(cygpath -w "$1")' -DestinationPath '$(cygpath -w "$2")' -Force"
+    else
+      python3 -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$1" "$2"
+    fi
+  }
   fetch() { # arch asset
     local arch="$1" asset="$2" out="$ROOT/resources/whisper/win32-$1"
     echo "== whisper.cpp $BIN_TAG for Windows $arch ($asset)"
     curl -fsSL -o "$TMP/$asset" "https://github.com/ggml-org/whisper.cpp/releases/download/$BIN_TAG/$asset"
     rm -rf "$out" && mkdir -p "$out"
-    unzip -q -o "$TMP/$asset" -d "$TMP/$arch"
+    unzip_to "$TMP/$asset" "$TMP/$arch"
     # The server and the DLLs it loads (whisper, the ggml backends).
     find "$TMP/$arch" \( -name 'whisper-server.exe' -o -name 'whisper.dll' -o -name 'ggml*.dll' \) -exec cp {} "$out/" \;
     [ -f "$out/whisper-server.exe" ] || { echo "error: no whisper-server.exe in $asset" >&2; exit 1; }

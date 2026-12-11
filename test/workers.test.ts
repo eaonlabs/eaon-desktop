@@ -13,7 +13,7 @@ import { createWorkersService, type WorkersOverrides, type WorkersService } from
 import { workersToolSource } from '../src/main/features/workers/tools'
 import type { RunAgent } from '../src/main/features/workers/runner'
 import type { FeatureContext } from '../src/main/features/types'
-import { GOAL_MAX_TURNS, MAX_SLEEP_MINUTES, MAX_WORKERS, TRADING_DESK, TRADING_ROUTINE_NAME, describeWorker, mentionedWorkers, workerMood, type Worker, type WorkerDraft } from '@shared/workers'
+import { GOAL_MAX_TURNS, MAX_SLEEP_MINUTES, MAX_WORKERS, TRADING_DESK, TRADING_ROUTINE_NAME, describeWorker, mentionedWorkers, workerMood, workerPlace, type Worker, type WorkerDraft } from '@shared/workers'
 import { routineNextAt, workerSlug } from '../src/main/features/workers/engine'
 import { brokerOf, brokerWriteNeedsUser, setTradingHalted, tradingHalted, writesToBroker } from '../src/main/features/trading/access'
 import { isOpen } from '../src/main/features/trading/marketHours'
@@ -577,6 +577,28 @@ test('pausing stops a running turn and holds mail until resumed', async () => {
   agent.release()
   await engine.whenIdle()
   assert.equal(engine.list()[0].status, 'asleep')
+})
+
+test('a worker is pinned, hidden or in the list, one at a time, and keeps its pin order', () => {
+  const { engine } = start(fakeAgent().runAgent)
+  const nova = engine.save(draft('Nova'))
+  const vega = engine.save(draft('Vega'))
+  assert.equal(workerPlace(engine.list().find((w) => w.id === nova.id)!), 'list', 'a new worker is in the list')
+
+  const pinned = engine.setPlace(nova.id, 'pinned')
+  assert.equal(workerPlace(pinned), 'pinned')
+  const at = pinned.pinnedAt
+  assert.equal(engine.setPlace(nova.id, 'pinned').pinnedAt, at, 'pinning again keeps its place among the tiles')
+
+  const hidden = engine.setPlace(nova.id, 'hidden')
+  assert.equal(workerPlace(hidden), 'hidden')
+  assert.equal(hidden.pinnedAt, null, 'hiding a pinned worker unpins it')
+
+  const back = engine.setPlace(nova.id, 'list')
+  assert.equal(workerPlace(back), 'list')
+  assert.equal(back.hidden, false)
+  assert.equal(workerPlace(engine.list().find((w) => w.id === vega.id)!), 'list', 'only that worker moved')
+  assert.throws(() => engine.setPlace('nobody', 'pinned'))
 })
 
 test('stop ends only the running turn; wake runs a check-in', async () => {

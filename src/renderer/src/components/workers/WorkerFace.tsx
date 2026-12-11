@@ -1,19 +1,18 @@
-import { memo, useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type JSX, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
+import { memo, useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type JSX, type PointerEvent as ReactPointerEvent, type RefObject, type CSSProperties } from 'react'
 import type { WorkerMood } from '@shared/workers'
 import { shapeSpec, type WorkerShape } from '@shared/workerLook'
 import { faceTones } from './faceTones'
+import { eyePath, slitPlacement } from './eyeShapes'
 
 /**
  * A worker's face: a soft, matte,
  * stuffed-looking body in the colour and shape the user picked
  * (shared/workerLook.ts — a pebble, a ghost, a heart…), lit broadly from
  * above and going a cool violet underneath (faceTones.ts), with pillowy
- * shading along its edges and a soft shadow on the ground, and two small,
- * close-set, near-black eyes with a catchlight each. Drawn on a 100×100
- * grid measured from the design spec — on the round body, eye shapes 13.5
- * wide and 25 tall centred at x 33.3 / 66.7, y 40; each shape moves and
- * scales them to sit right in it, and dotEyes draws them in smaller and
- * closer.
+ * shading along its edges and a soft shadow on the ground, and two slim,
+ * dark, slanted eyes set high and to one side, glancing up at you
+ * (eyeShapes.ts). Drawn on a 100×100 grid; each body shape says where its
+ * eye line is (shared/workerLook.ts) and slitPlacement sets the eyes on it.
  *
  * The body keeps its outline, so a face is always recognisably the same
  * face; it breathes, a scale too small to notice except as "alive", and only
@@ -23,12 +22,13 @@ import { faceTones } from './faceTones'
  * The eyes do the living (useLivingEyes): each face darts its gaze to a new
  * spot now and then and holds it for a varying while, and blinks at random
  * intervals, sometimes twice, often with a big glance — never in step with
- * the faces beside it. A new expression arrives with a blink (the eye group
- * is keyed by mood, so a change remounts it and replays the opening blink).
+ * the faces beside it. A new expression grows out of the last one: every
+ * mood's eye is the same kind of outline, so a slit bends into a smile or
+ * rounds out into surprise rather than being swapped for it.
  *
  * Reactions: clicking a big face gets a wink, a delighted look or surprise;
  * `nudge` going up (a new message) startles it; waiting on the user it keeps
- * glancing at the blue dot; hovering makes it blink and look at you.
+ * looking back at you with a double blink; hovering makes it blink and look at you.
  *
  * At work the eyes narrow into focus and read left to right, and a thin ring
  * in the worker's colour draws in around the face with an arc chasing round
@@ -56,46 +56,17 @@ const RING_EXIT_MS = 560
  */
 const GAZE_MIN_SIZE = 24
 
-const PILL = 'M -6.75 -5.85 A 6.75 6.75 0 0 1 6.75 -5.85 L 6.75 5.85 A 6.75 6.75 0 0 1 -6.75 5.85 Z'
-
-/**
- * Eye outlines in the eye's own coordinates (centre 0,0), for the left eye.
- * The right eye is the same shape mirrored, so slanted lids point the same
- * way on both sides. Excited, asleep and dead are strokes (eyeShape).
- */
-const SHAPES: Record<Exclude<WorkerMood, 'excited' | 'asleep' | 'dead' | 'love' | 'dizzy' | 'laughing' | 'cool'>, string> = {
-  // A full pill: semicircles of radius 6.75 at y −5.85 and +5.85.
-  neutral: PILL,
-  // Rounded top, lower edge lifted into an arc — smiling eyes.
-  happy: 'M -6.75 -5.85 A 6.75 6.75 0 0 1 6.75 -5.85 L 6.75 2.4 Q 0 -1.9 -6.75 2.4 Z',
-  // Flat lid across the top, rounded bottom — unimpressed.
-  serious: 'M -6.75 -5 L 6.75 -5 L 6.75 4.25 A 6.75 6.75 0 0 1 -6.75 4.25 Z',
-  // One eye wide, the other squinting (see CURIOUS_RIGHT): a raised brow.
-  curious: 'M -7.2 -6.6 A 7.2 7.2 0 0 1 7.2 -6.6 L 7.2 5.6 A 7.2 7.2 0 0 1 -7.2 5.6 Z',
-  // Wide open: rounder and fuller than the resting pills.
-  surprised: 'M -9.4 0 A 9.4 12.4 0 1 1 9.4 0 A 9.4 12.4 0 1 1 -9.4 0 Z',
-  // Lids sloping down to the outside, the inner corners raised.
-  sad: 'M -6.75 -1.4 L 6.75 -7.2 L 6.75 4.25 A 6.75 6.75 0 0 1 -6.75 4.25 Z',
-  // Lid slanting down toward the nose, rounded bottom.
-  angry: 'M -6.75 -7.6 L 6.75 -1.6 L 6.75 4.25 A 6.75 6.75 0 0 1 -6.75 4.25 Z',
-  // Heavy lids: only the lower half of each eye open.
-  sleepy: 'M -6.75 0.6 L 6.75 0.6 L 6.75 4.25 A 6.75 6.75 0 0 1 -6.75 4.25 Z',
-  // Pondering: a lid tilted the other way to curious's, eyes up and aside (GAZE_BIAS).
-  thinking: 'M -6.75 -3.6 L 6.75 -6.6 L 6.75 4.6 A 6.75 6.75 0 0 1 -6.75 4.6 Z',
-  // Brows up in the middle: tall eyes whose lids slope down to the outside, steeper than sad.
-  worried: 'M -6.75 -2.2 L 6.75 -9.2 L 6.75 5.2 A 6.75 6.75 0 0 1 -6.75 5.2 Z'
-}
-/** A heart, for love: drawn with the eye's own colour, beating (wf-beat). */
+/** A heart, for the love extra that floats up beside the face. */
 const HEART = 'M 0 7.6 C -10.4 0.6 -10 -8.4 -4.8 -8.8 C -2.2 -9 -0.6 -7.2 0 -5.4 C 0.6 -7.2 2.2 -9 4.8 -8.8 C 10 -8.4 10.4 0.6 0 7.6 Z'
 /** A spiral, for dizzy: a stroke that turns (wf-spin-eye). */
 const SPIRAL = 'M 0 0 m -1.2 0 a 1.2 1.2 0 1 1 2.4 0 a 2.7 2.7 0 1 1 -5.4 0 a 4.2 4.2 0 1 1 8.4 0 a 5.8 5.8 0 1 1 -11.6 0'
-const CURIOUS_RIGHT = 'M -6.75 -1.8 L 6.75 -1.8 L 6.75 4.25 A 6.75 6.75 0 0 1 -6.75 4.25 Z'
 
-/** Where each mood tends to look, added to every glance: down when sad or sleepy, up when curious. */
+/** Where each mood tends to look, added to every glance: down when sad or sleepy, at you when curious. */
 const GAZE_BIAS: Partial<Record<WorkerMood, [number, number]>> = {
   sad: [0, 2.6],
   sleepy: [0, 1.6],
-  curious: [0.8, -1.6],
+  // Waiting on you: eyes on you, a touch down and in, never a sidelong look.
+  curious: [-0.8, 0.6],
   thinking: [-2.2, -2.6],
   worried: [0, 1.2]
 }
@@ -169,7 +140,10 @@ export const WorkerFace = memo(function WorkerFace({
   const [reacting, react] = useReaction(nudge)
   // Finishing well is the happy pop's moment; no passing reaction talks over it.
   const reaction = ending === 'done' ? null : reacting
-  const spec = dotEyes(shapeSpec(shape))
+  const bodySpec = shapeSpec(shape)
+  const slits = slitPlacement(bodySpec.eyes)
+  // The eye line the shades and extras are placed from: between the two eyes.
+  const spec = { ...bodySpec, eyes: { x: slits.x, y: (slits.y[0] + slits.y[1]) / 2, scale: slits.scale[0] } }
   // Working is derived as "serious", whose flat-lidded eyes read as grumpy on
   // a busy face; at work the pills narrow into focus instead (see .wf-focus).
   // Keeping the same key also means starting work doesn't replay the blink.
@@ -195,7 +169,6 @@ export const WorkerFace = memo(function WorkerFace({
   const tones = faceTones(color)
   // The pillowy shading is a blur; on a small face it would only smudge.
   const pillow = size >= PILLOW_MIN_SIZE
-  const glints = size >= CATCHLIGHT_MIN_SIZE && eye !== '#ffffff'
   // Thin strokes vanish at avatar sizes; keep them at least ~1.2px on screen.
   const lineWidth = Math.max(2.2, 120 / size)
   /** The body's outline as an element: the pebble is a true circle, every other shape a path. */
@@ -311,13 +284,10 @@ export const WorkerFace = memo(function WorkerFace({
                 {face === 'cool' ? (
                   <Shades key={face} spec={spec} />
                 ) : (
-                  <g key={face} className="wf-eyes">
-                    {spec.eyes.x.map((x, side) => (
-                      <g key={side} transform={`translate(${x} ${spec.eyes.y}) scale(${side === 1 ? -spec.eyes.scale : spec.eyes.scale} ${spec.eyes.scale})`}>
-                        <g className="wf-eye">
-                          {eyeShape(face, side, eye, lineWidth / spec.eyes.scale)}
-                          {glints && <Catchlight mood={face} side={side} />}
-                        </g>
+                  <g className="wf-eyes">
+                    {slits.x.map((x, side) => (
+                      <g key={side} transform={`translate(${x} ${slits.y[side]}) scale(${slits.scale[side]})`}>
+                        <g className="wf-eye">{eyeShape(face, side, eye, lineWidth / slits.scale[side])}</g>
                       </g>
                     ))}
                   </g>
@@ -436,10 +406,12 @@ function useLivingEyes(gazeRef: RefObject<SVGGElement>, focusRef: RefObject<SVGG
           const [bx, by] = GAZE_BIAS[mood] ?? [0, 0]
           let x = 0
           let y = 0
-          if (attention && Math.random() < 0.34) {
-            // Toward the blue dot in the corner.
-            x = -3.6
-            y = -3
+          if (attention && Math.random() < 0.5) {
+            // Waiting on you: back to looking right at you, with a quick
+            // double blink, as if to say "hey". A sidelong look here read as
+            // shifty.
+            blink()
+            setTimeout(blink, 240)
           } else if (!away || Math.random() < 0.45) {
             const angle = Math.random() * Math.PI * 2
             const reach = 1.4 + Math.random() * 2.6
@@ -551,34 +523,17 @@ function useRingExit(busy: boolean, mood: WorkerMood): 'done' | 'stopped' | null
   return ending
 }
 
+/**
+ * One eye. Dizzy is a turning spiral; every other mood is the same slit
+ * outline in a different pose (eyeShapes.ts), set as the CSS `d` so a change
+ * of mood eases from one into the next (.wf-slit in workers.css).
+ */
 function eyeShape(mood: WorkerMood, side: number, fill: string, lineWidth: number): JSX.Element {
-  if (mood === 'dead') {
-    // An X per eye, square-capped like the spec's.
-    return (
-      <g stroke={fill} strokeWidth={4.6} strokeLinecap="square">
-        <line x1={-5.4} y1={-5.4} x2={5.4} y2={5.4} />
-        <line x1={5.4} y1={-5.4} x2={-5.4} y2={5.4} />
-      </g>
-    )
-  }
-  if (mood === 'asleep') {
-    // Closed: a thin line a little below where the eyes sit open.
-    return <line x1={-7} y1={6} x2={7} y2={6} stroke={fill} strokeWidth={lineWidth} strokeLinecap="round" />
-  }
-  if (mood === 'excited') {
-    // Delighted: eyes squeezed into upturned arcs, ^ ^.
-    return <path d="M -7.4 4.6 Q 0 -9.4 7.4 4.6" fill="none" stroke={fill} strokeWidth={Math.max(4.4, lineWidth)} strokeLinecap="round" />
-  }
-  if (mood === 'laughing') {
-    // Squeezed shut with laughter: > <, mirrored by the right eye's transform.
-    return <path d="M -5.6 -6.4 L 5.4 0 L -5.6 6.4" fill="none" stroke={fill} strokeWidth={Math.max(4.4, lineWidth)} strokeLinecap="round" strokeLinejoin="round" />
-  }
-  if (mood === 'love') return <path className="wf-heart" d={HEART} fill={fill} />
   if (mood === 'dizzy') {
     return <path className="wf-spiral" d={SPIRAL} fill="none" stroke={fill} strokeWidth={Math.max(2.6, lineWidth)} strokeLinecap="round" />
   }
-  if (mood === 'curious' && side === 1) return <path d={CURIOUS_RIGHT} fill={fill} />
-  return <path d={SHAPES[mood as keyof typeof SHAPES] ?? PILL} fill={fill} />
+  const d = eyePath(mood, side)
+  return <path className={mood === 'love' ? 'wf-slit wf-heart' : 'wf-slit'} d={d} style={{ d: `path('${d}')` } as CSSProperties} fill={fill} />
 }
 
 /** Sunglasses across both eyes, for cool: two dark lenses on a bridge, with a glint that slides across. */
@@ -722,40 +677,6 @@ function eyeColor(hex: string): string {
 
 /** Faces at least this big get the pillowy shading (an SVG filter). */
 const PILLOW_MIN_SIZE = 30
-/** Faces smaller than this get no catchlight: it would only blur the eye. */
-const CATCHLIGHT_MIN_SIZE = 30
-
-/**
- * Small, close-set eyes a little lower: big and far
- * apart reads as a mask, small and close as cute. Each shape's own eye line
- * is kept and drawn in toward the middle, so the eyes still sit right on
- * every body, and the shades and extras placed from it move with them.
- */
-function dotEyes(spec: ReturnType<typeof shapeSpec>): ReturnType<typeof shapeSpec> {
-  const closer = (x: number): number => 50 + (x - 50) * 0.57
-  return { ...spec, eyes: { x: [closer(spec.eyes.x[0]), closer(spec.eyes.x[1])], y: spec.eyes.y + 6 * spec.eyes.scale, scale: spec.eyes.scale * 0.62 } }
-}
-
-/**
- * Where the catchlight sits in each eye shape, upper left, kept clear of the
- * lids so it never shows outside the eye. Moods whose lids would cut it, and
- * the ones drawn as lines, go without.
- */
-const GLINT: Partial<Record<WorkerMood, { cx: number; cy: number; rx: number; ry: number }>> = {
-  neutral: { cx: -2.2, cy: -3, rx: 2, ry: 2.4 },
-  happy: { cx: -2.2, cy: -5, rx: 2, ry: 2.2 },
-  serious: { cx: -2.2, cy: -1.4, rx: 1.9, ry: 2.2 },
-  curious: { cx: -2.4, cy: -3.4, rx: 2.1, ry: 2.5 },
-  surprised: { cx: -3.2, cy: -4.8, rx: 2.8, ry: 3.4 }
-}
-
-/** A dot of light in the eye, lit from the same side on both (the right eye is drawn mirrored). */
-function Catchlight({ mood, side }: { mood: WorkerMood; side: number }): JSX.Element | null {
-  const glint = GLINT[mood]
-  if (!glint || (mood === 'curious' && side === 1)) return null
-  return <ellipse className="wf-catch" cx={side === 1 ? -glint.cx : glint.cx} cy={glint.cy} rx={glint.rx} ry={glint.ry} fill="#ffffff" opacity="0.9" />
-}
-
 /**
  * Nudges the eyes toward the pointer, a few units at most. Writes the
  * transform straight onto the group (no React state), so following the mouse

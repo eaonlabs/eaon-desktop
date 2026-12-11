@@ -70,6 +70,7 @@ import {
   type ExecutionTrigger,
   type WorkerDelegation,
   type WorkerControl,
+  type WorkerPlace,
   normalizeControl
 } from '@shared/workers'
 import type { GuestAccess } from '@shared/channels'
@@ -584,6 +585,9 @@ function normalize(raw: Partial<Worker> & { id: string; name: string; handoffs?:
     effort: typeof raw.effort === 'string' ? raw.effort : null,
     folder: typeof raw.folder === 'string' ? raw.folder : '',
     paused: raw.paused === true,
+    pinnedAt: finite(raw.pinnedAt) ?? null,
+    // Pinned wins: a worker is in one place at a time.
+    hidden: raw.hidden === true && finite(raw.pinnedAt) === null,
     access: raw.access === 'read-only' || raw.access === 'autonomous' ? raw.access : 'safe',
     trading: normalizeTrading(raw.trading),
     ...limitsOf(raw, raw.paused === true),
@@ -1524,6 +1528,19 @@ export class WorkersEngine {
     this.threads.delete(threadKey(id, threadId))
     this.commit()
     await this.deps.deleteThread(threadKey(id, threadId))
+  }
+
+  /**
+   * Where it sits in the sidebar: pinned as a tile at the top (kept in the
+   * order pinned, so pinning again leaves it where it was), a row in the
+   * list, or tucked into Hidden. Only where it shows changes; it works the same.
+   */
+  setPlace(id: string, place: WorkerPlace): Worker {
+    const worker = this.require(id)
+    worker.pinnedAt = place === 'pinned' ? (worker.pinnedAt ?? this.now()) : null
+    worker.hidden = place === 'hidden'
+    this.commit()
+    return clone(worker)
   }
 
   setPaused(id: string, paused: boolean): Worker {

@@ -27,7 +27,7 @@ import { pauseGoal, runAgent } from '../../agent/loop'
 import { registerToolSource, safeToolName, setWorkerSourceFilter } from '../../agent/tools'
 import { BROKERS } from '@shared/trading'
 import { mcpCatalogEntry } from '@shared/mcpCatalog'
-import { CONTROL_SOURCES, FIRST_WORKER, TRADING_DESK } from '@shared/workers'
+import { CONTROL_SOURCES, FIRST_WORKER, TRADING_DESK, isWorkerPlace } from '@shared/workers'
 import { getStatuses, serverName } from '../../mcp'
 import { tradingEngine } from '../trading'
 import { setWorkerTradingLookup, type TradingVenue } from '../trading/access'
@@ -729,6 +729,11 @@ export function createWorkersService(ctx: FeatureContext, overrides: WorkersOver
       })
     })
     ipcMain.handle('workers:set-paused', (_e, id: string, paused: boolean) => engine.setPaused(id, paused))
+    // Pinned to the sidebar's top, in the list, or in Hidden: only where it shows.
+    ipcMain.handle('workers:set-place', (_e, id: unknown, place: unknown) => {
+      if (!isWorkerPlace(place)) throw new Error('That isn’t a place in the sidebar.')
+      return engine.setPlace(idOf(id), place)
+    })
     ipcMain.handle('workers:wake', (_e, id: string) => engine.wake(id))
     ipcMain.handle('workers:stop', (_e, id: unknown, threadId?: unknown) => engine.stopTurn(idOf(id), optionalThread(threadId)))
     ipcMain.handle('workers:mark-read', (_e, id: unknown, threadId?: unknown) => engine.markRead(idOf(id), optionalThread(threadId)))

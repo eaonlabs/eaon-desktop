@@ -21,17 +21,21 @@ import { AppFacts } from './WorkerApps'
 import { useWorkers } from './workersStore'
 import { WorkerSettingsTab } from './WorkerSettings'
 import { WorkerVoiceRow } from './call/SideVoice'
+import { WorkerSuggestions } from './WorkerSuggestions'
+import { WorkerLibrary } from './WorkerLibrary'
 
 /**
  * The Details panel beside a worker's page: who it is, what it is doing, the
  * routines that wake it, the model it thinks with, what it is connected to,
- * every setting it has (Settings: change any of it right here), and its
- * memory. This was the profile at the top of the thread; moving it out lets
- * the conversation start at the top, as in a chat.
+ * every setting it has (Settings: change any of it right here), what it has
+ * made (Library), and its memory. This was the profile at the top of the
+ * thread; moving it out lets the conversation start at the top, as in a chat.
+ * Settings opens from the sliders button in the bar, which leaves three tabs
+ * that fit the panel's width.
  */
 export function WorkerDetailsPanel({ worker }: { worker: Worker }): JSX.Element {
   const { now, setDetailsOpen } = useWorkers(useShallow((s) => ({ now: s.now, setDetailsOpen: s.setDetailsOpen })))
-  const [tab, setTab] = useState<'details' | 'settings' | 'memory'>('details')
+  const [tab, setTab] = useState<'details' | 'library' | 'settings' | 'memory'>('details')
   const mood = workerMood(worker, now)
   return (
     <aside className="browser worker-details" aria-label={`${worker.name}’s details`} style={{ ['--worker' as string]: worker.color }}>
@@ -71,12 +75,20 @@ export function WorkerDetailsPanel({ worker }: { worker: Worker }): JSX.Element 
             onChange={setTab}
             options={[
               { value: 'details', label: 'Details' },
-              { value: 'settings', label: 'Settings' },
+              { value: 'library', label: 'Library' },
               { value: 'memory', label: 'Memory' }
             ]}
           />
         </div>
-        {tab === 'details' ? <DetailsTab worker={worker} now={now} /> : tab === 'settings' ? <WorkerSettingsTab worker={worker} /> : <MemoryTab worker={worker} now={now} />}
+        {tab === 'details' ? (
+          <DetailsTab worker={worker} now={now} />
+        ) : tab === 'library' ? (
+          <WorkerLibrary worker={worker} now={now} />
+        ) : tab === 'settings' ? (
+          <WorkerSettingsTab worker={worker} />
+        ) : (
+          <MemoryTab worker={worker} now={now} />
+        )}
       </div>
     </aside>
   )
@@ -90,6 +102,7 @@ function DetailsTab({ worker, now }: { worker: Worker; now: number }): JSX.Eleme
   const beat = worker.heartbeat.nextAt !== null && !worker.paused ? worker.heartbeat : null
   return (
     <>
+      <WorkerSuggestions worker={worker} />
       <section className="wd-section">
         <h3 className="wd-section__title">Status</h3>
         <div className="wd-card">

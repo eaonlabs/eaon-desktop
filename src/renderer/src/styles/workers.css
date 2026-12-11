@@ -42,6 +42,15 @@
   transform-box: fill-box;
   transform-origin: center;
 }
+/* A change of mood reshapes the eyes rather than swapping them: every mood's
+   outline has the same points (eyeShapes.ts), so the browser eases one path
+   into the next, with a little give at the end. */
+.wf .wf-slit {
+  transition: d 340ms cubic-bezier(0.34, 1.3, 0.64, 1);
+}
+body[data-reduce-motion='on'] .wf .wf-slit {
+  transition: none;
+}
 /* A wink (a click reaction): the right eye closes and holds while the left
    smiles. */
 .wf .wf-focus[data-wink] .wf-eyes > g:nth-child(2) .wf-eye {
@@ -57,8 +66,8 @@
     transform: scaleY(0.1);
   }
 }
-/* A new expression arrives with a blink rather than a cut: the eye group is
-   keyed by mood, so it remounts and plays this once. */
+/* Eyes open when a face first appears; surprise and delight replay their
+   own entrance below when the mood turns to them. */
 .wf .wf-eyes {
   transform-box: fill-box;
   transform-origin: center;
