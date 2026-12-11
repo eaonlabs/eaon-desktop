@@ -28,7 +28,7 @@ import { eyePath, slitPlacement } from './eyeShapes'
  *
  * Reactions: clicking a big face gets a wink, a delighted look or surprise;
  * `nudge` going up (a new message) startles it; waiting on the user it keeps
- * glancing at the blue dot; hovering makes it blink and look at you.
+ * looking back at you with a double blink; hovering makes it blink and look at you.
  *
  * At work the eyes narrow into focus and read left to right, and a thin ring
  * in the worker's colour draws in around the face with an arc chasing round
@@ -61,11 +61,12 @@ const HEART = 'M 0 7.6 C -10.4 0.6 -10 -8.4 -4.8 -8.8 C -2.2 -9 -0.6 -7.2 0 -5.4
 /** A spiral, for dizzy: a stroke that turns (wf-spin-eye). */
 const SPIRAL = 'M 0 0 m -1.2 0 a 1.2 1.2 0 1 1 2.4 0 a 2.7 2.7 0 1 1 -5.4 0 a 4.2 4.2 0 1 1 8.4 0 a 5.8 5.8 0 1 1 -11.6 0'
 
-/** Where each mood tends to look, added to every glance: down when sad or sleepy, up when curious. */
+/** Where each mood tends to look, added to every glance: down when sad or sleepy, at you when curious. */
 const GAZE_BIAS: Partial<Record<WorkerMood, [number, number]>> = {
   sad: [0, 2.6],
   sleepy: [0, 1.6],
-  curious: [0.8, -1.6],
+  // Waiting on you: eyes on you, a touch down and in, never a sidelong look.
+  curious: [-0.8, 0.6],
   thinking: [-2.2, -2.6],
   worried: [0, 1.2]
 }
@@ -405,10 +406,12 @@ function useLivingEyes(gazeRef: RefObject<SVGGElement>, focusRef: RefObject<SVGG
           const [bx, by] = GAZE_BIAS[mood] ?? [0, 0]
           let x = 0
           let y = 0
-          if (attention && Math.random() < 0.34) {
-            // Toward the blue dot in the corner.
-            x = -3.6
-            y = -3
+          if (attention && Math.random() < 0.5) {
+            // Waiting on you: back to looking right at you, with a quick
+            // double blink, as if to say "hey". A sidelong look here read as
+            // shifty.
+            blink()
+            setTimeout(blink, 240)
           } else if (!away || Math.random() < 0.45) {
             const angle = Math.random() * Math.PI * 2
             const reach = 1.4 + Math.random() * 2.6
