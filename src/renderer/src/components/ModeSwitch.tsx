@@ -241,32 +241,37 @@ function useTabSizes(ref: RefObject<HTMLDivElement | null>, place: 'sidebar' | '
 }
 
 /*
- * The tabs' marks, one family on the icons' 24-unit grid: a line outline and,
- * a small filled mark inside it, as the worker's eyes.
+ * The tabs' marks, one family on the icons' 24-unit grid: a rounded line
+ * outline about the size of the worker's face, and at most one small filled
+ * mark inside it, like the worker's eyes.
  */
 type GlyphProps = { size: number; strokeWidth: number }
 const GLYPH = { fill: 'none', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const
 
-/** Chat: a speech bubble with someone typing in it. */
+/**
+ * Chat: a round speech bubble, its tail at the bottom left. Round like the
+ * worker's face beside it, and empty: the dots it had were too much to read
+ * at the tabs' size.
+ */
 export function ChatGlyph({ size, strokeWidth }: GlyphProps): JSX.Element {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" strokeWidth={strokeWidth} {...GLYPH}>
-      <path d="M9.5 17H16a5 5 0 0 0 5-5V9a5 5 0 0 0-5-5H8a5 5 0 0 0-5 5v3a5 5 0 0 0 2.5 4.33V20.2Z" />
-      <circle cx="8.2" cy="10.5" r="1.3" fill="currentColor" stroke="none" />
-      <circle cx="12" cy="10.5" r="1.3" fill="currentColor" stroke="none" />
-      <circle cx="15.8" cy="10.5" r="1.3" fill="currentColor" stroke="none" />
+      <path d="M7.6 19.3A9 9 0 1 0 4.7 16.4L3.2 20.8Z" />
     </svg>
   )
 }
 
-/** The ADE: terminals stacked, an agent's prompt and cursor in the front one. */
+/**
+ * The ADE: one terminal, an agent's prompt and its cursor. The cursor is a
+ * filled pill like the face's eyes; the two stacked windows it was drawn as
+ * blurred into each other at the tabs' size.
+ */
 export function AdeGlyph({ size, strokeWidth }: GlyphProps): JSX.Element {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" strokeWidth={strokeWidth} {...GLYPH}>
-      <path d="M7 7V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2" />
-      <rect x="3" y="7" width="14" height="13" rx="3" />
-      <path d="m6.5 11.5 2.2 2-2.2 2" />
-      <rect x="10.6" y="14.3" width="3.6" height="2.4" rx="1.2" fill="currentColor" stroke="none" />
+      <rect x="2.75" y="4.25" width="18.5" height="15.5" rx="4.25" />
+      <path d="m7.25 9.75 2.75 2.25-2.75 2.25" />
+      <rect x="12.4" y="13.2" width="4.4" height="2.3" rx="1.15" fill="currentColor" stroke="none" />
     </svg>
   )
 }
