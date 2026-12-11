@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom'
 import { useApp, useTabs } from '../state/store'
 import { useWorkers } from './workers/workersStore'
 import { effectiveBinding, formatBinding } from '@shared/keybindings'
-import { TAB_HINT, TAB_LABEL, type AppTab } from '@shared/tabs'
+import { activeTab, TAB_HINT, TAB_LABEL, type AppTab } from '@shared/tabs'
 import { isMac } from '../lib/platform'
 
 /**
@@ -45,6 +45,9 @@ const MOVE_WAIT_MS = 500
 /** The move of the tabs under way, if any. */
 let moving: ReturnType<NonNullable<ViewTransitionDocument['startViewTransition']>> | null = null
 
+/** A switch to another tab under way, if any. */
+let switching: ReturnType<NonNullable<ViewTransitionDocument['startViewTransition']>> | null = null
+
 /** A view transition other than `own` is running. */
 const otherTransition = (own: unknown): boolean => {
   const active = (document as Document & { activeViewTransition?: unknown }).activeViewTransition
@@ -59,6 +62,106 @@ const canAnimate = (): boolean =>
   !window.matchMedia('(prefers-reduced-motion: reduce)').matches &&
   // The setup covers the window: there is nothing of it to see move.
   !document.querySelector('.onboarding')
+
+/**
+ * How long a switch may wait for its first frame before the tab simply
+ * changes. A busy window starts within a frame or two; one that draws no
+ * frames (hidden as it starts) never does, and until then takes no clicks.
+ */
+const SWITCH_WAIT_MS = 300
+
+/** The tab in front now, outside React. */
+function tabInFront(): AppTab {
+  const app = useApp.getState()
+  const kind = app.workspaces.find((w) => w.id === app.settings?.activeWorkspaceId)?.kind
+  return activeTab(kind === 'work' ? 'chat' : kind)
+}
+
+/**
+ * The page a tab opens on plays its entrances on arriving: chat rows
+ * cascading in, the start page's mark and title rising, each worker dropping
+ * in. Opened by a switch, they are finished at once, so the page arrives
+ * whole and in one motion with the rest. Ones that loop (a face breathing, a
+ * spinner) carry on.
+ */
+function settleEntrances(scope: Element): void {
+  for (const animation of document.getAnimations()) {
+    const target = (animation.effect as KeyframeEffect | null)?.target
+    if (!target || !scope.contains(target)) continue
+    if (animation.effect?.getTiming().iterations === Infinity) continue
+    try {
+      animation.finish()
+    } catch {
+      // One that can't be finished (paused at a rate of 0) plays as it would.
+    }
+  }
+}
+
+/**
+ * Switches to `tab` (from the tabs or ⌘1–⌘4) as one motion: the old page
+ * holds still while the new one is built, then the two crossfade while the
+ * pill glides to the new tab, each icon slides to its new spot and the names
+ * open and close (app.css, [data-tab-switch]). The page arrives whole, its
+ * entrances already played, rather than piece by piece. From a full-page
+ * view (Plugins, Models) it lands on the tab's home.
+ *
+ * Without view transitions, with motion reduced, in a window that isn't on
+ * screen, or while another transition runs (the message box's glide, the
+ * tabs moving), it simply changes. A switch made while one is still landing
+ * takes over from where things are.
+ */
+export function switchTab(tab: AppTab): void {
+  const go = (): void => {
+    const app = useApp.getState()
+    if (tabInFront() !== tab) app.setTab(tab)
+    if (app.view !== 'chat') app.setView('chat')
+  }
+  if (tabInFront() === tab && useApp.getState().view === 'chat') return
+  const doc = document as ViewTransitionDocument
+  // The whole page: from Settings, what arrives is the app around the tab too.
+  const scope = document.body
+  if (!canAnimate() || otherTransition(switching)) return go()
+  const root = document.documentElement
+  // The pill is drawn by the transition itself, the way it looks now, so it
+  // keeps its round ends and its shadow while it changes width.
+  const thumb = document.querySelector<HTMLElement>('.sidebar .mode-switch__thumb')
+  if (thumb) {
+    const look = getComputedStyle(thumb)
+    root.style.setProperty('--tab-thumb-bg', look.backgroundColor)
+    root.style.setProperty('--tab-thumb-shadow', look.boxShadow)
+    root.style.setProperty('--tab-thumb-radius', look.borderRadius)
+  }
+  root.dataset.tabSwitch = ''
+  // Entrances that start while the new page shows (what it loads a moment
+  // later) are finished too, rather than playing under the crossfade.
+  const arriving = (event: AnimationEvent): void => {
+    if (event.target instanceof Element && scope.contains(event.target)) settleEntrances(event.target)
+  }
+  let shown = false
+  const show = (): void => {
+    if (shown) return
+    shown = true
+    flushSync(go)
+    settleEntrances(scope)
+    document.addEventListener('animationstart', arriving, true)
+  }
+  const transition = doc.startViewTransition!(show)
+  switching = transition
+  const late = window.setTimeout(() => {
+    if (shown) return
+    transition.skipTransition?.()
+    show()
+  }, SWITCH_WAIT_MS)
+  void transition.finished.finally(() => {
+    window.clearTimeout(late)
+    document.removeEventListener('animationstart', arriving, true)
+    // Taken over by a newer switch: the attribute and the pill's look are that one's now.
+    if (switching !== transition) return
+    switching = null
+    delete root.dataset.tabSwitch
+    for (const name of ['--tab-thumb-bg', '--tab-thumb-shadow', '--tab-thumb-radius']) root.style.removeProperty(name)
+  })
+}
 
 /**
  * Moves the tabs between the sidebar and the top bar, as one motion: the
@@ -77,9 +180,9 @@ export function moveTabsTo(place: 'sidebar' | 'top'): void {
   if ((app.settings?.general.tabsPlace ?? 'sidebar') === place) return
   const save = (): void => void useApp.getState().patchSettings({ general: { tabsPlace: place } })
   const doc = document as ViewTransitionDocument
-  // Another transition (the message box's glide, the theme's reveal) is
-  // under way: no second over it. A move of the tabs still landing is taken
-  // over: the new one starts from where they are.
+  // Another transition (the message box's glide, the theme's reveal, a tab
+  // switch) is under way: no second over it. A move of the tabs still landing
+  // is taken over: the new one starts from where they are.
   if (!canAnimate() || otherTransition(moving)) return save()
   const root = document.documentElement
   root.dataset.tabsMove = ''
@@ -136,9 +239,6 @@ export function useTabsPlace(): 'sidebar' | 'top' {
  */
 export function ModeSwitch({ place }: { place: 'sidebar' | 'top' }): JSX.Element | null {
   const { tabs, active, visiting } = useTabs()
-  const setTab = useApp((s) => s.setTab)
-  const setView = useApp((s) => s.setView)
-  const view = useApp((s) => s.view)
   const shortcuts = useApp((s) => s.settings?.shortcuts)
   // A worker waiting on the user is worth a dot on its tab from anywhere in the app.
   const workersAttention = useWorkers((s) => s.workers.some((w) => w.unread > 0 || w.status === 'failed'))
@@ -177,12 +277,8 @@ export function ModeSwitch({ place }: { place: 'sidebar' | 'top' }): JSX.Element
             data-tab={tab}
             data-visiting={tab === visiting || undefined}
             title={`${TAB_LABEL[tab]}: ${TAB_HINT[tab]}${keys ? ` (${keys})` : ''}${tab === visiting ? '. Not one of your tabs: add it in Settings → General → Tabs.' : ''}`}
-            onClick={() => {
-              if (!on) setTab(tab)
-              // Switching mode from a full-page view (Plugins, Models) lands on
-              // that mode's home rather than leaving the page up.
-              if (view !== 'chat') setView('chat')
-            }}
+            // From a full-page view (Plugins, Models), its own tab too lands on its home.
+            onClick={() => switchTab(tab)}
           >
             {TAB_ICON[tab](iconSize)}
             <span className="mode-switch__label">

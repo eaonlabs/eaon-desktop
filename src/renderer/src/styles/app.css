@@ -769,6 +769,90 @@ a:hover {
     opacity 300ms var(--ease);
 }
 
+/* Switching tabs (ModeSwitch.tsx switchTab), as one motion: the old page is
+   held while the new one is built, then the two crossfade while the pill
+   glides to the new tab, each icon slides to its new spot and the names wipe
+   open and closed. Only while it runs are these lifted out on their own.
+   The row is drawn at its new place at once (the transition does the
+   moving), and the pill is drawn by the transition as it looked, so it keeps
+   its round ends and its shadow at every width instead of stretching. */
+:root[data-tab-switch] .sidebar .mode-switch :is(.mode-switch__thumb, .mode-switch__option, .mode-switch__label) {
+  transition: none;
+}
+:root[data-tab-switch] .sidebar .mode-switch__thumb {
+  view-transition-name: tab-thumb;
+}
+:root[data-tab-switch] .sidebar .mode-switch__option[data-tab='chat'] > svg {
+  view-transition-name: tab-icon-chat;
+}
+:root[data-tab-switch] .sidebar .mode-switch__option[data-tab='workers'] > svg {
+  view-transition-name: tab-icon-workers;
+}
+:root[data-tab-switch] .sidebar .mode-switch__option[data-tab='ade'] > svg {
+  view-transition-name: tab-icon-ade;
+}
+:root[data-tab-switch] .sidebar .mode-switch__option[data-tab='chat'] .mode-switch__label {
+  view-transition-name: tab-name-chat;
+}
+:root[data-tab-switch] .sidebar .mode-switch__option[data-tab='workers'] .mode-switch__label {
+  view-transition-name: tab-name-workers;
+}
+:root[data-tab-switch] .sidebar .mode-switch__option[data-tab='ade'] .mode-switch__label {
+  view-transition-name: tab-name-ade;
+}
+/* The page: a quick, even crossfade (the same curve both ways, so what the
+   two pages share, the wallpaper and the frame, stays perfectly still). */
+:root[data-tab-switch]::view-transition-group(root) {
+  animation-duration: 200ms;
+  animation-timing-function: cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+/* The row: quick off the mark, a long soft landing. */
+:root[data-tab-switch]::view-transition-group(tab-thumb),
+:root[data-tab-switch]::view-transition-group(tab-icon-chat),
+:root[data-tab-switch]::view-transition-group(tab-icon-workers),
+:root[data-tab-switch]::view-transition-group(tab-icon-ade),
+:root[data-tab-switch]::view-transition-group(tab-name-chat),
+:root[data-tab-switch]::view-transition-group(tab-name-workers),
+:root[data-tab-switch]::view-transition-group(tab-name-ade) {
+  animation-duration: 360ms;
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+:root[data-tab-switch]::view-transition-group(tab-thumb) {
+  border-radius: var(--tab-thumb-radius, 16px);
+  background: var(--tab-thumb-bg, var(--surface-3));
+  box-shadow: var(--tab-thumb-shadow, none);
+}
+:root[data-tab-switch]::view-transition-old(tab-thumb),
+:root[data-tab-switch]::view-transition-new(tab-thumb) {
+  display: none;
+}
+/* A name opens from its icon and closes back into it: drawn at its own size
+   from the left, cut by its box as that grows or shrinks, and faded. */
+:root[data-tab-switch]::view-transition-group(tab-name-chat),
+:root[data-tab-switch]::view-transition-group(tab-name-workers),
+:root[data-tab-switch]::view-transition-group(tab-name-ade) {
+  overflow: clip;
+}
+:root[data-tab-switch]::view-transition-old(tab-name-chat),
+:root[data-tab-switch]::view-transition-new(tab-name-chat),
+:root[data-tab-switch]::view-transition-old(tab-name-workers),
+:root[data-tab-switch]::view-transition-new(tab-name-workers),
+:root[data-tab-switch]::view-transition-old(tab-name-ade),
+:root[data-tab-switch]::view-transition-new(tab-name-ade) {
+  inline-size: auto;
+  block-size: 100%;
+  object-fit: none;
+  object-position: left center;
+  animation-duration: 280ms;
+  animation-timing-function: ease-out;
+}
+/* The name closing is gone before the pill leaves it, so none of it is left out on the track. */
+:root[data-tab-switch]::view-transition-old(tab-name-chat),
+:root[data-tab-switch]::view-transition-old(tab-name-workers),
+:root[data-tab-switch]::view-transition-old(tab-name-ade) {
+  animation-duration: 110ms;
+}
+
 /* The tabs moving between the sidebar and the top bar (ModeSwitch.tsx
    moveTabsTo), as one motion. Only while it runs are these lifted out on
    their own, so nothing else that uses a view transition is touched: the
