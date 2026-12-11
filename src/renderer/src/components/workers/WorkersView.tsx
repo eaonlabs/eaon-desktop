@@ -45,7 +45,7 @@ import { fileName, fileUrl, isImagePath } from '../../lib/files'
 import { MAIN_THREAD, MAX_WORKERS, answerOf, describeWorker, threadKey, workerMood, type Worker, type WorkerThreadInfo } from '@shared/workers'
 import { AnswerMail } from './AnswerMail'
 import { connectApp } from './WorkerDetails'
-import { plainLine } from './WorkersSidebar'
+import { placeMenuItems, plainLine } from './WorkersSidebar'
 import { openConnect, WorkerConnectSheet } from './WorkerConnect'
 import { WorkerCreate } from './WorkerCreate'
 import { greeting } from './greeting'
@@ -670,10 +670,11 @@ function WorkerStarter({ worker, now }: { worker: Worker; now: number }): JSX.El
 }
 
 function WorkerActions({ worker }: { worker: Worker }): JSX.Element {
-  const { setPaused, wake, clear, remove, openEditor, browserOpen, setBrowser, activityOpen, setActivityOpen, openThread, setAppsFor, detailsShown, setDetailsOpen } = useWorkers(
+  const { setPaused, setPlace, wake, clear, remove, openEditor, browserOpen, setBrowser, activityOpen, setActivityOpen, openThread, setAppsFor, detailsShown, setDetailsOpen } = useWorkers(
     useShallow((s) => ({
       setAppsFor: s.setAppsFor,
       setPaused: s.setPaused,
+      setPlace: s.setPlace,
       wake: s.wake,
       clear: s.clear,
       remove: s.remove,
@@ -757,6 +758,8 @@ function WorkerActions({ worker }: { worker: Worker }): JSX.Element {
               action: () => (worker.budgetHold ? openEditor(worker.id) : void setPaused(worker.id, !worker.paused))
             },
             ...(workerAppsEnabled() ? [{ icon: <LayoutGrid size={15} strokeWidth={1.9} />, label: 'Apps', action: () => setAppsFor(worker.id) }] : []),
+            // Where it sits in the sidebar, as dragging it there does.
+            ...placeMenuItems(worker, (place) => void setPlace(worker.id, place).catch(() => {})),
             { icon: <Copy size={15} strokeWidth={1.9} />, label: 'Duplicate worker', action: () => void duplicateWorker(worker) },
             { icon: <FileDown size={15} strokeWidth={1.9} />, label: 'Export setup…', action: () => void exportWorker(worker) },
             { icon: <History size={15} strokeWidth={1.9} />, label: 'Earlier versions', action: () => setHistory(true) },

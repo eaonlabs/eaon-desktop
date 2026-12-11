@@ -15,6 +15,7 @@ import type {
   WorkerThread,
   PurchaseRoutineDraft,
   WorkerAccess,
+  WorkerPlace,
   WorkerRoutine
 } from '@shared/workers'
 import type { ChatMessage } from '@shared/types'
@@ -91,6 +92,8 @@ export const workersApi = {
   onExecution: (handler: (event: WorkerExecutionEvent) => void): (() => void) => subscribe('workers:execution', handler),
   onDelegations: (handler: (delegations: WorkerDelegation[]) => void): (() => void) => subscribe('workers:delegations', handler),
   setPaused: (id: string, paused: boolean): Promise<Worker> => ipcRenderer.invoke('workers:set-paused', id, paused),
+  /** Pins it as a tile at the sidebar's top, puts it back in the list, or tucks it into Hidden. */
+  setPlace: (id: string, place: WorkerPlace): Promise<Worker> => ipcRenderer.invoke('workers:set-place', id, place),
   /** Edits what the worker remembers: its goal and its notes. Each is optional; an empty string clears it. */
   setMemory: (id: string, memory: { goal?: string; notes?: string }): Promise<string> => ipcRenderer.invoke('workers:set-memory', id, memory),
   /** Stops one of the worker's routines, by name. */

@@ -1,6 +1,24 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type DragEvent, type MouseEvent, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { Clock3, HardDrive, Inbox, KeyRound, Loader2, MessagesSquare, Monitor, Plus, Settings as SettingsIcon, Users, UsersRound } from '../icons'
+import {
+  ChevronRight,
+  Clock3,
+  Eye,
+  EyeOff,
+  HardDrive,
+  Inbox,
+  KeyRound,
+  Loader2,
+  MessagesSquare,
+  Monitor,
+  Pin,
+  PinOff,
+  Plus,
+  Settings as SettingsIcon,
+  Users,
+  UsersRound
+} from '../icons'
+import { ContextMenu } from '../Sidebar'
 import { workerAppsEnabled } from '@shared/workerApps'
 import { useApp } from '../../state/store'
 import { useWorkers } from './workersStore'
@@ -8,7 +26,7 @@ import { WorkerFace } from './WorkerFace'
 import { PluginLogo } from '../plugins/PluginLogo'
 import { openConnectApps, useConnectApps } from '../plugins/ConnectAppsDialog'
 import { COMPUTERS_IN_SIDEBAR } from '../computers/ComputersPage'
-import { MAX_WORKERS, describeWorker, workerMood, type Worker } from '@shared/workers'
+import { MAX_WORKERS, describeWorker, workerMood, workerPlace, type Worker, type WorkerPlace } from '@shared/workers'
 import type { WorkerHostState } from '@shared/workerHost'
 import { waitingCount } from '../agentUi/inboxItems'
 
@@ -170,6 +188,7 @@ function WorkersList(): JSX.Element {
       setVaultOpen: s.setVaultOpen
     }))
   )
+  const setPlace = useWorkers((s) => s.setPlace)
   const full = workers.length >= MAX_WORKERS
   const show = (id: string): void => {
     select(id)
@@ -181,8 +200,100 @@ function WorkersList(): JSX.Element {
     if (view !== 'chat') setView('chat')
   }
 
+  // Pinned tiles in the order they were pinned, then the list, then Hidden.
+  const pinned = workers.filter((w) => workerPlace(w) === 'pinned').sort((a, b) => (a.pinnedAt ?? 0) - (b.pinnedAt ?? 0))
+  const listed = workers.filter((w) => workerPlace(w) === 'list')
+  const hidden = workers.filter((w) => workerPlace(w) === 'hidden')
+  const [hiddenOpen, setHiddenOpen] = useState(readHiddenOpen)
+  const [menu, setMenu] = useState<{ worker: Worker; x: number; y: number } | null>(null)
+
+  // Dragging a worker: where it came from, and the place under the pointer.
+  const [drag, setDrag] = useState<{ id: string; from: WorkerPlace } | null>(null)
+  const [over, setOver] = useState<WorkerPlace | null>(null)
+  const move = (id: string, place: WorkerPlace): void => {
+    if (place === 'hidden' && !hiddenOpen) {
+      // Show where it went, the first time something is hidden.
+      if (hidden.length === 0) setHiddenOpen(true)
+    }
+    void setPlace(id, place).catch(() => {})
+  }
+  const dragFrom = (worker: Worker, from: WorkerPlace) => ({
+    draggable: true,
+    onDragStart: (e: DragEvent<HTMLElement>) => {
+      e.dataTransfer.effectAllowed = 'move'
+      e.dataTransfer.setData(DRAG_TYPE, worker.id)
+      dragTile(e, worker.name)
+      // After the browser has its picture of the drag: changing the page inside dragstart can cancel it.
+      setTimeout(() => setDrag({ id: worker.id, from }), 0)
+    },
+    onDragEnd: () => {
+      setDrag(null)
+      setOver(null)
+    },
+    onContextMenu: (e: MouseEvent<HTMLElement>) => {
+      e.preventDefault()
+      setMenu({ worker, x: e.clientX, y: e.clientY })
+    }
+  })
+  /** A place that takes a dropped worker from anywhere else. */
+  const dropOn = (place: WorkerPlace) => ({
+    'data-over': (drag && drag.from !== place && over === place) || undefined,
+    onDragOver: (e: DragEvent<HTMLElement>) => {
+      if (!drag || drag.from === place) return
+      e.preventDefault()
+      e.dataTransfer.dropEffect = 'move'
+      if (over !== place) setOver(place)
+    },
+    onDragLeave: (e: DragEvent<HTMLElement>) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver((current) => (current === place ? null : current))
+    },
+    onDrop: (e: DragEvent<HTMLElement>) => {
+      e.preventDefault()
+      const id = e.dataTransfer.getData(DRAG_TYPE) || drag?.id
+      setDrag(null)
+      setOver(null)
+      if (id) move(id, place)
+    }
+  })
+  const row = (worker: Worker, index: number, from: WorkerPlace): JSX.Element => (
+    <WorkerRow
+      key={worker.id}
+      worker={worker}
+      index={index}
+      now={now}
+      active={view === 'chat' && selectedId === worker.id}
+      dragging={drag?.id === worker.id}
+      onOpen={() => show(worker.id)}
+      {...dragFrom(worker, from)}
+    />
+  )
+  const hiddenNeeds = hidden.some((w) => w.asks.length > 0) ? 'waiting' : hidden.some((w) => w.unread > 0) ? 'unread' : null
+
   return (
     <>
+      {pinned.length > 0 ? (
+        <div className="wk-pins" role="list" aria-label="Pinned workers" {...dropOn('pinned')}>
+          {pinned.map((worker) => (
+            <PinnedTile
+              key={worker.id}
+              worker={worker}
+              now={now}
+              active={view === 'chat' && selectedId === worker.id}
+              dragging={drag?.id === worker.id}
+              onOpen={() => show(worker.id)}
+              {...dragFrom(worker, 'pinned')}
+            />
+          ))}
+        </div>
+      ) : (
+        drag &&
+        drag.from !== 'pinned' && (
+          <div className="wk-dropzone wk-dropzone--pin" {...dropOn('pinned')}>
+            Drag here to pin
+          </div>
+        )
+      )}
+      <div className="wk-listed" {...dropOn('list')}>
       <div className="sidebar__section sidebar__section--action">
         <span>Workers</span>
         <span className="sidebar__section-btns">
@@ -206,46 +317,49 @@ function WorkersList(): JSX.Element {
       </div>
       {workers.length === 0 ? (
         <div className="sidebar__empty">No workers yet</div>
+      ) : listed.length === 0 ? (
+        <div className="sidebar__empty">{drag && drag.from !== 'list' ? 'Drop here to put it back in the list' : 'All pinned or hidden'}</div>
       ) : (
-        workers.map((worker, index) => {
-          const at = lastSeen(worker)
-          const ask = worker.asks[0]
-          const working = worker.status === 'working'
-          return (
-            <button
-              key={worker.id}
-              className="nav-item nav-item--staggered nav-item--worker worker-row"
-              style={{ ['--i' as string]: Math.min(index, 12) }}
-              data-active={(view === 'chat' && selectedId === worker.id) || undefined}
-              data-unread={worker.unread > 0 || undefined}
-              data-waiting={(ask && !working) || undefined}
-              title={
-                ask && !working
-                  ? `${worker.name} is waiting for you: ${plainLine(ask.question)}`
-                  : at !== null
-                    ? `${worker.name} · last active ${shortTime(at, now)}`
-                    : worker.name
-              }
-              onClick={() => show(worker.id)}
-            >
-              <span className="worker-row__face">
-                <WorkerFace color={worker.color} shape={worker.shape} mood={workerMood(worker, now)} size={40} attention={worker.asks.length > 0} busy={working} />
-              </span>
-              <span className="worker-row__text">
-                <span className="worker-row__name">{worker.name}</span>
-                {/* What it asks, in amber beside its amber dot: "Waiting for you:" in front left the question one word. */}
-                <span className="worker-row__preview">{ask && !working ? plainLine(ask.question) : rowPreview(worker, now)}</span>
-              </span>
-              {working ? (
-                <Loader2 size={13} strokeWidth={2} className="spinner worker-row__trail" />
-              ) : ask ? (
-                <span className="worker-row__dot" data-tone="waiting" role="img" aria-label={`${worker.asks.length} waiting on you`} />
-              ) : worker.unread > 0 ? (
-                <span className="worker-row__dot" role="img" aria-label={`${worker.unread} unread`} />
-              ) : null}
-            </button>
-          )
-        })
+        listed.map((worker, index) => row(worker, index, 'list'))
+      )}
+      </div>
+
+      {hidden.length > 0 ? (
+        <div className="wk-hidden" {...dropOn('hidden')}>
+          <button
+            className="wk-hidden__head"
+            aria-expanded={hiddenOpen}
+            onClick={() => {
+              setHiddenOpen(!hiddenOpen)
+              writeHiddenOpen(!hiddenOpen)
+            }}
+            title={hiddenOpen ? 'Fold the hidden workers away' : 'Show the hidden workers'}
+          >
+            <ChevronRight size={13} strokeWidth={2} className="wk-hidden__chevron" />
+            <span>Hidden</span>
+            <span className="wk-hidden__count">{hidden.length}</span>
+            {/* Folded away, a hidden worker that needs you still says so. */}
+            {!hiddenOpen && hiddenNeeds && <span className="worker-row__dot" data-tone={hiddenNeeds === 'waiting' ? 'waiting' : undefined} aria-label="A hidden worker needs you" role="img" />}
+          </button>
+          {hiddenOpen && hidden.map((worker, index) => row(worker, index, 'hidden'))}
+        </div>
+      ) : (
+        drag &&
+        drag.from !== 'hidden' && (
+          <div className="wk-dropzone wk-dropzone--hide" {...dropOn('hidden')}>
+            <span className="wk-dropzone__title">Hidden</span>
+            Drag here to hide
+          </div>
+        )
+      )}
+
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          onClose={() => setMenu(null)}
+          items={placeMenuItems(menu.worker, (place) => move(menu.worker.id, place))}
+        />
       )}
 
       {(rooms.length > 0 || workers.length > 1) && (
@@ -294,6 +408,170 @@ function WorkersList(): JSX.Element {
         </>
       )}
     </>
+  )
+}
+
+/* ---------------------------------------------------- pinning and hiding */
+
+/** What a dragged worker carries: its id, under a type nothing else on the page uses. */
+const DRAG_TYPE = 'application/x-eaon-worker'
+
+interface DragHandlers {
+  draggable: boolean
+  onDragStart: (e: DragEvent<HTMLElement>) => void
+  onDragEnd: () => void
+  onContextMenu: (e: MouseEvent<HTMLElement>) => void
+}
+
+/**
+ * The picture that follows the pointer while a worker is dragged: its face,
+ * larger, and its name, on a small card, as a pinned tile looks. Built from
+ * the face already on the page, laid out off screen for the browser to
+ * picture, and removed straight after.
+ */
+function dragTile(e: DragEvent<HTMLElement>, name: string): void {
+  const face = e.currentTarget.querySelector('svg.wf')
+  if (!face) return
+  const tile = document.createElement('div')
+  tile.className = 'wk-drag-tile'
+  const copy = face.cloneNode(true) as SVGSVGElement
+  copy.setAttribute('width', '52')
+  copy.setAttribute('height', '52')
+  const label = document.createElement('span')
+  label.textContent = name
+  tile.append(copy, label)
+  document.body.appendChild(tile)
+  e.dataTransfer.setDragImage(tile, 46, 38)
+  setTimeout(() => tile.remove(), 0)
+}
+
+/** Pin, unpin, hide and show again, for a right-click and for anyone not dragging. */
+export function placeMenuItems(worker: Worker, to: (place: WorkerPlace) => void): { icon: JSX.Element; label: string; action: () => void }[] {
+  const place = workerPlace(worker)
+  return [
+    place === 'pinned'
+      ? { icon: <PinOff size={15} strokeWidth={1.9} />, label: 'Unpin', action: () => to('list') }
+      : { icon: <Pin size={15} strokeWidth={1.9} />, label: 'Pin to top', action: () => to('pinned') },
+    place === 'hidden'
+      ? { icon: <Eye size={15} strokeWidth={1.9} />, label: 'Show in the list', action: () => to('list') }
+      : { icon: <EyeOff size={15} strokeWidth={1.9} />, label: 'Hide', action: () => to('hidden') }
+  ]
+}
+
+const HIDDEN_OPEN = 'eaon.workers.hiddenOpen'
+
+function readHiddenOpen(): boolean {
+  try {
+    return localStorage.getItem(HIDDEN_OPEN) === '1'
+  } catch {
+    return false
+  }
+}
+
+function writeHiddenOpen(open: boolean): void {
+  try {
+    localStorage.setItem(HIDDEN_OPEN, open ? '1' : '0')
+  } catch {
+    // Blocked storage: it starts folded next time, which is fine.
+  }
+}
+
+/** One worker in the list: its face, its name, and the last thing it said or what it waits on. */
+function WorkerRow({
+  worker,
+  index,
+  now,
+  active,
+  dragging,
+  onOpen,
+  ...drag
+}: {
+  worker: Worker
+  index: number
+  now: number
+  active: boolean
+  dragging: boolean
+  onOpen: () => void
+} & DragHandlers): JSX.Element {
+  const at = lastSeen(worker)
+  const ask = worker.asks[0]
+  const working = worker.status === 'working'
+  return (
+    <button
+      className="nav-item nav-item--staggered nav-item--worker worker-row"
+      style={{ ['--i' as string]: Math.min(index, 12) }}
+      data-active={active || undefined}
+      data-unread={worker.unread > 0 || undefined}
+      data-waiting={(ask && !working) || undefined}
+      data-dragging={dragging || undefined}
+      title={
+        ask && !working
+          ? `${worker.name} is waiting for you: ${plainLine(ask.question)}`
+          : at !== null
+            ? `${worker.name} · last active ${shortTime(at, now)}`
+            : worker.name
+      }
+      onClick={onOpen}
+      {...drag}
+    >
+      <span className="worker-row__face">
+        <WorkerFace color={worker.color} shape={worker.shape} mood={workerMood(worker, now)} size={40} attention={worker.asks.length > 0} busy={working} />
+      </span>
+      <span className="worker-row__text">
+        <span className="worker-row__name">{worker.name}</span>
+        {/* What it asks, in amber beside its amber dot: "Waiting for you:" in front left the question one word. */}
+        <span className="worker-row__preview">{ask && !working ? plainLine(ask.question) : rowPreview(worker, now)}</span>
+      </span>
+      {working ? (
+        <Loader2 size={13} strokeWidth={2} className="spinner worker-row__trail" />
+      ) : ask ? (
+        <span className="worker-row__dot" data-tone="waiting" role="img" aria-label={`${worker.asks.length} waiting on you`} />
+      ) : worker.unread > 0 ? (
+        <span className="worker-row__dot" role="img" aria-label={`${worker.unread} unread`} />
+      ) : null}
+    </button>
+  )
+}
+
+/** A pinned worker: a tile at the top of the sidebar, its face over its name, a dot in the corner when it needs you. */
+function PinnedTile({
+  worker,
+  now,
+  active,
+  dragging,
+  onOpen,
+  ...drag
+}: {
+  worker: Worker
+  now: number
+  active: boolean
+  dragging: boolean
+  onOpen: () => void
+} & DragHandlers): JSX.Element {
+  const ask = worker.asks[0]
+  const working = worker.status === 'working'
+  return (
+    <button
+      className="wk-pin"
+      role="listitem"
+      data-active={active || undefined}
+      data-dragging={dragging || undefined}
+      title={ask && !working ? `${worker.name} is waiting for you: ${plainLine(ask.question)}` : `${worker.name}: ${rowPreview(worker, now)}`}
+      onClick={onOpen}
+      {...drag}
+    >
+      <span className="wk-pin__face">
+        <WorkerFace color={worker.color} shape={worker.shape} mood={workerMood(worker, now)} size={40} attention={worker.asks.length > 0} busy={working} />
+      </span>
+      <span className="wk-pin__name">{worker.name}</span>
+      {working ? (
+        <Loader2 size={11} strokeWidth={2.2} className="spinner wk-pin__mark" />
+      ) : ask ? (
+        <span className="worker-row__dot wk-pin__mark" data-tone="waiting" role="img" aria-label={`${worker.asks.length} waiting on you`} />
+      ) : worker.unread > 0 ? (
+        <span className="worker-row__dot wk-pin__mark" role="img" aria-label={`${worker.unread} unread`} />
+      ) : null}
+    </button>
   )
 }
 

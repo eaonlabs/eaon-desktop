@@ -9,6 +9,7 @@ import {
   type WorkerDelegation,
   type WorkerDraft,
   type WorkerExecution,
+  type WorkerPlace,
   type WorkerRoom,
   type WorkerSendOptions,
   type WorkerSuggestion,
@@ -103,6 +104,8 @@ interface WorkersState {
   send: (id: string, text: string, files?: string[], options?: WorkerSendOptions) => Promise<void>
   clear: (id: string, threadId?: string) => Promise<void>
   setPaused: (id: string, paused: boolean) => Promise<void>
+  /** Pinned as a tile at the sidebar's top, a row in the list, or tucked into Hidden. */
+  setPlace: (id: string, place: WorkerPlace) => Promise<void>
   wake: (id: string) => Promise<void>
   stop: (id: string, threadId?: string) => Promise<void>
   loadThread: (id: string, threadId?: string) => Promise<void>
@@ -363,6 +366,21 @@ export const useWorkers = create<WorkersState>((set, get) => ({
   },
   async setPaused(id, paused) {
     await window.api.workers.setPaused(id, paused)
+  },
+  async setPlace(id, place) {
+    // Moved at once, so a drop lands where it was dropped; the saved list that follows confirms it.
+    const before = get().workers
+    set({
+      workers: before.map((w) =>
+        w.id === id ? { ...w, pinnedAt: place === 'pinned' ? (w.pinnedAt ?? Date.now()) : null, hidden: place === 'hidden' } : w
+      )
+    })
+    try {
+      await window.api.workers.setPlace(id, place)
+    } catch (error) {
+      set({ workers: before })
+      throw error
+    }
   },
   async wake(id) {
     await window.api.workers.wake(id)

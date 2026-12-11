@@ -285,6 +285,15 @@ export interface WorkerHandoff {
   at: number
 }
 
+/** Where a worker sits in the sidebar: a tile pinned at the top, a row in the list, or tucked into Hidden. */
+export type WorkerPlace = 'pinned' | 'list' | 'hidden'
+
+export const isWorkerPlace = (value: unknown): value is WorkerPlace => value === 'pinned' || value === 'list' || value === 'hidden'
+
+/** The place a worker is in now. */
+export const workerPlace = (worker: Pick<Worker, 'pinnedAt' | 'hidden'>): WorkerPlace =>
+  typeof worker.pinnedAt === 'number' ? 'pinned' : worker.hidden ? 'hidden' : 'list'
+
 /* ------------------------------------------------------------------ threads */
 
 /** The thread every worker has: its ongoing conversation with the user. */
@@ -1020,6 +1029,13 @@ export interface Worker {
   /** The worker's own folder. It works here and colleagues' files land here. */
   folder: string
   paused: boolean
+  /**
+   * When it was pinned to the top of the Workers sidebar as a tile; tiles
+   * go in the order they were pinned. Null or absent: not pinned.
+   */
+  pinnedAt?: number | null
+  /** Tucked into the sidebar's Hidden section, out of the list. It still works as before. */
+  hidden?: boolean
   /**
    * 'autonomous' acts alone except for catastrophic actions; 'safe' may make
    * changes, with risky actions refused (nobody is there to approve them);
