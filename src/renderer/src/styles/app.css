@@ -800,6 +800,7 @@ a:hover {
 :root[data-tab-switch] .sidebar .mode-switch__option[data-tab='ade'] .mode-switch__label {
   view-transition-name: tab-name-ade;
 }
+/* (A click made while it lands is passed on to the new page under it: ModeSwitch.tsx passOnClicks.) */
 /* The page: a quick, even crossfade (the same curve both ways, so what the
    two pages share, the wallpaper and the frame, stays perfectly still). */
 :root[data-tab-switch]::view-transition-group(root) {

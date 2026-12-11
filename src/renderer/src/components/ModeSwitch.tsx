@@ -72,6 +72,39 @@ const canAnimate = (): boolean =>
  */
 const SWITCH_WAIT_MS = 300
 
+/** When the last switch finished landing. */
+let landedAt = 0
+let passingOn = false
+
+/**
+ * While a view transition runs, every click lands on the page itself
+ * (<html>), not on what's under the pointer, whatever `pointer-events` says.
+ * A click made while a switch lands (on the next tab, on a row of the new
+ * page), or just as it ends, ends it and is passed to what it was aimed at.
+ */
+function passOnClicks(): void {
+  if (passingOn) return
+  passingOn = true
+  document.addEventListener(
+    'click',
+    (event) => {
+      if (event.target !== document.documentElement || !event.isTrusted) return
+      if (!switching && performance.now() - landedAt > 500) return
+      const { clientX, clientY } = event
+      const landing = switching
+      landing?.skipTransition?.()
+      void (landing?.finished ?? Promise.resolve()).finally(() => {
+        const under = document.elementFromPoint(clientX, clientY)
+        if (!under || under === document.documentElement) return
+        // A field clicked into takes the keyboard, as it would have.
+        under.closest<HTMLElement>('input, textarea, select, [contenteditable="true"]')?.focus()
+        under.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, clientX, clientY, view: window }))
+      })
+    },
+    true
+  )
+}
+
 /** The tab in front now, outside React. */
 function tabInFront(): AppTab {
   const app = useApp.getState()
@@ -150,6 +183,7 @@ export function switchTab(tab: AppTab): void {
     settleEntrances(scope)
     document.addEventListener('animationstart', arriving, true)
   }
+  passOnClicks()
   const transition = doc.startViewTransition!(show)
   switching = transition
   const late = window.setTimeout(() => {
@@ -163,6 +197,7 @@ export function switchTab(tab: AppTab): void {
     // Taken over by a newer switch: the attribute and the pill's look are that one's now.
     if (switching !== transition) return
     switching = null
+    landedAt = performance.now()
     delete root.dataset.tabSwitch
     for (const name of ['--tab-thumb-bg', '--tab-thumb-shadow', '--tab-thumb-radius']) root.style.removeProperty(name)
   })
