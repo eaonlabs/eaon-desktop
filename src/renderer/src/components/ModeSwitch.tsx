@@ -45,11 +45,20 @@ const MOVE_WAIT_MS = 500
 /** The move of the tabs under way, if any. */
 let moving: ReturnType<NonNullable<ViewTransitionDocument['startViewTransition']>> | null = null
 
-/** A view transition other than a move of the tabs is running. */
-const otherTransition = (): boolean => {
+/** A view transition other than `own` is running. */
+const otherTransition = (own: unknown): boolean => {
   const active = (document as Document & { activeViewTransition?: unknown }).activeViewTransition
-  return Boolean(active) && active !== moving
+  return Boolean(active) && active !== own
 }
+
+/** Motion is wanted and the window can show it: it draws frames, and nothing covers it. */
+const canAnimate = (): boolean =>
+  typeof (document as ViewTransitionDocument).startViewTransition === 'function' &&
+  document.visibilityState === 'visible' &&
+  document.body.dataset.reduceMotion !== 'on' &&
+  !window.matchMedia('(prefers-reduced-motion: reduce)').matches &&
+  // The setup covers the window: there is nothing of it to see move.
+  !document.querySelector('.onboarding')
 
 /**
  * Moves the tabs between the sidebar and the top bar, as one motion: the
@@ -68,17 +77,10 @@ export function moveTabsTo(place: 'sidebar' | 'top'): void {
   if ((app.settings?.general.tabsPlace ?? 'sidebar') === place) return
   const save = (): void => void useApp.getState().patchSettings({ general: { tabsPlace: place } })
   const doc = document as ViewTransitionDocument
-  const animate =
-    typeof doc.startViewTransition === 'function' &&
-    document.visibilityState === 'visible' &&
-    document.body.dataset.reduceMotion !== 'on' &&
-    !window.matchMedia('(prefers-reduced-motion: reduce)').matches &&
-    // Another transition (the message box's glide, the theme's reveal) is under way: no second over it.
-    // A move of the tabs still landing is taken over: the new one starts from where they are.
-    !otherTransition() &&
-    // The setup covers the window: the tabs would fly over it, out of sight of nothing.
-    !document.querySelector('.onboarding')
-  if (!animate) return save()
+  // Another transition (the message box's glide, the theme's reveal) is
+  // under way: no second over it. A move of the tabs still landing is taken
+  // over: the new one starts from where they are.
+  if (!canAnimate() || otherTransition(moving)) return save()
   const root = document.documentElement
   root.dataset.tabsMove = ''
   // Under a popup's dimmed backdrop: what moves is dimmed with it (app.css).
