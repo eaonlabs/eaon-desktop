@@ -249,14 +249,14 @@ type GlyphProps = { size: number; strokeWidth: number }
 const GLYPH = { fill: 'none', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const
 
 /**
- * Chat: a round speech bubble, its tail at the bottom left. Round like the
- * worker's face beside it, and empty: the dots it had were too much to read
+ * Chat: a speech bubble with the ADE terminal's size and corners, its tail at
+ * the bottom left, and nothing inside: the dots it had were too much to read
  * at the tabs' size.
  */
 export function ChatGlyph({ size, strokeWidth }: GlyphProps): JSX.Element {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" strokeWidth={strokeWidth} {...GLYPH}>
-      <path d="M7.6 19.3A9 9 0 1 0 4.7 16.4L3.2 20.8Z" />
+      <path d="M7 3.75h10A4.25 4.25 0 0 1 21.25 8v6.5A4.25 4.25 0 0 1 17 18.75h-6.6l-3.9 2.9c-.5.35-1.15 0-1.15-.6v-2.4A4.25 4.25 0 0 1 2.75 14.5V8A4.25 4.25 0 0 1 7 3.75Z" />
     </svg>
   )
 }
