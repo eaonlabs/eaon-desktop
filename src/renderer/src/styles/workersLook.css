@@ -558,6 +558,128 @@ body[data-see-through='on'] .wk-connect {
   line-height: 1.5;
   color: var(--text-2);
 }
+
+/* A section title with a quiet action at its end ("Try" … "Hide"). */
+.wd-section__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0 4px 8px 0;
+}
+/* Its title keeps its own left margin, so it lines up with every other section's. */
+.wd-section__head > .wd-section__title {
+  margin-bottom: 0;
+}
+.wd-section__link {
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+  transition: color var(--dur) var(--ease);
+}
+.wd-section__link:hover {
+  color: var(--text);
+}
+
+/* Things to try: rows that write a question into the message box. */
+.wd-suggest__item {
+  width: 100%;
+  text-align: left;
+  transition:
+    background var(--dur) var(--ease),
+    transform var(--dur) var(--ease);
+}
+.wd-suggest__item:hover {
+  background: var(--surface-3);
+}
+.wd-suggest__item:active {
+  transform: scale(0.985);
+}
+.wd-suggest__item:hover .wd-row__lead {
+  color: var(--worker, var(--text));
+}
+
+/* Library: what the worker has made. Pictures as tiles, everything else as rows. */
+.wd-library__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.wd-library__picture {
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+  transition: transform var(--dur) var(--ease);
+}
+.wd-library__picture:hover {
+  transform: scale(1.03);
+}
+.wd-library__picture > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.wd-library__file {
+  position: relative;
+}
+.wd-library__open {
+  width: 100%;
+  text-align: left;
+  padding-right: 40px;
+  transition: background var(--dur) var(--ease);
+}
+.wd-library__open:hover {
+  background: var(--surface-3);
+}
+.wd-library__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--surface-3);
+}
+.wd-library__open .wd-row__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wd-library__arrow {
+  flex: none;
+  color: var(--text-3);
+}
+/* Shown on hover over its row, in place of the arrow: the file in Finder rather than opened. */
+.wd-library__reveal {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--text-2);
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+  opacity: 0;
+  transform: translateY(-50%);
+  transition: opacity var(--dur) var(--ease);
+}
+.wd-library__file:hover .wd-library__reveal,
+.wd-library__reveal:focus-visible {
+  opacity: 1;
+}
+.wd-library__file:hover .wd-library__arrow {
+  opacity: 0;
+}
+.wd-library__empty {
+  align-items: center;
+  padding: 18px 14px 12px;
+  text-align: center;
+  color: var(--text-3);
+}
 /* The memory list keeps its own rows; inside a card it loses its own frame and centring. */
 .wd-card--memory .worker-memory {
   margin: 0;
