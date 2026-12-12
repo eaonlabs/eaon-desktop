@@ -68,6 +68,12 @@ export function launcherEnv(source: NodeJS.ProcessEnv): Record<string, string> {
   return env
 }
 
+/** `folder` is `dir` or a folder inside it. */
+export function isInside(dir: string, folder: string): boolean {
+  const rel = path.relative(path.resolve(dir), path.resolve(folder))
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))
+}
+
 interface Session {
   proc: NodePty.IPty
   buffer: string[]
@@ -97,6 +103,8 @@ interface Session {
   shell: string
   /** When stray mouse reporting was last switched off, so a burst of moves resets it once. */
   modesResetAt: number
+  /** When it last printed anything (or started): whether something in its folder may still be at work. */
+  lastOutputAt: number
 }
 
 type Sender = (channel: string, payload: unknown) => void
@@ -331,7 +339,8 @@ export class PtyManager {
         history: [],
         historyLen: 0,
         shell,
-        modesResetAt: 0
+        modesResetAt: 0,
+        lastOutputAt: Date.now()
       }
       this.sessions.set(req.paneId, session)
       // What a restored pane showed last time is part of its history now: a
@@ -342,6 +351,7 @@ export class PtyManager {
       }
 
       proc.onData((chunk) => {
+        session.lastOutputAt = Date.now()
         try {
           // Type the launch command once the shell has printed something; a
           // dozen shells starting at once makes fixed delays unsafe.
@@ -491,11 +501,7 @@ export class PtyManager {
    * Before a folder is deleted: Windows refuses while a process is in it.
    */
   async closeIn(dir: string, timeoutMs = 5000): Promise<void> {
-    const root = path.resolve(dir)
-    const inside = (folder: string): boolean => {
-      const rel = path.relative(root, path.resolve(folder))
-      return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))
-    }
+    const inside = (folder: string): boolean => isInside(dir, folder)
     for (const [paneId, s] of [...this.sessions]) if (!s.remote && inside(s.folder)) this.kill(paneId)
     const waits = [...this.ending.values()].filter((e) => inside(e.folder)).map((e) => e.done)
     if (!waits.length) return
@@ -503,6 +509,16 @@ export class PtyManager {
     await Promise.race([Promise.all(waits).then(() => undefined), wait(timeoutMs)])
     // Windows lets go of a process's folder a moment after the exit is reported.
     if (process.platform === 'win32') await wait(250)
+  }
+
+  /**
+   * Whether a local shell in `dir` (or a folder inside it) printed in the last
+   * `withinMs`, in any window: an agent there may still be at work, so its
+   * folder isn't cleaned away from under it (ade/cleanup.ts).
+   */
+  activeIn(dir: string, withinMs: number, now = Date.now()): boolean {
+    for (const s of this.sessions.values()) if (s.alive && !s.remote && isInside(dir, s.folder) && now - s.lastOutputAt < withinMs) return true
+    return false
   }
 
   has(paneId: string): boolean {

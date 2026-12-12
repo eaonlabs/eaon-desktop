@@ -134,6 +134,19 @@ export function onWorktreeRemoval(wait: (dir: string) => Promise<void>): void {
   beforeRemoval = wait
 }
 
+/** Whether a terminal in a folder printed lately: the terminals feature answers, for every window. */
+let activity: ((dir: string, withinMs: number) => boolean) | null = null
+
+/** Has the terminals feature say whether a shell in a folder printed in the last `withinMs` (ptyManager `activeIn`). */
+export function onTerminalActivity(ask: (dir: string, withinMs: number) => boolean): void {
+  activity = ask
+}
+
+/** A terminal in `dir` printed in the last `withinMs`; false before the terminals feature has started. */
+export function terminalsActiveIn(dir: string, withinMs: number): boolean {
+  return activity?.(dir, withinMs) ?? false
+}
+
 /**
  * Removes the worktree at `dir`. Never forced: git refuses when it has
  * changes nobody committed, and that refusal is what the user is told.
@@ -199,4 +212,33 @@ export async function commonDir(dir: string): Promise<string> {
 /** A worktree at `dir` on a branch that already exists. */
 export async function addWorktreeOn(root: string, dir: string, branch: string): Promise<void> {
   await git(root, ['worktree', 'add', dir, branch], 60_000)
+}
+
+/** Nothing uncommitted in the working tree at `dir`, new files included; false when git can't say. */
+export async function isClean(dir: string): Promise<boolean> {
+  try {
+    return (await git(dir, ['status', '--porcelain'], 15_000)) === ''
+  } catch {
+    return false
+  }
+}
+
+/** The repository at `dir` has the commit `oid`. */
+export async function hasCommit(dir: string, oid: string): Promise<boolean> {
+  try {
+    await git(dir, ['cat-file', '-e', `${oid}^{commit}`], 5000)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** The last commit at `dir` is `oid` or comes before it: nothing is committed there that `oid` lacks. */
+export async function headWithin(dir: string, oid: string): Promise<boolean> {
+  try {
+    await git(dir, ['merge-base', '--is-ancestor', 'HEAD', oid], 15_000)
+    return true
+  } catch {
+    return false
+  }
 }
