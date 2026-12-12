@@ -13,6 +13,7 @@ import { onPath } from '../../shellEnv'
 import { createGuestTerminals, type GuestTerminals } from './guestTerminals'
 import { RelayClient } from './client'
 import { createRcHandler, type RcBrowsers } from './handler'
+import { keepAwakeFor } from '../awake'
 import { agentBrowsersOpen, browserStatus, browserSteps, onBrowserStep, watchBrowserFrames } from '../agentBrowser'
 
 /**
@@ -115,6 +116,8 @@ export const rcFeature: Feature = {
     const changed = (): void => ctx.send('rc:status', info())
 
     const disconnect = (): void => {
+      // Not reachable from the web now: no reason of its own to stay awake.
+      keepAwakeFor('remote', false)
       client?.stop()
       client = null
       handler?.dispose()
@@ -159,6 +162,8 @@ export const rcFeature: Feature = {
         }
       })
       client.start()
+      // Linked and on: the computer stays awake (with the lid closed, if Settings say so) so the web can reach it.
+      keepAwakeFor('remote', true)
     }
 
     const stopLinking = (): void => {
