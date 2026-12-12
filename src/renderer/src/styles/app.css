@@ -1356,6 +1356,10 @@ a:hover {
   font-size: var(--fs-xs);
   color: var(--text-4);
 }
+/* Chat's list with nothing in it yet: one quiet line, a little under the search. */
+.sidebar__empty--start {
+  margin-top: 10px;
+}
 /* The IDE with no project: a line on what it's for, and the way in. */
 .sidebar__empty--ide {
   height: auto;

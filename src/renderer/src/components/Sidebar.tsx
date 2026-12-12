@@ -355,7 +355,7 @@ function ChatThreads(): JSX.Element {
           })}
         </div>
       )}
-      <LooseChats loose={threads.loose} divided={threads.rows.length > 0} searching={searching} />
+      <LooseChats loose={threads.loose} divided={threads.rows.length > 0} alone={threads.rows.length === 0} searching={searching} />
       {editing && <ProjectDialog project={editing} onClose={() => setEditing(null)} />}
     </>
   )
@@ -475,10 +475,11 @@ function ChatTree(): JSX.Element {
     for (const id of holding.slice(0, 3)) useChatSidebar.getState().setProjectOpen(id, true)
   }, [loose.length, projectChatIds.length])
 
+  const anyProjects = useApp((s) => s.visibleProjects().length > 0)
   return (
     <>
       <Projects />
-      <LooseChats loose={loose} divided />
+      <LooseChats loose={loose} divided={anyProjects} alone={!anyProjects} />
     </>
   )
 }
@@ -488,7 +489,18 @@ function ChatTree(): JSX.Element {
  * the title, and a mark at the end while it replies, failed, has a new
  * reply, or is pinned. Under the projects in either view.
  */
-function LooseChats({ loose, divided, searching = false }: { loose: ChatListItem[]; divided: boolean; searching?: boolean }): JSX.Element | null {
+function LooseChats({
+  loose,
+  divided,
+  alone = false,
+  searching = false
+}: {
+  loose: ChatListItem[]
+  divided: boolean
+  /** Nothing is listed above it (no projects, no project chats): with none of its own, the list is empty. */
+  alone?: boolean
+  searching?: boolean
+}): JSX.Element | null {
   const { view, activeChatId, runs, newChat } = useApp(
     useShallow((s) => ({
       view: s.view,
@@ -507,8 +519,9 @@ function LooseChats({ loose, divided, searching = false }: { loose: ChatListItem
     if (activeLoose && activeLoose !== shownActive.current) setFolded(false)
     shownActive.current = activeLoose
   }, [activeLoose, setFolded])
-  // A search that finds none of them leaves the heading out.
-  if (searching && loose.length === 0) return null
+  // None of them: no heading over nothing. A search that finds none leaves
+  // it out; an empty list says so once, quietly, in place of the whole list.
+  if (loose.length === 0) return alone && !searching ? <div className="sidebar__empty sidebar__empty--start">Your chats will show up here</div> : null
   // What a search finds shows even in a folded section.
   const open = !folded || searching
 
@@ -522,19 +535,9 @@ function LooseChats({ loose, divided, searching = false }: { loose: ChatListItem
       </SidebarHead>
       {open && (
         <div id="sidebar-chats">
-          {loose.length === 0 ? (
-            <div className="sidebar__empty">No chats</div>
-          ) : (
-            loose.map((chat, index) => (
-              <ChatRow
-                key={chat.id}
-                chat={chat}
-                index={index}
-                active={chat.id === activeChatId && view === 'chat'}
-                streaming={chat.id in runs}
-              />
-            ))
-          )}
+          {loose.map((chat, index) => (
+            <ChatRow key={chat.id} chat={chat} index={index} active={chat.id === activeChatId && view === 'chat'} streaming={chat.id in runs} />
+          ))}
         </div>
       )}
     </>
@@ -635,7 +638,7 @@ function ChatSortButton(): JSX.Element {
  * expands to its chats; its menu starts a chat in it, edits its name,
  * folder and instructions, shows the folder, or deletes it.
  */
-function Projects(): JSX.Element {
+function Projects(): JSX.Element | null {
   const sort = useChatSidebar((s) => s.projectSort)
   // Ids, not projects: a reply finishing moves a project only when the order really changes.
   const order = useApp(useShallow((s) => sortProjects(s.visibleProjects(), s.chats, sort).map((p) => p.id)))
@@ -651,6 +654,9 @@ function Projects(): JSX.Element {
     const app = useApp.getState()
     app.newChat(app.projectForFolder(folder).id)
   }
+  // None yet: no heading over nothing. A project starts from the search row's
+  // folder button, or from Work in a project under the message box.
+  if (projects.length === 0 && !editing) return null
   return (
     <>
       <SidebarHead label="Projects">
@@ -672,11 +678,9 @@ function Projects(): JSX.Element {
         </button>
       </SidebarHead>
       <FolderMenu anchor={addAnchor} open={adding.open} onClose={adding.close} onChoose={start} />
-      {projects.length === 0 ? (
-        <div className="sidebar__empty">No projects</div>
-      ) : (
-        projects.map((project) => <ProjectRow key={project.id} project={project} onEdit={() => setEditing(project)} />)
-      )}
+      {projects.map((project) => (
+        <ProjectRow key={project.id} project={project} onEdit={() => setEditing(project)} />
+      ))}
       {editing && <ProjectDialog project={editing} onClose={() => setEditing(null)} />}
     </>
   )
