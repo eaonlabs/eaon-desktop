@@ -35,7 +35,7 @@ import { problemOf, type Runner } from './runner'
 const MAX_UNTRACKED = 60
 const PR_FIELDS = 'number,title,url,state,isDraft,mergeable,mergeStateStatus,baseRefName,reviewDecision,statusCheckRollup'
 const RUN_FIELDS = 'databaseId,name,workflowName,status,conclusion,url'
-const BRANCH_PR_FIELDS = 'number,title,url,state,isDraft,headRefName,isCrossRepository,headRepositoryOwner,reviewDecision,statusCheckRollup'
+const BRANCH_PR_FIELDS = 'number,title,url,state,isDraft,headRefName,headRefOid,mergedAt,isCrossRepository,headRepositoryOwner,reviewDecision,statusCheckRollup'
 /** The repository's most recent pull requests, any state, that the sidebar's rows are matched against by branch. */
 const BRANCH_PR_LIMIT = '40'
 /** Past this size a conflicted file is left to the agent or an editor: it travels as a command argument over SSH. */
