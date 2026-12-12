@@ -1,6 +1,6 @@
 import { hostname } from 'node:os'
 import path from 'node:path'
-import { app, dialog, shell } from 'electron'
+import { app, dialog, powerMonitor, shell } from 'electron'
 import type { Feature } from '../types'
 import { store } from '../../store'
 import { secrets } from '../../secrets'
@@ -329,6 +329,11 @@ export const rcFeature: Feature = {
 
     // At launch: reconnect a linked computer that was left on.
     if (settings().enabled && secrets.has(VAULT_KEY)) connect()
+    // Woken: the connection from before leads nowhere now, and the website would
+    // show this computer offline until it gave up on it. A new one, now. Unlocked:
+    // asked whether it still answers, and replaced if not.
+    powerMonitor.on('resume', () => client?.reconnectNow())
+    powerMonitor.on('unlock-screen', () => client?.probe())
   },
   dispose: () => {
     untapGuestExits?.()

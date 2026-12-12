@@ -7,6 +7,12 @@ import type { RcConnection } from '@shared/rc'
  * for the internet. It reconnects with backoff when the network drops, keeps
  * itself alive through proxies with a ping, and stops for good when the relay
  * says the computer was unlinked.
+ *
+ * A computer that slept (its lid closed) comes back with a connection that
+ * looks open but leads nowhere, and the website shows it offline until that
+ * one is given up: the relay answers every ping, so two unanswered in a row
+ * end it and a new one is made, and waking or unlocking (`reconnectNow`)
+ * makes a new one at once.
  */
 
 export interface RelayClientOptions {
@@ -19,6 +25,8 @@ export interface RelayClientOptions {
   onStatus: (status: RcConnection, problem: string | null) => void
   /** The relay says this computer isn't linked any more (unlinked on the website, or a revoked token). */
   onUnlinked: () => void
+  /** How often it pings (default 25s); a test makes it short. */
+  pingMs?: number
 }
 
 const PING_MS = 25_000
@@ -30,6 +38,8 @@ export class RelayClient {
   private backoff = 1000
   private retry: NodeJS.Timeout | null = null
   private ping: NodeJS.Timeout | null = null
+  /** When the relay was last heard from (a message, or the answer to a ping). */
+  private heardAt = 0
 
   constructor(private readonly opts: RelayClientOptions) {}
 
@@ -53,6 +63,39 @@ export class RelayClient {
     this.opts.onStatus('off', null)
   }
 
+  /**
+   * Gives up the connection there is, whatever state it seems to be in, and
+   * makes a new one now: after the computer wakes, or its screen is unlocked.
+   */
+  reconnectNow(): void {
+    if (this.stopped) return
+    if (this.retry) clearTimeout(this.retry)
+    this.retry = null
+    this.backoff = 1000
+    const ws = this.ws
+    if (ws) {
+      // Its 'close' makes the new one.
+      ws.terminate()
+      return
+    }
+    this.open()
+  }
+
+  /**
+   * Asks the relay at once whether the connection still leads anywhere (the
+   * screen was unlocked), and makes a new one if no answer comes in a few
+   * seconds. A connection that is fine stays as it is.
+   */
+  probe(withinMs = 5000): void {
+    const ws = this.ws
+    if (this.stopped || !ws || ws.readyState !== WebSocket.OPEN) return this.reconnectNow()
+    const askedAt = Date.now()
+    ws.send('ping')
+    setTimeout(() => {
+      if (this.ws === ws && this.heardAt < askedAt) ws.terminate()
+    }, withinMs).unref?.()
+  }
+
   send(message: unknown): void {
     if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(message))
   }
@@ -70,10 +113,21 @@ export class RelayClient {
 
     ws.on('open', () => {
       this.backoff = 1000
+      this.heardAt = Date.now()
       this.opts.onStatus('connected', null)
-      this.ping = setInterval(() => ws.readyState === WebSocket.OPEN && ws.send('ping'), PING_MS)
+      const every = this.opts.pingMs ?? PING_MS
+      this.ping = setInterval(() => {
+        if (ws.readyState !== WebSocket.OPEN) return
+        // Two pings gone unanswered: the connection leads nowhere (the computer slept, the network changed).
+        if (Date.now() - this.heardAt > every * 2 + every / 2) {
+          ws.terminate()
+          return
+        }
+        ws.send('ping')
+      }, every)
     })
     ws.on('message', (raw) => {
+      this.heardAt = Date.now()
       const text = raw.toString()
       if (text === 'pong') return
       try {
@@ -101,6 +155,7 @@ export class RelayClient {
       }
       if (this.stopped) return
       this.opts.onStatus('offline', 'Can’t reach Eaon Remote. Trying again…')
+      if (this.retry) clearTimeout(this.retry)
       this.retry = setTimeout(() => this.open(), this.backoff)
       this.backoff = Math.min(this.backoff * 2, MAX_BACKOFF_MS)
     })
