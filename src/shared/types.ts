@@ -665,7 +665,10 @@ export interface Settings {
   /** The ADE's usage meter for Claude Code and Codex plans (Settings → Accounts). */
   /** Settings → Usage & limits. */
   usageLimits: {
-    /** The providers the ADE header's rings show, in order, at most two. */
+    /**
+     * What the plan rings show, in order, at most two: a provider (`claude`,
+     * following the account in use) or one CLI account (`claude:<accountId>`).
+     */
     sidebar: string[]
     /** Both limits as two rings, or one ring for the 5-hour or the weekly limit. */
     ring: 'both' | '5h' | 'weekly'

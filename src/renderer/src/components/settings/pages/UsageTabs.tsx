@@ -49,8 +49,9 @@ export function UsageTabs({ current }: { current: 'usage' | 'system' }): JSX.Ele
           }
         />
       </label>
-      <button type="button" className="icon-btn" aria-label="Ring options" title="Ring options" onClick={() => setSettingsPage('usage-limits')}>
-        <Settings2 size={15} strokeWidth={1.9} />
+      <button type="button" className="btn btn--ghost btn--sm" title="Which plans and accounts the rings show" onClick={() => setSettingsPage('usage-limits')}>
+        <Settings2 size={14} strokeWidth={1.9} />
+        Choose rings
       </button>
     </div>
   )

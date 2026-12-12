@@ -213,6 +213,41 @@ test('what Claude Code reported after its last reply in an Eaon pane wins over a
   }
 })
 
+test('signed in as someone else in the same folder: the last login’s report and plan stop counting', async () => {
+  const h = harness()
+  try {
+    const before = { loggedIn: true, authMethod: 'claude.ai', email: 'me@example.com', subscriptionType: 'max' }
+    const reportedAt = h.clock() - 60_000
+    const report = { at: reportedAt, input: { rate_limits: { five_hour: { used_percentage: 80, resets_at: (h.clock() + 90 * 60_000) / 1000 } } } }
+    h.script.claude.set(null, { status: before, report })
+    await h.service.refresh()
+    let claude = h.service.state().usage[usageKey('claude', DEFAULT_ACCOUNT_ID)]
+    assert.ok(claude?.ok, 'the first login’s own report')
+    assert.equal(claude.windows[0].percent, 80)
+
+    // `claude /login` as another account in a terminal: same folder, same report file.
+    const after = { loggedIn: true, authMethod: 'claude.ai', email: 'work@example.com', subscriptionType: 'pro' }
+    h.script.claude.set(null, { status: after, report })
+    h.tick(20_000)
+    await h.service.refresh({ force: true, tool: 'claude' })
+    const account = h.service.state().tools.claude.accounts.find((a) => a.id === DEFAULT_ACCOUNT_ID)
+    assert.equal(account?.email, 'work@example.com')
+    assert.equal(account?.plan, 'pro', 'the new login’s plan, not the last one’s')
+    claude = h.service.state().usage[usageKey('claude', DEFAULT_ACCOUNT_ID)]
+    assert.ok(claude && !claude.ok && claude.reason === 'in-cli', 'the other login’s figures are not shown as this one’s')
+
+    // The new login's first reply reports its own figures.
+    h.script.claude.set(null, { status: after, report: { at: h.clock(), input: { rate_limits: { five_hour: { used_percentage: 12, resets_at: (h.clock() + 60 * 60_000) / 1000 } } } } })
+    h.tick(20_000)
+    await h.service.refresh({ force: true, tool: 'claude' })
+    claude = h.service.state().usage[usageKey('claude', DEFAULT_ACCOUNT_ID)]
+    assert.ok(claude?.ok)
+    assert.equal(claude.windows[0].percent, 12)
+  } finally {
+    h.cleanup()
+  }
+})
+
 /* -------------------------------------------------------------------- service */
 
 interface Script {
