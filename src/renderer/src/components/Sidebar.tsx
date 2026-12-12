@@ -80,22 +80,24 @@ export function Sidebar(): JSX.Element {
   )
 }
 
-/** One row of the sidebar's top nav. */
+/** One row of the sidebar's top nav. `quiet`: a place to go, drawn a step back from the action over it and the list under it. */
 export function NavItem({
   icon,
   label,
   active,
+  quiet,
   onClick,
   trail
 }: {
   icon: ReactNode
   label: string
   active?: boolean
+  quiet?: boolean
   onClick: () => void
   trail?: ReactNode
 }): JSX.Element {
   return (
-    <button className="nav-item" data-active={active || undefined} onClick={onClick}>
+    <button className="nav-item" data-active={active || undefined} data-quiet={quiet || undefined} onClick={onClick}>
       <span className="nav-item__icon">{icon}</span>
       <span className="nav-item__label">{label}</span>
       {trail}
@@ -161,21 +163,24 @@ function ChatMenu(): JSX.Element {
   const { on: tradingOn } = useTradingOn()
   return (
     <>
+      {/* New chat leads; the places under it are drawn a step back, so the list reads first. */}
       <NavItem icon={<SquarePen {...ICON} />} label="New chat" onClick={() => newChat()} />
       <NavItem
         icon={<Boxes {...ICON} />}
         label="Models"
+        quiet
         active={view === 'models'}
         onClick={() => {
           setView('models')
           setModelsRepo(null)
         }}
       />
-      <NavItem icon={<LibraryBig {...ICON} />} label="Library" active={view === 'library'} onClick={() => setView('library')} />
-      {tradingOn && <NavItem icon={<CandlestickChart {...ICON} />} label="Trading" active={view === 'trading'} onClick={() => setView('trading')} />}
+      <NavItem icon={<LibraryBig {...ICON} />} label="Library" quiet active={view === 'library'} onClick={() => setView('library')} />
+      {tradingOn && <NavItem icon={<CandlestickChart {...ICON} />} label="Trading" quiet active={view === 'trading'} onClick={() => setView('trading')} />}
       <NavItem
         icon={<AtSign {...ICON} />}
         label="Plugins"
+        quiet
         active={view === 'plugins' || view === 'integrations'}
         onClick={() => setView('plugins')}
       />

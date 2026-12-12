@@ -1101,6 +1101,18 @@ a:hover {
 .nav-item[data-active='true'] .nav-item__icon {
   color: var(--text);
 }
+/* A place to go (Models, Library, Plugins): a step back from New chat over
+   it and the list under it, full strength while pointed at or open. */
+.nav-item[data-quiet] {
+  color: var(--text-2);
+  transition:
+    background var(--dur) var(--ease),
+    color var(--dur) var(--ease);
+}
+.nav-item[data-quiet]:hover,
+.nav-item[data-quiet][data-active='true'] {
+  color: var(--text);
+}
 .nav-item__label {
   flex: 1;
   min-width: 0;
