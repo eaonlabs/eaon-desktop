@@ -13,14 +13,16 @@ const watch = (page) =>
   page.eval(() => {
     const w = /** @type {any} */ (window)
     const root = document.documentElement
-    w.__switch = { ran: false, arrivingAtEnd: null }
+    w.__switch = { ran: false, startedAt: 0, ranMs: 0, arrivingAtEnd: null }
     const observer = new MutationObserver(() => {
       if (root.dataset.tabSwitch !== undefined) {
+        if (!w.__switch.ran) w.__switch.startedAt = performance.now()
         w.__switch.ran = true
         return
       }
       if (!w.__switch.ran || w.__switch.arrivingAtEnd) return
       // Ended: entrances still under way on the page would play after the crossfade.
+      w.__switch.ranMs = Math.round(performance.now() - w.__switch.startedAt)
       w.__switch.arrivingAtEnd = document
         .getAnimations()
         .filter((a) => a instanceof CSSAnimation && a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity)
@@ -44,6 +46,8 @@ scenario('switching tabs: one motion, the new page whole, and quick clicks land'
     await page.waitFor(() => /** @type {any} */ (window).__switch.arrivingAtEnd !== null, { message: `the switch to ${tab} to land` })
     const seen = await page.eval(() => /** @type {any} */ (window).__switch)
     assert.equal(seen.ran, true, `the switch to ${tab} ran as one transition`)
+    // The pill glides for 360ms: a switch over in a frame or two was cut short.
+    assert.ok(seen.ranMs >= 300, `the switch to ${tab} ran ${seen.ranMs}ms, not its full length`)
     assert.deepEqual(seen.arrivingAtEnd, [], `${tab}: still arriving after the switch landed`)
     assert.equal(await page.eval(() => document.documentElement.style.getPropertyValue('--tab-thumb-bg')), '', 'the pill look is cleared after it lands')
   }
