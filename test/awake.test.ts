@@ -207,6 +207,12 @@ test('mac: a user name that could widen the rule is refused before anything is a
   assert.ok(!deps.calls.some((c) => c.includes('osascript')))
 })
 
+test('mac: set up means allowed without a password, not on a password typed a few minutes ago', async () => {
+  const deps = macDeps()
+  await createLidKeeper(deps).ready()
+  assert.deepEqual(deps.calls, ['/usr/bin/sudo -k -n -l /usr/bin/pmset -a disablesleep 1'])
+})
+
 test('mac: a hold a crashed run left behind is cleared at the next launch', async () => {
   const deps = macDeps()
   deps.markers.push('/data/lid-awake-held')

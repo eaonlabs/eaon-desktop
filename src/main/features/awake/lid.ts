@@ -116,7 +116,8 @@ function macKeeper(deps: LidDeps): LidKeeper {
   return {
     platform: 'mac',
     async ready() {
-      return (await deps.run(SUDO, ['-n', '-l', PMSET, '-a', 'disablesleep', '1'])).code === 0
+      // -k: not on the strength of a password typed in a terminal a few minutes ago, which runs out.
+      return (await deps.run(SUDO, ['-k', '-n', '-l', PMSET, '-a', 'disablesleep', '1'])).code === 0
     },
     async setup() {
       const user = deps.username()
