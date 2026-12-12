@@ -777,8 +777,8 @@ function ProjectRow({ project, onEdit }: { project: Project; onEdit: () => void 
       {open && (
         <div className="nav-group">
           {inProject.length === 0 ? (
-            <button className="nav-item nav-item--sub nav-item--muted" onClick={() => newChat(project.id)}>
-              <span className="nav-item__label">Start a session in this project</span>
+            <button className="nav-item nav-item--sub nav-item--muted" title="Start a chat in this project" onClick={() => newChat(project.id)}>
+              <span className="nav-item__label">New chat</span>
             </button>
           ) : (
             inProject.map((chat, index) => (

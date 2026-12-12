@@ -1306,8 +1306,9 @@ a:hover {
   background: var(--hover-strong);
   color: var(--text);
 }
+/* A project's chats line up with its name: past its folder (16px) and the gap after it (9px). */
 .nav-group {
-  padding-left: 16px;
+  padding-left: 25px;
 }
 .nav-item--muted {
   color: var(--text-3);
