@@ -1186,20 +1186,9 @@ a:hover {
   color: var(--text-3);
   transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
 }
-/* The rule between Projects and Chats, halfway across the gap above the
-   heading and inset to the rows' text. */
+/* Chats under Projects: set apart by room alone, no rule across. */
 .sidebar-head[data-divided] {
-  position: relative;
-  margin-top: 21px;
-}
-.sidebar-head[data-divided]::before {
-  content: '';
-  position: absolute;
-  top: -11px;
-  left: 8px;
-  right: 8px;
-  border-top: 1px solid var(--border-soft);
-  pointer-events: none;
+  margin-top: 18px;
 }
 .sidebar-head__label {
   flex: 1;
