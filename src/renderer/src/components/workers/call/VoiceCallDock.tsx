@@ -95,7 +95,7 @@ export function VoiceCallDock(): JSX.Element | null {
               {call.muted ? <MicOff size={20} strokeWidth={1.75} /> : <Mic size={20} strokeWidth={1.75} />}
             </button>
             <button type="button" className="call-btn call-btn--end" onClick={() => void useCall.getState().end()} aria-label="Hang up" title="Hang up">
-              <PhoneOff size={21} strokeWidth={1.9} />
+              <PhoneOff size={24} strokeWidth={1.9} />
             </button>
           </div>
         </div>
