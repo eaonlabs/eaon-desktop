@@ -729,6 +729,12 @@ export interface Settings {
      * nothing in it has printed for this many minutes; 0 never does.
      */
     autoSleepMinutes: number
+    /**
+     * Remove the worktree Eaon made for a session once its pull request is
+     * merged, taking the session off the list; its branch stays
+     * (shared/adeCleanup.ts).
+     */
+    cleanMergedWorktrees: boolean
     /** Hold a key to dictate into the terminal last typed in (code/terminal/AdeDictation.tsx). */
     dictation: {
       enabled: boolean

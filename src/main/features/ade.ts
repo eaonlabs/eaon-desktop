@@ -8,7 +8,8 @@ import { RecentFolders } from './eaonCode/recents'
 import { SessionBook, type SavedSessions } from './ade/sessions'
 import { allConversations, conversationsIn } from './ade/conversations'
 import { adeHistory } from './ade/history'
-import { changes, projectRepo } from './ade/git'
+import { changes, fetchOrigin, hasCommit, headWithin, isClean, projectRepo, terminalsActiveIn } from './ade/git'
+import { mergedVerdict, QUIET_FOR_MS, type MergedVerdict } from '@shared/adeCleanup'
 import { allowFolders, allowed } from './workspaceFiles'
 import { HostBook } from './ade/hosts'
 import { makeRunner } from './ade/runner'
@@ -253,13 +254,28 @@ export const adeFeature: Feature = {
     ipcMain.handle('ade:review', async (_e, cwd: unknown) => reviewState(run, await sessionCwd(cwd)))
     // The sidebar asks once per project every few minutes, from every window: one gh for all of them.
     const branchPrs = new Map<string, { at: number; prs: Promise<Record<string, BranchPr> | null> }>()
-    ipcMain.handle('ade:branch-prs', async (_e, cwd: unknown) => {
-      const dir = await sessionCwd(cwd)
+    const projectPrs = (dir: string): Promise<Record<string, BranchPr> | null> => {
       const kept = branchPrs.get(dir)
       if (kept && Date.now() - kept.at < BRANCH_PRS_FOR_MS) return kept.prs
       const prs = branchPullRequests(run, dir).catch(() => null)
       branchPrs.set(dir, { at: Date.now(), prs })
       return prs
+    }
+    ipcMain.handle('ade:branch-prs', async (_e, cwd: unknown) => projectPrs(await sessionCwd(cwd)))
+    // Settings → ADE → "Clean up merged worktrees": whether a session's worktree is merged and safe to remove
+    // (shared/adeCleanup.ts). The window removes it as Remove session would, terminals first.
+    ipcMain.handle('ade:merged', async (_e, id: unknown): Promise<MergedVerdict> => {
+      const session = sessions().get(text(id, 'a session'))
+      if (!session) return { merged: false, why: 'That session isn’t in the ADE any more.' }
+      if (isRemote(session.cwd) || !isDir(session.cwd)) return { merged: false, why: 'Its folder isn’t on this computer.' }
+      return mergedVerdict(session, {
+        prs: () => projectPrs(isDir(session.project) ? session.project : session.cwd),
+        clean: () => isClean(session.cwd),
+        has: (oid) => hasCommit(session.cwd, oid),
+        fetchPr: (pr) => fetchOrigin(session.cwd, `pull/${pr}/head`),
+        within: (oid) => headWithin(session.cwd, oid),
+        active: () => terminalsActiveIn(session.cwd, QUIET_FOR_MS)
+      })
     })
     ipcMain.handle('ade:commit', async (_e, cwd: unknown, message: unknown) => commitAll(run, await sessionCwd(cwd), typeof message === 'string' ? message.slice(0, 20_000) : ''))
     ipcMain.handle('ade:push', async (_e, cwd: unknown) => push(run, await sessionCwd(cwd)))
