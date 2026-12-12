@@ -1,8 +1,10 @@
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useShallow } from 'zustand/react/shallow'
-import { isAgentKind, settleTabs, useApp, useIsWork, useTabs, useWorkspaceKind } from './state/store'
+import { isAgentKind, settleTabs, useApp, useIsWork, useTabs, useWorkspaceKind, type View } from './state/store'
 import { Sidebar } from './components/Sidebar'
 import { switchTab } from './components/ModeSwitch'
+import { anyTransition, canAnimate, inOneMotion } from './lib/oneMotion'
 import { ApprovalPrompt, ARCHIVE_REQUEST, ChatView } from './components/ChatView'
 import { ImageViewer } from './components/chat/ImageViewer'
 import { AdeDock, ChatDock, useDockBridge } from './components/ide/Dock'
@@ -72,7 +74,7 @@ import { ShortcutsSheet } from './components/agentUi/ShortcutsSheet'
 export default function App(): JSX.Element {
   const { on: tradingOn } = useTradingOn()
   useAdeAutoSleep()
-  const { ready, initError, view, settingsPage, activeChatId, browserOpen, init, setView, setSettingsPage } = useApp(
+  const { ready, initError, view: wanted, settingsPage, activeChatId, browserOpen, init, setView, setSettingsPage } = useApp(
     useShallow((s) => ({
       ready: s.ready,
       initError: s.initError,
@@ -85,6 +87,12 @@ export default function App(): JSX.Element {
       setSettingsPage: s.setSettingsPage
     }))
   )
+  // The page on screen (Settings, Plugins, Models, Library, a tab's home…)
+  // follows the one asked for a moment behind: a change is shown in one
+  // motion (lib/oneMotion.ts), the old page held while the new one is built,
+  // then the two crossfading, the new one whole (app.css, [data-page-switch]).
+  // Everything else reads the asked-for view at once, as before.
+  const view = usePageOnScreen(wanted)
 
   useEffect(() => {
     void init()
@@ -477,4 +485,30 @@ function useTheme(): void {
       transparency.removeEventListener('change', apply)
     }
   }, [settings, preview])
+}
+
+/**
+ * The view on screen: `wanted`, reached in one motion when it changes. Inside
+ * another transition (a tab switch landing on a tab's home, the message
+ * box's glide), or where there can be no motion, it is simply shown.
+ */
+function usePageOnScreen(wanted: View): View {
+  const [shown, setShown] = useState(wanted)
+  useLayoutEffect(() => {
+    if (shown === wanted) return
+    if (!canAnimate() || anyTransition()) return setShown(wanted)
+    inOneMotion('pageSwitch', () => flushSync(() => setShown(useApp.getState().view)), { arrive: risePage })
+  }, [wanted, shown])
+  return shown
+}
+
+/**
+ * The page arriving rises the last few pixels into place as one piece, its
+ * settling seen through the crossfade: a Settings page, or the page beside
+ * the sidebar (never the sidebar, which stays where it is, nor what floats
+ * over the page). On the compositor, and nothing is left transformed after.
+ */
+function risePage(): void {
+  const page = document.querySelector<HTMLElement>('.settings__page, .main > :first-child')
+  page?.animate({ transform: ['translateY(6px)', 'translateY(0)'] }, { duration: 420, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' })
 }

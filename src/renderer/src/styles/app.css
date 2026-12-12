@@ -800,7 +800,15 @@ a:hover {
 :root[data-tab-switch] .sidebar .mode-switch__option[data-tab='ade'] .mode-switch__label {
   view-transition-name: tab-name-ade;
 }
-/* (A click made while it lands is passed on to the new page under it: ModeSwitch.tsx passOnClicks.) */
+/* (A click made while it lands is passed on to the new page under it: lib/oneMotion.ts passOnClicks.) */
+/* Opening a page (Settings, Plugins, Models, Library…) and going back
+   (App.tsx usePageOnScreen): the window crossfades to it, the new page whole
+   and rising its last few pixels into place as it comes. The same curve both
+   ways, so what the two share (the wallpaper, the sidebar) stays still. */
+:root[data-page-switch]::view-transition-group(root) {
+  animation-duration: 240ms;
+  animation-timing-function: cubic-bezier(0.25, 0.1, 0.25, 1);
+}
 /* The page: a quick, even crossfade (the same curve both ways, so what the
    two pages share, the wallpaper and the frame, stays perfectly still). */
 :root[data-tab-switch]::view-transition-group(root) {
