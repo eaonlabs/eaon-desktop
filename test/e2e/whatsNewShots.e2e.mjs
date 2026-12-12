@@ -102,7 +102,7 @@ scenario('pictures: a terminal minimized under the grid, and the file tree', { s
   await crop(page, 'minimize', ['.term-workspace'])
 
   await page.click('button[aria-label="Dock"]')
-  await page.click('.dock-choice__main', { text: /^Files/ })
+  await page.click('.dock-tile', { text: /^Files/ })
   await page.waitFor(() => document.querySelectorAll('.files-view__rows [role="treeitem"]').length > 3, { message: 'the tree' })
   await page.click('.files-view__row', { text: /^src$/ })
   await page.waitFor(() => [...document.querySelectorAll('.files-view__name')].some((n) => n.textContent === 'components'), { message: 'src open' })
