@@ -32,7 +32,7 @@ export type LiquidKind = 'card' | 'panel' | 'control' | 'float'
 export const LIQUID_SURFACES: Record<LiquidKind, string[]> = {
   card: [
     '.plugin-list', '.skills__list', '.card', '.cfiles', '.worker-card', '.worker-memory', '.worker-trading', '.worker-fact',
-    '.tasks', '.tr-panel', '.tr-strip', '.ca-feature', '.ca-app', '.plan-card', '.code-stats', '.code-queue', '.code-checks',
+    '.tasks', '.tr-panel', '.tr-strip', '.ca-feature', '.ca-app', '.plan-card', '.code-stats', '.code-queue', '.code-checks', '.voice-settings__grid',
     '.code-failure', '.code-dialog__option', '.mlib-card', '.mlib-banner', '.model-card',
     '.provider-signin', '.usage-hero', '.usage-tile', '.usage-chart', '.usage-heat', '.usage-table', '.usage-split', '.usage-plan', '.limits-card', '.la-row', '.la__note',
     '.template-card', '.term-agent-card', '.imggen__tile', '.ch-app', '.purchase__receipt',

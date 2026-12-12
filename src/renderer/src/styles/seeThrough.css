@@ -287,7 +287,7 @@ body[data-see-through='on'] .elsewhere-float :is(.elsewhere-ask, .qdock) {
 body[data-see-through='on']
   :is(
     .plugin-list, .skills__list, .card, .cfiles, .worker-card, .worker-memory, .worker-trading, .worker-fact,
-    .tasks, .tr-panel, .tr-strip, .ca-feature, .ca-app, .plan-card, .code-stats, .code-queue, .code-checks,
+    .tasks, .tr-panel, .tr-strip, .ca-feature, .ca-app, .plan-card, .code-stats, .code-queue, .code-checks, .voice-settings__grid,
     .code-failure, .code-dialog__option, .mlib-card, .mlib-banner, .model-card,
     .provider-signin, .usage-hero, .usage-tile, .usage-chart, .usage-heat, .usage-table, .usage-split, .usage-plan, .limits-card, .la-row, .la__note,
     .template-card, .term-agent-card, .imggen__tile, .ch-app, .purchase__receipt,
@@ -499,7 +499,7 @@ body[data-see-through='on'] :is(.mode-switch[data-place='top'], .usage-pill, .co
 body[data-see-through='on']
   :is(
     .code-block, .cfiles, .step-card__box, .card, .plugin-list, .skills__list, .worker-card, .model-card,
-    .usage-hero, .usage-tile, .usage-chart, .usage-table, .usage-plan, .limits-card, .template-card, .credits-hero, .model-notice, .mlib-card, .plan-card
+    .usage-hero, .usage-tile, .usage-chart, .usage-table, .usage-plan, .limits-card, .template-card, .credits-hero, .model-notice, .mlib-card, .plan-card, .voice-settings__grid
   ) {
   border-color: transparent;
   box-shadow:
@@ -551,4 +551,13 @@ body[data-see-through='on'] :is([data-liquid='panel'], [data-liquid='float'])[da
   --glass-card: color-mix(in srgb, var(--glass-base) clamp(0%, 100% - 56% * var(--glass-clear-k), 100%), transparent);
   --glass-float: color-mix(in srgb, var(--glass-base) clamp(0%, 100% - 40% * var(--glass-clear-k), 100%), transparent);
   --glass-field: color-mix(in srgb, var(--glass-base) clamp(0%, 100% - 62% * var(--glass-clear-k), 100%), transparent);
+}
+
+/* Settings → Voice's voices: on a frosted panel of their own, as Settings'
+   other cards are. The cards can't frost themselves: their grid fades out at
+   its top and bottom while it scrolls, and a blur inside a fade sees nothing
+   of the picture, so they showed it through them, sharp, behind their names. */
+body[data-see-through='on'] .voice-settings__grid {
+  padding: 8px 10px 0;
+  border-radius: var(--r-lg);
 }
