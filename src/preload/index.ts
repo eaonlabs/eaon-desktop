@@ -78,6 +78,7 @@ import { remoteApi } from './features/remote'
 import { workerHostApi } from './features/workerHost'
 import { vmsApi } from './features/vms'
 import { rcApi } from './features/rc'
+import { awakeApi } from './features/awake'
 import { controlApi } from './features/control'
 import { starApi } from './features/star'
 import { freeCreditsApi } from './features/freeCredits'
@@ -415,6 +416,7 @@ const fullApi = {
   workerHost: workerHostApi,
   vms: vmsApi,
   rc: rcApi,
+  awake: awakeApi,
   control: controlApi,
   star: starApi,
   freeCredits: freeCreditsApi,

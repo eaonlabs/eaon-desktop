@@ -6,6 +6,7 @@ import type { TerminalAgent } from '@shared/terminals'
 import { useShallow } from 'zustand/react/shallow'
 import { useApp } from '../../../state/store'
 import { useGuestWatch } from '../../guestWatch/guestWatchStore'
+import { LidAwakeRow } from './General'
 
 const errorText = (error: unknown): string => (error instanceof Error ? error.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(error))
 
@@ -58,6 +59,8 @@ export function RemoteWebSection(): JSX.Element {
                 Open {site}
               </button>
             </Row>
+            {/* A Mac sleeps when its lid closes, and a sleeping computer can't be reached. */}
+            <LidAwakeRow />
             <Row title="Unlink this computer" description="It stops being reachable from the website right away, and its key stops working.">
               <button type="button" className="btn btn--sm btn--danger" disabled={busy} onClick={() => void run(() => window.api.rc.unlink())}>
                 Unlink
