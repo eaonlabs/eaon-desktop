@@ -761,7 +761,8 @@ function ProjectRow({ project, onEdit }: { project: Project; onEdit: () => void 
         <span className="nav-item__label" title={project.folder ?? 'No folder yet: Edit project to choose the one its chats code in'}>
           {project.name}
         </span>
-        <ChevronRight size={13} strokeWidth={2} className="nav-item__chevron" data-open={open || undefined} />
+        {/* Only on a folded project, which has chats out of sight; an open one shows them under it. */}
+        {!open && <ChevronRight size={13} strokeWidth={2} className="nav-item__chevron" />}
         <button
           className="nav-item__action"
           aria-label={`New chat in ${project.name}`}

@@ -1274,14 +1274,10 @@ a:hover {
   color: var(--danger);
 }
 
-/* A project row expands to its chats, indented under it. */
+/* A project row expands to its chats, indented under it. Folded, it ends in a chevron. */
 .nav-item__chevron {
   flex: none;
   color: var(--text-4);
-  transition: transform var(--dur-spring-fast) var(--spring-fast);
-}
-.nav-item__chevron[data-open] {
-  transform: rotate(90deg);
 }
 .nav-item__action {
   display: none;
