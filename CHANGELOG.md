@@ -10,6 +10,7 @@ All notable changes to Eaon are documented here. Format loosely follows
 
 ### Changed
 - **Your answer goes straight to the worker.** Answer a worker's question while it's working and it reads your answer at its very next step, in the same turn, instead of after it finishes what it's doing. When it isn't working, it starts on it right away, as before.
+- **A calmer Chat sidebar.** New chat leads, with Models, Library and Plugins a step back under it, so your chats read first. The search row is just Search until you point at it, when its view menu and New project come up. With nothing to list it says so once, quietly, instead of showing empty Projects and Chats headings with a rule between them, and Projects appears once you have one. A project's chats line up under its name, an empty project offers New chat, and only folded projects show a chevron.
 
 ### Fixed
 - **The call card's main button can be read again.** When a call from the ADE couldn't start, its Voice settings (or Call again) button was a white pill with a label you could barely see, because with See-through on the label took a see-through tint for its colour. The label is now the page's own solid colour: dark on the white pill, white on the dark pill in the light theme.
