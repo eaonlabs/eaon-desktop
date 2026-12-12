@@ -624,11 +624,11 @@ function AddMenu(): JSX.Element {
   }, [open, choices, place])
   return (
     <>
-      <button ref={anchor} type="button" className="dock-tool dock__add" aria-label="Open a surface" title="Open a surface" data-active={open || undefined} onClick={() => setOpen(!open)}>
+      <button ref={anchor} type="button" className="dock-tool dock__add" aria-label="Open in the dock" title="Open in the dock" data-active={open || undefined} onClick={() => setOpen(!open)}>
         <Plus size={15} strokeWidth={1.9} />
       </button>
       <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} placement="bottom-start" width={260} className="dock-add">
-        <div className="menu__label">Open a surface</div>
+        <div className="menu__label">{place.id === 'chat' ? 'Open beside this chat' : 'Open beside your terminals'}</div>
         {choices.map((choice) => (
           <ChoiceRow
             key={choice.action}
