@@ -26,7 +26,7 @@ BIN_TAG="b5454"
 JOBS="$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
 
 OS="$(uname -s)"
-host="$(uname -m | sed -e 's/x86_64/x64/' -e 's/aarch64/arm64/')"
+host="$(uname -m | sed -e 's/x86_64/x64/' -e 's/aarch64/arm64/' -e 's/^armv[78]l$/armv7l/')"
 want="${1:-$host}"
 
 if [ "$want" = "windows" ]; then
@@ -62,8 +62,14 @@ if [ "$want" = "windows" ]; then
 fi
 
 [ "$want" = "all" ] && archs="arm64 x64" || archs="$want"
-if [ "$OS" = "Linux" ] && [ "$archs" != "$host" ]; then
-  echo "error: on Linux, whisper-server is built for this machine's arch ($host) only" >&2; exit 1
+# 32-bit Arm (32-bit Raspberry Pi OS, armhf) on a 64-bit machine is cross-compiled,
+# with arm-linux-gnueabihf-g++ (apt install g++-arm-linux-gnueabihf).
+cross=""
+if [ "$OS" = "Linux" ] && [ "$archs" = "armv7l" ] && [ "$host" != "armv7l" ]; then
+  command -v arm-linux-gnueabihf-g++ >/dev/null || { echo "error: building for armv7l here needs arm-linux-gnueabihf-g++ (apt install g++-arm-linux-gnueabihf)" >&2; exit 1; }
+  cross=arm-linux-gnueabihf
+elif [ "$OS" = "Linux" ] && [ "$archs" != "$host" ]; then
+  echo "error: on Linux, whisper-server is built for this machine's arch ($host), or cross-built for armv7l" >&2; exit 1
 fi
 
 if [ ! -d "$SRC/.git" ]; then
@@ -86,6 +92,11 @@ for arch in $archs; do
   case "$OS-$arch" in
     Linux-x64) platform=linux; osx=(); extra=(-DGGML_OPENMP=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON) ;;
     Linux-arm64) platform=linux; osx=(); extra=(-DGGML_OPENMP=OFF) ;;
+    # 32-bit Arm: ARMv7-A with NEON (Raspberry Pi 2 onward), as llama-server is built.
+    Linux-armv7l)
+      platform=linux; osx=(); extra=(-DGGML_OPENMP=OFF)
+      [ -n "$cross" ] && extra+=(-DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=armv7l -DCMAKE_C_COMPILER="$cross-gcc" -DCMAKE_CXX_COMPILER="$cross-g++")
+      ;;
     # Apple silicon: Metal, with its shaders built into the binary.
     *-arm64) cmake_arch=arm64; extra=(-DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON) ;;
     # Intel Macs: CPU, as llama-server is built there.

@@ -280,10 +280,14 @@ win:
   # runs through PowerShell on Windows); the certificate names the signer's
   # city, state and country, so it is not on for every release.
   artifactName: ${productName}-${version}-setup.${ext}
-# Linux: an AppImage (runs on most distributions, and updates itself) and a
-# .deb, each for x64 and arm64. Built on Linux by .github/workflows/linux.yml:
-# node-pty has no Linux prebuild, so it is compiled there, and so is
-# llama-server (scripts/build-llama.sh).
+# Linux: an AppImage (runs on most distributions, and updates itself), a
+# .deb, an .rpm and an Arch package, each for x64 and arm64, and an AppImage
+# and a .deb for 32-bit Arm (armv7l: 32-bit Raspberry Pi OS and other armhf
+# systems). Built on Linux by .github/workflows/linux.yml: node-pty has no
+# Linux prebuild, so it is compiled there, and so is llama-server
+# (scripts/build-llama.sh); for armv7l both are cross-compiled. 64-bit
+# Raspberry Pi OS takes the arm64 .deb. scripts/install.sh picks the right
+# one for a system in one line.
 #
 # Ubuntu 23.10 and later block the unprivileged user namespaces Chromium's
 # sandbox uses unless an AppArmor profile allows them, and a sandbox that can't
@@ -338,16 +342,21 @@ deb:
   # electron-builder's default list plus the two libraries Electron loads that
   # it leaves out (ALSA, and GBM for the GPU process). Desktop installs nearly
   # always have both; minimal ones (WSL, a bare window manager) don't, and Eaon
-  # then installed cleanly but failed to start. Ubuntu 24.04 renamed ALSA's
-  # package (the 64-bit time_t transition), hence the alternative.
+  # then installed cleanly but failed to start.
+  #
+  # The 64-bit time_t transition renamed GTK's, AT-SPI's and ALSA's packages
+  # (…t64) in Ubuntu 24.04 and Debian 13. On 64-bit systems the new names also
+  # answer to the old ones, but not on 32-bit Arm, where the ABI changed: the
+  # armhf .deb would not install on 32-bit Raspberry Pi OS Trixie. Each is
+  # listed by both names, the new one first.
   depends:
-    - libgtk-3-0
+    - libgtk-3-0t64 | libgtk-3-0
     - libnotify4
     - libnss3
     - libxss1
     - libxtst6
     - xdg-utils
-    - libatspi2.0-0
+    - libatspi2.0-0t64 | libatspi2.0-0
     - libuuid1
     - libsecret-1-0
     - libgbm1
@@ -371,15 +380,18 @@ pacman:
     - util-linux-libs
     - mesa
     - xdg-utils
-# Fedora, RHEL and openSUSE: `sudo dnf install ./eaon-desktop-<version>.<arch>.rpm`.
+# Fedora, RHEL and openSUSE: `sudo dnf install ./eaon-desktop-<version>.<arch>.rpm`
+# (`sudo zypper install --allow-unsigned-rpm …` on openSUSE).
 # electron-builder's default list plus what it leaves out (as for the .deb),
-# each name as Fedora spells it or as openSUSE does.
+# each name as Fedora spells it or as openSUSE does: openSUSE names GTK,
+# libnotify and the screensaver library after the library itself, and NSS
+# after Mozilla, so a Fedora-only name left zypper with nothing to install.
 rpm:
   depends:
-    - gtk3
-    - libnotify
-    - nss
-    - libXScrnSaver
+    - (gtk3 or libgtk-3-0)
+    - (libnotify or libnotify4)
+    - (nss or mozilla-nss)
+    - (libXScrnSaver or libXss1)
     - (libXtst or libXtst6)
     - xdg-utils
     - at-spi2-core

@@ -1,21 +1,32 @@
 # Linux installers: an AppImage, a .deb, an Arch package and an .rpm for x64
 # and arm64, each built on a Linux machine of that arch (node-pty has no Linux
-# prebuild, and llama-server is compiled here too). The app is started
-# headless once to make sure it runs, then the .deb and AppImage are installed
-# and opened on Ubuntu 24.04, the Arch package on Arch Linux and the .rpm on
+# prebuild, and llama-server is compiled here too), and an AppImage and a .deb
+# for 32-bit Arm (32-bit Raspberry Pi OS), cross-compiled on x64. The app is
+# started headless once to make sure it runs, then the .deb and AppImage are
+# installed and opened on Ubuntu 24.04, the .deb on Debian 12 and 13 (what
+# Raspberry Pi OS is built on), the Arch package on Arch Linux and the .rpm on
 # Fedora, the way a user would, and only then are the files attached to the
 # GitHub release for package.json's version if that release doesn't have them
-# yet. They are kept on the run either way.
+# yet. They are kept on the run either way. The one-line installer
+# (scripts/install.sh) is run on several distributions too, against the
+# release that's out now.
 #
 # Runs on a push to a release branch, or by hand. Not on version tags:
 # publishing a release creates its tag, and a build started by that would
-# only redo the checked files the release was just published with.
+# only redo the checked files the release was just published with. Run by
+# hand, it attaches only from a release branch or when told to, so a branch
+# being tried out never adds its files to a published release.
 name: Linux installers
 
 on:
   push:
     branches: ['release/**']
   workflow_dispatch:
+    inputs:
+      attach:
+        description: Attach the files to the release for package.json's version (always so from a release branch)
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -118,6 +129,104 @@ jobs:
             dist/*.pacman
             dist/*.rpm
             dist/latest-linux*.yml
+          if-no-files-found: error
+
+  # 32-bit Arm: 32-bit Raspberry Pi OS (on any Pi from the 2 to the 5) and
+  # other armhf systems. GitHub has no 32-bit Arm machines, and its arm64 ones
+  # can't run 32-bit code, so the native parts are cross-compiled here on
+  # x64, against Ubuntu 22.04's glibc as the other arches are: node-pty,
+  # llama-server and whisper-server. Electron's own armv7l build comes from
+  # its release. An AppImage and a .deb only: 32-bit Arm Fedora is gone, and
+  # Arch Linux ARM's armv7 is rare enough that the AppImage covers it.
+  build-armv7l:
+    name: Linux armv7l (32-bit Raspberry Pi OS)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci --legacy-peer-deps
+
+      # The 32-bit Arm compilers, and what the packages are made with (as above).
+      - name: Cross compilers and fpm
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq g++-arm-linux-gnueabihf ruby ruby-dev build-essential libarchive-tools zstd > /dev/null
+          sudo gem install --no-document fpm > /dev/null
+          echo "USE_SYSTEM_FPM=true" >> "$GITHUB_ENV"
+
+      # node-pty is N-API, so one build for the processor loads in Electron as it is.
+      - name: node-pty for armv7l
+        run: |
+          cd node_modules/node-pty
+          CC=arm-linux-gnueabihf-gcc CXX=arm-linux-gnueabihf-g++ LINK=arm-linux-gnueabihf-g++ AR=arm-linux-gnueabihf-ar \
+            node "$(npm root -g)/npm/node_modules/node-gyp/bin/node-gyp.js" rebuild --arch=arm > /dev/null
+          file build/Release/pty.node
+          file build/Release/pty.node | grep -q 'ARM, EABI5'
+
+      # sharp's per-processor packages, swapped for their 32-bit Arm builds.
+      - name: sharp for armv7l
+        run: node scripts/armv7l-packages.mjs
+
+      # Local models and dictation. If llama.cpp or whisper.cpp stops building
+      # for 32-bit Arm, the app still ships without them (each feature says it
+      # isn't available), and the run says so.
+      - name: llama-server for armv7l
+        id: llama
+        continue-on-error: true
+        run: ./scripts/build-llama.sh armv7l
+
+      - name: whisper-server for armv7l
+        id: whisper
+        continue-on-error: true
+        run: ./scripts/build-whisper.sh armv7l
+
+      - name: Say what's missing
+        if: steps.llama.outcome != 'success' || steps.whisper.outcome != 'success'
+        run: |
+          [ "${{ steps.llama.outcome }}" = success ] || echo "::warning::llama-server didn't build for armv7l: this package has no local models"
+          [ "${{ steps.whisper.outcome }}" = success ] || echo "::warning::whisper-server didn't build for armv7l: this package has no dictation on the computer"
+
+      - name: tokn
+        run: node scripts/fetch-tokn-cli.mjs
+
+      - name: Build
+        env:
+          EAON_GATEWAY_APP_ID: ${{ secrets.EAON_GATEWAY_APP_ID }}
+          EAON_GATEWAY_APP_SECRET: ${{ secrets.EAON_GATEWAY_APP_SECRET }}
+        run: |
+          npx electron-vite build
+          node scripts/build-host.mjs
+          npx electron-builder --linux AppImage deb --armv7l --publish never
+
+      # Nothing built for armv7l can run here: what's in the .deb is checked by
+      # what it is. It's installed and run on Debian below, under emulation.
+      - name: Check the package
+        run: |
+          deb="$(ls dist/*_armhf.deb | head -1)"
+          dpkg-deb -f "$deb" Package Version Architecture Depends
+          mkdir -p /tmp/deb && dpkg-deb -x "$deb" /tmp/deb
+          for f in opt/Eaon/eaon opt/Eaon/resources/app.asar.unpacked/node_modules/node-pty/build/Release/pty.node \
+                   opt/Eaon/resources/llama/linux-armv7l/llama-server opt/Eaon/resources/whisper/linux-armv7l/whisper-server; do
+            [ -e "/tmp/deb/$f" ] || { echo "not in this build: $f"; continue; }
+            kind="$(file -L "/tmp/deb/$f")"; echo "$kind" | cut -c1-160
+            echo "$kind" | grep -q 'ARM, EABI5' || { echo "$f isn't built for 32-bit Arm"; exit 1; }
+          done
+          ls dist/*-armv7l.AppImage dist/latest-linux-armv7l.yml
+
+      - name: Keep the files on the run
+        uses: actions/upload-artifact@v4
+        with:
+          name: eaon-linux-armv7l
+          path: |
+            dist/*.AppImage
+            dist/*.deb
+            dist/latest-linux-armv7l.yml
           if-no-files-found: error
 
   # The packages as someone downloading them gets them, on the newest Ubuntu:
@@ -253,6 +362,134 @@ jobs:
       - name: Start under X11 and Wayland
         run: su tester -c linux-start-check
 
+  # Raspberry Pi OS is Debian with the Pi's own firmware and desktop on top:
+  # the .deb installed with apt on Debian 12 (bookworm) and 13 (trixie), so
+  # every dependency has to come from Debian's archive, then the parts built
+  # per processor checked and run, and Eaon started as a user under X11 and
+  # Wayland (Raspberry Pi OS's desktop is a wlroots compositor, as sway is).
+  # arm64 runs natively. 32-bit Arm runs under emulation, which is slow but
+  # real for installing, dependencies and the native parts; starting Chromium
+  # that way is tried and reported, not counted.
+  debian:
+    name: Install on Debian ${{ matrix.release }} (arm64), as Raspberry Pi OS
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        release: [bookworm, trixie]
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/linux-deb-check.sh
+            scripts/linux-start-check.sh
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: eaon-linux-arm64
+          path: pkg
+
+      - name: Install, check and start
+        run: |
+          docker run --rm --platform linux/arm64 --security-opt seccomp=unconfined \
+            -v "$PWD:/w" -w /w debian:${{ matrix.release }} \
+            bash scripts/linux-deb-check.sh arm64 required
+
+  debian-armhf:
+    name: Install on Debian ${{ matrix.release }} (armv7l, emulated), as 32-bit Raspberry Pi OS
+    needs: build-armv7l
+    strategy:
+      fail-fast: false
+      matrix:
+        release: [bookworm, trixie]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/linux-deb-check.sh
+            scripts/linux-start-check.sh
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: eaon-linux-armv7l
+          path: pkg
+
+      - uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm
+
+      - name: Install, check and try starting
+        run: |
+          docker run --rm --platform linux/arm/v7 --security-opt seccomp=unconfined \
+            -v "$PWD:/w" -w /w debian:${{ matrix.release }} \
+            bash scripts/linux-deb-check.sh armv7l try
+
+  # The one-line installer, run the way the README says on each family it
+  # knows, against the release that's out now (not this run's build): it
+  # picks the package, checks it against the release's SHA-512 and installs
+  # it with the distribution's manager. The last one asks for the AppImage
+  # where there's no FUSE (as in a container), which it unpacks.
+  installer:
+    name: One-line installer on ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Debian 12 (arm64)
+            runner: ubuntu-24.04-arm
+            image: debian:bookworm
+            prep: apt-get update -qq && apt-get install -y -qq curl ca-certificates > /dev/null
+            check: dpkg -s eaon-desktop | grep -E '^(Status|Version|Architecture)'
+          - name: Ubuntu 24.04
+            runner: ubuntu-24.04
+            image: ubuntu:24.04
+            prep: apt-get update -qq && apt-get install -y -qq curl ca-certificates > /dev/null
+            check: dpkg -s eaon-desktop | grep -E '^(Status|Version|Architecture)'
+          - name: Fedora
+            runner: ubuntu-24.04
+            image: registry.fedoraproject.org/fedora:latest
+            prep: dnf install -y -q curl > /dev/null
+            check: rpm -q eaon-desktop
+          - name: openSUSE Tumbleweed
+            runner: ubuntu-24.04
+            image: opensuse/tumbleweed
+            prep: zypper -n -q install curl gzip > /dev/null
+            check: rpm -q eaon-desktop
+          - name: Arch Linux
+            runner: ubuntu-24.04
+            image: archlinux:latest
+            prep: pacman -Sy --noconfirm --needed curl > /dev/null
+            check: pacman -Q eaon-desktop
+          - name: any other (AppImage, no FUSE)
+            runner: ubuntu-24.04
+            image: debian:bookworm
+            prep: apt-get update -qq && apt-get install -y -qq curl ca-certificates > /dev/null
+            format: appimage
+            check: test -x "$HOME/.local/share/eaon/app/AppRun" && test -f "$HOME/.local/share/applications/eaon.desktop" && echo unpacked
+    runs-on: ${{ matrix.runner }}
+    container:
+      image: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/install.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Prepare
+        run: ${{ matrix.prep }}
+
+      - name: Install with the one-liner
+        env:
+          EAON_FORMAT: ${{ matrix.format }}
+        run: sh scripts/install.sh
+
+      - name: Installed
+        run: ${{ matrix.check }}
+
   # A published release keeps the files it went out with: a later push to
   # the release branch (docs, CI) must not swap in a rebuild that updaters
   # and the old feed's checksums never saw. Only a release without this
@@ -260,7 +497,8 @@ jobs:
   # packages have started on Ubuntu 24.04.
   release:
     name: Attach to the release (${{ matrix.arch }})
-    needs: [build, noble, arch, fedora]
+    needs: [build, noble, arch, fedora, debian]
+    if: startsWith(github.ref, 'refs/heads/release/') || inputs.attach
     strategy:
       matrix:
         arch: [x64, arm64]
@@ -285,4 +523,33 @@ jobs:
             echo "v$VERSION already has its ${{ matrix.arch }} files; they stay as published. This build is on the run."
           else
             gh release upload "v$VERSION" dist/*.AppImage dist/*.deb dist/*.pacman dist/*.rpm "dist/$FEED" --clobber
+          fi
+
+  # 32-bit Arm's files, the same way, once its .deb has installed on Debian 12
+  # and 13. Apart from the other arches, so a problem here never holds them up.
+  release-armv7l:
+    name: Attach to the release (armv7l)
+    needs: [build-armv7l, debian-armhf]
+    if: startsWith(github.ref, 'refs/heads/release/') || inputs.attach
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: eaon-linux-armv7l
+          path: dist
+
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          FEED="latest-linux-armv7l.yml"
+          if ! gh release view "v$VERSION" > /dev/null 2>&1; then
+            echo "No release v$VERSION yet; the files are on this run."
+          elif gh release view "v$VERSION" --json assets -q '.assets[].name' | grep -qx "$FEED"; then
+            echo "v$VERSION already has its armv7l files; they stay as published. This build is on the run."
+          else
+            gh release upload "v$VERSION" dist/*.AppImage dist/*.deb "dist/$FEED" --clobber
           fi
