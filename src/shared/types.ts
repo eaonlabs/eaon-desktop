@@ -487,7 +487,7 @@ export interface SeeThrough {
   wallpaper?: string
   /** The chosen picture or video, as Eaon's own copy of it (see main/features/wallpaper.ts). */
   custom: string | null
-  /** A video wallpaper plays (muted, looping); off, it holds still on a frame. Unset is on. */
+  /** A video wallpaper plays (muted, looping), and so does one of Eaon's live ones; off, it holds still on a frame. Unset is on. */
   videoPlays?: boolean
   /**
    * Keep text readable: the wallpaper is softened, calmed and dimmed (or

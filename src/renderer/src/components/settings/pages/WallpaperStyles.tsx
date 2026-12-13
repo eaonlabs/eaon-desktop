@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type JSX, type KeyboardEvent } from 'react'
 import type { SeeThroughStyle } from '@shared/types'
-import { WALLPAPERS, wallpaperVideoUrl, type WallpaperId } from '@shared/wallpaper'
+import { liveWallpaperOf, WALLPAPERS, wallpaperVideoUrl, type WallpaperId } from '@shared/wallpaper'
+import type { LiveWallpaperId } from '@shared/asciiSea'
 import { renderStyle, STYLES, type Paint } from '../../seeThrough/styles'
+import { drawLiveStill } from '../../seeThrough/liveWallpaper'
 import { useLightTheme, washOf } from '../../SeeThrough'
 
 /**
@@ -149,6 +151,15 @@ function Preview({ style, paint, light }: { style: SeeThroughStyle; paint: Paint
   return <canvas ref={canvas} className="wallpaper-styles__canvas" width={W} height={H} aria-hidden="true" data-empty={!paint || undefined} />
 }
 
+/** A live wallpaper's choice: a still of it a few seconds in, drawn here, as a screen would show it in small. */
+function LiveStill({ id, light }: { id: LiveWallpaperId; light: boolean }): JSX.Element {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    if (canvas.current) drawLiveStill(id, canvas.current, light)
+  }, [id, light])
+  return <canvas ref={canvas} className="wallpaper-styles__canvas" width={W} height={H} aria-hidden="true" data-live={id} />
+}
+
 /**
  * Settings → Appearance → Wallpaper → Eaon: Eaon's own wallpapers, each in
  * the version that goes with the theme, as they are (the styles below show
@@ -195,7 +206,11 @@ export function EaonWallpapers({ value, onChange }: { value: WallpaperId; onChan
             onClick={() => onChange(wallpaper.id)}
           >
             <span className="wallpaper-styles__frame">
-              {previews[wallpaper.id] && <img className="wallpaper-styles__canvas" src={previews[wallpaper.id]} alt="" />}
+              {liveWallpaperOf(wallpaper.id) ? (
+                <LiveStill id={liveWallpaperOf(wallpaper.id)!} light={light} />
+              ) : (
+                previews[wallpaper.id] && <img className="wallpaper-styles__canvas" src={previews[wallpaper.id]} alt="" />
+              )}
             </span>
             <span className="wallpaper-styles__label">{wallpaper.name}</span>
           </button>

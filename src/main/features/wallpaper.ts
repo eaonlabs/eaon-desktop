@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { basename, extname, join, relative, isAbsolute } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isVideoWallpaper, type WallpaperFrame } from '@shared/types'
-import { WALLPAPER_SCHEME, WALLPAPERS, wallpaperFile, wallpaperSource } from '@shared/wallpaper'
+import { liveWallpaperOf, PICTURE_WALLPAPERS, WALLPAPER_SCHEME, wallpaperFile, wallpaperSource } from '@shared/wallpaper'
 import { fileResponse } from '../fileResponse'
 import { lastAnswer } from '../lastAnswer'
 import { store } from '../store'
@@ -158,7 +158,8 @@ async function wallpaperPath(display: Display, light: boolean): Promise<string |
     if (own && isVideoWallpaper(own)) return null
     if (own) return own
   }
-  if (source === 'eaon') return join(eaonDir(), wallpaperFile(see.wallpaper, light))
+  // A live one is drawn by the page as it plays: there is no picture of it to make.
+  if (source === 'eaon') return liveWallpaperOf(see.wallpaper) ? null : join(eaonDir(), wallpaperFile(see.wallpaper, light))
   const desktop = await desktopPicture(display)
   return desktop.readable ? desktop.path : join(eaonDir(), wallpaperFile(undefined, light))
 }
@@ -399,9 +400,10 @@ export const wallpaperFeature: Feature = {
       return path ? previewOf(path) : null
     })
     // Eaon's own wallpapers, small, in the version for the theme: their choices in Settings.
+    // The live ones' are drawn by the page.
     ipcMain.handle('wallpaper:eaon', async (_event, light: unknown): Promise<Record<string, string>> => {
       const previews: Record<string, string> = {}
-      for (const { id } of WALLPAPERS) {
+      for (const { id } of PICTURE_WALLPAPERS) {
         const path = join(eaonDir(), wallpaperFile(id, light === true))
         if (!eaonPreviews.has(path)) eaonPreviews.set(path, previewOf(path))
         const preview = await eaonPreviews.get(path)
