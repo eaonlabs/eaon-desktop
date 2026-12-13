@@ -1,0 +1,156 @@
+/* The ring picker (RingPicker.tsx): in a ring's card and on Settings → Plan rings. */
+
+.ring-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.ring-picker__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+}
+.ring-picker__title {
+  color: var(--text);
+  font-size: var(--fs-base);
+  font-weight: 600;
+}
+.ring-picker__count {
+  margin-left: auto;
+  color: var(--text-4);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+.ring-picker__list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0 -6px;
+}
+.ring-picker__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 5px 8px 5px 6px;
+  border-radius: var(--r-sm);
+  color: var(--text-2);
+  text-align: left;
+  transition: background var(--dur) var(--ease);
+}
+.ring-picker__row:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.ring-picker__row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.ring-picker__row[data-nested] {
+  min-height: 30px;
+  padding-left: 30px;
+}
+.ring-picker__mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+}
+.ring-picker__row[data-nested] .ring-picker__mark {
+  opacity: 0.7;
+}
+.ring-picker__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.ring-picker__name,
+.ring-picker__detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ring-picker__name {
+  color: var(--text);
+  font-size: var(--fs-sm);
+}
+.ring-picker__row[data-nested] .ring-picker__name {
+  color: var(--text-2);
+}
+.ring-picker__detail {
+  color: var(--text-4);
+  font-size: var(--fs-xs);
+}
+.ring-picker__check {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--surface-1, #fff);
+  transition:
+    background var(--dur) var(--ease),
+    border-color var(--dur) var(--ease);
+}
+.ring-picker__row[data-on] .ring-picker__check {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.ring-picker__empty {
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+}
+
+/* On Settings → Plan rings, inside a settings card. */
+.limits-picker {
+  padding: 10px 14px;
+}
+
+/* The way in from a ring's card. */
+.usage-card__change {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: var(--r-sm);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+.usage-card__change:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.usage-card__foot-start {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* Two rings on the same plan (two accounts): the account's initial tells them apart. */
+.usage-ring__badge {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  display: grid;
+  place-items: center;
+  min-width: 13px;
+  height: 13px;
+  padding: 0 2px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  box-shadow: 0 0 0 1px var(--border);
+  color: var(--text-2);
+  font-size: 8.5px;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}

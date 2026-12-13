@@ -29,6 +29,12 @@ export interface CliAccount {
   email: string | null
   plan: string | null
   addedAt: number
+  /**
+   * When this folder's current login was first seen, if the folder was
+   * signed in as someone else before (`claude /login` as another account).
+   * Figures saved before it are that other login's, and aren't shown.
+   */
+  since?: number
 }
 
 export interface CliToolAccounts {

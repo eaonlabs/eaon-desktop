@@ -25,6 +25,8 @@ export interface AskRequest {
   /** How much the model thinks first; the least it allows unless asked. */
   effort?: EffortLevel
   timeoutMs?: number
+  /** Ends the request early: a newer one made it pointless (predictive text). */
+  signal?: AbortSignal
 }
 
 /** The answer's text, or null when the provider isn't there, has no usable sign-in, or the request failed. */
@@ -40,7 +42,9 @@ export const askModel: AskModel = async (request) => {
   // A sign-in that has run out has nothing to try with.
   const attempts = await credentialAttempts(provider).catch(() => [])
   for (let k = 0; k < attempts.length; k++) {
-    const signal = AbortSignal.timeout(request.timeoutMs ?? TIMEOUT_MS)
+    if (request.signal?.aborted) return null
+    const timeout = AbortSignal.timeout(request.timeoutMs ?? TIMEOUT_MS)
+    const signal = request.signal ? AbortSignal.any([request.signal, timeout]) : timeout
     try {
       const result = await adapter.turn({
         provider,

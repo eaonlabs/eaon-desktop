@@ -665,7 +665,10 @@ export interface Settings {
   /** The ADE's usage meter for Claude Code and Codex plans (Settings → Accounts). */
   /** Settings → Usage & limits. */
   usageLimits: {
-    /** The providers the ADE header's rings show, in order, at most two. */
+    /**
+     * What the plan rings show, in order, at most two: a provider (`claude`,
+     * following the account in use) or one CLI account (`claude:<accountId>`).
+     */
     sidebar: string[]
     /** Both limits as two rings, or one ring for the 5-hour or the weekly limit. */
     ring: 'both' | '5h' | 'weekly'
@@ -729,6 +732,12 @@ export interface Settings {
      * nothing in it has printed for this many minutes; 0 never does.
      */
     autoSleepMinutes: number
+    /**
+     * Remove the worktree Eaon made for a session once its pull request is
+     * merged, taking the session off the list; its branch stays
+     * (shared/adeCleanup.ts).
+     */
+    cleanMergedWorktrees: boolean
     /** Hold a key to dictate into the terminal last typed in (code/terminal/AdeDictation.tsx). */
     dictation: {
       enabled: boolean
@@ -753,6 +762,19 @@ export interface Settings {
     confirmClose: boolean
     /** The row of installed agents over the terminals (code/terminal/AgentLauncher.tsx); off, New terminal in the top bar opens them. */
     agentRow: boolean
+  }
+  /**
+   * Predictive text in the message boxes: Chat's, a worker's, and the ADE's
+   * coding agents' prompts (shared/predict.ts). The next few words show in
+   * grey after the caret, and Tab writes them in.
+   */
+  predict: {
+    enabled: boolean
+    /** Ask a model to finish the sentence. Off, guesses come only from the messages sent before, on this computer. */
+    useModel: boolean
+    /** The model asked; both null picks a small, fast one from a signed-in provider (main/features/predict.ts). */
+    providerId: string | null
+    modelId: string | null
   }
   /** The popup that asks whether to star Eaon on GitHub (main/starPrompt.ts). */
   starPrompt: {

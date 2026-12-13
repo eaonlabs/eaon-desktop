@@ -1,0 +1,104 @@
+/* ==================================================================
+   Predictive text (components/predict/): the predicted words in grey after
+   the caret, and the Tab key that takes them. In a message box the mirror
+   lies over the box (GhostText.tsx); in an ADE terminal the words sit on the
+   prompt's line, at the cursor (code/terminal/terminalGhost.ts).
+   ================================================================== */
+
+.ghost-text {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  margin: 0;
+  border-style: solid;
+  border-color: transparent;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+  pointer-events: none;
+  color: transparent;
+}
+.ghost-text__typed {
+  color: transparent;
+}
+.ghost-text__guess {
+  color: var(--text-3);
+}
+
+/* The key after the words: small, quiet, the box's own colour behind it. */
+.ghost-text__key,
+.term-ghost__key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 1.35em;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 5px;
+  vertical-align: 0.05em;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 16%, transparent);
+  color: var(--text-3);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 560;
+  letter-spacing: 0.03em;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
+  user-select: none;
+  animation: ghost-key-in 160ms var(--ease-out, ease-out);
+}
+.ghost-text__key:hover,
+.term-ghost__key:hover {
+  color: var(--text-2);
+  background: color-mix(in srgb, currentColor 13%, transparent);
+}
+
+@keyframes ghost-key-in {
+  from {
+    opacity: 0;
+    transform: translateY(1px);
+  }
+}
+
+/* ---- In a terminal ---- */
+
+.term-ghost {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  white-space: pre;
+  overflow: hidden;
+  pointer-events: none;
+}
+.term-ghost__guess {
+  /* The terminal's own dim text: its foreground faded into its background. */
+  color: var(--term-ghost, color-mix(in srgb, currentColor 42%, transparent));
+}
+.term-ghost__key {
+  flex: none;
+  height: 1.25em;
+  margin-left: 1ch;
+  /* The terminal's foreground, quieter: the pane sets its colour, not the app's theme. */
+  color: inherit;
+  opacity: 0.6;
+  letter-spacing: 0.03em;
+}
+.term-ghost__key:hover {
+  color: inherit;
+  opacity: 0.9;
+}
+.term-ghost[hidden] {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ghost-text__key,
+  .term-ghost__key {
+    animation: none;
+  }
+}

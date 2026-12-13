@@ -26,6 +26,7 @@ import { ComputerLeaseIndicator } from './components/computer/ComputerLeaseIndic
 import { Notice } from './components/Notice'
 import { CodeView } from './components/code/CodeView'
 import { useAdeAutoSleep } from './components/code/sessionsStore'
+import { useAdeMergedCleanup } from './components/code/mergedCleanup'
 import { LibraryPage } from './components/LibraryPage'
 import { WorkersView } from './components/workers/WorkersView'
 import { VoiceCallDock } from './components/workers/call/VoiceCallDock'
@@ -71,6 +72,7 @@ import { ShortcutsSheet } from './components/agentUi/ShortcutsSheet'
 export default function App(): JSX.Element {
   const { on: tradingOn } = useTradingOn()
   useAdeAutoSleep()
+  useAdeMergedCleanup()
   const { ready, initError, view, settingsPage, activeChatId, browserOpen, init, setView, setSettingsPage } = useApp(
     useShallow((s) => ({
       ready: s.ready,

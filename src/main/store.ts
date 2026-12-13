@@ -235,6 +235,7 @@ export const defaultSettings: Settings = {
     blurAmount: 10,
     appBefore: null,
     autoSleepMinutes: 0,
+    cleanMergedWorktrees: false,
     dictation: {
       enabled: true,
       key: 'AltRight',
@@ -245,6 +246,12 @@ export const defaultSettings: Settings = {
     look: 'rounded',
     confirmClose: true,
     agentRow: false
+  },
+  predict: {
+    enabled: true,
+    useModel: true,
+    providerId: null,
+    modelId: null
   },
   starPrompt: {
     status: 'pending',

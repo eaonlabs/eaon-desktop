@@ -1256,32 +1256,34 @@ body[data-see-through='on'] .app[data-look='workers'] .worker-pill {
 
 /* With room for it, the pill joins the top bar's row, centred, and the thread
    starts right under that one row instead of under two. Narrower, the bar's
-   buttons would run into it, so it stays a row lower. */
+   buttons would run into it, so it stays a row lower. So it does while the
+   tabs are kept in the top bar (TopBar.tsx, data-tabs): their switch has the
+   row's middle, and the pill would sit on it. */
 @container main (min-width: 960px) {
   /* Level with the bar's buttons: they sit the gutter down and are 36px tall. */
-  .app[data-look='workers'] .main > .worker-pill-bar {
+  .app[data-look='workers'] .main:not(:has(> .topbar[data-tabs])) > .worker-pill-bar {
     top: var(--sidebar-gap);
   }
-  .app[data-look='workers'] .worker-pill {
+  .app[data-look='workers'] .main:not(:has(> .topbar[data-tabs])) > .worker-pill-bar > .worker-pill {
     height: 36px;
     max-width: 240px;
   }
-  .app[data-look='workers'] .main:has(> .chat-header--float) > .thread--worker {
+  .app[data-look='workers'] .main:not(:has(> .topbar[data-tabs])):has(> .chat-header--float) > .thread--worker {
     padding-top: calc(var(--titlebar-h) + var(--sidebar-gap) + 18px);
     scroll-padding-top: calc(var(--titlebar-h) + var(--sidebar-gap) + 8px);
     --veil-fade-from: calc(var(--titlebar-h) + var(--sidebar-gap));
   }
-  .app[data-look='workers'] .main > .scroll-veil--worker {
+  .app[data-look='workers'] .main:not(:has(> .topbar[data-tabs])) > .scroll-veil--worker {
     --veil-h: calc(var(--titlebar-h) + var(--sidebar-gap) + 36px + var(--veil-over));
   }
-  .app[data-look='workers'] .main:has(> .chat-header--float) > .worker-threads {
+  .app[data-look='workers'] .main:not(:has(> .topbar[data-tabs])):has(> .chat-header--float) > .worker-threads {
     top: calc(var(--titlebar-h) + var(--sidebar-gap) + 4px);
   }
-  .app[data-look='workers'] .main:has(> .chat-header--float):has(> .worker-threads) > .thread--worker {
+  .app[data-look='workers'] .main:not(:has(> .topbar[data-tabs])):has(> .chat-header--float):has(> .worker-threads) > .thread--worker {
     padding-top: calc(var(--titlebar-h) + var(--sidebar-gap) + 56px);
     --veil-fade-from: calc(var(--titlebar-h) + var(--sidebar-gap) + 40px);
   }
-  .app[data-look='workers'] .main:has(> .worker-threads) > .scroll-veil--worker {
+  .app[data-look='workers'] .main:not(:has(> .topbar[data-tabs])):has(> .worker-threads) > .scroll-veil--worker {
     --veil-h: calc(var(--titlebar-h) + var(--sidebar-gap) + 84px + var(--veil-over));
   }
 }

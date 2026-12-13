@@ -280,7 +280,10 @@ export class CliAccounts {
         this.deps.runner.claudeConfig?.(account.dir).catch(() => null),
         this.deps.runner.claudeReport?.(account.dir).catch(() => null)
       ])
-      const seen = [claudeCachedUsage(cached), report ? claudeReportedUsage(report.input, report.at, at) : null]
+      // The status line's report says nothing of whose it is, only which folder: one
+      // written before this folder's current login is the previous login's figures.
+      const current = report && report.at >= (account.since ?? 0) ? report : null
+      const seen = [claudeCachedUsage(cached), current ? claudeReportedUsage(current.input, current.at, at) : null]
         .filter((usage): usage is ClaudeCachedUsage => usage !== null)
         .sort((a, b) => b.asOf - a.asOf)[0]
       this.saved.usage[key] = seen
@@ -303,10 +306,20 @@ export class CliAccounts {
     this.saved.usage[key] = { ok: true, at, plan: usage.plan ?? who.plan, windows: usage.windows, ...(usage.banked ? { banked: usage.banked } : {}) }
   }
 
-  /** Keeps what the CLI says about who an account is. */
+  /**
+   * Keeps what the CLI says about who an account is. Another email in the
+   * same folder is another login (signed in as someone else in a terminal):
+   * its plan replaces the last one's, never mixes with it, and figures from
+   * before it stop counting (`since`).
+   */
   private describe(tool: CliTool, accountId: string, email: string | null, plan: string | null): void {
     const account = this.find(tool, accountId)
     if (!account) return
+    if (email && account.email && email.toLowerCase() !== account.email.toLowerCase()) {
+      account.plan = plan
+      account.since = this.now()
+      delete this.saved.usage[usageKey(tool, accountId)]
+    }
     if (email) account.email = email
     if (plan) account.plan = plan
   }

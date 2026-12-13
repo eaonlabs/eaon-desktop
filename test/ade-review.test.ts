@@ -455,7 +455,7 @@ test('the sidebar’s pull requests come from one gh pr list, forks matched to t
     assert.deepEqual(Object.keys(prs ?? {}).sort(), ['feature/thing', 'fix/fork'])
     assert.equal(prs?.['feature/thing'].reviewDecision, 'APPROVED')
     assert.equal(prs?.['fix/fork'].state, 'MERGED')
-    assert.match(fs.readFileSync(ghLog, 'utf8'), /^pr list --state all --limit 40 --json number,title,url,state,isDraft,headRefName,isCrossRepository,headRepositoryOwner,reviewDecision,statusCheckRollup$/m)
+    assert.match(fs.readFileSync(ghLog, 'utf8'), /^pr list --state all --limit 40 --json number,title,url,state,isDraft,headRefName,headRefOid,mergedAt,isCrossRepository,headRepositoryOwner,reviewDecision,statusCheckRollup$/m)
   } finally {
     git('remote', 'remove', 'origin')
     process.env.EAON_GH_BIN = was

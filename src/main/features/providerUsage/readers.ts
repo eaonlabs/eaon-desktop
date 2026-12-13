@@ -146,6 +146,39 @@ function vscdbValues(file: string, keys: string[]): Record<string, string> {
   }
 }
 
+/** Cursor's plan words, as people say them. */
+const CURSOR_PLAN: Record<string, string> = {
+  free: 'Free',
+  free_trial: 'Pro trial',
+  pro: 'Pro',
+  pro_plus: 'Pro+',
+  ultra: 'Ultra',
+  business: 'Teams',
+  team: 'Teams',
+  teams: 'Teams',
+  enterprise: 'Enterprise'
+}
+const cursorPlanName = (type: string): string => CURSOR_PLAN[type.toLowerCase()] ?? title(type)
+const FREE = new Set(['free', 'none', ''])
+
+/**
+ * The plan from Cursor's own profile (`auth/full_stripe_profile`, what Cursor
+ * reads to refresh what it caches). Its membership type is what the account
+ * can use now, whatever its own subscription's status says; a team seat
+ * counts even when the person's own subscription is free or cancelled.
+ * Null when the answer names no plan.
+ */
+export function cursorPlan(profile: unknown): string | null {
+  const p = obj(profile)
+  if (!p) return null
+  const own = str(p.membershipType) ?? str(p.individualMembershipType)
+  const team = str(p.teamMembershipType) ?? (p.isTeamMember === true ? 'team' : null)
+  if (team && !FREE.has(team.toLowerCase())) return cursorPlanName(team)
+  if (!own) return null
+  if (own.toLowerCase() === 'free_trial' || (FREE.has(own.toLowerCase()) && (num(p.daysRemainingOnTrial) ?? 0) > 0)) return 'Pro trial'
+  return cursorPlanName(own)
+}
+
 export async function readCursor(): Promise<ProviderUsage | null> {
   const file = cursorDb()
   if (!(await exists(file))) return null
@@ -157,13 +190,21 @@ export async function readCursor(): Promise<ProviderUsage | null> {
   }
   const token = values['cursorAuth/accessToken']
   if (!token) return null
-  const plan = values['cursorAuth/stripeMembershipType'] ? title(values['cursorAuth/stripeMembershipType']) : null
+  // What Cursor last cached, which goes stale while Cursor isn't open (an upgrade, a
+  // team seat): only a fallback for when its server can't be asked.
+  const cached = values['cursorAuth/stripeMembershipType'] ? cursorPlanName(values['cursorAuth/stripeMembershipType']) : null
   const account = values['cursorAuth/cachedEmail'] ?? null
   const expiry = jwtExpiry(token)
-  if (expiry !== null && expiry < Date.now()) return base('cursor', { account, plan, status: 'signed-out', note: 'The sign-in has expired. Open Cursor to sign in again.' })
+  if (expiry !== null && expiry < Date.now()) return base('cursor', { account, plan: cached, status: 'signed-out', note: 'The sign-in has expired. Open Cursor to sign in again.' })
   const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json', 'Connect-Protocol-Version': '1' }
+  const profile = request('https://api2.cursor.sh/auth/full_stripe_profile', { headers: { Authorization: headers.Authorization, Accept: 'application/json' } }).then(
+    (answer) => cursorPlan(answer),
+    () => null
+  )
+  let plan = cached
   try {
     const usage = await request('https://api2.cursor.sh/aiserver.v1.DashboardService/GetCurrentPeriodUsage', { method: 'POST', headers, body: '{}' })
+    plan = (await profile) ?? cached
     const windows: ProviderWindow[] = []
     const lines: UsageLine[] = []
     const plan_ = obj(usage.planUsage)
@@ -185,7 +226,7 @@ export async function readCursor(): Promise<ProviderUsage | null> {
     }
     return base('cursor', { account, plan, windows, lines })
   } catch (error) {
-    return { ...failed('cursor', error, 'Open Cursor to sign in again.'), account, plan }
+    return { ...failed('cursor', error, 'Open Cursor to sign in again.'), account, plan: (await profile) ?? plan }
   }
 }
 

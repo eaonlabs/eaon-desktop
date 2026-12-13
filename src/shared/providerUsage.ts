@@ -68,6 +68,27 @@ export const USAGE_PROVIDERS: UsageProviderInfo[] = [
 
 export const usageProvider = (id: string): UsageProviderInfo | undefined => USAGE_PROVIDERS.find((p) => p.id === id)
 
+/** At most this many plan rings at once. */
+export const MAX_RINGS = 2
+
+/**
+ * What a plan ring shows (Settings `usageLimits.sidebar`): a provider —
+ * `claude`, which follows whichever Claude Code account Eaon's terminals use —
+ * or one account of a CLI, `claude:<accountId>`, which stays on that account.
+ */
+export function ringTarget(ring: string): { provider: UsageProviderId; account: string | null } | null {
+  const at = ring.indexOf(':')
+  const provider = (at < 0 ? ring : ring.slice(0, at)) as UsageProviderId
+  if (!usageProvider(provider)) return null
+  return { provider, account: at < 0 ? null : ring.slice(at + 1) || null }
+}
+
+/** The rings with `ring` turned on or off: a third replaces the oldest. */
+export function toggleRing(rings: string[], ring: string, on: boolean): string[] {
+  const rest = rings.filter((r) => r !== ring)
+  return on ? [...rest, ring].slice(-MAX_RINGS) : rest
+}
+
 /** A limit, with how long its window runs when the provider says, for the pace. */
 export interface ProviderWindow extends UsageWindow {
   durationMs?: number

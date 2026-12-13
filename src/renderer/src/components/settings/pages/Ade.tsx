@@ -15,6 +15,8 @@ import { ageLabel, folderName, homeRelative, type AdeImportCandidate } from '@sh
 import { HoldToTalkRows } from './HoldToTalk'
 import { AUTO_SLEEP_CHOICES, autoSleepLabel } from '@shared/adeSleep'
 import { WorktreeCopySection } from './AdeWorktreeCopy'
+import { cleanMergedWorktrees } from '../../code/mergedCleanup'
+import { cleanedNotice } from '@shared/adeCleanup'
 import { importedLine, useAgentAppsImport } from '../../AgentAppsImport'
 import { ImportSources } from '../../ImportSources'
 
@@ -276,11 +278,52 @@ export function AdePage(): JSX.Element {
         </Card>
       </Section>
 
+      <CleanupSection />
       <SleepSection />
       <WorktreeCopySection />
       <DictationSection />
       <TerminalThemeSection />
     </>
+  )
+}
+
+/**
+ * Merged worktrees cleaned up (shared/adeCleanup.ts): on, a session whose pull
+ * request merged loses the worktree Eaon made for it, every few minutes.
+ * Clean up now does it at once and says what it found.
+ */
+function CleanupSection(): JSX.Element {
+  const on = useApp((s) => s.settings?.ade.cleanMergedWorktrees ?? false)
+  const patchSettings = useApp((s) => s.patchSettings)
+  const [state, setState] = useState<{ busy: true } | { busy: false; said: string } | null>(null)
+  const now = async (): Promise<void> => {
+    setState({ busy: true })
+    try {
+      const done = await cleanMergedWorktrees()
+      setState({ busy: false, said: done.length > 0 ? cleanedNotice(done) : 'No merged worktrees to clean up right now.' })
+    } catch (error) {
+      setState({ busy: false, said: clean(error) })
+    }
+  }
+  return (
+    <Section label="Cleanup">
+      <Card>
+        <Row
+          title="Clean up merged worktrees"
+          description="When a session’s pull request is merged, Eaon removes the worktree it made for that session and takes the session off the list. Its branch stays, and so do its agents’ conversations. Never the session that’s open, one with an agent working or a terminal busy in the last 10 minutes, or a worktree with changes or commits that weren’t merged."
+        >
+          <Switch label="Clean up merged worktrees" checked={on} onChange={(next) => void patchSettings({ ade: { cleanMergedWorktrees: next } })} />
+        </Row>
+        {on && (
+          <Row title="Clean up now" description={state && !state.busy ? state.said : 'Checks every session’s pull request now instead of waiting for the next look, every 10 minutes.'}>
+            <button type="button" className="btn btn--sm" onClick={() => void now()} disabled={state?.busy === true}>
+              {state?.busy && <Loader2 size={13} strokeWidth={2} className="spinner" />}
+              Clean up now
+            </button>
+          </Row>
+        )}
+      </Card>
+    </Section>
   )
 }
 

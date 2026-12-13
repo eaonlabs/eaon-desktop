@@ -38,7 +38,7 @@ export const LIQUID_SURFACES: Record<LiquidKind, string[]> = {
     '.template-card', '.term-agent-card', '.imggen__tile', '.ch-app', '.purchase__receipt',
     '.browser__banner', '.team-hint', '.bx-status', '.credits-hero', '.credits-project', '.model-notice'
   ],
-  panel: ['.sidebar__panel', '.settings__nav-panel', '.dock', '.composer', '.queued'],
+  panel: ['.sidebar__panel', '.settings__nav-panel', '.composer', '.queued'],
   control: [
     '.composer__tray', '.composer__above .composer-pill', '.thread-jump', ".mode-switch[data-place='top']", '.usage-pill',
     ".term-tab[aria-selected='true']", '.segment', '.input', '.select', '.search-field input',
@@ -46,8 +46,18 @@ export const LIQUID_SURFACES: Record<LiquidKind, string[]> = {
   ],
   float: ['.modal', '.approval', '.usage-card', '.update-toast', '.peek', '.menu', '.star-card', '.code-search', '.html-preview', '.ide-ask', '.elsewhere-ask']
 }
+/**
+ * Glass that stays plain frosted glass, with no lens at its rim and no light
+ * along its top: the dock, which runs flush to the window's edges and to what
+ * it sits beside, so a lit, bending rim on those straight edges read as a
+ * seam rather than a slab. What is inside it is left as it is, as inside any
+ * other glass.
+ */
+export const FROSTED_HOLDERS = ['.dock']
+
 const KINDS = Object.keys(LIQUID_SURFACES) as LiquidKind[]
 const ALL = KINDS.flatMap((kind) => LIQUID_SURFACES[kind]).join(', ')
+const HOLDING = ['[data-liquid]', ...FROSTED_HOLDERS].join(', ')
 const BY_KIND = Object.fromEntries(KINDS.map((kind) => [kind, LIQUID_SURFACES[kind].join(', ')])) as Record<LiquidKind, string>
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
@@ -278,7 +288,7 @@ export function startLiquidGlass(root: HTMLElement = document.body): () => void 
     }
     // In page order, so an outer surface is glass before what is inside it is looked at.
     for (const el of present) {
-      const inside = el.parentElement?.closest('[data-liquid]')
+      const inside = el.parentElement?.closest(HOLDING)
       if (inside) {
         if (glassed.has(el)) {
           sizes.unobserve(el)

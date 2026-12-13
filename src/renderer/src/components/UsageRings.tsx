@@ -1,21 +1,23 @@
 import { useEffect, useRef, useState, type JSX } from 'react'
-import { ChevronRight, RefreshCw } from './icons'
+import { ChevronRight, RefreshCw, Settings2 } from './icons'
 import type { ProviderWindow } from '@shared/providerUsage'
 import { useApp } from '../state/store'
 import { ensureLimits, refreshLimits, ringViews, useLimitsSources, type LimitsView } from '../state/limits'
 import { LimitsCard, windowName } from './LimitsCard'
 import { Popover, type Placement } from './ui'
 import { ProviderMark } from './composer/ProviderMark'
+import { RingPicker } from './RingPicker'
 import '../styles/usageRings.css'
 import '../styles/limits.css'
 
 /**
- * The ADE header's plan usage: a ring for each provider picked in Settings →
- * Usage & limits (at most two), its logo in the middle. Both limits draw
- * the week round the outside and the five-hour session inside, each arc the
- * share still left; or one ring for whichever the setting picks. A click
- * opens the provider's card: every limit, when each resets, whether the pace
- * lasts, and its details.
+ * The ADE header's plan usage: a ring for each plan picked (at most two), its
+ * logo in the middle. Both limits draw the week round the outside and the
+ * five-hour session inside, each arc the share still left; or one ring for
+ * whichever the setting picks. A click opens the plan's card: every limit,
+ * when each resets, whether the pace lasts, and its details. Which plans
+ * (and which accounts) the rings show is changed right there: the card's
+ * Change rings button, or a right-click on a ring.
  */
 
 const REFRESH_MS = 5 * 60_000
@@ -35,8 +37,12 @@ export function UsageRings({ placement = 'bottom-end' }: { placement?: Placement
   // Drawn again whenever either source is read.
   useLimitsSources()
   const chosen = useApp((s) => s.settings?.usageLimits?.sidebar ?? ['codex', 'claude'])
-  // One card at a time: opening one ring's card closes the other's.
+  // One card at a time: opening one ring's card closes the other's, and the picker.
   const [opened, setOpened] = useState<string | null>(null)
+  // The picker hangs off the rings as a group, so it stays open while the rings it lists come and go.
+  const [picking, setPicking] = useState(false)
+  const group = useRef<HTMLDivElement>(null)
+  const setSettingsPage = useApp((s) => s.setSettingsPage)
 
   useEffect(() => {
     ensureLimits()
@@ -46,16 +52,74 @@ export function UsageRings({ placement = 'bottom-end' }: { placement?: Placement
 
   const views = ringViews(chosen)
   if (views.length === 0) return null
+  // Two rings on one plan (two accounts) look alike: each gets its account's initial.
+  const shared = (view: LimitsView): boolean => views.filter((v) => v.id === view.id).length > 1
   return (
-    <div className="usage-rings" role="group" aria-label="Plan usage">
-      {views.map((view) => (
-        <Ring key={view.id} view={view} placement={placement} open={opened === view.id} setOpen={(open) => setOpened(open ? view.id : null)} />
-      ))}
+    <div ref={group} className="usage-rings" role="group" aria-label="Plan usage">
+      {views.map((view) => {
+        const key = view.ring ?? view.id
+        return (
+          <Ring
+            key={key}
+            view={view}
+            badge={shared(view) ? initial(view.account) : null}
+            placement={placement}
+            open={opened === key}
+            setOpen={(open) => {
+              setOpened(open ? key : null)
+              if (open) setPicking(false)
+            }}
+            onPick={() => {
+              setOpened(null)
+              setPicking(true)
+            }}
+          />
+        )
+      })}
+      <Popover anchor={group} open={picking} onClose={() => setPicking(false)} placement={placement} standalone offset={10} width={300} className="usage-card">
+        <div className="usage-card__inner">
+          <RingPicker />
+          <div className="usage-card__foot">
+            <span />
+            <button
+              className="usage-card__more"
+              onClick={() => {
+                setPicking(false)
+                setSettingsPage('usage-limits')
+              }}
+            >
+              Ring options
+              <ChevronRight size={13} strokeWidth={2} />
+            </button>
+          </div>
+        </div>
+      </Popover>
     </div>
   )
 }
 
-function Ring({ view, placement, open, setOpen }: { view: LimitsView; placement: Placement; open: boolean; setOpen: (open: boolean) => void }): JSX.Element {
+/** "work@x.com" → "W"; nothing for an account with no name yet. */
+function initial(account: string | null): string | null {
+  const letter = account?.trim().match(/[\p{L}\p{N}]/u)?.[0]
+  return letter ? letter.toUpperCase() : null
+}
+
+function Ring({
+  view,
+  badge,
+  placement,
+  open,
+  setOpen,
+  onPick
+}: {
+  view: LimitsView
+  badge: string | null
+  placement: Placement
+  open: boolean
+  setOpen: (open: boolean) => void
+  /** Open the picker: which plans and accounts the rings show. */
+  onPick: () => void
+}): JSX.Element {
   const anchor = useRef<HTMLButtonElement>(null)
   const limits = useApp((s) => s.settings?.usageLimits)
   const patchSettings = useApp((s) => s.patchSettings)
@@ -70,6 +134,8 @@ function Ring({ view, placement, open, setOpen }: { view: LimitsView; placement:
       .filter((w): w is ProviderWindow => Boolean(w))
       .map((w) => (unseen(w) ? `${windowName(w)} started again, not seen since` : `${Math.round(left(w))}% of ${windowName(w)} left`))
       .join(', ') || (view.note ?? 'No limits reported')
+  // A ring kept on one account says whose it is.
+  const who = view.ring?.includes(':') && view.account ? `${view.name} (${view.account})` : view.name
 
   return (
     <>
@@ -85,8 +151,13 @@ function Ring({ view, placement, open, setOpen }: { view: LimitsView; placement:
             void refreshLimits()
           }
         }}
-        aria-label={`${view.name}: ${label}`}
-        title={`${view.name} · ${label}`}
+        // Right-click: straight to choosing what the rings show.
+        onContextMenu={(event) => {
+          event.preventDefault()
+          onPick()
+        }}
+        aria-label={`${who}: ${label}`}
+        title={`${who} · ${label}\nRight-click to choose what the rings show`}
       >
         <svg className="usage-ring__svg" viewBox="0 0 40 40" aria-hidden="true">
           {outer && <Arc r={17.5} left={left(outer)} tone={unseen(outer) ? 'unknown' : tone(outer, 'week')} />}
@@ -96,6 +167,11 @@ function Ring({ view, placement, open, setOpen }: { view: LimitsView; placement:
         <span className="usage-ring__mark">
           <ProviderMark providerId={view.mark} size={outer ? 13 : 15} />
         </span>
+        {badge && (
+          <span className="usage-ring__badge" aria-hidden="true">
+            {badge}
+          </span>
+        )}
       </button>
       <Popover
         anchor={anchor}
@@ -121,9 +197,15 @@ function Ring({ view, placement, open, setOpen }: { view: LimitsView; placement:
             }}
           />
           <div className="usage-card__foot">
-            <button className="usage-card__refresh" onClick={() => void refreshLimits()} aria-label="Read usage again" title="Read usage again">
-              <RefreshCw size={12} strokeWidth={2} />
-            </button>
+            <span className="usage-card__foot-start">
+              <button className="usage-card__refresh" onClick={() => void refreshLimits()} aria-label="Read usage again" title="Read usage again">
+                <RefreshCw size={12} strokeWidth={2} />
+              </button>
+              <button className="usage-card__change" onClick={onPick} title="Choose which plans and accounts the rings show">
+                <Settings2 size={13} strokeWidth={2} />
+                Change rings
+              </button>
+            </span>
             <button
               className="usage-card__more"
               onClick={() => {
