@@ -17,6 +17,7 @@ import { CreditsSection } from './Credits'
 import { HoldToTalkRows } from './HoldToTalk'
 import { SpeechModelRow } from './SpeechModelRow'
 import { CustomInstructions } from './CustomInstructions'
+import { PredictiveText } from './PredictiveText'
 import { CommandRules } from './CommandRules'
 import { ProjectChecks } from './ProjectChecks'
 import { CommandSandbox } from './CommandSandbox'
@@ -128,6 +129,8 @@ export function GeneralPage(): JSX.Element {
           </Row>
         </Card>
       </Section>
+
+      <PredictiveText />
 
       <CustomInstructions />
 

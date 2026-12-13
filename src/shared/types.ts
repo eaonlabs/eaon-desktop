@@ -763,6 +763,19 @@ export interface Settings {
     /** The row of installed agents over the terminals (code/terminal/AgentLauncher.tsx); off, New terminal in the top bar opens them. */
     agentRow: boolean
   }
+  /**
+   * Predictive text in the message boxes: Chat's, a worker's, and the ADE's
+   * coding agents' prompts (shared/predict.ts). The next few words show in
+   * grey after the caret, and Tab writes them in.
+   */
+  predict: {
+    enabled: boolean
+    /** Ask a model to finish the sentence. Off, guesses come only from the messages sent before, on this computer. */
+    useModel: boolean
+    /** The model asked; both null picks a small, fast one from a signed-in provider (main/features/predict.ts). */
+    providerId: string | null
+    modelId: string | null
+  }
   /** The popup that asks whether to star Eaon on GitHub (main/starPrompt.ts). */
   starPrompt: {
     /** `pending` until they star it or say no thanks. */

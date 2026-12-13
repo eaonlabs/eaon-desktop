@@ -45,6 +45,7 @@ import { searchReplaceApi } from './features/searchReplace'
 import { gitHistoryApi } from './features/gitHistory'
 import { chatContextApi } from './features/chatContext'
 import { sideQuestionApi } from './features/sideQuestion'
+import { predictApi } from './features/predict'
 import { wallpaperApi } from './features/wallpaper'
 import { terminalsApi } from './features/terminals'
 import { adeApi } from './features/ade'
@@ -425,6 +426,7 @@ const fullApi = {
   gitHistory: gitHistoryApi,
   chatContext: chatContextApi,
   sideQuestion: sideQuestionApi,
+  predict: predictApi,
   mcpTools: mcpToolsApi
 }
 

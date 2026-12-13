@@ -247,6 +247,12 @@ export const defaultSettings: Settings = {
     confirmClose: true,
     agentRow: false
   },
+  predict: {
+    enabled: true,
+    useModel: true,
+    providerId: null,
+    modelId: null
+  },
   starPrompt: {
     status: 'pending',
     launches: 0,

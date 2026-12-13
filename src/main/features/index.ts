@@ -57,6 +57,7 @@ import { chatExportFeature } from './chatExport'
 import { savedPromptsFeature } from './savedPrompts'
 import { chatContextFeature } from './chatContext'
 import { sideQuestionFeature } from './sideQuestion'
+import { predictFeature } from './predict'
 import { mcpToolsFeature } from './mcpTools'
 import { environmentsFeature } from './environments'
 import type { Feature } from './types'
@@ -139,5 +140,7 @@ export const FEATURES: Feature[] = [
   // What Chat's message box pulls in (git, terminals, rules files, prompt commands); reads the chat folders the dock may.
   chatContextFeature,
   sideQuestionFeature,
+  // Predictive text in the message boxes and the ADE's agent prompts.
+  predictFeature,
   mcpToolsFeature
 ]

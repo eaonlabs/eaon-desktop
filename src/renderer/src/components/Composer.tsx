@@ -46,6 +46,8 @@ import { mentionedWorkers } from '@shared/workers'
 import { swarmTargetSummary } from '@shared/swarmAccounts'
 import { removeMention } from './composer/suggest'
 import { useChatContext } from './composer/useChatContext'
+import { conversationLines, learnSent, usePrediction } from './predict/usePrediction'
+import { GhostText } from './predict/GhostText'
 import { SideQuestion } from './chat/SideQuestion'
 import { useSideQuestion } from '../state/sideQuestion'
 import { parseSideQuestion } from '@shared/sideQuestion'
@@ -335,6 +337,8 @@ export const Composer = memo(function Composer({ variant = 'home' }: { variant?:
       return
     }
     if (noModel || (!text.trim() && attachments.length === 0)) return
+    // A message sent is one predictive text learns from; a temporary chat's is kept nowhere.
+    if (!temporary) learnSent(text)
     const options = { attachments, goal: isAgent && goalArmed, until: isAgent && goalArmed ? goalEndAt(goalUntil) : null }
     if (editing && rewindToo && cwd) {
       // The files go back first; if they can't, nothing is resent and the edit stays open.
@@ -382,6 +386,7 @@ export const Composer = memo(function Composer({ variant = 'home' }: { variant?:
       return
     }
     if (!activeChatId || noModel || editing || (!text.trim() && attachments.length === 0)) return
+    if (!temporary) learnSent(text)
     enqueue(activeChatId, context.expand(text), attachments)
     clearBox()
   }
@@ -606,6 +611,16 @@ export const Composer = memo(function Composer({ variant = 'home' }: { variant?:
       : {})
   }
   const suggest = useSuggest({ text, setText, textarea, sources, label: { '/': 'Commands', '@': 'Files, git, terminals, chats, plugins and tools' } })
+  // Predictive text: the next few words in grey after the caret; Tab takes them (predict/usePrediction.ts).
+  const prediction = usePrediction({
+    surface: 'chat',
+    id: `chat:${draftId ?? 'home'}`,
+    text,
+    setText,
+    textarea,
+    active: !dictating && !suggest.menu,
+    context: () => conversationLines(useApp.getState().activeChat()?.messages ?? [])
+  })
   const shownMentions = liveMentions(mentions, text)
   const handedTo = isAgent ? mentionedWorkers(text, workers) : []
 
@@ -619,7 +634,7 @@ export const Composer = memo(function Composer({ variant = 'home' }: { variant?:
   // sits over a toolbar; in a conversation it is one line between + and send,
   // with the permission and the model on a quiet row under the box.
   // While dictating it stays, read-only, saying it's listening until the first words come.
-  const input = (
+  const field = (
     <textarea aria-label="Message"
       ref={textarea}
       className="composer__input"
@@ -655,6 +670,7 @@ export const Composer = memo(function Composer({ variant = 'home' }: { variant?:
         // Enter and Esc belong to dictation while it listens (VoiceField).
         if (dictating) return
         if (suggest.onKeyDown(e)) return
+        if (prediction.onKeyDown(e)) return
         const mod = isMac ? e.metaKey : e.ctrlKey
         if (mod && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'v') pasteInline.current = true
         if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 's') {
@@ -685,6 +701,12 @@ export const Composer = memo(function Composer({ variant = 'home' }: { variant?:
         }
       }}
     />
+  )
+  const input = (
+    <>
+      {field}
+      <GhostText textarea={textarea} text={text} ghost={prediction.ghost} onAccept={prediction.accept} />
+    </>
   )
   const plusButton = (
     <button

@@ -18,7 +18,9 @@ import { ModelSelect } from '../composer/ModelSelect'
 import { ENGINE_LABEL } from '@shared/engines'
 import { fileName, fileUrl, isImagePath } from '../../lib/files'
 import { mcpCatalogEntry } from '@shared/mcpCatalog'
-import { GOAL_MAX_TURNS, MAIN_THREAD, mentionedWorkers, WORKER_ACCESS, type Worker, type WorkerAccess } from '@shared/workers'
+import { GOAL_MAX_TURNS, MAIN_THREAD, mentionedWorkers, threadKey, WORKER_ACCESS, type Worker, type WorkerAccess } from '@shared/workers'
+import { conversationLines, learnSent, usePrediction } from '../predict/usePrediction'
+import { GhostText } from '../predict/GhostText'
 import type { McpServer } from '@shared/types'
 import { usePurchaseDialog } from '../purchase/purchaseStore'
 import { ElsewhereAsk } from '../agent/ElsewhereAsk'
@@ -212,6 +214,17 @@ export function WorkerComposer({ worker, threadId = MAIN_THREAD }: { worker: Wor
     ]
   }
   const suggest = useSuggest({ text, setText, textarea: box, sources, label: { '/': 'Commands', '@': 'Workers, plugins and tools' } })
+  // Predictive text: the next few words in grey after the caret; Tab takes them (predict/usePrediction.ts).
+  const prediction = usePrediction({
+    surface: 'worker',
+    id: `worker:${worker.id}:${threadId}`,
+    text,
+    setText,
+    textarea: box,
+    active: !dictating && !suggest.menu,
+    context: () => conversationLines(useWorkers.getState().threads[threadKey(worker.id, threadId)]?.messages ?? []),
+    to: worker.name
+  })
   const copiedTo = mentionedWorkers(text, colleagues, worker.id)
   const shownMentions = liveMentions(mentions, text)
   const hasChips = goalArmed || copiedTo.length > 0 || shownMentions.length > 0
@@ -240,6 +253,7 @@ export function WorkerComposer({ worker, threadId = MAIN_THREAD }: { worker: Wor
         ...(isMain && goalArmed && text.trim() ? { goal: true, until: goalEndAt(goalEnd) } : {}),
         ...(isMain ? {} : { threadId })
       })
+      learnSent(sent)
       // Anything typed while it was sending stays.
       setText((current) => (current === sent ? '' : current))
       setFiles((current) => current.filter((path) => !sentFiles.includes(path)))
@@ -364,12 +378,14 @@ export function WorkerComposer({ worker, threadId = MAIN_THREAD }: { worker: Wor
               // Enter and Esc belong to dictation while it listens (VoiceField).
               if (dictating) return
               if (suggest.onKeyDown(e)) return
+              if (prediction.onKeyDown(e)) return
               if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault()
                 void submit()
               }
             }}
           />
+          <GhostText textarea={box} text={text} ghost={prediction.ghost} onAccept={prediction.accept} />
           {working && (hasContent || dictating) && (
             <button
               className="composer__round worker-stop"

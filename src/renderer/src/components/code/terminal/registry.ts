@@ -6,6 +6,8 @@ import type { TerminalAgentId } from '@shared/terminals'
 import { taskFromTerminalTitle } from '@shared/adeSessions'
 import { adeKeyAction } from '@shared/adeKeys'
 import { feedInput, type LineState } from './input'
+import { TerminalGhost } from './terminalGhost'
+import { learnSent } from '../../predict/usePrediction'
 import { noteOutput, quietActivity, wentQuiet, type Activity } from '@shared/terminalActivity'
 import { keepMatch, readRow, readRows, searchRows, stepIndex, type SearchMatch, type SearchOptions, type SearchRow } from '@shared/terminalSearch'
 import { pathLinksIn } from '@shared/terminalLinks'
@@ -87,6 +89,8 @@ interface Runtime {
   finishPending: boolean
   /** The find bar's search of this pane, while the bar is open. */
   find: Find | null
+  /** Predictive text at an agent's prompt (terminalGhost.ts). */
+  ghost: TerminalGhost | null
 }
 
 /** A search of a pane's output (the find bar): what it looks for, what it found, and what marks the matches on screen. */
@@ -503,8 +507,14 @@ class TerminalRegistry {
       activity: quietActivity(),
       workingSince: 0,
       finishPending: false,
-      find: null
+      find: null,
+      ghost: null
     }
+    rt.ghost = new TerminalGhost(paneId, term, wrapper, {
+      enabled: () => useApp.getState().settings?.predict?.enabled ?? false,
+      agent: () => this.agentOf(paneId),
+      type: (text) => term.input(text)
+    })
 
     // Claude Code titles its terminal with the task at hand (behind a spinner
     // that turns several times a second); only a change of task is news.
@@ -519,8 +529,15 @@ class TerminalRegistry {
       if (rt.replaying) return
       // Keys, pastes and focus reports: what the CLI prints back for a moment is its answer, not work.
       rt.activity.poked = Date.now()
+      const typed = rt.line
       const fed = feedInput(rt.line, data)
       rt.line = fed.line
+      // A prompt sent to a coding agent is one predictive text learns from; a shell's commands aren't.
+      if (data === '\r' && typed && fed.command === null) {
+        const agent = this.agentOf(paneId)
+        if (agent && agent !== 'shell') learnSent(typed)
+      }
+      rt.ghost?.update(rt.line)
       if (fed.command === 'theme' && this.takesCommands(paneId, rt)) {
         // The CLI never sees the Enter; Backspaces take back what it did see.
         if (fed.erase) window.api.terminals.write(paneId, '\x7f'.repeat(fed.erase))
@@ -535,6 +552,12 @@ class TerminalRegistry {
       window.api.terminals.write(paneId, data)
     })
     term.attachCustomKeyEventHandler((e) => {
+      // Tab takes the predicted words while they show; otherwise it is the CLI's.
+      if (e.key === 'Tab' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && !e.isComposing && rt.ghost?.visible) {
+        e.preventDefault()
+        if (e.type === 'keydown') rt.ghost.accept()
+        return false
+      }
       const verdict = resolveKey(e, term.hasSelection(), this.inAde.has(paneId))
       switch (verdict.do) {
         case 'send':
@@ -1122,6 +1145,8 @@ class TerminalRegistry {
     this.inAde.delete(paneId)
     if (!rt) return
     this.endFind(rt)
+    rt.ghost?.dispose()
+    rt.ghost = null
     this.detach(paneId, null)
     try {
       rt.term.dispose()
