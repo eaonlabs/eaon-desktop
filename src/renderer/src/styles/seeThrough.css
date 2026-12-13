@@ -286,7 +286,7 @@ body[data-see-through='on'] .elsewhere-float :is(.elsewhere-ask, .qdock) {
    left these containers nearly clear.) */
 body[data-see-through='on']
   :is(
-    .plugin-list, .skills__list, .card, .cfiles, .worker-card, .worker-memory, .worker-trading, .worker-fact,
+    .plugin-list, .skills__list, .card, .cfiles, .worker-card, .team-table, .team-table__new, .worker-memory, .worker-trading, .worker-fact,
     .tasks, .tr-panel, .tr-strip, .ca-feature, .ca-app, .plan-card, .code-stats, .code-queue, .code-checks,
     .code-failure, .code-dialog__option, .mlib-card, .mlib-banner, .model-card,
     .provider-signin, .usage-hero, .usage-tile, .usage-chart, .usage-heat, .usage-table, .usage-split, .usage-plan, .limits-card, .la-row, .la__note,
@@ -296,6 +296,14 @@ body[data-see-through='on']
   background: var(--glass-card);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
+}
+/* The team's New worker row sits under the table, on the picture: a frosted
+   card with the table's edge, which a hover tints rather than clears. */
+body[data-see-through='on'] .team-table__new {
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+}
+body[data-see-through='on'] .team-table__new:hover {
+  background: linear-gradient(var(--hover), var(--hover)), var(--glass-card);
 }
 /* Fields sit on the picture too: a frosted well, so typed text and placeholders read. */
 body[data-see-through='on'] :is(.input, .select, .search-field input, .key-field input, .stepper input) {
