@@ -6,6 +6,7 @@ import { availableParallelism } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { app } from 'electron'
+import { binaryDir } from '../binaryDir'
 
 /**
  * Eaon's own local runtime: the `llama-server` built from Eaon's llama.cpp
@@ -60,7 +61,7 @@ const EMBED_CONTEXT = 8_192
  */
 const THREADS = Math.max(1, Math.floor(availableParallelism() / 2))
 
-const platformDir = (): string => `${process.platform}-${process.arch === 'arm64' ? 'arm64' : 'x64'}`
+const platformDir = (): string => binaryDir()
 const binaryName = (): string => (process.platform === 'win32' ? 'llama-server.exe' : 'llama-server')
 
 /** The bundled llama-server for this machine, or null when this build has none. */

@@ -6,6 +6,7 @@ import { ensureGatewayRunning } from '../gateway'
 import { controlToken } from '../gateway/models'
 import { onPath } from '../shellEnv'
 import { store } from '../store'
+import { binaryDir } from '../binaryDir'
 
 /**
  * Eaon CLI: a fork of OpenCode (github.com/sst/opencode) that codes with the
@@ -21,7 +22,7 @@ import { store } from '../store'
  * the app's own (the `eaon` theme in the fork).
  */
 
-const platformDir = (): string => `${process.platform}-${process.arch === 'arm64' ? 'arm64' : 'x64'}`
+const platformDir = (): string => binaryDir()
 const binaryName = (): string => (process.platform === 'win32' ? 'eaon-cli.exe' : 'eaon-cli')
 
 function executable(path: string | null | undefined): path is string {
