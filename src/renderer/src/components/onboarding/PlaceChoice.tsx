@@ -9,14 +9,15 @@ import '../../styles/tabsPlace.css'
 export type TabsPlace = 'sidebar' | 'top'
 
 const OPTIONS: { value: TabsPlace; label: string; hint: string }[] = [
-  { value: 'sidebar', label: 'In the sidebar', hint: 'Icons, top of the sidebar' },
+  { value: 'sidebar', label: 'In the sidebar', hint: 'A pill, top of the sidebar' },
   { value: 'top', label: 'In the top bar', hint: 'Named, in the middle' }
 ]
 
 /**
  * Where the tabs go, shown rather than described: two small windows with the
- * tabs as they are now, as a row of icons under the window controls or as
- * the named switch in the middle of the top bar. A choice applies at once,
+ * tabs as they are now, as the sidebar's track under the window controls
+ * (the tab in front a raised pill with its name, the others icons) or as the
+ * named switch in the middle of the top bar. A choice applies at once,
  * so the real app behind changes with it. The setup's step and the popup
  * after updating both use it; Settings → General → Tabs has the same setting.
  */
@@ -51,7 +52,7 @@ export function PlaceChoice({ style }: { style?: CSSProperties }): JSX.Element {
   )
 }
 
-/** A small window with the tabs where they would go: icons along the sidebar's top, or the named switch in the top bar. */
+/** A small window with the tabs where they would go: the sidebar's track along its top, or the named switch in the top bar. */
 function PlacePreview({ place, tabs }: { place: TabsPlace; tabs: AppTab[] }): JSX.Element {
   return (
     <span className="onboarding__window" data-place={place} aria-hidden style={{ '--n': tabs.length } as CSSProperties}>
@@ -63,12 +64,12 @@ function PlacePreview({ place, tabs }: { place: TabsPlace; tabs: AppTab[] }): JS
         </span>
         {place === 'sidebar' && (
           <span className="onboarding__window-icons">
-            {tabs.map((tab) => (
-              <span key={tab} className="onboarding__window-icon">
-                {TAB_ICON[tab](11)}
+            {tabs.map((tab, i) => (
+              <span key={tab} className="onboarding__window-icon" data-on={i === 0 || undefined}>
+                {TAB_ICON[tab](9)}
+                {i === 0 && <span className="onboarding__window-tab">{TAB_LABEL[tab]}</span>}
               </span>
             ))}
-            <span className="onboarding__window-underline" />
           </span>
         )}
         <span className="onboarding__window-rows">
