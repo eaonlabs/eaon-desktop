@@ -53,6 +53,7 @@ import { bindingOf, keyOf } from './lib/bindings'
 import { CommandPalette } from './components/palette/CommandPalette'
 import { togglePalette } from './components/palette/paletteStore'
 import { usePresence } from './lib/presence'
+import { useSideSlot } from './lib/sideSlide'
 import { SeeThrough } from './components/SeeThrough'
 import { installControl } from './lib/control'
 import { installChatAsks } from './components/workers/chatAsks'
@@ -149,6 +150,21 @@ export default function App(): JSX.Element {
   // Its details beside its page, while neither of those has the side.
   const detailsWorker = useWorkers((s) =>
     s.detailsOpen && !s.activityOpen && s.selectedId && !s.selectedRoomId && s.browserFor !== s.selectedId ? s.workers.find((w) => w.id === s.selectedId) ?? null : null
+  )
+  // What's beside a worker's page: its browser, its runs or its details, one
+  // at a time. Kept a moment once closed, so it slides away (lib/sideSlide).
+  const onWorkerPage = view === 'chat' && kind === 'workers'
+  const workerSide = useSideSlot(
+    !onWorkerPage
+      ? null
+      : browserWorker
+        ? ({ kind: 'browser', worker: browserWorker } as const)
+        : activityWorker
+          ? ({ kind: 'activity', worker: activityWorker } as const)
+          : detailsWorker
+            ? ({ kind: 'details', worker: detailsWorker } as const)
+            : null,
+    onWorkerPage
   )
   // A friend's terminal, live, beside whatever is open (guestWatch/).
   const guestWatchOpen = useGuestWatch((s) => s.open && s.views.length > 0)
@@ -290,26 +306,26 @@ export default function App(): JSX.Element {
               <BrowserPanel />
             </ErrorBoundary>
           )}
-          {view === 'chat' && kind === 'workers' && browserWorker && (
+          {workerSide.side?.kind === 'browser' && (
             <ErrorBoundary
               // Its own key, not the worker's id alone: the Activity panel beside it
               // had the same one, and React lost track of which was which, leaving
               // a closed browser on screen over every view.
-              key={`browser-${browserWorker.id}`}
+              key={`browser-${workerSide.side.worker.id}`}
               area="worker browser"
-              fallback={() => <PanelError onClose={() => useWorkers.getState().setBrowser(null, browserWorker.id)} />}
+              fallback={() => <PanelError onClose={() => useWorkers.getState().setBrowser(null, workerSide.side?.worker.id)} />}
             >
-              <WorkerBrowserPanel worker={browserWorker} />
+              <WorkerBrowserPanel worker={workerSide.side.worker} enter={workerSide.enter} closing={workerSide.closing} />
             </ErrorBoundary>
           )}
-          {view === 'chat' && kind === 'workers' && activityWorker && (
-            <ErrorBoundary key={`activity-${activityWorker.id}`} area="worker activity" fallback={() => <PanelError onClose={() => useWorkers.getState().setActivityOpen(false)} />}>
-              <WorkerActivityPanel worker={activityWorker} />
+          {workerSide.side?.kind === 'activity' && (
+            <ErrorBoundary key={`activity-${workerSide.side.worker.id}`} area="worker activity" fallback={() => <PanelError onClose={() => useWorkers.getState().setActivityOpen(false)} />}>
+              <WorkerActivityPanel worker={workerSide.side.worker} enter={workerSide.enter} closing={workerSide.closing} />
             </ErrorBoundary>
           )}
-          {view === 'chat' && kind === 'workers' && detailsWorker && (
-            <ErrorBoundary key={`details-${detailsWorker.id}`} area="worker details" fallback={() => <PanelError onClose={() => useWorkers.getState().setDetailsOpen(false)} />}>
-              <WorkerDetailsPanel worker={detailsWorker} />
+          {workerSide.side?.kind === 'details' && (
+            <ErrorBoundary key={`details-${workerSide.side.worker.id}`} area="worker details" fallback={() => <PanelError onClose={() => useWorkers.getState().setDetailsOpen(false)} />}>
+              <WorkerDetailsPanel worker={workerSide.side.worker} enter={workerSide.enter} closing={workerSide.closing} />
             </ErrorBoundary>
           )}
           <ErrorBoundary area="shared terminal" fallback={() => <PanelError onClose={() => useGuestWatch.getState().hide()} />}>
