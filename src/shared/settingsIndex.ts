@@ -60,7 +60,7 @@ export const SETTINGS_PAGES: SettingsPageEntry[] = [
 ]
 
 export const SETTINGS_ROWS: SettingsRowEntry[] = [
-  { page: "general", title: "Where the tabs go", description: "Sidebar: a row of icons at the top of the sidebar, named when you point at one. Top bar: the switch in the middle of the top bar, with each tab’s name, as before.", section: "Tabs" },
+  { page: "general", title: "Where the tabs go", description: "Sidebar: at the top of the sidebar, the tab you’re on a pill with its name, the others icons. Top bar: the switch in the middle of the top bar, with each tab’s name.", section: "Tabs" },
   { page: "general", title: "Open on launch", description: "The tab Eaon opens in", section: "Startup" },
   { page: "general", title: "Launch at login", description: "Start Eaon in the background when you log in, so scheduled tasks run", section: "Startup" },
   { page: "general", title: "Prevent sleep while running", description: "Keep the computer awake while the assistant works on a task", section: "Startup" },

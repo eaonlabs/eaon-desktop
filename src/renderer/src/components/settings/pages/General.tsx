@@ -63,7 +63,7 @@ export function GeneralPage(): JSX.Element {
       <Section label="Tabs">
         <p className="settings__section-note">Which tabs there are, in order from left to right. Chat holds every chat: the ones coding in a project folder under Projects, the rest under Chats. The ADE runs coding agents side by side in terminals.</p>
         <Card>
-          <Row title="Where the tabs go" description="Sidebar: a row of icons at the top of the sidebar, named when you point at one. Top bar: the switch in the middle of the top bar, with each tab’s name, as before.">
+          <Row title="Where the tabs go" description="Sidebar: at the top of the sidebar, the tab you’re on a pill with its name, the others icons. Top bar: the switch in the middle of the top bar, with each tab’s name.">
             <Segmented
               value={g.tabsPlace ?? 'sidebar'}
               options={[

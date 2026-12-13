@@ -565,9 +565,10 @@ export interface Settings {
     /** The tabs, in order (shared/tabs.ts). Unset is every tab. */
     tabs?: AppTab[]
     /**
-     * Where the tabs are: `sidebar`, a row of icons under the window controls,
-     * or `top`, the named switch in the middle of the top bar, as it was
-     * before the sidebar row. Unset is the sidebar.
+     * Where the tabs are: `sidebar`, a track under the window controls with
+     * the tab in front a pill with its name and the others icons, or `top`,
+     * the named switch in the middle of the top bar, as it was before the
+     * sidebar's. Unset is the sidebar.
      */
     tabsPlace?: 'sidebar' | 'top'
   }
