@@ -230,7 +230,9 @@ for your user, with a launcher in the app menu.
     with 4 GB of memory or more is comfortable; local models want 8 GB. The
     Pi Zero and Pi 1 (ARMv6) can't run Electron apps.
   - Arch and its derivatives (Omarchy, EndeavourOS, Manjaro):
-    `sudo pacman -U eaon-desktop-<version>-<arch>.pacman`.
+    `sudo pacman -U eaon-desktop-<version>.pacman` on a PC, or
+    `eaon-desktop-<version>-aarch64.pacman` on 64-bit Arm. The .deb doesn't
+    install on these: opening it says it can't be displayed.
   - Fedora and openSUSE: `sudo dnf install ./eaon-desktop-<version>.<arch>.rpm`
     (or `sudo zypper install --allow-unsigned-rpm ./eaon-desktop-<version>.<arch>.rpm`).
   - Anywhere else, the AppImage:
