@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto'
+import { execFile } from 'node:child_process'
+import path from 'node:path'
 import { app, type WebContents } from 'electron'
 import WebSocket from 'ws'
 import { secrets } from '../secrets'
@@ -6,7 +8,11 @@ import { store } from '../store'
 import { providerAllowed } from '../enterprise/policy'
 import { workersService } from './workers'
 import { finalReply } from './workers/engine'
+import { terminalsFeature } from './terminals'
+import { screenText } from './terminals/screenText'
 import { RealtimeCall, type OpenCallSocket } from './voiceCall/session'
+import { TerminalLink } from './voiceCall/terminalCall'
+import { isRemote } from '@shared/adeRemote'
 import {
   builtInVoices,
   CALL_PROVIDERS,
@@ -15,10 +21,14 @@ import {
   callProvider,
   callSettings,
   pickCallProvider,
+  terminalCallInstructions,
+  TERMINAL_CALL_TOOLS,
   workerVoiceId,
   xaiVoice,
   type CallEvent,
+  type CallProvider,
   type CallProviderId,
+  type CallSettings,
   type CallStartResult,
   type CallStatus,
   type CallVoice
@@ -35,7 +45,8 @@ import type { Feature, FeatureContext } from './types'
 
 interface ActiveCall {
   call: RealtimeCall
-  workerId: string
+  /** The worker on the call, or null on a call with a terminal's agent. */
+  workerId: string | null
   stopObserving: () => void
   /** The window that started it; closing or reloading it hangs up. */
   sender: WebContents | null
@@ -130,6 +141,156 @@ function endActive(): string | null {
   return current.call.end()
 }
 
+/** The provider a call uses now and its key, or why there is none. */
+function pickProvider(): { ok: true; settings: CallSettings; provider: CallProvider; key: string } | Extract<CallStartResult, { ok: false }> {
+  const settings = callSettings(store.getSettings().voice?.call)
+  const providerId = pickCallProvider(settings, (id) => Boolean(keyFor(id)))
+  const provider = callProvider(providerId)
+  const key = providerId ? keyFor(providerId) : undefined
+  if (provider && key) return { ok: true, settings, provider, key }
+  return {
+    ok: false,
+    reason: 'no-key',
+    error: settings.providerId
+      ? `Voice chat is set to ${callProvider(settings.providerId)?.company}, and no key for it is linked. Link one in Settings → Voice.`
+      : 'Voice chat needs an xAI or OpenAI API key. Link one in Settings → Voice.'
+  }
+}
+
+/** Hangs up when the window that holds the microphone goes away or reloads; returns what undoes that. */
+function hangUpWithWindow(sender: WebContents | null, call: RealtimeCall): () => void {
+  const hangUp = (): void => {
+    if (active?.call === call) endActive()
+  }
+  const onNavigate = (details: { isMainFrame?: boolean; isSameDocument?: boolean }): void => {
+    if (details?.isMainFrame !== false && !details?.isSameDocument) hangUp()
+  }
+  sender?.once('destroyed', hangUp)
+  sender?.on('did-start-navigation', onNavigate as never)
+  return () => {
+    if (!sender || sender.isDestroyed()) return
+    sender.removeListener('destroyed', hangUp)
+    sender.removeListener('did-start-navigation', onNavigate as never)
+  }
+}
+
+/** The branch a folder is on, for the voice to know; null where there is none (or it's on another computer). */
+function branchOf(cwd: string): Promise<string | null> {
+  if (isRemote(cwd)) return Promise.resolve(null)
+  return new Promise((resolve) => {
+    // symbolic-ref, not rev-parse: a branch with no commits yet still has its name; a detached HEAD has none.
+    execFile('git', ['-C', cwd, 'symbolic-ref', '--short', '-q', 'HEAD'], { timeout: 3000 }, (error, stdout) => {
+      const branch = String(stdout ?? '').trim()
+      resolve(error || !branch ? null : branch)
+    })
+  })
+}
+
+/**
+ * A call from the ADE with the coding agent in one of its terminals
+ * (voiceCall/terminalCall.ts): the voice types what the user wants into it,
+ * reads its screen, and is told when the agent stops. Nothing is kept after.
+ */
+async function startTerminalCall(ctx: FeatureContext, paneId: string, sender: WebContents | null): Promise<CallStartResult> {
+  const terminals = terminalsFeature.agentHost
+  const where = (): { cwd: string; pane: { id: string; name: string; agent: string } } | null => {
+    for (const [cwd, panes] of Object.entries(terminals.layout())) {
+      const pane = panes.find((p) => p.id === paneId)
+      if (pane) return { cwd, pane }
+    }
+    return null
+  }
+  const found = where()
+  if (!found) return { ok: false, reason: 'failed', error: 'That terminal isn’t open any more.' }
+  if (found.pane.agent === 'shell') return { ok: false, reason: 'failed', error: 'A call talks to a coding agent. Start one in a terminal first.' }
+  const picked = pickProvider()
+  if (!picked.ok) return picked
+  const { settings, provider, key } = picked
+  const agent = (await terminals.agents()).find((a) => a.id === found.pane.agent)?.label ?? found.pane.agent
+  const branch = await branchOf(found.cwd)
+  endActive()
+
+  const callId = randomUUID()
+  // One voice per kind of agent, steady from call to call, until one is picked in Settings → Voice.
+  const voice = workerVoiceId(settings, provider.id, `agent:${found.pane.agent}`)
+  const emit = (event: CallEvent): void => ctx.send('call:event', event)
+  let call: RealtimeCall | null = null
+  const link = new TerminalLink(
+    {
+      status: () => terminals.status(paneId),
+      exists: () => where() !== null,
+      running: () => terminals.running(paneId),
+      start: () => terminals.start(paneId),
+      write: (data) => terminals.write(paneId, data),
+      screen: (lines) => {
+        const shot = terminals.snapshot(paneId)
+        return screenText(shot.data, shot.cols, shot.rows, lines)
+      }
+    },
+    {
+      finished: (taskId, outcome) => call?.taskFinished(taskId, outcome),
+      status: (status) => emit({ callId, kind: 'agent', status }),
+      gone: () => {
+        if (active?.call !== call) return
+        emit({ callId, kind: 'error', message: `${found.pane.name} was closed, so the call ended.`, fatal: true })
+        endActive()
+      }
+    }
+  )
+  await link.screen(30)
+  call = new RealtimeCall({
+    id: callId,
+    provider,
+    model: settings.models[provider.id]?.trim() || provider.model,
+    key,
+    url: testServerUrl(),
+    voice,
+    speed: Math.min(provider.speed.max, Math.max(provider.speed.min, settings.speed)),
+    language: settings.language,
+    open: openSocket(provider.company),
+    tools: TERMINAL_CALL_TOOLS,
+    host: {
+      instructions: (earlier) =>
+        terminalCallInstructions({
+          agent,
+          pane: found.pane.name,
+          project: path.basename(found.cwd) || found.cwd,
+          branch,
+          screen: link.latest,
+          working: link.working(),
+          now: Date.now(),
+          language: callLanguage(callSettings(store.getSettings().voice?.call).language),
+          earlier
+        }),
+      startTask: (task) => link.send(task),
+      checkWork: () => link.check(),
+      remember: () => 'Nothing is kept from this call.',
+      tool: (name, args) => (name === 'press_keys' ? link.press(args.keys) : null),
+      taskNote: (task, ok, result) =>
+        `(Not from the user — ${agent} ${ok ? 'stopped working on' : 'stopped before finishing'} "${task.length > 200 ? `${task.slice(0, 199)}…` : task}". ${result}) Tell the user in a sentence or two what it did or found. If it's asking something, say the choice in plain words and ask what to do.`,
+      record: () => null,
+      emit,
+      now: () => Date.now()
+    }
+  })
+
+  const timer = setInterval(() => link.tick(), 500)
+  timer.unref?.()
+  const release = hangUpWithWindow(sender, call)
+  active = {
+    call,
+    workerId: null,
+    stopObserving: () => {
+      clearInterval(timer)
+      link.close()
+    },
+    sender,
+    release
+  }
+  call.start()
+  return { ok: true, callId, providerId: provider.id, voice, startedAt: Date.now() }
+}
+
 function startCall(ctx: FeatureContext, workerId: string, sender: WebContents | null): CallStartResult {
   const service = workersService()
   // Workers moved to a worker computer run there; this engine is idle and its tasks would never run.
@@ -139,19 +300,9 @@ function startCall(ctx: FeatureContext, workerId: string, sender: WebContents | 
   const engine = service?.engine
   const worker = engine?.get(workerId)
   if (!engine || !worker) return { ok: false, reason: 'failed', error: 'That worker no longer exists.' }
-  const settings = callSettings(store.getSettings().voice?.call)
-  const providerId = pickCallProvider(settings, (id) => Boolean(keyFor(id)))
-  const provider = callProvider(providerId)
-  const key = providerId ? keyFor(providerId) : undefined
-  if (!provider || !key) {
-    return {
-      ok: false,
-      reason: 'no-key',
-      error: settings.providerId
-        ? `Voice chat is set to ${callProvider(settings.providerId)?.company}, and no key for it is linked. Link one in Settings → Voice.`
-        : 'Voice chat needs an xAI or OpenAI API key. Link one in Settings → Voice.'
-    }
-  }
+  const picked = pickProvider()
+  if (!picked.ok) return picked
+  const { settings, provider, key } = picked
   endActive()
 
   const callId = randomUUID()
@@ -200,19 +351,7 @@ function startCall(ctx: FeatureContext, workerId: string, sender: WebContents | 
   })
 
   // The window that holds the microphone going away is a hang-up.
-  const hangUp = (): void => {
-    if (active?.call === call) endActive()
-  }
-  const onNavigate = (details: { isMainFrame?: boolean; isSameDocument?: boolean }): void => {
-    if (details?.isMainFrame !== false && !details?.isSameDocument) hangUp()
-  }
-  sender?.once('destroyed', hangUp)
-  sender?.on('did-start-navigation', onNavigate as never)
-  const release = (): void => {
-    if (!sender || sender.isDestroyed()) return
-    sender.removeListener('destroyed', hangUp)
-    sender.removeListener('did-start-navigation', onNavigate as never)
-  }
+  const release = hangUpWithWindow(sender, call)
 
   active = { call, workerId, stopObserving, sender, release }
   call.start()
@@ -307,6 +446,15 @@ export const voiceCallFeature: Feature = {
         return startCall(ctx, workerId, event.sender)
       } catch (error) {
         return { ok: false, reason: 'failed', error: (error as Error).message } satisfies CallStartResult
+      }
+    })
+    // From the ADE: a call with the coding agent in one of its terminals.
+    ipcMain.handle('call:start-terminal', async (event, paneId: unknown): Promise<CallStartResult> => {
+      if (typeof paneId !== 'string' || !paneId) return { ok: false, reason: 'failed', error: 'No terminal to call.' }
+      try {
+        return await startTerminalCall(ctx, paneId, event.sender)
+      } catch (error) {
+        return { ok: false, reason: 'failed', error: (error as Error).message }
       }
     })
     // Microphone audio, many times a second: a one-way message, not a request.

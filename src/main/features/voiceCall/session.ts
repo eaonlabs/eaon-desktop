@@ -34,17 +34,25 @@ export interface SocketHandlers {
 
 export type OpenCallSocket = (url: string, headers: Record<string, string>, handlers: SocketHandlers) => CallSocket
 
-/** The worker side of a call, as the feature wires it to the engine. */
+/**
+ * The other side of a call, as the feature wires it: a worker's engine, or a
+ * terminal in the ADE with a coding agent in it (voiceCall/terminalCall.ts).
+ */
 export interface CallHost {
   /** The voice's instructions, built fresh (memory may have changed), with what was said earlier when restarting. */
   instructions(earlier: VoiceCallLine[]): string
-  /** Hands a task to the worker; returns the mail id its turn will report. */
+  /** Hands a task over (start_task, or send_to_agent); returns the id taskFinished is later called with. */
   startTask(task: string, context: string): string
-  checkWork(): string
+  /** check_work, or read_screen (a terminal's screen is read asynchronously). */
+  checkWork(): string | Promise<string>
   remember(note: string): string
   record(record: VoiceCallRecord): string | null
   emit(event: CallEvent): void
   now(): number
+  /** A tool of this host's own (press_keys); its JSON output, or null for one it doesn't have. */
+  tool?(name: string, args: Record<string, unknown>): string | null
+  /** What the voice is told when a task ends, in place of the worker's note. */
+  taskNote?(task: string, ok: boolean, result: string): string
 }
 
 export interface CallOptions {
@@ -59,6 +67,8 @@ export interface CallOptions {
   language: string
   open: OpenCallSocket
   host: CallHost
+  /** The voice's tools: a worker's unless the call names others. */
+  tools?: readonly unknown[]
 }
 
 interface ServerEvent {
@@ -154,7 +164,15 @@ export class RealtimeCall {
 
   private configure(): void {
     const instructions = this.options.host.instructions(this.restarting || this.lines.length > 0 ? this.lines : [])
-    this.send(callSessionUpdate(this.options.provider.id, { instructions, voice: this.options.voice, speed: this.options.speed, language: this.options.language }))
+    this.send(
+      callSessionUpdate(this.options.provider.id, {
+        instructions,
+        voice: this.options.voice,
+        speed: this.options.speed,
+        language: this.options.language,
+        ...(this.options.tools ? { tools: this.options.tools } : {})
+      })
+    )
   }
 
   /** A line of microphone audio: PCM16 mono at 24 kHz. */
@@ -237,7 +255,8 @@ export class RealtimeCall {
     this.options.host.emit({ callId: this.id, kind: 'task', task: task.task, status: outcome.ok ? 'done' : 'failed' })
     const result = outcome.text.trim() ? clipText(outcome.text.trim(), 1500) : outcome.ok ? 'It finished without saying more.' : 'It stopped before finishing.'
     this.tell(
-      `(Not from the user — a note from your working self: the task "${clipText(task.task, 200)}" ${outcome.ok ? 'is done' : "didn't finish"}. What it reported: ${result}) Tell the user how it went, in a sentence or two.`
+      this.options.host.taskNote?.(task.task, outcome.ok, result) ??
+        `(Not from the user — a note from your working self: the task "${clipText(task.task, 200)}" ${outcome.ok ? 'is done' : "didn't finish"}. What it reported: ${result}) Tell the user how it went, in a sentence or two.`
     )
   }
 
@@ -384,8 +403,10 @@ export class RealtimeCall {
     let result: string
     try {
       switch (name) {
-        case 'start_task': {
-          const task = typeof args.task === 'string' ? args.task.trim() : ''
+        case 'start_task':
+        case 'send_to_agent': {
+          const given = name === 'send_to_agent' ? args.message : args.task
+          const task = typeof given === 'string' ? given.trim() : ''
           if (!task) {
             result = output({ ok: false, error: 'Say what the task is.' })
             break
@@ -397,8 +418,19 @@ export class RealtimeCall {
           break
         }
         case 'check_work':
-          result = output({ ok: true, status: host.checkWork() })
+        case 'read_screen': {
+          const status = host.checkWork()
+          if (typeof status !== 'string') {
+            // A terminal's screen takes a moment to read: answered when it has been.
+            void status
+              .then((text) => output({ ok: true, status: text }))
+              .catch((error: Error) => output({ ok: false, error: error.message }))
+              .then((text) => this.answerTool(callId, text, true, true))
+            return
+          }
+          result = output({ ok: true, status })
           break
+        }
         case 'remember': {
           const note = typeof args.note === 'string' ? args.note.trim() : ''
           result = note ? output({ ok: true, note: host.remember(note) }) : output({ ok: false, error: 'Nothing to remember.' })
@@ -409,14 +441,22 @@ export class RealtimeCall {
           result = output({ ok: true })
           break
         default:
-          result = output({ ok: false, error: `There is no ${name} tool.` })
+          result = host.tool?.(name, args) ?? output({ ok: false, error: `There is no ${name} tool.` })
       }
     } catch (error) {
       result = output({ ok: false, error: (error as Error).message })
     }
-    this.send({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: callId, output: result } })
     // Hanging up needs no more words; anything else, the voice carries on once this reply ends.
-    if (name !== 'end_call') this.followUp = true
+    this.answerTool(callId, result, name !== 'end_call')
+  }
+
+  private answerTool(callId: string, result: string, carryOn: boolean, late = false): void {
+    if (this.ended) return
+    this.send({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: callId, output: result } })
+    if (!carryOn) return
+    this.followUp = true
+    // An answer that came after its reply ended has no response.done left to carry the voice on.
+    if (late) this.flush()
   }
 
   /** What was said so far, for a task handed over mid-call. */

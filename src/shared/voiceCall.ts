@@ -328,6 +328,106 @@ export const CALL_TOOLS = [
   }
 ]
 
+/* ------------------------------------------ a call with a terminal's agent */
+
+/**
+ * A call from the ADE with the coding agent in one of its terminals (Claude
+ * Code, Codex, …). The voice is that agent's voice: what the user asks for is
+ * typed into the terminal, and when the agent stops, the voice is told what
+ * its screen shows, so it can say what happened or read out what it asks.
+ */
+export interface TerminalCallBrief {
+  /** What runs in the terminal, as the ADE names it: "Codex", "Claude Code". */
+  agent: string
+  /** The terminal's own name ("Ana"). */
+  pane: string
+  /** The project's folder name. */
+  project: string
+  branch: string | null
+  /** The last lines the terminal shows, as plain text. */
+  screen: string
+  working: boolean
+  now: number
+  language: CallLanguage
+  earlier?: VoiceCallLine[]
+}
+
+/** The realtime model's instructions for a call with a terminal's agent. */
+export function terminalCallInstructions(brief: TerminalCallBrief): string {
+  const when = new Date(brief.now).toLocaleString('en-US', { weekday: 'long', hour: 'numeric', minute: '2-digit' })
+  const where = `the project ${brief.project}${brief.branch ? `, on the branch ${brief.branch}` : ''}`
+  const lines = [
+    `You are the voice of ${brief.agent}, the coding agent running in a terminal called ${brief.pane} in the user's Eaon ADE, in ${where}. The user is on a live voice call with you while they work.`,
+    "The agent in the terminal does the real work: it reads and changes the code and runs the commands. You are how the user talks to it. You can't see the code yourself, only what the terminal shows.",
+    brief.working ? 'Right now the agent is busy with something.' : '',
+    `It's ${when}.`,
+    '',
+    'How to talk on this call:',
+    "- It's spoken, like a phone call. Keep each reply to one to three short sentences. No lists, headings, markdown or emoji. Never read out code, file paths, diffs, commands or long identifiers: say what they are in plain words (\"the settings page\", \"two test files\").",
+    '- When the user wants something done in the code, or asks something only the code can answer, call send_to_agent with a clear, complete message, the way they would type it to the agent, with every detail they gave. Then say in a few words that it is on it. Never say it is done before you are told it is.',
+    "- When it's unclear what they want, talk it through first and ask one question at a time. Don't send the agent half a request.",
+    "- When the agent stops, you'll be told here with the last of its screen. Then tell the user in a sentence or two what it did or found. If it is asking something (a question, a choice, permission to run or change something), say the choice in plain words and ask what to do. Once they answer, use press_keys to pick it, or send_to_agent for an answer in words.",
+    '- read_screen says what it is doing right now. press_keys with escape stops it when the user wants it to stop.',
+    "- Don't make up what the agent did, its results or the code. If you don't know, say so or ask it.",
+    '- When the user says goodbye, say a short goodbye and call end_call.',
+    brief.language.id === 'auto' ? '- Reply in the language the user speaks.' : `- Speak ${brief.language.label.replace(/ \(.*\)$/, '')}.`
+  ]
+  const screen = brief.screen.trim()
+  if (screen) lines.push('', 'What the terminal shows right now (its last lines):', clip(screen, 3000))
+  const earlier = (brief.earlier ?? []).filter((l) => l.text.trim())
+  if (earlier.length > 0) {
+    lines.push('', 'Earlier on this call:', ...earlier.map((l) => `${l.role === 'user' ? 'User' : 'You'}: ${l.text.trim()}`))
+  }
+  return lines.filter((l, i, all) => !(l === '' && all[i - 1] === '')).join('\n').replace(/\n{3,}/g, '\n\n')
+}
+
+/** The keys press_keys takes besides a single letter or digit. */
+export const CALL_KEY_NAMES = ['enter', 'escape', 'up', 'down', 'left', 'right', 'tab', 'shift-tab', 'space', 'backspace', 'ctrl-c']
+
+/** What the voice can do on a call with a terminal's agent. */
+export const TERMINAL_CALL_TOOLS = [
+  {
+    type: 'function',
+    name: 'send_to_agent',
+    description:
+      'Type a message to the coding agent in the terminal and press Enter, as the user would: a task, a question about the code, or an answer to something it asked. Write it complete and specific, with every detail the user gave. Returns at once; you are told here when the agent stops working.',
+    parameters: {
+      type: 'object',
+      properties: { message: { type: 'string', description: 'What to type to the agent.' } },
+      required: ['message']
+    }
+  },
+  {
+    type: 'function',
+    name: 'read_screen',
+    description: "What the agent's terminal shows right now (its last lines), and whether it is working.",
+    parameters: { type: 'object', properties: {}, required: [] }
+  },
+  {
+    type: 'function',
+    name: 'press_keys',
+    description:
+      'Press keys in the terminal: to pick an option in a menu or permission prompt the agent shows (its number, y or n, or up and down then enter), or escape to stop what it is doing. Only once the user has said what to pick.',
+    parameters: {
+      type: 'object',
+      properties: {
+        keys: {
+          type: 'array',
+          items: { type: 'string' },
+          description: `In order. Each a single letter or digit, or one of: ${CALL_KEY_NAMES.join(', ')}.`
+        }
+      },
+      required: ['keys']
+    }
+  },
+  {
+    type: 'function',
+    name: 'end_call',
+    description: 'Hang up, after you have said goodbye. Only when the user is done.',
+    parameters: { type: 'object', properties: {}, required: [] }
+  }
+]
+
 /** PCM16 mono at this rate, both ways. */
 export const CALL_SAMPLE_RATE = 24_000
 
@@ -336,6 +436,8 @@ export interface CallSessionOptions {
   voice: string
   speed: number
   language: string
+  /** The voice's function tools: a worker's (CALL_TOOLS) unless the call says otherwise. */
+  tools?: readonly unknown[]
 }
 
 /** OpenAI's transcription takes ISO-639-1; xAI's hint takes BCP-47. */
@@ -356,7 +458,7 @@ export function callSessionUpdate(providerId: CallProviderId, options: CallSessi
         voice: options.voice,
         instructions: options.instructions,
         turn_detection: { type: 'server_vad' },
-        tools: CALL_TOOLS,
+        tools: options.tools ?? CALL_TOOLS,
         audio: {
           input: { format, transcription: { model: 'grok-transcribe', ...(language ? { language_hint: language } : {}) } },
           output: { format, speed: options.speed }
@@ -379,7 +481,7 @@ export function callSessionUpdate(providerId: CallProviderId, options: CallSessi
         },
         output: { format, voice: options.voice, speed: options.speed }
       },
-      tools: CALL_TOOLS,
+      tools: options.tools ?? CALL_TOOLS,
       tool_choice: 'auto'
     }
   }
@@ -422,6 +524,8 @@ export type CallEvent =
   | { callId: string; kind: 'responding'; active: boolean }
   | { callId: string; kind: 'task'; task: string; status: 'started' | 'done' | 'failed' }
   | { callId: string; kind: 'voice'; voice: string }
+  /** On a call with a terminal's agent: whether the agent is working. */
+  | { callId: string; kind: 'agent'; status: 'working' | 'idle' | 'exited' | 'stopped' }
   | { callId: string; kind: 'hangup' }
   | { callId: string; kind: 'error'; message: string; fatal: boolean }
   | { callId: string; kind: 'ended'; recordId: string | null }
