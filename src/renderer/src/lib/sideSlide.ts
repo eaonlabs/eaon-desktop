@@ -62,8 +62,8 @@ export function useSideSlide(ref: RefObject<HTMLElement | null>, enter: boolean,
   }, [ref, closing])
 }
 
-/** How long the slide out takes: the panel is kept this long after it closes (App, usePresence). */
-export const SIDE_SLIDE_OUT_MS = 240
+/** How long a closed panel is kept: a little past its slide out (220ms in pages.css), so the last frame is drawn before it goes. */
+export const SIDE_SLIDE_OUT_MS = 280
 
 function slides(): boolean {
   if (document.body.dataset.reduceMotion === 'on') return false

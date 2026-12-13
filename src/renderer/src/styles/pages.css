@@ -1889,7 +1889,7 @@ body[data-platform='linux'] .browser__tabs {
   animation: side-slide-in 300ms var(--ease) both;
 }
 .browser[data-slide='out'] {
-  animation: side-slide-out 240ms var(--ease-exit, var(--ease)) forwards;
+  animation: side-slide-out 220ms var(--ease-exit, var(--ease)) forwards;
   pointer-events: none;
 }
 @keyframes side-slide-in {
