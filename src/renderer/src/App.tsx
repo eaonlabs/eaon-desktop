@@ -30,6 +30,7 @@ import { useAdeMergedCleanup } from './components/code/mergedCleanup'
 import { LibraryPage } from './components/LibraryPage'
 import { WorkersView } from './components/workers/WorkersView'
 import { VoiceCallDock } from './components/workers/call/VoiceCallDock'
+import { IdeCallPill } from './components/code/call/IdeCall'
 import { WorkerBrowserPanel } from './components/workers/WorkerAutonomy'
 import { WorkerActivityPanel } from './components/workers/WorkerThreads'
 import { WorkerDetailsPanel } from './components/workers/WorkerDetails'
@@ -273,6 +274,8 @@ export default function App(): JSX.Element {
             {/* A voice chat with a worker floats over whatever page is open, and carries on across them. */}
             <ErrorBoundary area="voice chat" fallback={() => null}>
               <VoiceCallDock />
+              {/* A call with a terminal's agent, while the ADE's header (which has its button) isn't on screen. */}
+              {!(adeDockHere && adeCwd) && <IdeCallPill />}
             </ErrorBoundary>
           </div>
           {dock.mounted && (
