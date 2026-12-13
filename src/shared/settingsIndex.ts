@@ -140,7 +140,7 @@ export const SETTINGS_ROWS: SettingsRowEntry[] = [
   { page: "usage", title: "Install the tokn command", description: "", section: "The tokn command" },
   { page: "usage", title: "Track the coding CLIs too", description: "", section: "The tokn command" },
   { page: "usage", title: "Keep syncing when Eaon is closed", description: "", section: "The tokn command" },
-  { page: "usage-limits", title: "Ring", description: "Show both limits as two rings, or a single ring for one of them.", section: "" },
+  { page: "usage-limits", title: "Ring", description: "Show both limits as two rings, or a single ring for one of them.", section: "Drawing" },
   { page: "usage-limits", title: "Show details by default", description: "Open the details below the limits. When off, they stay behind the Details toggle; your last toggle also updates this preference.", section: "Usage popovers" },
   { page: "usage-limits", title: "Banked resets", description: "Include Codex banked resets in the details.", section: "Usage popovers" },
   { page: "usage-limits", title: "Credits and token totals", description: "Include credit balances and recent token totals (24h, 7d, 30d) in the details.", section: "Usage popovers" },
