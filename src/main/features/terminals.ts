@@ -23,7 +23,7 @@ import { adeHistory } from './ade/history'
 import { sshHosts } from './ade'
 import { remoteExec, remotePaneCommand, remotePaneKill, sshArgv, sshBinary } from './ade/ssh'
 import type { SshHost } from '@shared/adeRemote'
-import { onWorktreeRemoval } from './ade/git'
+import { onTerminalActivity, onWorktreeRemoval } from './ade/git'
 import { remoteLocation } from '@shared/adeRemote'
 import type { CodexPane } from '@shared/cliAccounts'
 import { currentPane, OTHER_AGENT_IDS, PANE_NAMES, PROMPT_ARG, privacyBlockedMessage, type HandoffRequest, type HandoffResult, type OtherAgentId, type TerminalAgent, type TerminalAgentId, type TerminalLayout, type TerminalPaneSpec, type TerminalSpawnRequest, type TerminalSpawnResult } from '@shared/terminals'
@@ -854,6 +854,8 @@ export function createTerminals(options: TerminalsOptions = {}): Feature & {
       // A session's worktree is deleted only once every shell in it is gone:
       // Windows won't delete a folder a process is in.
       onWorktreeRemoval((dir) => manager.closeIn(dir))
+      // Cleaning up merged worktrees leaves one alone while a terminal in it, in any window, is printing.
+      onTerminalActivity((dir, withinMs) => manager.activeIn(dir, withinMs))
       ipcMain.handle('terminal:spawn', (_e, req: TerminalSpawnRequest) => spawnPane(req))
       // Another agent takes over a pane's work: its conversation written into the project for it to read.
       ipcMain.handle('terminal:handoff', (_e, req: HandoffRequest) => handOff(req))

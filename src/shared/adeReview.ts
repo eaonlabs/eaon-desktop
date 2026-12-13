@@ -313,6 +313,10 @@ export interface BranchPr {
   checks: 'passed' | 'failed' | 'pending' | null
   /** APPROVED, CHANGES_REQUESTED, REVIEW_REQUIRED, or '' */
   reviewDecision: string
+  /** The commit its branch was at on GitHub (`headRefOid`), when gh said. */
+  head?: string
+  /** When it was merged, ms; only on a merged one, when gh said. */
+  mergedAt?: number
 }
 
 export function branchPrOf(pr: PullRequestInfo): BranchPr {
@@ -332,10 +336,12 @@ const STATE_RANK: Record<BranchPr['state'], number> = { OPEN: 2, MERGED: 1, CLOS
 
 /**
  * Each branch's pull request, from `gh pr list --state all --json
- * number,title,url,state,isDraft,headRefName,isCrossRepository,headRepositoryOwner,reviewDecision,statusCheckRollup`:
+ * number,title,url,state,isDraft,headRefName,headRefOid,mergedAt,isCrossRepository,headRepositoryOwner,reviewDecision,statusCheckRollup`:
  * an open one before a merged one before a closed one, then the newest. One
  * from a fork counts only when the fork is `owner`'s (the owner of the
  * repository's origin): someone else's fork can have a branch of the same name.
+ * Its head commit and when it merged say what a merged worktree may be
+ * cleaned up after (shared/adeCleanup.ts).
  */
 export function branchPrsFromGh(raw: unknown, owner: string | null): Record<string, BranchPr> {
   const out: Record<string, BranchPr> = {}
@@ -352,6 +358,9 @@ export function branchPrsFromGh(raw: unknown, owner: string | null): Record<stri
     const info = prFromGh(v)
     if (!info) continue
     const pr = branchPrOf(info)
+    if (typeof v.headRefOid === 'string' && /^[0-9a-f]{40}$/i.test(v.headRefOid)) pr.head = v.headRefOid.toLowerCase()
+    const mergedAt = pr.state === 'MERGED' && typeof v.mergedAt === 'string' ? Date.parse(v.mergedAt) : NaN
+    if (Number.isFinite(mergedAt)) pr.mergedAt = mergedAt
     const held = out[branch]
     const rank = STATE_RANK[pr.state] - (held ? STATE_RANK[held.state] : -1)
     if (rank > 0 || (rank === 0 && pr.number > held!.number)) out[branch] = pr

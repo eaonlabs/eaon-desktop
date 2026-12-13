@@ -235,6 +235,7 @@ export const defaultSettings: Settings = {
     blurAmount: 10,
     appBefore: null,
     autoSleepMinutes: 0,
+    cleanMergedWorktrees: false,
     dictation: {
       enabled: true,
       key: 'AltRight',
