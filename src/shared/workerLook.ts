@@ -16,6 +16,8 @@ export interface ShapeSpec {
   path: string
   /** Eye centres, left then right, and the eyes' size against the round body's. */
   eyes: { x: [number, number]; y: number; scale: number }
+  /** Degrees the whole face sits turned, eyes and all: a square-ish body looks set down casually rather than stamped. */
+  tilt?: number
 }
 
 const round = (n: number): string => (Math.round(n * 100) / 100).toString()
@@ -60,13 +62,15 @@ export const WORKER_SHAPES: ShapeSpec[] = [
     id: 'blob',
     label: 'Blob',
     path: 'M 52 4 C 80 2 98 22 96 50 C 94 76 78 96 50 96 C 22 96 2 80 4 52 C 6 22 24 6 52 4 Z',
-    eyes: { x: [34, 66], y: 42, scale: 0.98 }
+    eyes: { x: [34, 66], y: 42, scale: 0.98 },
+    tilt: -10
   },
   {
     id: 'bun',
     label: 'Bun',
     path: 'M 50 4 C 86 4 96 14 96 50 C 96 86 86 96 50 96 C 14 96 4 86 4 50 C 4 14 14 4 50 4 Z',
-    eyes: { x: [33, 67], y: 42, scale: 1 }
+    eyes: { x: [33, 67], y: 42, scale: 1 },
+    tilt: -12
   },
   {
     id: 'capsule',

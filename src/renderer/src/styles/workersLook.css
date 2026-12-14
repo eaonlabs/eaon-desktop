@@ -1396,6 +1396,20 @@ body[data-see-through='on'] .app[data-look='workers'] .worker-pill {
   background: color-mix(in srgb, var(--fg) 6%, transparent);
   color: var(--text-2);
 }
+/* Files added to a message: their row lines up with + under it, not 8px in
+   from it as in Chat's box, and each chip's corners follow the box's own
+   (its 22px less the 9px it sits in), so the chip nests in the corner. */
+.app[data-look='workers'] .composer--worker .composer__attachments {
+  padding: 0 0 8px;
+}
+.app[data-look='workers'] .composer--worker .attachment-chip {
+  height: 28px;
+  padding: 0 4px 0 10px;
+  border-radius: 13px;
+}
+.app[data-look='workers'] .composer--worker .attachment-chip__remove {
+  border-radius: 50%;
+}
 
 /* ---------------------------------------------------------------- Details panel */
 
@@ -2034,4 +2048,87 @@ body[data-reduce-motion='on'] :is(.ws-expand, .ws-form__foot) {
 }
 .app[data-look='workers'] .running-now:hover {
   background: var(--surface-3);
+}
+
+/* ---------------------------------------------------------------- A worker's side: one capsule */
+
+/* Activity, Browser and Details are three views of the one side beside the
+   conversation, so they sit in one capsule (WorkerActions) instead of three
+   ringed buttons: a quiet track, the open one lit. More stands next to it
+   as a bare icon. */
+.wk-side-switch {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 36px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--wk-hair, var(--border-soft));
+  -webkit-app-region: no-drag;
+}
+.wk-side-switch__btn {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+  transition:
+    background-color 160ms var(--ease),
+    color 160ms var(--ease);
+}
+.wk-side-switch__btn:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.wk-side-switch__btn[data-active] {
+  background: var(--active);
+  color: var(--text);
+}
+.wk-side-switch__btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.worker-actions .icon-btn.wk-more,
+.app[data-look='workers'] .worker-actions .icon-btn.wk-more {
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-3);
+}
+.worker-actions .icon-btn.wk-more:hover,
+.app[data-look='workers'] .worker-actions .icon-btn.wk-more:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+body[data-see-through='on'] .wk-side-switch {
+  background: var(--glass-float);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+body[data-see-through='on'] .worker-actions .icon-btn.wk-more:not(:hover) {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* The Details, Library and Memory tabs sit in a track of their own, a
+   capsule like the top bar's, so the lit tab has something to sit in. Bare,
+   the row had no shape: with See-through its glass edge drew a flat line
+   under the tabs, with the lit one's rounded pill sitting on it. */
+.app[data-look='workers'] .worker-details__tabs .segment {
+  padding: 3px;
+  border-radius: var(--r-pill);
+}
+/* With See-through the track is glass instead (seeThrough.css). */
+body:not([data-see-through='on']) .app[data-look='workers'] .worker-details__tabs .segment {
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--wk-hair, var(--border-soft));
+}
+.app[data-look='workers'] .worker-details__tabs .segment__item {
+  border-radius: var(--r-pill);
 }

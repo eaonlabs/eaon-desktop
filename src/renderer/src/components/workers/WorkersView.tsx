@@ -698,41 +698,47 @@ function WorkerActions({ worker }: { worker: Worker }): JSX.Element {
 
   return (
     <div className="chat-header__actions worker-actions">
+      {/*
+        What shows beside the conversation: its runs, its browser or its
+        details, one at a time. One capsule rather than three buttons, since
+        they're three views of the same side; the lit one is open, and
+        pressing it again closes the side.
+      */}
+      <div className="wk-side-switch" role="group" aria-label="Beside the conversation">
+        <button
+          className="wk-side-switch__btn"
+          aria-label="Activity"
+          data-active={activityOpen || undefined}
+          aria-pressed={activityOpen}
+          onClick={() => setActivityOpen(!activityOpen)}
+          title={`Every run ${worker.name} made: what woke it, how it went, and Retry`}
+        >
+          <History size={15} strokeWidth={1.9} />
+        </button>
+        <button
+          className="wk-side-switch__btn"
+          data-active={browserOpen || undefined}
+          aria-label="Browser"
+          aria-pressed={browserOpen}
+          onClick={() => (browserOpen ? setBrowser(null, worker.id) : setBrowser(worker.id))}
+          title={browserOpen ? `Close ${worker.name}’s browser` : `Watch ${worker.name}’s own browser live, or take control to help it`}
+        >
+          <MonitorPlay size={15} strokeWidth={1.9} />
+        </button>
+        {/* Who it is, what it's doing, its routines, model and memory: pause, check in and edit live there too. */}
+        <button
+          className="wk-side-switch__btn"
+          aria-label="Details"
+          data-active={detailsShown || undefined}
+          aria-pressed={detailsShown}
+          onClick={() => setDetailsOpen(!detailsShown)}
+          title={detailsShown ? 'Hide details' : `${worker.name}’s details: status, routines, model and memory`}
+        >
+          <PanelRight size={15} strokeWidth={1.9} />
+        </button>
+      </div>
       <button
-        className="header-btn"
-        aria-label="Activity"
-        data-active={activityOpen || undefined}
-        aria-pressed={activityOpen}
-        onClick={() => setActivityOpen(!activityOpen)}
-        title={`Every run ${worker.name} made: what woke it, how it went, and Retry`}
-      >
-        <History size={14} strokeWidth={1.9} />
-        <span>Activity</span>
-      </button>
-      <button
-        className="header-btn"
-        data-active={browserOpen || undefined}
-        aria-label="Browser"
-        onClick={() => (browserOpen ? setBrowser(null, worker.id) : setBrowser(worker.id))}
-        title={browserOpen ? `Close ${worker.name}’s browser` : `Watch ${worker.name}’s own browser live, or take control to help it`}
-      >
-        <MonitorPlay size={14} strokeWidth={1.9} />
-        <span>Browser</span>
-      </button>
-      {/* Who it is, what it's doing, its routines, model and memory: pause, check in and edit live there too. */}
-      <button
-        className="header-btn"
-        aria-label="Details"
-        data-active={detailsShown || undefined}
-        aria-pressed={detailsShown}
-        onClick={() => setDetailsOpen(!detailsShown)}
-        title={detailsShown ? 'Hide details' : `${worker.name}’s details: status, routines, model and memory`}
-      >
-        <PanelRight size={14} strokeWidth={1.9} />
-        <span>Details</span>
-      </button>
-      <button
-        className="icon-btn"
+        className="icon-btn wk-more"
         aria-label="More"
         title="More"
         onClick={(e) => {

@@ -191,11 +191,24 @@ It downloads the newest installer, checks it against the release's SHA-512,
 installs Eaon for your user and opens it. From then on Eaon opens from the Start
 menu or desktop like any app.
 
+On Linux, including Raspberry Pi OS, one line picks the right package for your
+distribution and processor and installs it:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/eaonlabs/eaon-desktop/main/scripts/install.sh | sh
+```
+
+It checks the download against the release's SHA-512 and installs it with your
+package manager (apt, dnf, zypper or pacman), so the libraries Eaon needs come
+with it. On any other distribution, or without sudo, it installs the AppImage
+for your user, with a launcher in the app menu.
+
 | Platform | Download | Notes |
 | --- | --- | --- |
 | **macOS** 12+ | `Eaon-<version>.dmg` | Open it and drag Eaon to Applications. Signed and notarized. |
 | **Windows** 10+ (x64, arm64) | `Eaon-<version>-setup.exe` | Installs for your user, with no administrator prompt. |
-| **Linux** (x64, arm64) | `.deb`, `.pacman`, `.rpm` or `.AppImage` | Ubuntu 22.04+ and Debian 12 (`.deb`), Arch, Omarchy, EndeavourOS and Manjaro (`.pacman`), Fedora and openSUSE (`.rpm`), anything else (`.AppImage`). X11 and Wayland, Hyprland included. |
+| **Linux** (x64, arm64) | `.deb`, `.pacman`, `.rpm` or `.AppImage` | Ubuntu 22.04+, Debian 12+ and 64-bit Raspberry Pi OS (`.deb`), Arch, Omarchy, EndeavourOS and Manjaro (`.pacman`), Fedora and openSUSE (`.rpm`), anything else (`.AppImage`). X11 and Wayland, Hyprland included. |
+| **Linux** (32-bit Arm) | `_armhf.deb` or `-armv7l.AppImage` | 32-bit Raspberry Pi OS (Bookworm or newer) on a Pi 2, 3, 4, 5 or Zero 2 W, and other armhf systems. |
 
 <details>
 <summary>Platform notes</summary>
@@ -206,19 +219,28 @@ menu or desktop like any app.
   Microsoft's [Visual C++ Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe)
   ([arm64](https://aka.ms/vs/17/release/vc_redist.arm64.exe)), which most PCs
   already have.
-- **Linux:** install the package for your distribution, which brings in the
-  libraries Eaon needs:
-  - Ubuntu and Debian: `sudo apt install ./eaon-desktop_<version>_<arch>.deb`.
+- **Linux:** the one-line installer above does all of this. By hand, install
+  the package for your distribution, which brings in the libraries Eaon needs:
+  - Ubuntu, Debian and Raspberry Pi OS: `sudo apt install ./eaon-desktop_<version>_<arch>.deb`.
     It also installs an AppArmor profile, which Ubuntu 23.10 and later need
     before Chromium's sandbox will start.
+  - Raspberry Pi OS: the 64-bit system takes the `arm64` .deb and the 32-bit
+    one the `armhf` .deb (`dpkg --print-architecture` says which you have;
+    a Pi 4 or 5 on 32-bit Raspberry Pi OS still needs the `armhf` one). A Pi
+    with 4 GB of memory or more is comfortable; local models want 8 GB. The
+    Pi Zero and Pi 1 (ARMv6) can't run Electron apps.
   - Arch and its derivatives (Omarchy, EndeavourOS, Manjaro):
-    `sudo pacman -U eaon-desktop-<version>-<arch>.pacman`.
+    `sudo pacman -U eaon-desktop-<version>.pacman` on a PC, or
+    `eaon-desktop-<version>-aarch64.pacman` on 64-bit Arm. The .deb doesn't
+    install on these: opening it says it can't be displayed.
   - Fedora and openSUSE: `sudo dnf install ./eaon-desktop-<version>.<arch>.rpm`
-    (or `sudo zypper install`).
+    (or `sudo zypper install --allow-unsigned-rpm ./eaon-desktop-<version>.<arch>.rpm`).
   - Anywhere else, the AppImage:
     `chmod +x Eaon-<version>-<arch>.AppImage && ./Eaon-<version>-<arch>.AppImage`.
     It needs FUSE, which a fresh Arch install doesn't have
     (`sudo pacman -S fuse3`); without it, run it with `--appimage-extract-and-run`.
+    Eaon needs glibc, as every Electron app does, so not Alpine or other musl
+    systems (a glibc distrobox works).
 
   To remove a package, use the same package manager (`sudo pacman -R eaon-desktop`,
   `sudo dnf remove eaon-desktop`, `sudo apt remove eaon-desktop`). Your chats and

@@ -7,7 +7,7 @@ import { isVideoWallpaper, type AppIcon, type EffortStyle, type Glass, type Liqu
 import { GLASS_CLEAR_BLUR, GLASS_DEFAULT } from '@shared/glass'
 import { THEMES, releaseAde, themePatch, type Palette, type Theme } from '../../../lib/themes'
 import { isMac } from '../../../lib/platform'
-import { desktopKnown as knowsDesktop, wallpaperOf, wallpaperSource, wallpaperVideoUrl } from '@shared/wallpaper'
+import { desktopKnown as knowsDesktop, liveWallpaperOf, wallpaperOf, wallpaperSource, wallpaperVideoUrl } from '@shared/wallpaper'
 import { styleInfo } from '../../seeThrough/styles'
 import { EaonWallpapers, WallpaperStyles } from './WallpaperStyles'
 import defaultIcon from '../../../assets/app-icons/default.png'
@@ -348,6 +348,8 @@ function SeeThroughSection(): JSX.Element | null {
   const style = see.style ?? (see.texture ? 'halftone' : 'photo')
   const desktopKnown = knowsDesktop(window.api.platform)
   const from = wallpaperSource(see, window.api.platform)
+  /** One of Eaon's live wallpapers: it plays, and it is characters already, so it has no style. */
+  const live = from === 'eaon' && liveWallpaperOf(see.wallpaper) !== null
   const set = (patch: Partial<typeof see>): void => void patchSettings({ appearance: { seeThrough: { ...see, ...patch } } })
 
   const choose = async (): Promise<void> => {
@@ -381,7 +383,9 @@ function SeeThroughSection(): JSX.Element | null {
                   ? 'A video of your own, filling the screen'
                   : 'A picture of your own, filling the screen'
                 : from === 'eaon'
-                  ? 'One of Eaon’s, in its light or dark version to go with the theme'
+                  ? live
+                    ? 'One of Eaon’s, drawn live: creatures made of characters swim across it. Light or dark to go with the theme'
+                    : 'One of Eaon’s, in its light or dark version to go with the theme'
                   : desktop && !desktop.readable
                     ? `Your desktop’s picture${desktop.name ? ` (${desktop.name})` : ''} can’t be found or read, so Eaon’s ${wallpaperOf(undefined).name} stands in. If an app draws your desktop, like a live wallpaper, choose Custom and pick its picture or video`
                     : 'Your desktop’s wallpaper, lined up with the screen'
@@ -422,6 +426,11 @@ function SeeThroughSection(): JSX.Element | null {
             <Switch label="Play the video" checked={see.videoPlays !== false} onChange={(videoPlays) => set({ videoPlays })} />
           </Row>
         )}
+        {live && see.enabled && (
+          <Row title="Play the animation" description="The creatures swim while Eaon is on screen. They hold still while Eaon is hidden, and with Reduce motion on">
+            <Switch label="Play the animation" checked={see.videoPlays !== false} onChange={(videoPlays) => set({ videoPlays })} />
+          </Row>
+        )}
         {see.enabled && (
           <>
             <Row title="Keep text readable" description="Softens a busy wallpaper behind the text and tones down its brightest (or darkest) parts, only as much as it needs, so the text is always easy to read">
@@ -436,15 +445,19 @@ function SeeThroughSection(): JSX.Element | null {
             <Row title="Fade out" description="Keep the wallpaper sharp at the top of the window and blur it, a little darker, toward the bottom, where you read and type">
               <Switch label="Fade out" checked={see.fade === true} onChange={(fade) => set({ fade })} />
             </Row>
-            <Row title="Style" description={styleInfo(style).hint} />
-            <WallpaperStyles
-              value={style}
-              tint={see.tint}
-              video={video}
-              source={from === 'custom' ? (see.custom ?? 'custom') : from === 'eaon' ? `eaon:${wallpaperOf(see.wallpaper).id}` : 'desktop'}
-              // `texture` follows along for builds from before `style`.
-              onChange={(next) => set({ style: next, texture: next === 'halftone' })}
-            />
+            {!live && (
+              <>
+                <Row title="Style" description={styleInfo(style).hint} />
+                <WallpaperStyles
+                  value={style}
+                  tint={see.tint}
+                  video={video}
+                  source={from === 'custom' ? (see.custom ?? 'custom') : from === 'eaon' ? `eaon:${wallpaperOf(see.wallpaper).id}` : 'desktop'}
+                  // `texture` follows along for builds from before `style`.
+                  onChange={(next) => set({ style: next, texture: next === 'halftone' })}
+                />
+              </>
+            )}
           </>
         )}
       </Card>

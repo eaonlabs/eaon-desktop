@@ -60,7 +60,7 @@ export const SETTINGS_PAGES: SettingsPageEntry[] = [
 ]
 
 export const SETTINGS_ROWS: SettingsRowEntry[] = [
-  { page: "general", title: "Where the tabs go", description: "Sidebar: a row of icons at the top of the sidebar, named when you point at one. Top bar: the switch in the middle of the top bar, with each tab’s name, as before.", section: "Tabs" },
+  { page: "general", title: "Where the tabs go", description: "Sidebar: at the top of the sidebar, the tab you’re on a pill with its name, the others icons. Top bar: the switch in the middle of the top bar, with each tab’s name.", section: "Tabs" },
   { page: "general", title: "Open on launch", description: "The tab Eaon opens in", section: "Startup" },
   { page: "general", title: "Launch at login", description: "Start Eaon in the background when you log in, so scheduled tasks run", section: "Startup" },
   { page: "general", title: "Prevent sleep while running", description: "Keep the computer awake while the assistant works on a task", section: "Startup" },
@@ -88,6 +88,7 @@ export const SETTINGS_ROWS: SettingsRowEntry[] = [
   { page: "general", title: "Beta ready", description: "Version installs when you restart", section: "Beta updates" },
   { page: "general", title: "Couldn't get the beta", description: "", section: "Beta updates" },
   { page: "general", title: "Trading", description: "On. Restart Eaon to start the Trading desk, its tools and trading workers. The Trading desk, its tools and trading workers. Off by default", section: "" },
+  { page: "general", title: "Keep working with the lid closed", description: "While a chat, a worker or a terminal is working, or Eaon Remote is linked, your computer stays awake with its lid shut, so the work carries on and Eaon Remote can reach it", section: "" },
   { page: "general", title: "Want to be on this list?", description: "Contributions are welcome. A pull request, a fix, or a better doc all count.", section: "Credits" },
   { page: "general", title: "Hold to talk", description: "", section: "" },
   { page: "general", title: "Key", description: "Press the key to hold: Option, Command, Control or Shift on either side, a function key, or Scroll Lock, Pause, Insert or Menu. Esc keeps the one you had. Hold it on its own: pressed with another key it stays a shortcut. Esc while holding cancels.", section: "" },
@@ -109,8 +110,9 @@ export const SETTINGS_ROWS: SettingsRowEntry[] = [
   { page: "appearance", title: "Reasoning slider", description: "How the model menu’s reasoning track looks", section: "Preferences" },
   { page: "appearance", title: "Font smoothing", description: "Use native macOS font anti-aliasing", section: "Preferences" },
   { page: "appearance", title: "See-through", description: "Show a wallpaper through the window, with the panels as frosted glass over it", section: "Window" },
-  { page: "appearance", title: "Wallpaper", description: "A video of your own, filling the screen A picture of your own, filling the screen One of Eaon’s, in its light or dark version to go with the theme Your desktop’s picture can’t be found or read, so Eaon’s stands in. If an app draws your desktop, like a live wallpaper, choose Custom and pick its picture or video Your desktop’s wallpaper, lined up with the screen", section: "Window" },
+  { page: "appearance", title: "Wallpaper", description: "A video of your own, filling the screen A picture of your own, filling the screen One of Eaon’s, drawn live: creatures made of characters swim across it. Light or dark to go with the theme One of Eaon’s, in its light or dark version to go with the theme Your desktop’s picture can’t be found or read, so Eaon’s stands in. If an app draws your desktop, like a live wallpaper, choose Custom and pick its picture or video Your desktop’s wallpaper, lined up with the screen", section: "Window" },
   { page: "appearance", title: "Play the video", description: "Muted, on a loop. It holds still while Eaon is hidden, and with Reduce motion on", section: "Window" },
+  { page: "appearance", title: "Play the animation", description: "The creatures swim while Eaon is on screen. They hold still while Eaon is hidden, and with Reduce motion on", section: "Window" },
   { page: "appearance", title: "Keep text readable", description: "Softens a busy wallpaper behind the text and tones down its brightest (or darkest) parts, only as much as it needs, so the text is always easy to read", section: "Window" },
   { page: "appearance", title: "Tint", description: "How much of the theme’s colour lies over the wallpaper. Higher is easier to read. A bright wallpaper gets more on its own, so the text stays readable", section: "Window" },
   { page: "appearance", title: "Wallpaper blur", description: "How soft the wallpaper is behind the window, like frosted glass. At 0 it shows sharp", section: "Window" },

@@ -1,18 +1,15 @@
-import { memo, useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type JSX, type PointerEvent as ReactPointerEvent, type RefObject, type CSSProperties } from 'react'
+import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore, type JSX, type PointerEvent as ReactPointerEvent, type RefObject, type CSSProperties } from 'react'
 import type { WorkerMood } from '@shared/workers'
 import { shapeSpec, type WorkerShape } from '@shared/workerLook'
-import { faceTones } from './faceTones'
 import { eyePath, slitPlacement } from './eyeShapes'
 
 /**
- * A worker's face: a soft, matte,
- * stuffed-looking body in the colour and shape the user picked
- * (shared/workerLook.ts — a pebble, a ghost, a heart…), lit broadly from
- * above and going a cool violet underneath (faceTones.ts), with pillowy
- * shading along its edges and a soft shadow on the ground, and two slim,
- * dark, slanted eyes set high and to one side, glancing up at you
- * (eyeShapes.ts). Drawn on a 100×100 grid; each body shape says where its
- * eye line is (shared/workerLook.ts) and slitPlacement sets the eyes on it.
+ * A worker's face: a flat, solid body in the colour and shape the user
+ * picked (shared/workerLook.ts: a pebble, a ghost, a heart…), with no light
+ * or shadow on it, and two short, dark pill eyes set high and to one side,
+ * glancing up at you (eyeShapes.ts). Some bodies sit turned a little, eyes
+ * and all. Drawn on a 100×100 grid; each body shape says where its eye line
+ * is (shared/workerLook.ts) and slitPlacement sets the eyes on it.
  *
  * The body keeps its outline, so a face is always recognisably the same
  * face; it breathes, a scale too small to notice except as "alive", and only
@@ -164,17 +161,17 @@ export const WorkerFace = memo(function WorkerFace({
   const [breathDelay] = useState(() => `${(-Math.random() * 4.8).toFixed(2)}s`)
 
   const eye = eyeColor(color)
-  // Gradient and filter ids are per face: two faces in one colour still each need their own.
-  const uid = `wf${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
-  const tones = faceTones(color)
-  // The pillowy shading is a blur; on a small face it would only smudge.
-  const pillow = size >= PILLOW_MIN_SIZE
   // Thin strokes vanish at avatar sizes; keep them at least ~1.2px on screen.
   const lineWidth = Math.max(2.2, 120 / size)
+  // A white or pale body would melt into a light page: it gets a hairline edge (wf-edge, workers.css).
+  const pale = luminance(color) > 0.6
+  const edge = pale ? { className: 'wf-edge', strokeWidth: 1, vectorEffect: 'non-scaling-stroke' as const } : {}
   /** The body's outline as an element: the pebble is a true circle, every other shape a path. */
-  const body = (fill: string, extra: Record<string, string> = {}): JSX.Element =>
-    spec.id === 'pebble' ? <circle cx="50" cy="50" r="50" fill={fill} {...extra} /> : <path d={spec.path} fill={fill} {...extra} />
+  const body =
+    spec.id === 'pebble' ? <circle cx="50" cy="50" r="50" fill={color} {...edge} /> : <path d={spec.path} fill={color} {...edge} />
   const ring = (busy || ending !== null) && size >= RING_MIN_SIZE
+  // A white ring (or heart, or sweat bead) would vanish beside a white body on a light page.
+  const ringColor = pale ? '#8e8e93' : color
   // Between 2 and 3px on screen whatever the size, within reason.
   const ringWidth = Math.min(4.5, Math.max(3, 280 / size))
 
@@ -212,51 +209,9 @@ export const WorkerFace = memo(function WorkerFace({
       aria-label={title ?? `${mood} face${busy ? ', working' : ''}${attention ? ', needs you' : ''}`}
     >
       {title && <title>{title}</title>}
-      <defs>
-        {/* The body: a broad pale light across the top, the colour through the middle, a cool shade underneath. */}
-        <radialGradient id={`${uid}-base`} cx="0.46" cy="0.26" r="0.86">
-          <stop offset="0" style={{ stopColor: tones.top }} />
-          <stop offset="0.5" style={{ stopColor: tones.base }} />
-          <stop offset="1" style={{ stopColor: tones.shade }} />
-        </radialGradient>
-        {/* A soft glow where the light is strongest: matte, so no hard shine. */}
-        <radialGradient id={`${uid}-glow`} cx="0.45" cy="0.2" r="0.5">
-          <stop offset="0" stopColor="#ffffff" stopOpacity="0.5" />
-          <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
-        </radialGradient>
-        {/*
-          Pillowy edges: the outline's own shadow, blurred and nudged up, leaves
-          a soft shade along the bottom of every lobe and in the dips between
-          them; nudged down, a soft light along their tops. What makes a body
-          look stuffed rather than cut out.
-        */}
-        {pillow && (
-          <filter id={`${uid}-pillow`} x="-20%" y="-20%" width="140%" height="140%" colorInterpolationFilters="sRGB">
-            <feGaussianBlur in="SourceAlpha" stdDeviation="5.5" result="blur" />
-            <feOffset in="blur" dy="-3.5" result="raised" />
-            <feComposite in="SourceAlpha" in2="raised" operator="out" result="under" />
-            <feFlood style={{ floodColor: tones.crease }} floodOpacity="0.55" />
-            <feComposite in2="under" operator="in" result="shade" />
-            <feOffset in="blur" dy="3" result="lowered" />
-            <feComposite in="SourceAlpha" in2="lowered" operator="out" result="over" />
-            <feFlood floodColor="#ffffff" floodOpacity="0.55" />
-            <feComposite in2="over" operator="in" result="light" />
-            <feMerge>
-              <feMergeNode in="shade" />
-              <feMergeNode in="light" />
-            </feMerge>
-          </filter>
-        )}
-        <radialGradient id={`${uid}-ground`} cx="0.5" cy="0.5" r="0.5">
-          <stop offset="0" stopColor="#000000" stopOpacity="0.38" />
-          <stop offset="1" stopColor="#000000" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      {/* Its shadow on the ground, which stays put while the body breathes. */}
-      <ellipse className="wf-ground" cx="50" cy="100" rx="30" ry="4.5" fill={`url(#${uid}-ground)`} />
       {ring && (
         <g className="wf-ring" data-ending={busy ? undefined : (ending ?? undefined)} aria-hidden="true">
-          <circle className="wf-ring__track" cx="50" cy="50" r={RING_R} fill="none" stroke={color} strokeWidth={ringWidth} />
+          <circle className="wf-ring__track" cx="50" cy="50" r={RING_R} fill="none" stroke={ringColor} strokeWidth={ringWidth} />
           <g className="wf-ring__spin">
             <circle
               className="wf-ring__arc"
@@ -265,7 +220,7 @@ export const WorkerFace = memo(function WorkerFace({
               r={RING_R}
               pathLength={100}
               fill="none"
-              stroke={color}
+              stroke={ringColor}
               strokeWidth={ringWidth}
               strokeLinecap="round"
             />
@@ -274,28 +229,28 @@ export const WorkerFace = memo(function WorkerFace({
       )}
       <g className="wf-body">
         <g className="wf-move">
-          {/* One outline drawn in layers, so all the light stays inside the body. */}
-          {body(`url(#${uid}-base)`)}
-          {body(`url(#${uid}-glow)`)}
-          {pillow && body('#000000', { filter: `url(#${uid}-pillow)` })}
-          <g ref={look} className="wf-look">
-            <g ref={gaze} className="wf-gaze">
-              <g ref={focus} className="wf-focus" data-wink={reaction === 'wink' || undefined}>
-                {face === 'cool' ? (
-                  <Shades key={face} spec={spec} />
-                ) : (
-                  <g className="wf-eyes">
-                    {slits.x.map((x, side) => (
-                      <g key={side} transform={`translate(${x} ${slits.y[side]}) scale(${slits.scale[side]})`}>
-                        <g className="wf-eye">{eyeShape(face, side, eye, lineWidth / slits.scale[side])}</g>
-                      </g>
-                    ))}
-                  </g>
-                )}
+          {/* Turned as a whole, body and eyes together, so the eyes keep their place on it. */}
+          <g transform={spec.tilt ? `rotate(${spec.tilt} 50 50)` : undefined}>
+            {body}
+            <g ref={look} className="wf-look">
+              <g ref={gaze} className="wf-gaze">
+                <g ref={focus} className="wf-focus" data-wink={reaction === 'wink' || undefined}>
+                  {face === 'cool' ? (
+                    <Shades key={face} spec={spec} />
+                  ) : (
+                    <g className="wf-eyes">
+                      {slits.x.map((x, side) => (
+                        <g key={side} transform={`translate(${x} ${slits.y[side]}) scale(${slits.scale[side]})`}>
+                          <g className="wf-eye">{eyeShape(face, side, eye, lineWidth / slits.scale[side])}</g>
+                        </g>
+                      ))}
+                    </g>
+                  )}
+                </g>
               </g>
             </g>
           </g>
-          {extras && <Extras mood={face} spec={spec} eye={eye} color={color} />}
+          {extras && <Extras mood={face} spec={spec} eye={eye} color={ringColor} />}
         </g>
       </g>
       {attention && <circle className="wf-attention" cx="12" cy="12" r="11" fill="#0A84FF" strokeWidth={3} />}
@@ -662,21 +617,22 @@ function usePetting(enabled: boolean, onPet: () => void): ((event: ReactPointerE
   return enabled ? handler : undefined
 }
 
-/** Dot eyes, near-black, on every body but the very darkest, which gets white ones. */
-function eyeColor(hex: string): string {
+/** A colour's relative luminance, 0 for black to 1 for white; a mid grey when it isn't a #rrggbb colour. */
+function luminance(hex: string): number {
   const match = /^#?([0-9a-f]{6})$/i.exec(hex.trim())
-  if (!match) return '#15171d'
+  if (!match) return 0.2
   const n = parseInt(match[1], 16)
   const channel = (v: number): number => {
     const c = v / 255
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
   }
-  const luminance = 0.2126 * channel((n >> 16) & 255) + 0.7152 * channel((n >> 8) & 255) + 0.0722 * channel(n & 255)
-  return luminance < 0.06 ? '#ffffff' : '#15171d'
+  return 0.2126 * channel((n >> 16) & 255) + 0.7152 * channel((n >> 8) & 255) + 0.0722 * channel(n & 255)
 }
 
-/** Faces at least this big get the pillowy shading (an SVG filter). */
-const PILLOW_MIN_SIZE = 30
+/** Eyes near-black on every body but the very darkest, which gets white ones. */
+function eyeColor(hex: string): string {
+  return luminance(hex) < 0.06 ? '#ffffff' : '#15171d'
+}
 /**
  * Nudges the eyes toward the pointer, a few units at most. Writes the
  * transform straight onto the group (no React state), so following the mouse

@@ -35,7 +35,7 @@ export const LIQUID_SURFACES: Record<LiquidKind, string[]> = {
     '.tasks', '.tr-panel', '.tr-strip', '.ca-feature', '.ca-app', '.plan-card', '.code-stats', '.code-queue', '.code-checks',
     '.code-failure', '.code-dialog__option', '.mlib-card', '.mlib-banner', '.model-card',
     '.provider-signin', '.usage-hero', '.usage-tile', '.usage-chart', '.usage-heat', '.usage-table', '.usage-split', '.usage-plan', '.limits-card', '.la-row', '.la__note',
-    '.template-card', '.term-agent-card', '.imggen__tile', '.ch-app', '.purchase__receipt',
+    '.template-card', '.term-agent-card', '.ch-app', '.purchase__receipt',
     '.browser__banner', '.team-hint', '.bx-status', '.credits-hero', '.credits-project', '.model-notice'
   ],
   panel: ['.sidebar__panel', '.settings__nav-panel', '.composer', '.queued'],

@@ -2211,3 +2211,66 @@ body[data-reduce-motion='on'] .ade-spinner {
 .ade-session[data-state='asleep'] .ade-session__title {
   color: var(--text-2);
 }
+
+/* The ADE's tools, top right: Review, the voice call, New terminal and the
+   dock's switch, in one capsule (CodeHeader) instead of a row of buttons of
+   different shapes, some with words and some without. Icons only, round,
+   the open one lit; each keeps its title, and Review keeps its count. */
+.code-header .ade-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 34px;
+  padding: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+  -webkit-app-region: no-drag;
+}
+.code-header .ade-tools:empty {
+  display: none;
+}
+.code-header .ade-tools :is(.header-btn, .dock-tool) {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0;
+  gap: 0;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-3);
+}
+.code-header .ade-tools :is(.header-btn, .dock-tool) > span:not(.review-btn__count, .ide-call-orb) {
+  display: none;
+}
+.code-header .ade-tools :is(.header-btn, .dock-tool):hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+.code-header .ade-tools :is(.header-btn, .dock-tool):is([data-open], [aria-pressed='true'], [data-active]) {
+  background: var(--active);
+  color: var(--text);
+}
+/* Review's count of comments waiting, as a small badge on its icon. */
+.code-header .ade-tools .review-btn__count {
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  line-height: 15px;
+  text-align: center;
+}
+body[data-see-through='on'] .code-header .ade-tools {
+  background: var(--glass-float);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}

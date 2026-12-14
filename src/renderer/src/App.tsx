@@ -1,7 +1,10 @@
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useShallow } from 'zustand/react/shallow'
-import { isAgentKind, settleTabs, useApp, useIsWork, useTabs, useWorkspaceKind } from './state/store'
+import { isAgentKind, settleTabs, useApp, useIsWork, useTabs, useWorkspaceKind, type View } from './state/store'
 import { Sidebar } from './components/Sidebar'
+import { switchTab } from './components/ModeSwitch'
+import { anyTransition, canAnimate, inOneMotion } from './lib/oneMotion'
 import { ApprovalPrompt, ARCHIVE_REQUEST, ChatView } from './components/ChatView'
 import { ImageViewer } from './components/chat/ImageViewer'
 import { AdeDock, ChatDock, useDockBridge } from './components/ide/Dock'
@@ -30,6 +33,7 @@ import { useAdeMergedCleanup } from './components/code/mergedCleanup'
 import { LibraryPage } from './components/LibraryPage'
 import { WorkersView } from './components/workers/WorkersView'
 import { VoiceCallDock } from './components/workers/call/VoiceCallDock'
+import { IdeCallPill } from './components/code/call/IdeCall'
 import { WorkerBrowserPanel } from './components/workers/WorkerAutonomy'
 import { WorkerActivityPanel } from './components/workers/WorkerThreads'
 import { WorkerDetailsPanel } from './components/workers/WorkerDetails'
@@ -53,6 +57,7 @@ import { bindingOf, keyOf } from './lib/bindings'
 import { CommandPalette } from './components/palette/CommandPalette'
 import { togglePalette } from './components/palette/paletteStore'
 import { usePresence } from './lib/presence'
+import { useSideSlot } from './lib/sideSlide'
 import { SeeThrough } from './components/SeeThrough'
 import { installControl } from './lib/control'
 import { installChatAsks } from './components/workers/chatAsks'
@@ -73,7 +78,7 @@ export default function App(): JSX.Element {
   const { on: tradingOn } = useTradingOn()
   useAdeAutoSleep()
   useAdeMergedCleanup()
-  const { ready, initError, view, settingsPage, activeChatId, browserOpen, init, setView, setSettingsPage } = useApp(
+  const { ready, initError, view: wanted, settingsPage, activeChatId, browserOpen, init, setView, setSettingsPage } = useApp(
     useShallow((s) => ({
       ready: s.ready,
       initError: s.initError,
@@ -86,6 +91,12 @@ export default function App(): JSX.Element {
       setSettingsPage: s.setSettingsPage
     }))
   )
+  // The page on screen (Settings, Plugins, Models, Library, a tab's home…)
+  // follows the one asked for a moment behind: a change is shown in one
+  // motion (lib/oneMotion.ts), the old page held while the new one is built,
+  // then the two crossfading, the new one whole (app.css, [data-page-switch]).
+  // Everything else reads the asked-for view at once, as before.
+  const view = usePageOnScreen(wanted)
 
   useEffect(() => {
     void init()
@@ -149,6 +160,24 @@ export default function App(): JSX.Element {
   // Its details beside its page, while neither of those has the side.
   const detailsWorker = useWorkers((s) =>
     s.detailsOpen && !s.activityOpen && s.selectedId && !s.selectedRoomId && s.browserFor !== s.selectedId ? s.workers.find((w) => w.id === s.selectedId) ?? null : null
+  )
+  // What's beside a worker's page: its browser, its runs or its details, one
+  // at a time. Kept a moment once closed, so it slides away (lib/sideSlide).
+  const onWorkerPage = view === 'chat' && kind === 'workers'
+  // The worker (or room) page on screen: its side slides in only when opened beside it.
+  const workerPageId = useWorkers((s) => s.selectedRoomId ?? s.selectedId ?? null)
+  const workerSide = useSideSlot(
+    !onWorkerPage
+      ? null
+      : browserWorker
+        ? ({ kind: 'browser', worker: browserWorker } as const)
+        : activityWorker
+          ? ({ kind: 'activity', worker: activityWorker } as const)
+          : detailsWorker
+            ? ({ kind: 'details', worker: detailsWorker } as const)
+            : null,
+    onWorkerPage,
+    onWorkerPage ? workerPageId : null
   )
   // A friend's terminal, live, beside whatever is open (guestWatch/).
   const guestWatchOpen = useGuestWatch((s) => s.open && s.views.length > 0)
@@ -273,6 +302,8 @@ export default function App(): JSX.Element {
             {/* A voice chat with a worker floats over whatever page is open, and carries on across them. */}
             <ErrorBoundary area="voice chat" fallback={() => null}>
               <VoiceCallDock />
+              {/* A call with a terminal's agent, while the ADE's header (which has its button) isn't on screen. */}
+              {!(adeDockHere && adeCwd) && <IdeCallPill />}
             </ErrorBoundary>
           </div>
           {dock.mounted && (
@@ -290,26 +321,26 @@ export default function App(): JSX.Element {
               <BrowserPanel />
             </ErrorBoundary>
           )}
-          {view === 'chat' && kind === 'workers' && browserWorker && (
+          {workerSide.side?.kind === 'browser' && (
             <ErrorBoundary
               // Its own key, not the worker's id alone: the Activity panel beside it
               // had the same one, and React lost track of which was which, leaving
               // a closed browser on screen over every view.
-              key={`browser-${browserWorker.id}`}
+              key={`browser-${workerSide.side.worker.id}`}
               area="worker browser"
-              fallback={() => <PanelError onClose={() => useWorkers.getState().setBrowser(null, browserWorker.id)} />}
+              fallback={() => <PanelError onClose={() => useWorkers.getState().setBrowser(null, workerSide.side?.worker.id)} />}
             >
-              <WorkerBrowserPanel worker={browserWorker} />
+              <WorkerBrowserPanel worker={workerSide.side.worker} enter={workerSide.enter} closing={workerSide.closing} />
             </ErrorBoundary>
           )}
-          {view === 'chat' && kind === 'workers' && activityWorker && (
-            <ErrorBoundary key={`activity-${activityWorker.id}`} area="worker activity" fallback={() => <PanelError onClose={() => useWorkers.getState().setActivityOpen(false)} />}>
-              <WorkerActivityPanel worker={activityWorker} />
+          {workerSide.side?.kind === 'activity' && (
+            <ErrorBoundary key={`activity-${workerSide.side.worker.id}`} area="worker activity" fallback={() => <PanelError onClose={() => useWorkers.getState().setActivityOpen(false)} />}>
+              <WorkerActivityPanel worker={workerSide.side.worker} enter={workerSide.enter} closing={workerSide.closing} />
             </ErrorBoundary>
           )}
-          {view === 'chat' && kind === 'workers' && detailsWorker && (
-            <ErrorBoundary key={`details-${detailsWorker.id}`} area="worker details" fallback={() => <PanelError onClose={() => useWorkers.getState().setDetailsOpen(false)} />}>
-              <WorkerDetailsPanel worker={detailsWorker} />
+          {workerSide.side?.kind === 'details' && (
+            <ErrorBoundary key={`details-${workerSide.side.worker.id}`} area="worker details" fallback={() => <PanelError onClose={() => useWorkers.getState().setDetailsOpen(false)} />}>
+              <WorkerDetailsPanel worker={workerSide.side.worker} enter={workerSide.enter} closing={workerSide.closing} />
             </ErrorBoundary>
           )}
           <ErrorBoundary area="shared terminal" fallback={() => <PanelError onClose={() => useGuestWatch.getState().hide()} />}>
@@ -392,10 +423,9 @@ function GlobalKeys({ onSettings, onPlugins }: { onSettings: () => void; onPlugi
       // views would throw away what's being filled in.
       const inside = document.activeElement instanceof Element && document.activeElement.closest('[role="dialog"], [aria-modal="true"], [role="listbox"], [role="menu"]')
       if (tab && !event.defaultPrevented && !inside) {
-        const app = useApp.getState()
         event.preventDefault()
-        app.setTab(tab)
-        if (app.view !== 'chat') app.setView('chat')
+        // As a click on the tab does: one motion, onto its home from a full-page view.
+        switchTab(tab)
       }
     }
     window.addEventListener('keydown', onKey)
@@ -479,4 +509,30 @@ function useTheme(): void {
       transparency.removeEventListener('change', apply)
     }
   }, [settings, preview])
+}
+
+/**
+ * The view on screen: `wanted`, reached in one motion when it changes. Inside
+ * another transition (a tab switch landing on a tab's home, the message
+ * box's glide), or where there can be no motion, it is simply shown.
+ */
+function usePageOnScreen(wanted: View): View {
+  const [shown, setShown] = useState(wanted)
+  useLayoutEffect(() => {
+    if (shown === wanted) return
+    if (!canAnimate() || anyTransition()) return setShown(wanted)
+    inOneMotion('pageSwitch', () => flushSync(() => setShown(useApp.getState().view)), { arrive: risePage })
+  }, [wanted, shown])
+  return shown
+}
+
+/**
+ * The page arriving rises the last few pixels into place as one piece, its
+ * settling seen through the crossfade: a Settings page, or the page beside
+ * the sidebar (never the sidebar, which stays where it is, nor what floats
+ * over the page). On the compositor, and nothing is left transformed after.
+ */
+function risePage(): void {
+  const page = document.querySelector<HTMLElement>('.settings__page, .main > :first-child')
+  page?.animate({ transform: ['translateY(6px)', 'translateY(0)'] }, { duration: 420, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' })
 }

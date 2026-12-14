@@ -53,7 +53,7 @@ export function PlacePrompt(): JSX.Element | null {
         </>
       }
     >
-      <p className="place-prompt__lead">Your tabs can now sit in the sidebar, as icons under the window controls. They stay in the top bar until you pick.</p>
+      <p className="place-prompt__lead">Your tabs can now sit at the top of the sidebar: the one you’re on is a pill with its name, the others icons. They stay in the top bar until you pick.</p>
       <PlaceChoice />
     </Modal>
   )

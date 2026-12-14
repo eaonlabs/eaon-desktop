@@ -469,10 +469,33 @@ function byLetter(choices: Choice[], event: { key: string; metaKey: boolean; ctr
   return choice && !choice.unavailable ? choice : null
 }
 
-/** An empty dock: what it can open. */
+/** The line under each tile of the empty dock: what it opens. */
+const HINT: Record<Action, string> = {
+  browser: 'Browse the web',
+  agent: 'Watch Eaon browse',
+  terminal: 'A shell in this folder',
+  files: 'This folder’s files',
+  diff: 'What changed',
+  pr: 'This branch on GitHub',
+  linked: 'Pull requests from here',
+  device: isMac ? 'The iPhone simulator' : 'Your page on a phone'
+}
+
+/**
+ * An empty dock: what it can open, as tiles, each with its icon, a line on
+ * what it opens, and its letter, which opens it from the keyboard. Only
+ * what can open now: + lists the rest, with why not. In a chat where Eaon
+ * has browsed, its browser is a tile of its own.
+ */
 function Launcher(): JSX.Element {
   const place = useDockPlace()
-  const choices = useChoices()
+  const agentUsed = useAgentBrowserUsed()
+  const open = useChoices().filter((choice) => !choice.unavailable)
+  const at = open.findIndex((choice) => choice.action === 'browser') + 1
+  const choices: Choice[] =
+    place.id === 'chat' && agentUsed
+      ? [...open.slice(0, at), { action: 'agent', label: 'Eaon’s browser', letter: 'E', icon: <MonitorPlay size={16} strokeWidth={1.8} /> }, ...open.slice(at)]
+      : open
   const list = useRef<HTMLDivElement>(null)
   useEffect(() => {
     list.current?.focus({ preventScroll: true })
@@ -483,13 +506,22 @@ function Launcher(): JSX.Element {
     event.preventDefault()
     run(choice.action, place)
   }
+  const title = place.id === 'chat' ? 'Open beside this chat' : 'Open beside your terminals'
   return (
     <div className="dock-launch">
-      <div ref={list} className="dock-launch__card" tabIndex={-1} onKeyDown={onKey} aria-label="Open a surface">
-        <div className="dock-launch__title">Open a surface</div>
-        {choices.map((choice) => (
-          <ChoiceRow key={choice.action} choice={choice} onPick={() => run(choice.action, place)} />
-        ))}
+      <div ref={list} className="dock-launch__body" tabIndex={-1} onKeyDown={onKey} aria-label={title}>
+        <div className="dock-launch__title">{title}</div>
+        <div className="dock-launch__grid">
+          {choices.map((choice) => (
+            <button key={choice.action} type="button" className="dock-tile" title={`${choice.label} (${choice.letter})`} onClick={() => run(choice.action, place)}>
+              <span className="dock-tile__icon">{choice.icon}</span>
+              <span className="dock-tile__label">{choice.label}</span>
+              <span className="dock-tile__hint">{HINT[choice.action]}</span>
+              {/* Read after its name; drawn in the top corner (dock.css). */}
+              <kbd className="dock-tile__key">{choice.letter}</kbd>
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   )
@@ -592,11 +624,11 @@ function AddMenu(): JSX.Element {
   }, [open, choices, place])
   return (
     <>
-      <button ref={anchor} type="button" className="dock-tool dock__add" aria-label="Open a surface" title="Open a surface" data-active={open || undefined} onClick={() => setOpen(!open)}>
+      <button ref={anchor} type="button" className="dock-tool dock__add" aria-label="Open in the dock" title="Open in the dock" data-active={open || undefined} onClick={() => setOpen(!open)}>
         <Plus size={15} strokeWidth={1.9} />
       </button>
       <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} placement="bottom-start" width={260} className="dock-add">
-        <div className="menu__label">Open a surface</div>
+        <div className="menu__label">{place.id === 'chat' ? 'Open beside this chat' : 'Open beside your terminals'}</div>
         {choices.map((choice) => (
           <ChoiceRow
             key={choice.action}

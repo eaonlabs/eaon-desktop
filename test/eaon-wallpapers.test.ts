@@ -2,17 +2,32 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { WALLPAPERS, wallpaperFile, wallpaperOf, wallpaperSource } from '../src/shared/wallpaper'
+import { LIVE_WALLPAPERS, liveWallpaperOf, PICTURE_WALLPAPERS, WALLPAPERS, wallpaperFile, wallpaperOf, wallpaperSource } from '../src/shared/wallpaper'
 
 /**
- * Eaon's own wallpapers for See-through: each ships dark and light, and the
- * picture comes from the desktop only where the OS says what it shows.
+ * Eaon's own wallpapers for See-through: each picture ships dark and light,
+ * the live ones are drawn rather than shipped, and the picture comes from
+ * the desktop only where the OS says what it shows.
  */
 
-test('every Eaon wallpaper ships in a dark and a light version', () => {
+test('every Eaon wallpaper that is a picture ships in a dark and a light version', () => {
   const dir = join(process.cwd(), 'resources', 'wallpapers')
-  const missing = WALLPAPERS.flatMap(({ id }) => [wallpaperFile(id, false), wallpaperFile(id, true)]).filter((file) => !existsSync(join(dir, file)))
+  const missing = PICTURE_WALLPAPERS.flatMap(({ id }) => [wallpaperFile(id, false), wallpaperFile(id, true)]).filter((file) => !existsSync(join(dir, file)))
   assert.deepEqual(missing, [])
+})
+
+test('the live wallpapers are among Eaon’s, and only they are live', () => {
+  assert.deepEqual([...LIVE_WALLPAPERS], ['reef', 'shoal'])
+  for (const id of LIVE_WALLPAPERS) assert.ok(WALLPAPERS.some((w) => w.id === id), id)
+  assert.equal(liveWallpaperOf('reef'), 'reef')
+  assert.equal(liveWallpaperOf('shoal'), 'shoal')
+  assert.equal(liveWallpaperOf('dusk'), null)
+  // Unknown or unset is the first, a picture.
+  assert.equal(liveWallpaperOf(undefined), null)
+  assert.equal(liveWallpaperOf('gone'), null)
+  assert.equal(PICTURE_WALLPAPERS.length + LIVE_WALLPAPERS.length, WALLPAPERS.length)
+  // A live one names no file of its own: never one that isn't there.
+  assert.equal(wallpaperFile('reef', true), `${WALLPAPERS[0].id}-light.jpg`)
 })
 
 test('an unknown or unset wallpaper is the first', () => {

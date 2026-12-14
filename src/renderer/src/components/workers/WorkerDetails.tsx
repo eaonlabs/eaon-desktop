@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useSideSlide } from '../../lib/sideSlide'
 import { useShallow } from 'zustand/react/shallow'
 import { AlarmClock, CandlestickChart, HeartPulse, LayoutGrid, Pause, Play, SlidersHorizontal, X } from '../icons'
 import { resolveSelection } from '@shared/modelSelection'
@@ -33,12 +34,14 @@ import { WorkerLibrary } from './WorkerLibrary'
  * Settings opens from the sliders button in the bar, which leaves three tabs
  * that fit the panel's width.
  */
-export function WorkerDetailsPanel({ worker }: { worker: Worker }): JSX.Element {
+export function WorkerDetailsPanel({ worker, enter = false, closing = false }: { worker: Worker; enter?: boolean; closing?: boolean }): JSX.Element {
+  const panel = useRef<HTMLElement>(null)
+  useSideSlide(panel, enter, closing)
   const { now, setDetailsOpen } = useWorkers(useShallow((s) => ({ now: s.now, setDetailsOpen: s.setDetailsOpen })))
   const [tab, setTab] = useState<'details' | 'library' | 'settings' | 'memory'>('details')
   const mood = workerMood(worker, now)
   return (
-    <aside className="browser worker-details" aria-label={`${worker.name}’s details`} style={{ ['--worker' as string]: worker.color }}>
+    <aside ref={panel} className="browser worker-details" aria-label={`${worker.name}’s details`} style={{ ['--worker' as string]: worker.color }}>
       <div className="worker-details__bar">
         <button
           className="wk-round"

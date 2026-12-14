@@ -1298,7 +1298,8 @@ export const WORKER_COLORS = [
   '#E7B727',
   '#3FAE6A',
   '#22A7A0',
-  '#6B7280'
+  '#6B7280',
+  '#FFFFFF'
 ]
 
 export const WORKER_PERSONALITIES: { label: string; text: string }[] = [

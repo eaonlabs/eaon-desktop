@@ -6,6 +6,7 @@ import { LinkAccounts } from '../../LinkAccounts'
 import { Compass, ExternalLink, Github, Sparkles, Star } from '../../icons'
 import type { LaunchMode } from '@shared/types'
 import type { StarStatus } from '@shared/star'
+import type { AwakeReason, AwakeStatus } from '@shared/awake'
 import { DOCS_URL, ISSUES_URL, RELEASES_URL, REPO_URL } from '@shared/links'
 import { WHATS_NEW_RELEASE } from '@shared/whatsNew'
 import { useOnboarding } from '../../onboarding/onboardingStore'
@@ -64,7 +65,7 @@ export function GeneralPage(): JSX.Element {
       <Section label="Tabs">
         <p className="settings__section-note">Which tabs there are, in order from left to right. Chat holds every chat: the ones coding in a project folder under Projects, the rest under Chats. The ADE runs coding agents side by side in terminals.</p>
         <Card>
-          <Row title="Where the tabs go" description="Sidebar: a row of icons at the top of the sidebar, named when you point at one. Top bar: the switch in the middle of the top bar, with each tab’s name, as before.">
+          <Row title="Where the tabs go" description="Sidebar: at the top of the sidebar, the tab you’re on a pill with its name, the others icons. Top bar: the switch in the middle of the top bar, with each tab’s name.">
             <Segmented
               value={g.tabsPlace ?? 'sidebar'}
               options={[
@@ -102,6 +103,7 @@ export function GeneralPage(): JSX.Element {
           <Row title="Prevent sleep while running" description="Keep the computer awake while the assistant works on a task">
             <Switch label="Prevent sleep while running" checked={g.preventSleep} onChange={(on) => void patchSettings({ general: { preventSleep: on } })} />
           </Row>
+          <LidAwakeRow />
           <Row
             title="Carry on interrupted work"
             description="When Eaon closes or crashes while an agent is working, it picks up where it left off the next time Eaon opens"
@@ -466,5 +468,67 @@ function StarRow(): JSX.Element {
         </button>
       )}
     </Row>
+  )
+}
+
+/** What is keeping the computer awake, in words. */
+const AWAKE_FOR: Record<AwakeReason, string> = {
+  chat: 'a chat is replying',
+  workers: 'a worker is on a job',
+  ade: 'a terminal is working',
+  remote: 'Eaon Remote is linked'
+}
+
+/**
+ * Settings → General → Keep working with the lid closed (main/features/awake):
+ * the computer stays awake with its lid shut while work runs or Eaon Remote
+ * is linked. Turning it on the first time asks macOS for an administrator's
+ * password; the line under it says what is keeping it awake now. Shown on
+ * Remote devices too, where being reachable with the lid closed matters most.
+ */
+export function LidAwakeRow(): JSX.Element | null {
+  const [status, setStatus] = useState<AwakeStatus | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    void window.api.awake.status().then(setStatus)
+    return window.api.awake.onStatus(setStatus)
+  }, [])
+  if (!status?.supported) return null
+  const on = status.enabled && status.ready
+  const computer = isMac ? 'your Mac' : 'your computer'
+  const toggle = async (next: boolean): Promise<void> => {
+    setError(null)
+    if (!next) return setStatus(await window.api.awake.disable())
+    setBusy(true)
+    const result = await window.api.awake.enable().catch((e: unknown) => ({ ok: false as const, error: errorText(e) }))
+    setBusy(false)
+    if (!result.ok) setError(result.error)
+    setStatus(await window.api.awake.status())
+  }
+  const now = !on
+    ? null
+    : status.lowBattery
+      ? `The battery is low, so ${computer} sleeps when you close it until it charges.`
+      : status.reasons.length > 0
+        ? `Awake now: ${status.reasons.map((r) => AWAKE_FOR[r]).join(', ')}.`
+        : `Nothing is running, so ${computer} sleeps as usual when you close it.`
+  return (
+    <>
+      <Row
+        title="Keep working with the lid closed"
+        description="While a chat, a worker or a terminal is working, or Eaon Remote is linked, your computer stays awake with its lid shut, so the work carries on and Eaon Remote can reach it"
+        more={
+          isMac
+            ? 'On battery it lets your Mac sleep once the charge is down to 20%. The first time, macOS asks for your password, to let Eaon turn sleep off and back on, and nothing else. Leave the Mac somewhere it can breathe while it works shut.'
+            : 'On battery it lets the computer sleep once the charge is down to 20%. Leave it somewhere it can breathe while it works shut.'
+        }
+      >
+        <Switch label="Keep working with the lid closed" checked={on} disabled={busy} onChange={(next) => void toggle(next)} />
+      </Row>
+      {/* What is keeping it awake now, while it's on. */}
+      {now && <Row title={<span className="row__desc">{now}</span>} />}
+      {error && <Row title={<span className="ch-error">{error}</span>} />}
+    </>
   )
 }
