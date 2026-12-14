@@ -286,16 +286,24 @@ body[data-see-through='on'] .elsewhere-float :is(.elsewhere-ask, .qdock) {
    left these containers nearly clear.) */
 body[data-see-through='on']
   :is(
-    .plugin-list, .skills__list, .card, .cfiles, .worker-card, .worker-memory, .worker-trading, .worker-fact,
-    .tasks, .tr-panel, .tr-strip, .ca-feature, .ca-app, .plan-card, .code-stats, .code-queue, .code-checks,
+    .plugin-list, .skills__list, .card, .cfiles, .worker-card, .team-table, .team-table__new, .worker-memory, .worker-trading, .worker-fact,
+    .tasks, .tr-panel, .tr-strip, .ca-feature, .ca-app, .plan-card, .code-stats, .code-queue, .code-checks, .voice-settings__grid,
     .code-failure, .code-dialog__option, .mlib-card, .mlib-banner, .model-card,
     .provider-signin, .usage-hero, .usage-tile, .usage-chart, .usage-heat, .usage-table, .usage-split, .usage-plan, .limits-card:not([data-flat]), .la-row, .la__note,
-    .template-card, .term-agent-card, .imggen__tile, .ch-app, .purchase__receipt,
+    .template-card, .term-agent-card, .ch-app, .purchase__receipt,
     .browser__banner, .team-hint, .bx-status, .credits-hero, .credits-project, .model-notice
   ) {
   background: var(--glass-card);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
+}
+/* The team's New worker row sits under the table, on the picture: a frosted
+   card with the table's edge, which a hover tints rather than clears. */
+body[data-see-through='on'] .team-table__new {
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+}
+body[data-see-through='on'] .team-table__new:hover {
+  background: linear-gradient(var(--hover), var(--hover)), var(--glass-card);
 }
 /* Fields sit on the picture too: a frosted well, so typed text and placeholders read. */
 body[data-see-through='on'] :is(.input, .select, .search-field input, .key-field input, .stepper input) {
@@ -312,7 +320,7 @@ body[data-see-through='on'] .search-field__icon {
 /* Panels that float: frosted, so the picture reads through them softly. */
 body[data-see-through='on'] .sidebar__panel,
 body[data-see-through='on'] .settings__nav-panel,
-body[data-see-through='on'] .dock,
+body[data-see-through='on'] .dock__frame,
 body[data-see-through='on'] .theme-card__preview {
   background: var(--glass);
   -webkit-backdrop-filter: var(--glass-blur);
@@ -480,7 +488,7 @@ body[data-see-through='on'] .ask-card {
    a shadow; what sits in the page (cards, code) doesn't. */
 body[data-see-through='on']
   :is(
-    .sidebar__panel, .settings__nav-panel, .composer, .queued, .elsewhere-ask, .mode-switch[data-place='top'], .thread-jump,
+    .sidebar__panel, .settings__nav-panel, .dock__frame, .composer, .queued, .elsewhere-ask, .mode-switch[data-place='top'], .thread-jump,
     .menu, .modal, .approval, .usage-card, .update-toast, .peek, .star-card, .usage-pill,
     .composer__above .composer-pill, .code-search, .html-preview
   ) {
@@ -499,7 +507,7 @@ body[data-see-through='on'] :is(.mode-switch[data-place='top'], .usage-pill, .co
 body[data-see-through='on']
   :is(
     .code-block, .cfiles, .step-card__box, .card, .plugin-list, .skills__list, .worker-card, .model-card,
-    .usage-hero, .usage-tile, .usage-chart, .usage-table, .usage-plan, .limits-card:not([data-flat]), .template-card, .credits-hero, .model-notice, .mlib-card, .plan-card
+    .usage-hero, .usage-tile, .usage-chart, .usage-table, .usage-plan, .limits-card:not([data-flat]), .template-card, .credits-hero, .model-notice, .mlib-card, .plan-card, .voice-settings__grid
   ) {
   border-color: transparent;
   box-shadow:
@@ -551,4 +559,23 @@ body[data-see-through='on'] :is([data-liquid='panel'], [data-liquid='float'])[da
   --glass-card: color-mix(in srgb, var(--glass-base) clamp(0%, 100% - 56% * var(--glass-clear-k), 100%), transparent);
   --glass-float: color-mix(in srgb, var(--glass-base) clamp(0%, 100% - 40% * var(--glass-clear-k), 100%), transparent);
   --glass-field: color-mix(in srgb, var(--glass-base) clamp(0%, 100% - 62% * var(--glass-clear-k), 100%), transparent);
+}
+
+/* Settings → Voice's voices: on a frosted panel of their own, as Settings'
+   other cards are. The cards can't frost themselves: their grid fades out at
+   its top and bottom while it scrolls, and a blur inside a fade sees nothing
+   of the picture, so they showed it through them, sharp, behind their names. */
+body[data-see-through='on'] .voice-settings__grid {
+  padding: 8px 10px 0;
+  border-radius: var(--r-lg);
+}
+
+/* A segmented control turned to glass takes rounded ends, whatever track its
+   page gave it (or didn't): a square one showed only its edge light, as a
+   line under the tabs. */
+body[data-see-through='on'] .segment[data-liquid] {
+  border-radius: max(calc(var(--r-sm) + 2px), var(--seg-radius, 0px));
+}
+.app[data-look='workers'] .worker-details__tabs .segment {
+  --seg-radius: 999px;
 }
