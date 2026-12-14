@@ -21,6 +21,7 @@ import {
   type LocalSpeechState
 } from '@shared/speech'
 import { hubFileInfo, hubFileUrl } from './speechHub'
+import { binaryDir } from '../../binaryDir'
 
 /**
  * Dictation on this computer: whisper.cpp's `whisper-server`, bundled with
@@ -40,7 +41,7 @@ import { hubFileInfo, hubFileUrl } from './speechHub'
 const IDLE_MS = 5 * 60_000
 const THREADS = Math.max(1, Math.floor(availableParallelism() / 2))
 
-const platformDir = (): string => `${process.platform}-${process.arch === 'arm64' ? 'arm64' : 'x64'}`
+const platformDir = (): string => binaryDir()
 const binaryName = (): string => (process.platform === 'win32' ? 'whisper-server.exe' : 'whisper-server')
 
 /** The bundled whisper-server for this machine, or null when this build has none. */

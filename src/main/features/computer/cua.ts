@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { app } from 'electron'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
+import { binaryDir } from '../../binaryDir'
 
 /**
  * Cua Driver (github.com/trycua/cua, MIT), the engine behind computer use.
@@ -45,7 +46,7 @@ const HOST_BUNDLE_ID = 'dev.eaon.desktop'
 const START_TIMEOUT_MS = 15_000
 
 function platformDir(): string {
-  return process.platform === 'darwin' ? 'darwin' : `${process.platform}-${process.arch}`
+  return process.platform === 'darwin' ? 'darwin' : binaryDir()
 }
 
 const exeName = (): string => (process.platform === 'win32' ? 'cua-driver.exe' : 'cua-driver')
