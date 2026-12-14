@@ -10,6 +10,9 @@ export const voiceCallApi = {
   /** Which providers have a key linked, and which one a call would use. */
   status: (): Promise<CallStatus> => ipcRenderer.invoke('call:status'),
   start: (workerId: string): Promise<CallStartResult> => ipcRenderer.invoke('call:start', workerId),
+  /** From the ADE: a call with the coding agent in a terminal. */
+  /** From the ADE: a call with every terminal in the project `cwd`, starting with the one the user was in. */
+  startAde: (cwd: string, paneId: string | null): Promise<CallStartResult> => ipcRenderer.invoke('call:start-ade', cwd, paneId),
   /** PCM16 mono at 24 kHz. Fire and forget: it runs many times a second. */
   audio: (callId: string, pcm: Uint8Array): void => ipcRenderer.send('call:audio', callId, pcm),
   mute: (callId: string, muted: boolean): Promise<void> => ipcRenderer.invoke('call:mute', callId, muted),

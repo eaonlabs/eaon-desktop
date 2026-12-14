@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { callSettings, type CallEvent, type CallProviderId, type VoiceCallLine } from '@shared/voiceCall'
+import { callSettings, type CallCrewTerminal, type CallEvent, type CallProviderId, type VoiceCallLine } from '@shared/voiceCall'
 import { useApp } from '../../../state/store'
 import { openCallAudio, type CallAudio } from './callAudio'
 
@@ -18,10 +18,21 @@ export interface CallTask {
   status: 'started' | 'done' | 'failed'
 }
 
+/** Who a call is with: a worker, or (from the ADE) every terminal in a project. */
+export type CallTarget = { workerId: string; cwd?: undefined; paneId?: undefined } | { cwd: string; paneId: string | null; workerId?: undefined }
+
 interface CallStore {
   phase: CallPhase
   callId: string | null
   workerId: string | null
+  /** On a call from the ADE: the project whose terminals are on it. */
+  cwd: string | null
+  /** On a call from the ADE: the terminal the user was in when they rang, if any. */
+  paneId: string | null
+  /** On a call from the ADE: every terminal in the project and what it's doing. */
+  crew: CallCrewTerminal[]
+  /** On a call from the ADE: the terminal the user is talking to, by id. */
+  focus: string | null
   providerId: CallProviderId | null
   voice: string | null
   /** When the voice connected; 0 until then. */
@@ -33,9 +44,11 @@ interface CallStore {
   tasks: CallTask[]
   panel: CallPanel
   error: string | null
-  /** A failed start, for the composer to show; the pill isn't up then. */
-  startError: { workerId: string; message: string; needsKey: boolean } | null
+  /** A failed start (or a call that dropped), for where it was started from to show; the pill isn't up then. */
+  startError: { workerId: string | null; cwd: string | null; message: string; needsKey: boolean } | null
   start: (workerId: string) => Promise<void>
+  /** From the ADE: a call with every terminal in the project `cwd`, starting with the one the user is in. */
+  startAde: (cwd: string, paneId: string | null) => Promise<void>
   end: () => Promise<void>
   toggleMute: () => void
   setPanel: (panel: CallPanel) => void
@@ -110,6 +123,9 @@ export const useCall = create<CallStore>((set, get) => {
       case 'voice':
         set({ voice: event.voice })
         return
+      case 'crew':
+        set({ crew: event.terminals, focus: event.focus })
+        return
       case 'hangup':
         // The voice said goodbye; let it finish saying so.
         void (audio?.drained() ?? Promise.resolve()).then(() => {
@@ -119,7 +135,15 @@ export const useCall = create<CallStore>((set, get) => {
       case 'error':
         if (event.fatal) {
           release()
-          set({ phase: 'idle', callId: null, error: null, startError: state.workerId ? { workerId: state.workerId, message: event.message, needsKey: /key/i.test(event.message) } : null })
+          set({
+            phase: 'idle',
+            callId: null,
+            error: null,
+            startError:
+              state.workerId || state.cwd
+                ? { workerId: state.workerId, cwd: state.cwd, message: event.message, needsKey: /key/i.test(event.message) }
+                : null
+          })
           return
         }
         if (errorTimer) clearTimeout(errorTimer)
@@ -135,10 +159,73 @@ export const useCall = create<CallStore>((set, get) => {
     }
   }
 
+  /** Rings a worker or the ADE's terminals: the microphone first, then the voice. */
+  const begin = async (target: CallTarget): Promise<void> => {
+    const workerId = target.workerId ?? null
+    const cwd = target.cwd ?? null
+    const paneId = target.paneId ?? null
+    const same = (): boolean => get().workerId === workerId && get().cwd === cwd
+    if (get().phase !== 'idle') {
+      if (same()) return
+      await get().end()
+    }
+    const failed = (message: string, needsKey: boolean): void => {
+      release()
+      set({ phase: 'idle', startError: { workerId, cwd, message, needsKey } })
+    }
+    set({
+      phase: 'starting',
+      workerId,
+      cwd,
+      paneId,
+      crew: [],
+      focus: paneId,
+      callId: null,
+      lines: [],
+      tasks: [],
+      error: null,
+      startError: null,
+      connectedAt: 0,
+      muted: false,
+      thinking: false,
+      panel: null
+    })
+    const pending: Uint8Array[] = []
+    let callId: string | null = null
+    try {
+      // The microphone first: no point ringing a voice the user can't talk to.
+      audio = await openCallAudio((pcm) => {
+        if (callId) window.api.call.audio(callId, pcm)
+        else if (pending.length < 40) pending.push(pcm)
+      })
+    } catch (error) {
+      failed((error as Error).message, false)
+      return
+    }
+    unsubscribe = window.api.call.onEvent(handle)
+    const result = cwd ? await window.api.call.startAde(cwd, paneId) : await window.api.call.start(workerId!)
+    if (!result.ok) {
+      failed(result.error, result.reason === 'no-key')
+      return
+    }
+    if (get().phase !== 'starting' || !same()) {
+      // Hung up while it was connecting.
+      void window.api.call.end(result.callId)
+      return
+    }
+    callId = result.callId
+    set({ phase: 'live', callId, providerId: result.providerId, voice: result.voice, ...(result.crew ? { crew: result.crew.terminals, focus: result.crew.focus } : {}) })
+    for (const pcm of pending.splice(0)) window.api.call.audio(callId, pcm)
+  }
+
   return {
     phase: 'idle',
     callId: null,
     workerId: null,
+    cwd: null,
+    paneId: null,
+    crew: [],
+    focus: null,
     providerId: null,
     voice: null,
     connectedAt: 0,
@@ -150,41 +237,8 @@ export const useCall = create<CallStore>((set, get) => {
     error: null,
     startError: null,
 
-    start: async (workerId) => {
-      if (get().phase !== 'idle') {
-        if (get().workerId === workerId) return
-        await get().end()
-      }
-      set({ phase: 'starting', workerId, callId: null, lines: [], tasks: [], error: null, startError: null, connectedAt: 0, muted: false, thinking: false, panel: null })
-      const pending: Uint8Array[] = []
-      let callId: string | null = null
-      try {
-        // The microphone first: no point ringing a voice the user can't talk to.
-        audio = await openCallAudio((pcm) => {
-          if (callId) window.api.call.audio(callId, pcm)
-          else if (pending.length < 40) pending.push(pcm)
-        })
-      } catch (error) {
-        release()
-        set({ phase: 'idle', startError: { workerId, message: (error as Error).message, needsKey: false } })
-        return
-      }
-      unsubscribe = window.api.call.onEvent(handle)
-      const result = await window.api.call.start(workerId)
-      if (!result.ok) {
-        release()
-        set({ phase: 'idle', startError: { workerId, message: result.error, needsKey: result.reason === 'no-key' } })
-        return
-      }
-      if (get().phase !== 'starting' || get().workerId !== workerId) {
-        // Hung up while it was connecting.
-        void window.api.call.end(result.callId)
-        return
-      }
-      callId = result.callId
-      set({ phase: 'live', callId, providerId: result.providerId, voice: result.voice })
-      for (const pcm of pending.splice(0)) window.api.call.audio(callId, pcm)
-    },
+    start: (workerId) => begin({ workerId }),
+    startAde: (cwd, paneId) => begin({ cwd, paneId }),
 
     end: async () => {
       const { callId, phase } = get()

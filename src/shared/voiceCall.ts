@@ -328,6 +328,160 @@ export const CALL_TOOLS = [
   }
 ]
 
+/* --------------------------------------------- a call from the ADE */
+
+/**
+ * A call from the ADE with every terminal in the project: the coding agents
+ * in them (Claude Code, Codex, …) and plain shells. The voice is how the user
+ * talks to all of them at once: it types what they ask for into the terminal
+ * they name, opens new terminals with whichever CLI they want, and is told
+ * when any of them stops, so it can say who finished and what happened. It
+ * works with no terminal open at all: then the first thing it does is open
+ * one.
+ */
+export interface AdeCallTerminal {
+  /** The terminal's own name ("Sarah"), which the user calls it by. */
+  name: string
+  /** What runs in it, as the ADE names it: "Claude Code", "Codex", "Shell". */
+  runs: string
+  shell: boolean
+  working: boolean
+}
+
+export interface AdeCallBrief {
+  /** The project's folder name. */
+  project: string
+  branch: string | null
+  terminals: AdeCallTerminal[]
+  /** The terminal the user last talked to (or was in when they rang), by name. */
+  focus: string | null
+  /** The last lines the focused terminal shows, as plain text. */
+  screen: string
+  /** CLIs that can be opened in a new terminal, as the ADE names them. */
+  openable: string[]
+  now: number
+  language: CallLanguage
+  earlier?: VoiceCallLine[]
+}
+
+/** The realtime model's instructions for a call from the ADE. */
+export function adeCallInstructions(brief: AdeCallBrief): string {
+  const when = new Date(brief.now).toLocaleString('en-US', { weekday: 'long', hour: 'numeric', minute: '2-digit' })
+  const where = `the project ${brief.project}${brief.branch ? `, on the branch ${brief.branch}` : ''}`
+  const roster =
+    brief.terminals.length === 0
+      ? 'No terminal is open yet.'
+      : `The terminals open now: ${brief.terminals
+          .map((t) => `${t.name} (${t.shell ? 'a shell' : t.runs}${t.working ? ', working' : ''})`)
+          .join('; ')}.${brief.focus ? ` The user was last with ${brief.focus}.` : ''}`
+  const lines = [
+    `You are the voice of the user's Eaon ADE, in ${where}. The user is on a live voice call with you while they work. Through you they talk to every terminal in the project: the coding agents in them and plain shells.`,
+    "The agents do the real work: they read and change the code and run commands. You can't see the code yourself, only what the terminals show.",
+    roster,
+    brief.openable.length > 0 ? `You can open a new terminal running any of: ${brief.openable.join(', ')}, or a plain shell.` : 'You can open a new plain shell.',
+    `It's ${when}.`,
+    '',
+    'How to talk on this call:',
+    "- It's spoken, like a phone call. Keep each reply to one to three short sentences. No lists, headings, markdown or emoji. Never read out code, file paths, diffs, commands or long identifiers: say what they are in plain words (\"the settings page\", \"two test files\").",
+    '- The user calls the terminals by name ("Sarah, run the tests"). When they don\'t say who, use the one they last talked to. When they want several to do something, send it to each.',
+    '- When they want something done in the code, or asked of the code, call send_to_agent with the terminal\'s name and a clear, complete message, the way they would type it, with every detail they gave. For a shell, the message is the command to run. Then say in a few words who is on it. Never say it is done before you are told it is.',
+    "- When they want another agent or CLI (\"get Codex on this\", \"open a shell\"), or no terminal is open, call open_terminal with what to run and, if there's work for it, the task. Don't send work to an agent that isn't the one they asked for.",
+    "- When it's unclear what they want, talk it through first and ask one question at a time. Don't send half a request.",
+    "- When a terminal stops, you'll be told here which one, with the last of its screen. Tell the user in a sentence or two who finished and what it did or found. If it is asking something (a question, a choice, permission to run or change something), say the choice in plain words and ask what to do. Once they answer, use press_keys to pick it in that terminal, or send_to_agent for an answer in words.",
+    '- team_status says what every terminal is doing. read_screen shows one in more detail. press_keys with escape stops an agent when the user wants it to stop.',
+    "- Don't make up what an agent did, its results or the code. If you don't know, say so or check.",
+    '- When the user says goodbye, say a short goodbye and call end_call.',
+    brief.language.id === 'auto' ? '- Reply in the language the user speaks.' : `- Speak ${brief.language.label.replace(/ \(.*\)$/, '')}.`
+  ]
+  const screen = brief.screen.trim()
+  if (screen && brief.focus) lines.push('', `What ${brief.focus} shows right now (its last lines):`, clip(screen, 3000))
+  const earlier = (brief.earlier ?? []).filter((l) => l.text.trim())
+  if (earlier.length > 0) {
+    lines.push('', 'Earlier on this call:', ...earlier.map((l) => `${l.role === 'user' ? 'User' : 'You'}: ${l.text.trim()}`))
+  }
+  return lines.filter((l, i, all) => !(l === '' && all[i - 1] === '')).join('\n').replace(/\n{3,}/g, '\n\n')
+}
+
+/** The keys press_keys takes besides a single letter or digit. */
+export const CALL_KEY_NAMES = ['enter', 'escape', 'up', 'down', 'left', 'right', 'tab', 'shift-tab', 'space', 'backspace', 'ctrl-c']
+
+const terminalArg = {
+  type: 'string',
+  description: "The terminal's name, as the user calls it. Leave out for the one they last talked to."
+}
+
+/** What the voice can do on a call from the ADE. */
+export const ADE_CALL_TOOLS = [
+  {
+    type: 'function',
+    name: 'send_to_agent',
+    description:
+      'Type a message into a terminal and press Enter, as the user would: for an agent, a task, a question about the code, or an answer to something it asked; for a shell, a command. Write it complete and specific, with every detail the user gave. Returns at once; you are told here when that terminal stops working.',
+    parameters: {
+      type: 'object',
+      properties: { terminal: terminalArg, message: { type: 'string', description: 'What to type.' } },
+      required: ['message']
+    }
+  },
+  {
+    type: 'function',
+    name: 'open_terminal',
+    description:
+      'Open a new terminal in this project and start it: a coding agent or CLI (by the name it goes by, such as "Claude Code" or "Codex") or "shell". With a task, the agent starts on it straight away (for a shell, the command it runs), and you are told here when it stops.',
+    parameters: {
+      type: 'object',
+      properties: {
+        runs: { type: 'string', description: 'What runs in it: an agent or CLI\'s name, or "shell".' },
+        task: { type: 'string', description: 'The first thing for it to do, complete and specific. Leave out to just open it.' },
+        name: { type: 'string', description: 'What to call it, if the user named it. Leave out for a free name.' }
+      },
+      required: ['runs']
+    }
+  },
+  {
+    type: 'function',
+    name: 'team_status',
+    description: 'What every terminal in the project is doing right now: who is working, who is waiting, and the last line each shows.',
+    parameters: { type: 'object', properties: {}, required: [] }
+  },
+  {
+    type: 'function',
+    name: 'read_screen',
+    description: "What one terminal shows right now (its last lines), and whether it is working.",
+    parameters: { type: 'object', properties: { terminal: terminalArg }, required: [] }
+  },
+  {
+    type: 'function',
+    name: 'press_keys',
+    description:
+      'Press keys in a terminal: to pick an option in a menu or permission prompt it shows (its number, y or n, or up and down then enter), or escape to stop what it is doing. Only once the user has said what to pick.',
+    parameters: {
+      type: 'object',
+      properties: {
+        terminal: terminalArg,
+        keys: {
+          type: 'array',
+          items: { type: 'string' },
+          description: `In order. Each a single letter or digit, or one of: ${CALL_KEY_NAMES.join(', ')}.`
+        }
+      },
+      required: ['keys']
+    }
+  },
+  {
+    type: 'function',
+    name: 'close_terminal',
+    description: 'Close a terminal this call opened, once the user is done with it. Terminals the user opened stay.',
+    parameters: { type: 'object', properties: { terminal: { type: 'string', description: "The terminal's name." } }, required: ['terminal'] }
+  },
+  {
+    type: 'function',
+    name: 'end_call',
+    description: 'Hang up, after you have said goodbye. Only when the user is done.',
+    parameters: { type: 'object', properties: {}, required: [] }
+  }
+]
+
 /** PCM16 mono at this rate, both ways. */
 export const CALL_SAMPLE_RATE = 24_000
 
@@ -336,6 +490,8 @@ export interface CallSessionOptions {
   voice: string
   speed: number
   language: string
+  /** The voice's function tools: a worker's (CALL_TOOLS) unless the call says otherwise. */
+  tools?: readonly unknown[]
 }
 
 /** OpenAI's transcription takes ISO-639-1; xAI's hint takes BCP-47. */
@@ -356,7 +512,7 @@ export function callSessionUpdate(providerId: CallProviderId, options: CallSessi
         voice: options.voice,
         instructions: options.instructions,
         turn_detection: { type: 'server_vad' },
-        tools: CALL_TOOLS,
+        tools: options.tools ?? CALL_TOOLS,
         audio: {
           input: { format, transcription: { model: 'grok-transcribe', ...(language ? { language_hint: language } : {}) } },
           output: { format, speed: options.speed }
@@ -379,7 +535,7 @@ export function callSessionUpdate(providerId: CallProviderId, options: CallSessi
         },
         output: { format, voice: options.voice, speed: options.speed }
       },
-      tools: CALL_TOOLS,
+      tools: options.tools ?? CALL_TOOLS,
       tool_choice: 'auto'
     }
   }
@@ -409,8 +565,23 @@ export function callSessionPatch(providerId: CallProviderId, patch: { speed?: nu
 /* ------------------------------------------------------------ IPC shapes */
 
 export type CallStartResult =
-  | { ok: true; callId: string; providerId: CallProviderId; voice: string; startedAt: number }
+  | { ok: true; callId: string; providerId: CallProviderId; voice: string; startedAt: number; crew?: { terminals: CallCrewTerminal[]; focus: string | null } }
   | { ok: false; error: string; reason: 'no-key' | 'busy' | 'failed' }
+
+/** A terminal on a call from the ADE, as the card shows it. */
+export interface CallCrewTerminal {
+  paneId: string
+  name: string
+  /** The ADE's id for what runs in it ("claude", "codex", "shell"). */
+  agent: string
+  /** As the ADE names it: "Claude Code". */
+  runs: string
+  status: 'working' | 'idle' | 'exited' | 'stopped'
+  /** What the call last sent it, while it works on that. */
+  task: string | null
+  /** Opened by the call (the voice can close it again). */
+  opened: boolean
+}
 
 /** Main → renderer, on `call:event`. */
 export type CallEvent =
@@ -420,8 +591,10 @@ export type CallEvent =
   | { callId: string; kind: 'user-speaking' }
   | { callId: string; kind: 'user-stopped' }
   | { callId: string; kind: 'responding'; active: boolean }
-  | { callId: string; kind: 'task'; task: string; status: 'started' | 'done' | 'failed' }
+  | { callId: string; kind: 'task'; task: string; status: 'started' | 'done' | 'failed'; terminal?: string }
   | { callId: string; kind: 'voice'; voice: string }
+  /** On a call from the ADE: every terminal in the project and what it's doing, and which one the user is talking to. */
+  | { callId: string; kind: 'crew'; terminals: CallCrewTerminal[]; focus: string | null }
   | { callId: string; kind: 'hangup' }
   | { callId: string; kind: 'error'; message: string; fatal: boolean }
   | { callId: string; kind: 'ended'; recordId: string | null }
