@@ -32,7 +32,7 @@ export const TAB_ICON: Record<AppTab, (size: number) => JSX.Element> = {
 }
 
 type ViewTransitionDocument = Document & {
-  startViewTransition?: (update: () => void) => { finished: Promise<void>; skipTransition?: () => void }
+  startViewTransition?: (update: () => void) => { finished: Promise<void>; ready?: Promise<void>; skipTransition?: () => void }
 }
 
 /**
@@ -135,6 +135,8 @@ export function moveTabsTo(place: 'sidebar' | 'top'): void {
   // Starting one ends the move still landing, if any, where it was going.
   const transition = doc.startViewTransition!(show)
   moving = transition
+  // A move skipped (taken over, or dropped below) rejects `ready`: expected, not a fault.
+  transition.ready?.catch(() => undefined)
   // A window that draws no frame never gets to the move, and until it does
   // the page takes no clicks: past a moment, the move is dropped and the tabs
   // simply change, as the message box's glide does (ChatView.tsx).

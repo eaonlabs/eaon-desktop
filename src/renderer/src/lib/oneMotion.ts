@@ -149,6 +149,9 @@ export function inOneMotion(
   const transition = (document as ViewTransitionDocument).startViewTransition!(show)
   landing = transition
   landingAttr = attr
+  // A motion skipped (taken over, or past its wait for a frame) says so by
+  // rejecting `ready`. That's expected, not a fault for the page to report.
+  transition.ready?.catch(() => undefined)
   const late = window.setTimeout(() => {
     if (shown) return
     transition.skipTransition?.()
