@@ -1,6 +1,6 @@
 /**
- * The agent UI against the fake model: the thinking pill while a reply has
- * nothing to show yet, the top bar's Running pill and its Stop, the away card
+ * The agent UI against the fake model: no Thinking pill while a reply has
+ * nothing to show yet (only a status for screen readers), the top bar's Running pill and its Stop, the away card
  * after a reply finishes with the window in the background, the `?` shortcuts
  * sheet, and notices stacking instead of replacing each other.
  */
@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { reply } from './fakeProvider.mjs'
 import { scenario, sendMessage, useFakeModel, waitForReply } from './fixtures.mjs'
 
-scenario('a waiting reply shows the thinking pill and the Running pill; Stop from the list ends it', { timeout: 90_000 }, async (s) => {
+scenario('a waiting reply shows no Thinking pill, and the Running pill; Stop from the list ends it', { timeout: 90_000 }, async (s) => {
   const fake = await s.fake()
   const app = await s.launch()
   const page = app.page
@@ -17,7 +17,9 @@ scenario('a waiting reply shows the thinking pill and the Running pill; Stop fro
   // Accepted and never answered: the reply has nothing to show.
   fake.route(() => reply.hang())
   await sendMessage(page, 'Plan the launch')
-  await page.find('.thinking-pill', { text: 'Thinking' })
+  // No Thinking pill: only the unseen status a screen reader hears.
+  await page.find('.msg__waiting', { text: 'Thinking' })
+  assert.equal(await page.eval(() => document.querySelector('.thinking-pill')), null)
   await page.find('.running-now', { text: '1 running' })
   await s.shot(page, 'thinking-and-running')
 
@@ -26,7 +28,7 @@ scenario('a waiting reply shows the thinking pill and the Running pill; Stop fro
   assert.equal(await page.eval(() => document.querySelector('.running-list .run-row__detail')?.textContent), 'Writing a reply')
   await s.shot(page, 'running-list')
   await page.click('.running-list [aria-label="Stop Plan the launch"]')
-  await page.waitFor(() => !document.querySelector('.running-now') && !document.querySelector('.thinking-pill'), { message: 'the pill gone once stopped' })
+  await page.waitFor(() => !document.querySelector('.running-now') && !document.querySelector('.msg__waiting'), { message: 'the wait over once stopped' })
 })
 
 scenario('a reply that finishes while the window is in the background is on the away card', { timeout: 90_000 }, async (s) => {
@@ -49,7 +51,7 @@ scenario('a reply that finishes while the window is in the background is on the 
   fake.route(() => reply.status(400, 'The request was too large for this model'))
   await page.eval(() => window.dispatchEvent(new Event('blur')))
   await sendMessage(page, 'Draft the changelog')
-  await page.waitFor(() => !document.querySelector('[data-streaming], .thinking-pill'), { timeout: 30_000, message: 'the second reply to fail' })
+  await page.waitFor(() => !document.querySelector('[data-streaming], .msg__waiting'), { timeout: 30_000, message: 'the second reply to fail' })
   held.finish('Three packages, one app and a CLI.')
   await page.waitFor(() => !document.querySelector('.running-now'), { timeout: 20_000, message: 'both replies over' })
   await page.eval(() => window.dispatchEvent(new Event('focus')))

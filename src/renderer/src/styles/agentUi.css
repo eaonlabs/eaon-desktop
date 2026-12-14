@@ -95,9 +95,10 @@
   font-size: inherit;
 }
 
-/* ---- Thinking pill ---- */
+/* ---- Waiting for the first word ---- */
 
-/* In the IDE, in the pill's place: unseen, said to screen readers (ChatView.tsx). */
+/* Unseen, said to screen readers: the turn's "Working" line already shows
+   the reply is on its way (ChatView.tsx). */
 .msg__waiting {
   position: absolute;
   width: 1px;
@@ -107,44 +108,11 @@
   white-space: nowrap;
 }
 
-.thinking-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 28px;
-  padding: 0 11px 0 9px;
-  border-radius: var(--r-pill);
-  background: color-mix(in srgb, var(--fg) 4%, transparent);
-  box-shadow: inset 0 0 0 1px var(--border-soft);
-  color: var(--text-3);
-  animation: thinking-in 320ms var(--ease) both;
-}
+/* The top bar's Running pill coming in (below). */
 @keyframes thinking-in {
   from {
     opacity: 0;
     transform: translateY(3px);
-  }
-}
-/* One line tall: the phrase that leaves goes up, the next rolls in from below. */
-.thinking-pill__label {
-  display: grid;
-  height: 18px;
-  overflow: hidden;
-}
-.thinking-pill__text {
-  grid-area: 1 / 1;
-  font-size: var(--fs-sm);
-  line-height: 18px;
-  white-space: nowrap;
-  animation:
-    thinking-roll 360ms var(--ease) both,
-    step-shimmer 2.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
-@keyframes thinking-roll {
-  from {
-    opacity: 0;
-    transform: translateY(70%);
-    filter: blur(2px);
   }
 }
 
@@ -543,8 +511,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .thinking-pill,
-  .thinking-pill__text,
   .running-now,
   .running-now__dot[data-state='running'],
   .away-card,
@@ -552,6 +518,6 @@
     animation: none;
   }
 }
-body[data-reduce-motion='on'] :is(.thinking-pill, .thinking-pill__text, .running-now, .running-now__dot, .away-card, .away-row) {
+body[data-reduce-motion='on'] :is(.running-now, .running-now__dot, .away-card, .away-row) {
   animation: none !important;
 }
