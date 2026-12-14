@@ -69,8 +69,10 @@ export function light(u: number, v: number, t: number): number {
   const gx = 0.5 + 0.34 * Math.sin(t * 0.23 + 0.7)
   const gy = 0.5 + 0.34 * Math.cos(t * 0.19)
   const glow = Math.exp(-((u - gx) ** 2 + (v - gy) ** 2) / 0.1)
-  const edge = smooth(0, 0.14, Math.min(u, 1 - u, v, 1 - v))
-  return Math.min(1, (0.1 + 0.7 * fold1 + 0.46 * fold2 + 0.28 * glow) * edge)
+  const edge = smooth(0, 0.18, Math.min(u, 1 - u, v, 1 - v))
+  // Dark between the folds, not a dim grid everywhere: the curve keeps the
+  // unlit dots out of sight and the lit ones bright.
+  return Math.min(1, (0.015 + 0.78 * fold1 + 0.52 * fold2 + 0.3 * glow) * edge) ** 1.35
 }
 
 /** Where on the prism a dot sits, -1 (sky) through 0 (lilac) to 1 (peach). */
@@ -88,19 +90,60 @@ const mix = (a: Rgb, b: Rgb, k: number): Rgb => [a[0] + (b[0] - a[0]) * k, a[1] 
 const LEVELS = 10
 const HUES = 6
 
+/** The prism colour at a point of it, 0 (sky) through lilac to 1 (peach). */
+function prism(h: number): Rgb {
+  return h < 0.5 ? mix(SKY, LILAC, h * 2) : mix(LILAC, PEACH, (h - 0.5) * 2)
+}
+
 /** The fill for a batch: its prism colour, whiter and more opaque the brighter the light. */
 function fillFor(level: number, hue: number): string {
   const k = (level + 0.5) / LEVELS
-  const h = (hue + 0.5) / HUES
-  const base = h < 0.5 ? mix(SKY, LILAC, h * 2) : mix(LILAC, PEACH, (h - 0.5) * 2)
-  const [r, g, b] = mix(base, [255, 255, 255], 0.06 + 0.38 * k)
-  return `rgba(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}, ${(0.22 + 0.78 * k).toFixed(3)})`
+  const [r, g, b] = mix(prism((hue + 0.5) / HUES), [255, 255, 255], 0.06 + 0.4 * k)
+  return `rgba(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}, ${(0.16 + 0.84 * k).toFixed(3)})`
 }
 const FILLS = Array.from({ length: LEVELS }, (_, l) => Array.from({ length: HUES }, (_, h) => fillFor(l, h)))
 
-/** A dot's radius for a light level: a halftone, so brighter is bigger. */
+/** A dot's radius for a light level: a halftone, so brighter is bigger, but never so big the dots run together. */
 export function radiusFor(lightLevel: number): number {
-  return PITCH * (0.14 + 0.24 * lightLevel)
+  return PITCH * (0.12 + 0.2 * lightLevel)
+}
+
+/** How strong the glow under the dots is, against the dots themselves. */
+const GLOW = 0.26
+
+/**
+ * The soft light under the dots: the same light worked out on a coarse grid
+ * and stretched smooth across the tile (`scratch` is a small canvas to draw
+ * it on), so the lit folds glow rather than being only dots on black.
+ * `fade(u, v)` turns it down where the picture has come through.
+ */
+export function drawGlow(ctx: CanvasRenderingContext2D, scratch: HTMLCanvasElement, w: number, h: number, t: number, fade?: (u: number, v: number) => number): void {
+  const cols = 32
+  const rows = Math.max(8, Math.min(96, Math.round((cols * h) / Math.max(1, w))))
+  if (scratch.width !== cols || scratch.height !== rows) {
+    scratch.width = cols
+    scratch.height = rows
+  }
+  const small = scratch.getContext('2d')
+  if (!small) return
+  const image = small.createImageData(cols, rows)
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      const u = (x + 0.5) / cols
+      const v = (y + 0.5) / rows
+      const lit = light(u, v, t) * (fade ? fade(u, v) : 1)
+      const [r, g, b] = prism((tint(u, v, t) + 1) / 2)
+      const i = (y * cols + x) * 4
+      image.data[i] = r
+      image.data[i + 1] = g
+      image.data[i + 2] = b
+      image.data[i + 3] = Math.round(lit * 255 * GLOW)
+    }
+  }
+  small.putImageData(image, 0, 0)
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(scratch, 0, 0, w, h)
 }
 
 /**
@@ -112,7 +155,7 @@ export function drawField(ctx: CanvasRenderingContext2D, dots: Dot[], t: number,
   const paths: (Path2D | undefined)[] = new Array(LEVELS * HUES)
   for (const dot of dots) {
     const lit = light(dot.u, dot.v, t) * (fade ? fade(dot) : 1)
-    if (lit < 0.05) continue
+    if (lit < 0.07) continue
     const level = Math.min(LEVELS - 1, Math.floor(lit * LEVELS))
     const hue = Math.min(HUES - 1, Math.floor(((tint(dot.u, dot.v, t) + 1) / 2) * HUES))
     const key = level * HUES + hue
@@ -145,8 +188,13 @@ const easeInOut = (x: number): number => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x 
  * middle, which has passed every dot by the end.
  */
 export function developed(dot: Dot, p: number): number {
+  return developedAt(dot.d, p)
+}
+
+/** The same, for a point `d` from the middle (0 there, 1 in the corners). */
+function developedAt(d: number, p: number): number {
   const front = smooth(0, 1, p) * 1.5
-  return Math.min(1, Math.max(0, (front - dot.d) / 0.45))
+  return Math.min(1, Math.max(0, (front - d) / 0.45))
 }
 
 /** A dot's radius once the picture shows through it: swelling until neighbours overlap and the dots are gone. */
@@ -160,7 +208,16 @@ export function pictureRadius(q: number): number {
  * picture drawn inside dots that swell as it does, and a glint on the
  * dots along the front.
  */
-export function drawReveal(ctx: CanvasRenderingContext2D, dots: Dot[], t: number, picture: CanvasImageSource, size: { w: number; h: number; imageW: number; imageH: number }, p: number): void {
+export function drawReveal(
+  ctx: CanvasRenderingContext2D,
+  dots: Dot[],
+  t: number,
+  picture: CanvasImageSource,
+  size: { w: number; h: number; imageW: number; imageH: number },
+  p: number,
+  scratch?: HTMLCanvasElement
+): void {
+  if (scratch) drawGlow(ctx, scratch, size.w, size.h, t, (u, v) => 1 - developedAt(Math.min(1, Math.hypot(u - 0.5, v - 0.5) / Math.SQRT1_2), p))
   drawField(ctx, dots, t, (dot) => 1 - developed(dot, p))
   const holes = new Path2D()
   const glint = new Path2D()

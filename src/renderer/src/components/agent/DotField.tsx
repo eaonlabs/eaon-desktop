@@ -1,5 +1,5 @@
 import { useEffect, useRef, type JSX } from 'react'
-import { drawField, drawReveal, lattice, REVEAL_MS, type Dot } from './dotLight'
+import { drawField, drawGlow, drawReveal, lattice, REVEAL_MS, type Dot } from './dotLight'
 
 /**
  * A tile's dot field while its image is being made, and the picture
@@ -28,6 +28,8 @@ export function DotField({ index, picture, onRevealed }: { index: number; pictur
     let dpr = 1
     let dots: Dot[] = []
     let dirty = true
+    // The small canvas the glow under the dots is worked out on.
+    const scratch = document.createElement('canvas')
     const measure = (): void => {
       const box = node.getBoundingClientRect()
       dpr = Math.min(2, window.devicePixelRatio || 1)
@@ -72,11 +74,12 @@ export function DotField({ index, picture, onRevealed }: { index: number; pictur
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.clearRect(0, 0, w, h)
       if (!revealing || !shown) {
+        drawGlow(ctx, scratch, w, h, t)
         drawField(ctx, dots, t)
         return
       }
       const p = Math.min(1, (now - (revealFrom as number)) / REVEAL_MS)
-      drawReveal(ctx, dots, t, shown, { w, h, imageW: shown.naturalWidth, imageH: shown.naturalHeight }, p)
+      drawReveal(ctx, dots, t, shown, { w, h, imageW: shown.naturalWidth, imageH: shown.naturalHeight }, p, scratch)
       if (p >= 1) {
         cancelAnimationFrame(raf)
         latest.current.onRevealed()
