@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type JSX, type MutableRefObject } from 'react'
 import { isVideoWallpaper, type SeeThroughStyle, type WallpaperFrame } from '@shared/types'
 import { useApp } from '../state/store'
-import { wallpaperSource, wallpaperVideoUrl } from '@shared/wallpaper'
+import { liveWallpaperOf, wallpaperSource, wallpaperVideoUrl } from '@shared/wallpaper'
 import {
   filterOf,
   LEGIBLE_CONTRAST,
@@ -22,6 +22,7 @@ import {
 } from '@shared/seeThroughLegibility'
 import { renderStyle, styleInfo, type Paint } from './seeThrough/styles'
 import { startLiquidGlass } from './seeThrough/liquidGlass'
+import { startLiveWallpaper, type LiveWallpaper } from './seeThrough/liveWallpaper'
 import '../styles/seeThrough.css'
 
 /**
@@ -36,7 +37,9 @@ import '../styles/seeThrough.css'
  * with the theme. A wallpaper of the user's own can be a video. It plays muted and looping,
  * as it is or redrawn in the style a few times a second, and holds still
  * while the window is hidden, with Reduce motion on, or when its Play switch
- * is off.
+ * is off. Two of Eaon's own are live (seeThrough/liveWallpaper.ts): creatures
+ * of characters on tiles, drawn here as they swim, which play and hold still
+ * as a video does. They are characters already, so no style redraws them.
  *
  * The picture is drawn once, at the display's size, into a layer that only
  * ever slides: a move is one transform on the compositor, never a redraw and
@@ -218,6 +221,8 @@ export function SeeThrough(): JSX.Element | null {
   /** Which picture: a new choice reloads it. */
   const source = custom ? options?.custom : from === 'eaon' ? `eaon:${options?.wallpaper ?? ''}` : 'desktop'
   const video = custom && isVideoWallpaper(options?.custom) ? (options?.custom ?? null) : null
+  /** One of Eaon's live wallpapers, drawn here rather than a picture from main. */
+  const liveId = from === 'eaon' ? liveWallpaperOf(options?.wallpaper) : null
   const style: SeeThroughStyle = options?.style ?? (options?.texture === false ? 'photo' : 'halftone')
   const tint = Math.min(100, Math.max(0, options?.tint ?? 55))
   const stillness = useReducedMotion()
@@ -228,6 +233,10 @@ export function SeeThrough(): JSX.Element | null {
   const [picture, setPicture] = useState<string | null>(null)
   /** The video wallpaper, once it has a frame to show. */
   const [clip, setClip] = useState<HTMLVideoElement | null>(null)
+  /** A live wallpaper, as it is drawn. */
+  const [scene, setScene] = useState<LiveWallpaper | null>(null)
+  /** Whether what's behind changes as it plays (a video or a live wallpaper), rather than holding still. */
+  const moving = clip !== null || scene !== null
   /** The picture in its style, or the video (as it is, or a canvas it is redrawn into), before it is adjusted for the text. */
   const [base, setBase] = useState<Plate | null>(null)
   /** What the layer shows: `base` as adjusted (drawn in for a picture, a filter over a video), and the adjustment. */
@@ -279,11 +288,11 @@ export function SeeThrough(): JSX.Element | null {
 
   // The display's picture: again when the window changes display, and on
   // coming back to the app, in case the wallpaper changed meanwhile. One of
-  // Eaon's again when the theme turns, for its other version. A video has no
-  // picture to ask main for.
+  // Eaon's again when the theme turns, for its other version. A video or a
+  // live wallpaper has no picture to ask main for.
   const displayId = display?.id
   useEffect(() => {
-    if (!on || video || displayId === undefined) return
+    if (!on || video || liveId || displayId === undefined) return
     let live = true
     // No picture back (main couldn't make one just then) leaves the one up as it is: dropping it
     // only had the same picture come back as new on the next ask, and drawn all over again.
@@ -296,11 +305,11 @@ export function SeeThrough(): JSX.Element | null {
       live = false
       window.removeEventListener('focus', load)
     }
-  }, [on, video, displayId, source, light])
+  }, [on, video, liveId, displayId, source, light])
 
   // A picture's plate: drawn once, in its style.
   useEffect(() => {
-    if (!on || video || !picture || !display) return
+    if (!on || video || liveId || !picture || !display) return
     let live = true
     const image = new Image()
     image.onload = () => {
@@ -315,7 +324,36 @@ export function SeeThrough(): JSX.Element | null {
     return () => {
       live = false
     }
-  }, [on, video, picture, style, light, display])
+  }, [on, video, liveId, picture, style, light, display])
+
+  // One of Eaon's live wallpapers: drawn at the display's size, a point at up
+  // to two pixels so its characters are crisp, again for a new display or theme.
+  useEffect(() => {
+    if (!on || !liveId || !display) return
+    const live = startLiveWallpaper(liveId, display.width, display.height, Math.min(2, window.devicePixelRatio || 1), light)
+    live.canvas.className = 'see-through__picture see-through__live'
+    // The picture before it is let go, so going back to it later loads it again.
+    setPicture(null)
+    setScene(live)
+    setBase(live.canvas)
+    return () => {
+      live.stop()
+      setScene(null)
+      setBase(null)
+    }
+  }, [on, liveId, display, light])
+
+  // It plays while the window is on screen, unless it's meant to hold still, as a video does.
+  useEffect(() => {
+    if (!scene) return
+    const sync = (): void => scene.setPlaying(plays && document.visibilityState === 'visible')
+    sync()
+    document.addEventListener('visibilitychange', sync)
+    return () => {
+      document.removeEventListener('visibilitychange', sync)
+      scene.setPlaying(false)
+    }
+  }, [scene, plays])
 
   // A video wallpaper: one element per file, ready once its first frame is in.
   useEffect(() => {
@@ -406,16 +444,18 @@ export function SeeThrough(): JSX.Element | null {
       setPlate(null)
       return
     }
-    const live = clip !== null
-    const next = readable ? adjustmentFor(base, light, display.width, style === 'photo', blur) : blur > 0 ? { ...UNADJUSTED, blur } : UNADJUSTED
+    // A live wallpaper is characters on purpose, as a style is: toned, never softened.
+    const next = readable ? adjustmentFor(base, light, display.width, style === 'photo' && !scene, blur) : blur > 0 ? { ...UNADJUSTED, blur } : UNADJUSTED
     setAdjust(next)
-    if (live) {
+    if (moving) {
       base.style.filter = next === UNADJUSTED ? '' : filterOf(next)
       setPlate(base)
     } else {
       setPlate(next === UNADJUSTED || !(base instanceof HTMLCanvasElement) ? base : bake(base, next, display.width))
     }
-  }, [base, clip, readable, light, display, style, blur])
+    // `moving` follows `clip` and `scene`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [base, clip, scene, readable, light, display, style, blur])
 
   // The plate goes into the layer once; from then on only the layer moves.
   useEffect(() => {
@@ -441,8 +481,8 @@ export function SeeThrough(): JSX.Element | null {
     setBase(null)
   }, [on])
   useEffect(() => {
-    setFadeCopies(fading && !clip && plate instanceof HTMLCanvasElement && display ? bakeFade(plate, display.width) : null)
-  }, [fading, clip, plate, display])
+    setFadeCopies(fading && !moving && plate instanceof HTMLCanvasElement && display ? bakeFade(plate, display.width) : null)
+  }, [fading, moving, plate, display])
   useEffect(() => {
     if (fadeCopies) place()
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -472,8 +512,8 @@ export function SeeThrough(): JSX.Element | null {
     }
     const measure = (): void => {
       const colours = themeColours()
-      // A video's adjustment is a filter over it, not in its frames: measured with it applied.
-      const picture = sampleOf(plate, clip ? adjust : UNADJUSTED, display?.width)
+      // A video's (or a live wallpaper's) adjustment is a filter over it, not in its frames: measured with it applied.
+      const picture = sampleOf(plate, moving ? adjust : UNADJUSTED, display?.width)
       setLegible(
         colours && picture
           ? legibleWash(
@@ -490,13 +530,13 @@ export function SeeThrough(): JSX.Element | null {
       )
     }
     measure()
-    // A video, or a style redrawn as it plays, changes what lies behind the text.
-    const timer = clip ? window.setInterval(measure, RESAMPLE_MS) : undefined
+    // A video, a style redrawn as it plays, or a live wallpaper changes what lies behind the text.
+    const timer = moving ? window.setInterval(measure, RESAMPLE_MS) : undefined
     return () => {
       if (timer !== undefined) window.clearInterval(timer)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, plate, clip, tint, light, adjust, readable, display])
+  }, [ready, plate, moving, tint, light, adjust, readable, display])
 
   // An entry animation that keeps its last frame (`both`, `forwards`) leaves
   // its element with a live opacity or transform effect, and Chromium makes
