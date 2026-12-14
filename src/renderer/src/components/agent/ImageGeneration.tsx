@@ -7,16 +7,17 @@ import { CLIPBOARD_FAILED, copyText } from '../../lib/clipboard'
 import { notify } from '../Notice'
 import { generatedPaths, madeWith } from './imageResults'
 import { DotMatrix } from './Loaders'
+import { DotField } from './DotField'
 import { Modal } from '../ui'
 import '../../styles/imagegen.css'
 
 /**
  * A `generate_image` call in the transcript. While it runs, one tile per
- * image at the shape that was asked for, each a slowly developing field of
- * light with the current stage on it; when it is done the pictures resolve
- * out of a blur into those same tiles, so nothing jumps. Click one to look at
- * it full size; the corner buttons copy its path or show it in the file
- * manager (Finder on macOS).
+ * image at the shape that was asked for, each a dark field of fine dots with
+ * light washing across them and the current stage on it; when it is done
+ * each picture develops through those same dots (DotField), so nothing
+ * jumps. Click one to look at it full size; the corner buttons copy its path
+ * or show it in the file manager (Finder on macOS).
  */
 
 const clock = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
@@ -46,23 +47,34 @@ function Tile({
   stage: string | null
   onOpen: () => void
 }): JSX.Element {
-  const [loaded, setLoaded] = useState(false)
+  const [picture, setPicture] = useState<HTMLImageElement | null>(null)
+  const [revealed, setRevealed] = useState(false)
   const [copied, setCopied] = useState(false)
   const developing = path === null
+  // Only a tile that waited for its picture develops it through the dots; one
+  // that opens with the picture already there (an earlier conversation) just shows it.
+  const [waited] = useState(developing)
+  const state = developing ? 'developing' : !picture ? 'loading' : waited && !revealed ? 'revealing' : 'shown'
   return (
     <div
       className="imggen__tile"
-      data-state={developing ? 'developing' : loaded ? 'shown' : 'loading'}
+      data-state={state}
+      data-reveal={waited ? 'dots' : 'fade'}
       style={{ aspectRatio: String(ratio), ['--i' as string]: index }}
     >
-      <span className="imggen__field" aria-hidden="true" />
-      <span className="imggen__grain" aria-hidden="true" />
-      {developing && <span className="imggen__sweep" aria-hidden="true" />}
+      {waited && !revealed && <DotField index={index} picture={picture} onRevealed={() => setRevealed(true)} />}
       {developing && stage && index === 0 && <span className="imggen__stage">{stage}</span>}
       {path && (
         <>
           <button className="imggen__open" onClick={onOpen} aria-label={`Open ${fileName(path)}`}>
-            <img src={fileUrl(path)} alt="" draggable={false} onLoad={() => setLoaded(true)} />
+            <img
+              src={fileUrl(path)}
+              alt=""
+              draggable={false}
+              onLoad={(e) => setPicture(e.currentTarget)}
+              // A picture that won't load mustn't leave the dots running for ever.
+              onError={() => setRevealed(true)}
+            />
           </button>
           <span className="imggen__actions">
             <button
