@@ -84,7 +84,7 @@ function fakeRealtime() {
   }
 }
 
-scenario('a voice call in the ADE: ring the agent in the terminal, hear it, hand it a task, hear when it stops, hang up', { timeout: 150_000 }, async (s) => {
+scenario('a voice call in the ADE: ring the terminals, hear it, hand one a task by name, open a shell with a command, hear when each stops, hang up', { timeout: 150_000 }, async (s) => {
   const voice = fakeRealtime()
   await new Promise((resolve) => setTimeout(resolve, 50))
 
@@ -142,7 +142,8 @@ scenario('a voice call in the ADE: ring the agent in the terminal, hear it, hand
 
     // Ring: the card drops from the button, connects, and the greeting plays.
     await page.click('.code-header .ide-call-btn')
-    await page.find('.ide-call .ide-call__head strong', { text: 'Qwen Code' })
+    await page.find('.ide-call .ide-call__head strong', { text: 'shop' })
+    await page.find('.ide-call .ide-call__member[data-focus]', { text: 'Ana' })
     await page.find('.ide-call .ide-call__state[data-tone="speaking"]', { timeout: 15_000 })
     await new Promise((resolve) => setTimeout(resolve, 700))
     await s.shot(page, 'call-speaking')
@@ -157,14 +158,14 @@ scenario('a voice call in the ADE: ring the agent in the terminal, hear it, hand
     assert.ok(card.below >= 4 && card.below <= 12, JSON.stringify(card))
     assert.ok(card.live, 'the button shows the call is on')
 
-    // The voice was set up as the terminal's agent, with the terminal's tools.
+    // The voice was set up as the ADE's, knowing every terminal, with the ADE's tools.
     const setup = voice.received.find((e) => e.type === 'session.update')
-    assert.match(setup.session.instructions, /You are the voice of Qwen Code, the coding agent running in a terminal called Ana/)
-    assert.match(setup.session.instructions, /on the branch voice-call/)
-    assert.match(setup.session.instructions, /Qwen \(stand-in\) ready/)
+    assert.match(setup.session.instructions, /You are the voice of the user's Eaon ADE, in the project shop, on the branch voice-call/)
+    assert.match(setup.session.instructions, /The terminals open now: Ana \(Qwen Code\)\. The user was last with Ana\./)
+    assert.match(setup.session.instructions, /What Ana shows right now[^\n]*\n[\s\S]*Qwen \(stand-in\) ready/)
     assert.deepEqual(
       setup.session.tools.map((t) => t.name),
-      ['send_to_agent', 'read_screen', 'press_keys', 'end_call']
+      ['send_to_agent', 'open_terminal', 'team_status', 'read_screen', 'press_keys', 'close_terminal', 'end_call']
     )
     await within(
       (async () => {
@@ -180,8 +181,9 @@ scenario('a voice call in the ADE: ring the agent in the terminal, hear it, hand
     await s.shot(page, 'call-listening')
 
     // The voice hands the agent a task: typed into the terminal, worked on, and reported back when it stops.
-    voice.tool('send_to_agent', { message: 'add a test for the checkout' })
-    await page.find('.ide-call .ide-call__state em', { text: '· working', timeout: 10_000 })
+    voice.tool('send_to_agent', { terminal: 'Ana', message: 'add a test for the checkout' })
+    await page.find('.ide-call .ide-call__member[data-state="working"]', { text: 'Ana', timeout: 10_000 })
+    await page.find('.ide-call .ide-call__state em', { text: '· with Ana' })
     await s.shot(page, 'call-agent-working')
     const told = await within(
       (async () => {
@@ -194,10 +196,31 @@ scenario('a voice call in the ADE: ring the agent in the terminal, hear it, hand
       30_000,
       'the voice to be told the agent stopped'
     )
-    assert.match(told, /Qwen Code stopped working on "add a test for the checkout"/)
+    assert.match(told, /Ana \(Qwen Code\) stopped working on "add a test for the checkout"/)
     assert.match(told, /Done: add a test for the checkout\. 2 files changed\./)
     const output = voice.received.find((e) => e.type === 'conversation.item.create' && e.item?.type === 'function_call_output')
     assert.equal(JSON.parse(output.item.output).ok, true)
+    assert.equal(JSON.parse(output.item.output).terminal, 'Ana')
+
+    // The voice opens a shell of its own with a command: it shows up in the grid and on the card, runs it, and the voice hears what it printed.
+    voice.tool('open_terminal', { runs: 'shell', name: 'Builder', task: 'echo built-ok-$((40+2))' })
+    await page.find('.ide-call .ide-call__member', { text: 'Builder', timeout: 15_000 })
+    await page.waitFor(() => document.querySelectorAll('.term-workspace .term-pane').length === 2, { timeout: 15_000, message: 'the shell to open beside Ana' })
+    await s.shot(page, 'call-opened-shell')
+    const opened = voice.received.filter((e) => e.type === 'conversation.item.create' && e.item?.type === 'function_call_output').map((e) => JSON.parse(e.item.output)).find((o) => o.runs === 'Shell')
+    assert.equal(opened?.terminal, 'Builder')
+    const shellTold = await within(
+      (async () => {
+        for (;;) {
+          const note = voice.received.find((e) => e.type === 'conversation.item.create' && e.item?.type === 'message' && /Builder \(Shell\) stopped/.test(e.item.content?.[0]?.text ?? ''))
+          if (note) return note.item.content[0].text
+          await new Promise((r) => setTimeout(r, 200))
+        }
+      })(),
+      30_000,
+      'the voice to hear the shell finish'
+    )
+    assert.match(shellTold, /built-ok-42/)
 
     // Put away, the call goes on: the button still glows. Back, and hang up.
     await page.eval(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
@@ -214,6 +237,75 @@ scenario('a voice call in the ADE: ring the agent in the terminal, hear it, hand
       10_000,
       'the voice’s socket to close'
     )
+  } finally {
+    await voice.close()
+    rmSync(scratch, { recursive: true, force: true })
+  }
+})
+
+scenario('a voice call in the ADE needs no coding agent: from a project with only a shell, the voice opens another CLI with work for it', { timeout: 120_000 }, async (s) => {
+  const voice = fakeRealtime()
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  const scratch = mkdtempSync(join(tmpdir(), 'eaon-ade-call-'))
+  const bin = join(scratch, 'bin')
+  mkdirSync(bin, { recursive: true })
+  const agent = join(bin, 'qwen')
+  writeFileSync(agent, ['#!/bin/bash', 'echo "Qwen (stand-in) ready: $*"', 'while IFS= read -r line; do echo "Done: $line"; done'].join('\n'))
+  chmodSync(agent, 0o755)
+  const project = join(scratch, 'site')
+  mkdirSync(project, { recursive: true })
+  execFileSync('git', ['init', '-q', '-b', 'main', project])
+
+  const app = await s.launch({
+    seed: { 'ade-terminals.json': { [project]: [{ id: 'pane-s', name: 'Max', agent: 'shell' }] } },
+    env: { EAON_VOICE_REALTIME_URL: voice.url(), PATH: `${bin}:${process.env.PATH}` },
+    args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--no-sandbox']
+  })
+  try {
+    await app.main(() => {
+      const { ipcMain } = require('electron')
+      ipcMain.removeHandler('voice:microphone')
+      ipcMain.handle('voice:microphone', () => 'granted')
+    })
+    const page = app.page
+    await page.eval(() => window.api.keys.set('xai', 'xai-test-key'))
+    await openAde(page, { eaonCode: { lastCwd: project } })
+    await page.find('.term-workspace .term-pane .xterm')
+    // Only a shell here, and the call button is ready all the same.
+    await page.waitFor(() => Boolean(document.querySelector('.code-header .ide-call-btn:not(:disabled)')), { message: 'the call button to be ready with no agent open' })
+    await page.click('.code-header .ide-call-btn')
+    await page.find('.ide-call .ide-call__member', { text: 'Max' })
+    const setup = await within(
+      (async () => {
+        for (;;) {
+          const found = voice.received.find((e) => e.type === 'session.update')
+          if (found) return found
+          await new Promise((r) => setTimeout(r, 100))
+        }
+      })(),
+      15_000,
+      'the voice to be set up'
+    )
+    assert.match(setup.session.instructions, /The terminals open now: Max \(a shell\)/)
+    assert.match(setup.session.instructions, /open a new terminal running any of: [^.]*Qwen Code/)
+
+    // Asked for another CLI, the voice opens it with the work on its command line.
+    voice.tool('open_terminal', { runs: 'Qwen Code', task: 'write the readme' })
+    await page.waitFor(() => document.querySelectorAll('.term-workspace .term-pane').length === 2, { timeout: 15_000, message: 'Qwen to open beside the shell' })
+    await within(
+      (async () => {
+        while (!voice.received.some((e) => e.type === 'conversation.item.create' && e.item?.type === 'function_call_output' && /"runs":"Qwen Code"/.test(e.item.output))) await new Promise((r) => setTimeout(r, 100))
+      })(),
+      15_000,
+      'the voice to hear Qwen opened'
+    )
+    const chips = await page.eval(() => [...document.querySelectorAll('.ide-call .ide-call__member')].map((li) => ({ name: li.textContent.trim(), focus: li.hasAttribute('data-focus') })))
+    assert.equal(chips.length, 2, JSON.stringify(chips))
+    assert.ok(chips.some((c) => c.focus && c.name !== 'Max'), 'the new terminal is the one the user is with')
+    await s.shot(page, 'call-opened-cli')
+
+    await page.click('.ide-call .ide-call__btn--end')
+    await page.waitFor(() => !document.querySelector('.code-header .ide-call-btn[data-live]'), { message: 'the call to end' })
   } finally {
     await voice.close()
     rmSync(scratch, { recursive: true, force: true })

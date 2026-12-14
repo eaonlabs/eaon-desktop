@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { callSettings, type CallEvent, type CallProviderId, type VoiceCallLine } from '@shared/voiceCall'
+import { callSettings, type CallCrewTerminal, type CallEvent, type CallProviderId, type VoiceCallLine } from '@shared/voiceCall'
 import { useApp } from '../../../state/store'
 import { openCallAudio, type CallAudio } from './callAudio'
 
@@ -18,27 +18,21 @@ export interface CallTask {
   status: 'started' | 'done' | 'failed'
 }
 
-/** Who a call is with: a worker, or (from the ADE) the coding agent in a terminal. */
-export type CallTarget = { workerId: string; paneId?: undefined; agent?: undefined } | { paneId: string; workerId?: undefined; agent?: CallAgent }
-
-/** The agent a call from the ADE rang, as it was then: a terminal's agent can change under it (it quits to a shell). */
-export interface CallAgent {
-  id: string
-  label: string
-}
-
-export type AgentStatus = 'working' | 'idle' | 'exited' | 'stopped'
+/** Who a call is with: a worker, or (from the ADE) every terminal in a project. */
+export type CallTarget = { workerId: string; cwd?: undefined; paneId?: undefined } | { cwd: string; paneId: string | null; workerId?: undefined }
 
 interface CallStore {
   phase: CallPhase
   callId: string | null
   workerId: string | null
-  /** On a call from the ADE: the terminal whose agent is on it. */
+  /** On a call from the ADE: the project whose terminals are on it. */
+  cwd: string | null
+  /** On a call from the ADE: the terminal the user was in when they rang, if any. */
   paneId: string | null
-  /** On a call from the ADE: whether that agent is working. */
-  agentStatus: AgentStatus | null
-  /** On a call from the ADE: who was rung. */
-  agent: CallAgent | null
+  /** On a call from the ADE: every terminal in the project and what it's doing. */
+  crew: CallCrewTerminal[]
+  /** On a call from the ADE: the terminal the user is talking to, by id. */
+  focus: string | null
   providerId: CallProviderId | null
   voice: string | null
   /** When the voice connected; 0 until then. */
@@ -51,10 +45,10 @@ interface CallStore {
   panel: CallPanel
   error: string | null
   /** A failed start (or a call that dropped), for where it was started from to show; the pill isn't up then. */
-  startError: { workerId: string | null; paneId: string | null; message: string; needsKey: boolean } | null
+  startError: { workerId: string | null; cwd: string | null; message: string; needsKey: boolean } | null
   start: (workerId: string) => Promise<void>
-  /** From the ADE: calls the coding agent in a terminal. */
-  startTerminal: (paneId: string, agent?: CallAgent) => Promise<void>
+  /** From the ADE: a call with every terminal in the project `cwd`, starting with the one the user is in. */
+  startAde: (cwd: string, paneId: string | null) => Promise<void>
   end: () => Promise<void>
   toggleMute: () => void
   setPanel: (panel: CallPanel) => void
@@ -129,8 +123,8 @@ export const useCall = create<CallStore>((set, get) => {
       case 'voice':
         set({ voice: event.voice })
         return
-      case 'agent':
-        set({ agentStatus: event.status })
+      case 'crew':
+        set({ crew: event.terminals, focus: event.focus })
         return
       case 'hangup':
         // The voice said goodbye; let it finish saying so.
@@ -146,8 +140,8 @@ export const useCall = create<CallStore>((set, get) => {
             callId: null,
             error: null,
             startError:
-              state.workerId || state.paneId
-                ? { workerId: state.workerId, paneId: state.paneId, message: event.message, needsKey: /key/i.test(event.message) }
+              state.workerId || state.cwd
+                ? { workerId: state.workerId, cwd: state.cwd, message: event.message, needsKey: /key/i.test(event.message) }
                 : null
           })
           return
@@ -165,25 +159,27 @@ export const useCall = create<CallStore>((set, get) => {
     }
   }
 
-  /** Rings a worker or a terminal's agent: the microphone first, then the voice. */
+  /** Rings a worker or the ADE's terminals: the microphone first, then the voice. */
   const begin = async (target: CallTarget): Promise<void> => {
     const workerId = target.workerId ?? null
+    const cwd = target.cwd ?? null
     const paneId = target.paneId ?? null
-    const same = (): boolean => get().workerId === workerId && get().paneId === paneId
+    const same = (): boolean => get().workerId === workerId && get().cwd === cwd
     if (get().phase !== 'idle') {
       if (same()) return
       await get().end()
     }
     const failed = (message: string, needsKey: boolean): void => {
       release()
-      set({ phase: 'idle', startError: { workerId, paneId, message, needsKey } })
+      set({ phase: 'idle', startError: { workerId, cwd, message, needsKey } })
     }
     set({
       phase: 'starting',
       workerId,
+      cwd,
       paneId,
-      agentStatus: null,
-      agent: target.agent ?? null,
+      crew: [],
+      focus: paneId,
       callId: null,
       lines: [],
       tasks: [],
@@ -207,7 +203,7 @@ export const useCall = create<CallStore>((set, get) => {
       return
     }
     unsubscribe = window.api.call.onEvent(handle)
-    const result = paneId ? await window.api.call.startTerminal(paneId) : await window.api.call.start(workerId!)
+    const result = cwd ? await window.api.call.startAde(cwd, paneId) : await window.api.call.start(workerId!)
     if (!result.ok) {
       failed(result.error, result.reason === 'no-key')
       return
@@ -218,7 +214,7 @@ export const useCall = create<CallStore>((set, get) => {
       return
     }
     callId = result.callId
-    set({ phase: 'live', callId, providerId: result.providerId, voice: result.voice })
+    set({ phase: 'live', callId, providerId: result.providerId, voice: result.voice, ...(result.crew ? { crew: result.crew.terminals, focus: result.crew.focus } : {}) })
     for (const pcm of pending.splice(0)) window.api.call.audio(callId, pcm)
   }
 
@@ -226,9 +222,10 @@ export const useCall = create<CallStore>((set, get) => {
     phase: 'idle',
     callId: null,
     workerId: null,
+    cwd: null,
     paneId: null,
-    agentStatus: null,
-    agent: null,
+    crew: [],
+    focus: null,
     providerId: null,
     voice: null,
     connectedAt: 0,
@@ -241,7 +238,7 @@ export const useCall = create<CallStore>((set, get) => {
     startError: null,
 
     start: (workerId) => begin({ workerId }),
-    startTerminal: (paneId, agent) => begin({ paneId, agent }),
+    startAde: (cwd, paneId) => begin({ cwd, paneId }),
 
     end: async () => {
       const { callId, phase } = get()

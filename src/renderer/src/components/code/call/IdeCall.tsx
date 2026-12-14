@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { useShallow } from 'zustand/react/shallow'
-import { AudioLines, CircleAlert, Mic, MicOff, PhoneOff, RotateCcw, Settings } from '../../icons'
-import { formatCallDuration } from '@shared/voiceCall'
+import { AudioLines, Check, CircleAlert, Mic, MicOff, PhoneOff, RotateCcw, Settings } from '../../icons'
+import { formatCallDuration, type CallCrewTerminal } from '@shared/voiceCall'
 import { paneTab, type TerminalAgentId } from '@shared/terminals'
 import { useApp } from '../../../state/store'
 import { useCode } from '../codeStore'
@@ -14,64 +14,43 @@ import { followLevel } from '../../composer/voiceLevel'
 import './ide-call.css'
 
 /**
- * Voice calls in the ADE: the header's call button rings the coding agent in
- * the terminal you were last in (Claude Code, Codex, …), and a card drops
- * from it with the agent, how long the call has run, a field of dots that
- * rises with whoever is talking, and mute and hang up. What you ask for is
- * typed into that terminal; when the agent stops, its voice tells you what it
- * did, or reads out what it's asking (main: voiceCall/terminalCall.ts).
+ * Voice calls in the ADE: the header's call button rings every terminal in
+ * the project at once, the coding agents in them (Claude Code, Codex, …) and
+ * plain shells, and a card drops from it with each of them and what it's
+ * doing, how long the call has run, a field of dots that rises with whoever
+ * is talking, and mute and hang up. The user calls the terminals by name;
+ * the voice types what they ask for into that one, opens new terminals with
+ * whichever CLI they want (it needs none to start with), and tells them when
+ * any of them stops (main: voiceCall/crewCall.ts).
  *
  * The call carries on when the card closes, and when you leave the ADE: a
  * small pill (IdeCallPill) keeps it in reach until you hang up.
  */
 
-interface CallablePane {
-  id: string
-  agent: TerminalAgentId
-  label: string
-}
+const folderName = (path: string): string => path.split(/[\\/]/).filter(Boolean).pop() ?? path
 
-const agentLabel = (agent: TerminalAgentId): string => useTerminals.getState().agents.find((a) => a.id === agent)?.label ?? agent
-
-/** The terminal a call from this folder rings: the one last typed in, else the first agent in the tab on screen, else any. */
-function callablePane(cwd: string): CallablePane | null {
+/** The terminal a call starts with: the one last typed in, else the first in the tab on screen, else none. */
+function startingPane(cwd: string): string | null {
   const state = useTerminals.getState()
-  const panes = (state.layout[cwd] ?? []).filter((p) => p.agent !== 'shell' && !p.id.startsWith('guest-'))
+  const panes = (state.layout[cwd] ?? []).filter((p) => !p.id.startsWith('guest-'))
   if (panes.length === 0) return null
   const focused = terminals.lastFocused()
   const tab = shownTab(state, cwd)
-  const pane = panes.find((p) => p.id === focused) ?? panes.find((p) => paneTab(p) === tab && !p.minimized) ?? panes.find((p) => !p.minimized) ?? panes[0]
-  return { id: pane.id, agent: pane.agent, label: agentLabel(pane.agent) }
+  const pane = panes.find((p) => p.id === focused) ?? panes.find((p) => paneTab(p) === tab && !p.minimized && p.agent !== 'shell') ?? panes.find((p) => paneTab(p) === tab && !p.minimized)
+  return pane?.id ?? null
 }
 
-/**
- * The terminal a call from the ADE is with, wherever its folder is, under
- * the agent it rang: what runs in a pane can change mid-call (the agent quits
- * to its shell), and the card shouldn't turn into "Shell" when it does.
- */
-function usePaneOnCall(): CallablePane | null {
-  const paneId = useCall((s) => (s.phase !== 'idle' || s.startError?.paneId ? (s.paneId ?? s.startError?.paneId ?? null) : null))
-  const rang = useCall((s) => s.agent)
-  const pane = useTerminals((s) => {
-    if (!paneId) return null
-    for (const list of Object.values(s.layout)) {
-      const found = list.find((p) => p.id === paneId)
-      if (found) return found
-    }
-    return null
-  })
-  const label = useTerminals((s) => (pane ? (s.agents.find((a) => a.id === pane.agent)?.label ?? pane.agent) : ''))
-  if (!pane) return null
-  return rang ? { id: pane.id, agent: rang.id as TerminalAgentId, label: rang.label } : { id: pane.id, agent: pane.agent, label }
+/** The terminal the user is talking to on the call, if any. */
+function useFocused(): CallCrewTerminal | null {
+  return useCall((s) => s.crew.find((t) => t.paneId === s.focus) ?? null)
 }
 
 /* ----------------------------------------------------------- the button */
 
 export function IdeCallButton(): JSX.Element | null {
   const cwd = useCode((s) => s.cwd)
-  const hasAgent = useTerminals((s) => (cwd ? (s.layout[cwd] ?? []).some((p) => p.agent !== 'shell' && !p.id.startsWith('guest-')) : false))
-  const call = useCall(useShallow((s) => ({ phase: s.phase, paneId: s.paneId, workerId: s.workerId, failed: s.startError?.paneId ?? null })))
-  const onCall = call.phase !== 'idle' && call.paneId !== null
+  const call = useCall(useShallow((s) => ({ phase: s.phase, cwd: s.cwd, failed: s.startError?.cwd ?? null })))
+  const onCall = call.phase !== 'idle' && call.cwd !== null
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLButtonElement>(null)
 
@@ -86,16 +65,9 @@ export function IdeCallButton(): JSX.Element | null {
       setOpen(!open)
       return
     }
-    const target = callablePane(cwd)
-    if (!target) return
     setOpen(true)
-    void useCall.getState().startTerminal(target.id, { id: target.agent, label: target.label })
+    void useCall.getState().startAde(cwd, startingPane(cwd))
   }
-  const title = onCall
-    ? 'Voice call: show or hide it'
-    : hasAgent
-      ? 'Talk to the agent in your terminal'
-      : 'Start a coding agent in a terminal to talk to it'
   return (
     <>
       <button
@@ -107,8 +79,7 @@ export function IdeCallButton(): JSX.Element | null {
         aria-label="Voice call"
         aria-expanded={open}
         aria-haspopup="dialog"
-        disabled={!onCall && !call.failed && !hasAgent}
-        title={title}
+        title={onCall ? 'Voice call: show or hide it' : 'Talk to your terminals: give them work, open new ones, hear when they finish'}
         onClick={ring}
       >
         <CallOrb live={onCall} />
@@ -193,22 +164,22 @@ function IdeCallCard({ anchor, open, onClose }: { anchor: RefObject<HTMLElement>
 
 /** What the card shows: the call, or why it couldn't go on. */
 function CallBody({ onDone }: { onDone: () => void }): JSX.Element | null {
-  const target = usePaneOnCall()
-  const call = useCall(useShallow((s) => ({ phase: s.phase, paneId: s.paneId, startError: s.startError, muted: s.muted, error: s.error })))
-  const onCall = call.phase !== 'idle' && call.paneId !== null
+  const call = useCall(useShallow((s) => ({ phase: s.phase, cwd: s.cwd, startError: s.startError, muted: s.muted, error: s.error })))
+  const onCall = call.phase !== 'idle' && call.cwd !== null
 
   // Hung up: the card folds away once the call is gone.
   const wasOnCall = useRef(onCall)
   useEffect(() => {
-    if (wasOnCall.current && !onCall && !call.startError?.paneId) onDone()
+    if (wasOnCall.current && !onCall && !call.startError?.cwd) onDone()
     wasOnCall.current = onCall
   }, [onCall, call.startError, onDone])
 
-  if (!onCall && call.startError?.paneId) return <CallTrouble target={target} message={call.startError.message} needsKey={call.startError.needsKey} onDone={onDone} />
-  if (!onCall || !target) return null
+  if (!onCall && call.startError?.cwd) return <CallTrouble cwd={call.startError.cwd} message={call.startError.message} needsKey={call.startError.needsKey} onDone={onDone} />
+  if (!onCall || !call.cwd) return null
   return (
     <>
-      <CallHead target={target} />
+      <CallHead cwd={call.cwd} />
+      <CallCrew />
       <CallField />
       {call.error && (
         <div className="ide-call__note" role="status">
@@ -236,23 +207,23 @@ function CallBody({ onDone }: { onDone: () => void }): JSX.Element | null {
   )
 }
 
-/** The agent, what the call is doing, and how long it's been on. */
-function CallHead({ target }: { target: CallablePane }): JSX.Element {
+/** The project, what the call is doing and who it's with, and how long it's been on. */
+function CallHead({ cwd }: { cwd: string }): JSX.Element {
   const state = useCallState()
   const connectedAt = useCall((s) => s.connectedAt)
   const elapsed = useElapsed(connectedAt)
-  const working = useCall((s) => s.agentStatus === 'working')
+  const focused = useFocused()
   return (
     <div className="ide-call__head">
-      <span className="ide-call__mark" data-agent={target.agent}>
-        <AgentMark agent={target.agent} size={26} />
+      <span className="ide-call__mark" data-agent={focused?.agent}>
+        {focused ? <AgentMark agent={focused.agent as TerminalAgentId} size={26} /> : <AudioLines size={22} strokeWidth={1.8} />}
       </span>
       <div className="ide-call__who">
-        <strong>{target.label}</strong>
+        <strong>{folderName(cwd)}</strong>
         <span className="ide-call__state" data-tone={state.tone}>
           <i aria-hidden="true" />
           <span>{state.label}</span>
-          {working && state.tone !== 'connecting' && <em>· working</em>}
+          {focused && state.tone !== 'connecting' && <em>· with {focused.name}</em>}
         </span>
       </div>
       <span className="ide-call__time" data-on={connectedAt > 0 || undefined}>
@@ -262,12 +233,73 @@ function CallHead({ target }: { target: CallablePane }): JSX.Element {
   )
 }
 
+/**
+ * Every terminal on the call: what runs in it, its name, and whether it's
+ * working, just finished or waiting; the one the user is talking to lit.
+ * With none open, a word on what to ask for.
+ */
+function CallCrew(): JSX.Element {
+  const crew = useCall((s) => s.crew)
+  const focus = useCall((s) => s.focus)
+  const finished = useJustFinished(crew)
+  if (crew.length === 0) {
+    return <p className="ide-call__empty">No terminals yet. Ask for Claude Code, Codex or a shell, and say what it should do.</p>
+  }
+  return (
+    <ul className="ide-call__crew" aria-label="Terminals on the call">
+      {crew.map((t) => {
+        const state = t.status === 'working' ? 'working' : finished.has(t.paneId) ? 'done' : t.status === 'idle' ? 'idle' : 'stopped'
+        return (
+          <li
+            key={t.paneId}
+            className="ide-call__member"
+            data-state={state}
+            data-focus={t.paneId === focus || undefined}
+            title={`${t.name} · ${t.runs}${t.task ? ` · on “${t.task}”` : ''}`}
+          >
+            <span className="ide-call__member-mark">
+              <AgentMark agent={t.agent as TerminalAgentId} size={14} />
+            </span>
+            <span className="ide-call__member-name">{t.name}</span>
+            <span className="ide-call__member-state" aria-label={state === 'working' ? 'working' : state === 'done' ? 'just finished' : undefined}>
+              {state === 'done' ? <Check size={11} strokeWidth={2.6} /> : <i />}
+            </span>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+/** Terminals that stopped working in the last few seconds, for a check mark that then fades. */
+function useJustFinished(crew: CallCrewTerminal[]): Set<string> {
+  const was = useRef(new Map<string, string>())
+  const [done, setDone] = useState<Map<string, number>>(new Map())
+  useEffect(() => {
+    const now = Date.now()
+    const next = new Map([...done].filter(([, at]) => now - at < 4000))
+    let changed = next.size !== done.size
+    for (const t of crew) {
+      if (was.current.get(t.paneId) === 'working' && t.status === 'idle') {
+        next.set(t.paneId, now)
+        changed = true
+      }
+      was.current.set(t.paneId, t.status)
+    }
+    if (changed) setDone(next)
+    if (next.size === 0) return
+    const timer = setTimeout(() => setDone((d) => new Map([...d].filter(([, at]) => Date.now() - at < 4000))), 4100)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [crew])
+  return new Set(done.keys())
+}
+
 /** Why a call from the ADE stopped or never started, with the way on. */
-function CallTrouble({ target, message, needsKey, onDone }: { target: CallablePane | null; message: string; needsKey: boolean; onDone: () => void }): JSX.Element {
+function CallTrouble({ cwd, message, needsKey, onDone }: { cwd: string; message: string; needsKey: boolean; onDone: () => void }): JSX.Element {
   const again = (): void => {
-    const paneId = useCall.getState().startError?.paneId
     useCall.getState().dismissStartError()
-    if (paneId) void useCall.getState().startTerminal(paneId, target ? { id: target.agent, label: target.label } : undefined)
+    void useCall.getState().startAde(cwd, startingPane(cwd))
   }
   const settings = (): void => {
     useCall.getState().dismissStartError()
@@ -281,7 +313,7 @@ function CallTrouble({ target, message, needsKey, onDone }: { target: CallablePa
           <CircleAlert size={20} strokeWidth={1.9} />
         </span>
         <div className="ide-call__who">
-          <strong>{target ? `Couldn’t reach ${target.label}` : 'The call ended'}</strong>
+          <strong>The call couldn’t go on</strong>
           <span className="ide-call__message">{message}</span>
         </div>
       </div>
@@ -292,12 +324,10 @@ function CallTrouble({ target, message, needsKey, onDone }: { target: CallablePa
             Voice settings
           </button>
         ) : (
-          target && (
-            <button type="button" className="ide-call__action" onClick={again}>
-              <RotateCcw size={14} strokeWidth={1.9} />
-              Call again
-            </button>
-          )
+          <button type="button" className="ide-call__action" onClick={again}>
+            <RotateCcw size={14} strokeWidth={1.9} />
+            Call again
+          </button>
         )}
         <button
           type="button"
@@ -322,20 +352,20 @@ function CallTrouble({ target, message, needsKey, onDone }: { target: CallablePa
  * ADE's header, which has the call button, isn't.
  */
 export function IdeCallPill(): JSX.Element | null {
-  const onCall = useCall((s) => s.phase !== 'idle' && s.paneId !== null)
+  const cwd = useCall((s) => (s.phase !== 'idle' ? s.cwd : null))
   const muted = useCall((s) => s.muted)
   const connectedAt = useCall((s) => s.connectedAt)
   const elapsed = useElapsed(connectedAt)
-  const target = usePaneOnCall()
+  const focused = useFocused()
   const state = useCallState()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLButtonElement>(null)
-  if (!onCall || !target) return null
+  if (!cwd) return null
   return (
     <div className="ide-call-pill" data-tone={state.tone}>
-      <button ref={ref} type="button" className="ide-call-pill__who" onClick={() => setOpen(!open)} aria-expanded={open} title={`Voice call with ${target.label}`}>
+      <button ref={ref} type="button" className="ide-call-pill__who" onClick={() => setOpen(!open)} aria-expanded={open} title={`Voice call in ${folderName(cwd)}`}>
         <span className="ide-call-pill__mark">
-          <AgentMark agent={target.agent} size={16} />
+          {focused ? <AgentMark agent={focused.agent as TerminalAgentId} size={16} /> : <AudioLines size={14} strokeWidth={1.9} />}
         </span>
         <span className="ide-call-pill__dot" aria-hidden="true" />
         <span className="ide-call-pill__time">{formatCallDuration(elapsed)}</span>

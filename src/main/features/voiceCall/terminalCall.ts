@@ -31,10 +31,18 @@ export interface TerminalLinkEvents {
   status(status: AgentStatus): void
   /** The terminal was closed. */
   gone(): void
+  /**
+   * It worked a while on something the call didn't send (the user typed to
+   * it, or it was busy when the call began) and has stopped: `text` is what
+   * its screen shows then.
+   */
+  settled?(text: string): void
 }
 
 /** Idle this long, in a row, and the agent counts as stopped (it pauses between steps). */
 export const SETTLED_MS = 2500
+/** Work the call didn't send is only worth a word once it has gone on this long: a real piece of work, not a prompt redrawing. */
+export const UNPROMPTED_MIN_MS = 6000
 /** Sent something and it never started: after this long, whatever it shows is the answer (a prompt, an error). */
 export const NEVER_STARTED_MS = 10_000
 /** The lines of screen the voice is told when the agent stops. */
@@ -71,6 +79,8 @@ export class TerminalLink {
   /** Everything typed goes in order: keys pressed right after a message never land inside it. */
   private typing: Promise<void> = Promise.resolve()
   private lastStatus: AgentStatus | null = null
+  /** Work the call didn't send: when it started, and since when it has been quiet. */
+  private solo: { since: number; quietSince: number | null } | null = null
   private count = 0
   private closed = false
   private readonly sleep: (ms: number) => Promise<void>
@@ -109,9 +119,18 @@ export class TerminalLink {
     const text = message.replace(/\s*[\r\n]+\s*/g, ' ').trim().slice(0, 4000)
     if (!text) throw new Error('Nothing to send.')
     if (this.closed || !this.terminal.exists()) throw new Error('That terminal is closed.')
-    const id = `t${++this.count}`
     this.queue(() => this.type(text))
+    return this.expect()
+  }
+
+  /**
+   * Watches for the end of work it didn't type itself (a terminal opened
+   * with its first task already given); returns the id `finished` reports.
+   */
+  expect(): string {
+    const id = `t${++this.count}`
     const at = this.now()
+    this.solo = null
     if (this.watch) {
       this.watch.ids.push(id)
       this.watch.sentAt = at
@@ -186,8 +205,11 @@ export class TerminalLink {
       this.events.status(status)
     }
     const watch = this.watch
-    if (!watch) return
     const now = this.now()
+    if (!watch) {
+      this.watchSolo(status, now)
+      return
+    }
     if (status === 'exited' || status === 'stopped') {
       // Only once it has had a moment: a terminal that wasn't started yet is started by the send.
       if (now - watch.sentAt >= 1500) this.finish(false, 'The terminal stopped.')
@@ -200,6 +222,31 @@ export class TerminalLink {
     }
     watch.quietSince ??= now
     if (now - watch.quietSince >= SETTLED_MS && (watch.sawWork || now - watch.sentAt >= NEVER_STARTED_MS)) this.finish(true, '')
+  }
+
+  /** Work nobody on the call sent: said once it has run a while and stopped. */
+  private watchSolo(status: AgentStatus, now: number): void {
+    if (!this.events.settled) return
+    if (status === 'working') {
+      if (this.solo) this.solo.quietSince = null
+      else this.solo = { since: now, quietSince: null }
+      return
+    }
+    const solo = this.solo
+    if (!solo) return
+    if (status !== 'idle') {
+      this.solo = null
+      return
+    }
+    solo.quietSince ??= now
+    if (now - solo.quietSince < SETTLED_MS) return
+    this.solo = null
+    if (solo.quietSince - solo.since < UNPROMPTED_MIN_MS) return
+    void this.screen().then((screen) => {
+      if (this.closed || this.watch) return
+      const shown = screen.trim()
+      this.events.settled?.(shown ? `Its screen ends with:\n${shown}` : '')
+    })
   }
 
   private finish(ok: boolean, lead: string): void {

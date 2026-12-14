@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { RealtimeCall, type CallHost, type OpenCallSocket, type SocketHandlers } from '../src/main/features/voiceCall/session'
 import { TerminalLink, SETTLED_MS, NEVER_STARTED_MS, type AgentStatus, type CallTerminal } from '../src/main/features/voiceCall/terminalCall'
-import { CALL_PROVIDERS, callLanguage, callSessionUpdate, terminalCallInstructions, TERMINAL_CALL_TOOLS, type CallEvent } from '@shared/voiceCall'
+import { CALL_PROVIDERS, callLanguage, callSessionUpdate, adeCallInstructions, ADE_CALL_TOOLS, type CallEvent } from '@shared/voiceCall'
 
 /**
  * A voice call from the ADE with the coding agent in a terminal: the voice's
@@ -52,34 +52,47 @@ function link(start: AgentStatus = 'idle') {
   return { l, ...fake, finished, statuses, gone: () => gone, pass, advance: (ms: number) => (now += ms) }
 }
 
-test('the voice of a terminal\'s agent knows the agent, the project, the branch and what the terminal shows', () => {
-  const text = terminalCallInstructions({
-    agent: 'Codex',
-    pane: 'Ana',
+test('the voice of the ADE knows the project, the branch, every terminal, who the user is with and what that one shows', () => {
+  const text = adeCallInstructions({
     project: 'eaon-desktop',
     branch: 'voice-call',
+    terminals: [
+      { name: 'Ana', runs: 'Codex', shell: false, working: true },
+      { name: 'Leo', runs: 'Claude Code', shell: false, working: false },
+      { name: 'Nora', runs: 'Shell', shell: true, working: false }
+    ],
+    focus: 'Ana',
     screen: '› Fixed the composer chip\n  2 files changed',
-    working: true,
+    openable: ['Claude Code', 'Codex', 'OpenCode'],
     now: Date.UTC(2026, 11, 12, 21, 0),
     language: callLanguage('auto'),
     earlier: [{ id: '1', role: 'user', text: 'Make the chip line up', at: 1 }]
   })
-  assert.match(text, /You are the voice of Codex, the coding agent running in a terminal called Ana/)
-  assert.match(text, /the project eaon-desktop, on the branch voice-call/)
-  assert.match(text, /busy with something/)
-  assert.match(text, /call send_to_agent/)
-  assert.match(text, /press_keys/)
-  assert.match(text, /What the terminal shows right now \(its last lines\):\n› Fixed the composer chip/)
+  assert.match(text, /You are the voice of the user's Eaon ADE, in the project eaon-desktop, on the branch voice-call/)
+  assert.match(text, /The terminals open now: Ana \(Codex, working\); Leo \(Claude Code\); Nora \(a shell\)\. The user was last with Ana\./)
+  assert.match(text, /open a new terminal running any of: Claude Code, Codex, OpenCode, or a plain shell/)
+  assert.match(text, /calls the terminals by name/)
+  assert.match(text, /call open_terminal/)
+  assert.match(text, /team_status/)
+  assert.match(text, /What Ana shows right now \(its last lines\):\n› Fixed the composer chip/)
   assert.match(text, /Earlier on this call:\nUser: Make the chip line up/)
   assert.match(text, /Reply in the language the user speaks/)
   assert.doesNotMatch(text, /\n\n\n/)
 })
 
-test('a call with a terminal\'s agent sets the voice up with the terminal\'s tools, not a worker\'s', () => {
-  const options = { instructions: 'x', voice: 'ara', speed: 1, language: 'auto', tools: TERMINAL_CALL_TOOLS }
+test('with no terminal open, the voice knows to open one first', () => {
+  const text = adeCallInstructions({ project: 'site', branch: null, terminals: [], focus: null, screen: '', openable: ['Codex'], now: 0, language: callLanguage('auto') })
+  assert.match(text, /No terminal is open yet\./)
+  assert.match(text, /or no terminal is open, call open_terminal/)
+  assert.doesNotMatch(text, /shows right now/)
+})
+
+test("a call from the ADE sets the voice up with the ADE's tools, not a worker's", () => {
+  const options = { instructions: 'x', voice: 'ara', speed: 1, language: 'auto', tools: ADE_CALL_TOOLS }
   const names = (session: { session: { tools: { name: string }[] } }): string[] => session.session.tools.map((t) => t.name)
-  assert.deepEqual(names(callSessionUpdate('xai', options) as never), ['send_to_agent', 'read_screen', 'press_keys', 'end_call'])
-  assert.deepEqual(names(callSessionUpdate('openai', options) as never), ['send_to_agent', 'read_screen', 'press_keys', 'end_call'])
+  const all = ['send_to_agent', 'open_terminal', 'team_status', 'read_screen', 'press_keys', 'close_terminal', 'end_call']
+  assert.deepEqual(names(callSessionUpdate('xai', options) as never), all)
+  assert.deepEqual(names(callSessionUpdate('openai', options) as never), all)
 })
 
 test('a message is typed into the terminal as one line, then Enter on its own; the agent working then going quiet reports it with the screen', async () => {
@@ -199,8 +212,8 @@ test('the voice sends to the agent, reads its screen (answered once read), press
   let readScreen: (text: string) => void = () => undefined
   const host: CallHost = {
     instructions: () => 'be Codex',
-    startTask: (task) => {
-      sent.push(task)
+    startTask: (task, _context, args) => {
+      sent.push(`${String(args.terminal ?? '')}:${task}`)
       return `t${sent.length}`
     },
     checkWork: () => new Promise<string>((resolve) => (readScreen = resolve)),
@@ -221,14 +234,14 @@ test('the voice sends to the agent, reads its screen (answered once read), press
     language: 'auto',
     open: net.open,
     host,
-    tools: TERMINAL_CALL_TOOLS
+    tools: ADE_CALL_TOOLS
   })
   call.start()
   const socket = net.sockets[0]
   socket.handlers.open()
   assert.deepEqual(
     socket.sent[0].session.tools.map((t: { name: string }) => t.name),
-    ['send_to_agent', 'read_screen', 'press_keys', 'end_call']
+    ['send_to_agent', 'open_terminal', 'team_status', 'read_screen', 'press_keys', 'close_terminal', 'end_call']
   )
   socket.say({ type: 'session.updated' })
   socket.say({ type: 'response.done', response: { status: 'completed' } })
@@ -236,8 +249,8 @@ test('the voice sends to the agent, reads its screen (answered once read), press
   // send_to_agent: typed in, the voice told it's on its way.
   const before = socket.sent.length
   socket.say({ type: 'response.created' })
-  socket.say({ type: 'response.function_call_arguments.done', call_id: 'f1', name: 'send_to_agent', arguments: JSON.stringify({ message: 'Line the chip up' }) })
-  assert.deepEqual(sent, ['Line the chip up'])
+  socket.say({ type: 'response.function_call_arguments.done', call_id: 'f1', name: 'send_to_agent', arguments: JSON.stringify({ terminal: 'Ana', message: 'Line the chip up' }) })
+  assert.deepEqual(sent, ['Ana:Line the chip up'], 'the terminal it named goes to the host')
   assert.equal(socket.sent[before].item.type, 'function_call_output')
   assert.equal(JSON.parse(socket.sent[before].item.output).ok, true)
   assert.ok(events.some((e) => e.kind === 'task' && e.status === 'started'))

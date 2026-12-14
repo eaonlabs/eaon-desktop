@@ -420,3 +420,88 @@
     animation: none !important;
   }
 }
+
+/* Every terminal on the call (CallCrew): a row of small chips, each its CLI's
+   mark and its name, with a dot that breathes while it works and a check for
+   a moment once it finishes. The one being talked to is lit. */
+.ide-call__crew {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 14px 0 0;
+  padding: 0 18px;
+  list-style: none;
+  max-height: 92px;
+  overflow-y: auto;
+}
+.ide-call__member {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 8px 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+  color: var(--text-2);
+  font-size: 12px;
+  white-space: nowrap;
+  transition:
+    background var(--dur) var(--ease),
+    color var(--dur) var(--ease);
+}
+.ide-call__member[data-focus] {
+  background: color-mix(in srgb, var(--fg) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 18%, transparent);
+  color: var(--text);
+}
+.ide-call__member-mark {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+}
+.ide-call__member-name {
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ide-call__member-state {
+  display: grid;
+  place-items: center;
+  width: 11px;
+  height: 11px;
+}
+.ide-call__member-state i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--fg) 22%, transparent);
+}
+.ide-call__member[data-state='working'] .ide-call__member-state i {
+  background: #f39a4c;
+  animation: ide-call-blink 1.2s ease-in-out infinite;
+}
+.ide-call__member[data-state='done'] .ide-call__member-state {
+  color: #5fcf8e;
+}
+.ide-call__member[data-state='stopped'] {
+  opacity: 0.55;
+}
+.ide-call__empty {
+  position: relative;
+  z-index: 1;
+  margin: 12px 18px 0;
+  color: var(--text-3);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ide-call__member[data-state='working'] .ide-call__member-state i {
+    animation: none;
+  }
+}
+body[data-reduce-motion='on'] .ide-call__member[data-state='working'] .ide-call__member-state i {
+  animation: none;
+}

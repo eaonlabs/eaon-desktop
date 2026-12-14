@@ -11,7 +11,8 @@ import { finalReply } from './workers/engine'
 import { terminalsFeature } from './terminals'
 import { screenText } from './terminals/screenText'
 import { RealtimeCall, type OpenCallSocket } from './voiceCall/session'
-import { TerminalLink } from './voiceCall/terminalCall'
+import { Crew } from './voiceCall/crewCall'
+import { FIRST_TAB, paneTab, type TerminalAgentId, type TerminalPaneSpec } from '@shared/terminals'
 import { isRemote } from '@shared/adeRemote'
 import {
   builtInVoices,
@@ -21,8 +22,8 @@ import {
   callProvider,
   callSettings,
   pickCallProvider,
-  terminalCallInstructions,
-  TERMINAL_CALL_TOOLS,
+  adeCallInstructions,
+  ADE_CALL_TOOLS,
   workerVoiceId,
   xaiVoice,
   type CallEvent,
@@ -187,57 +188,71 @@ function branchOf(cwd: string): Promise<string | null> {
 }
 
 /**
- * A call from the ADE with the coding agent in one of its terminals
- * (voiceCall/terminalCall.ts): the voice types what the user wants into it,
- * reads its screen, and is told when the agent stops. Nothing is kept after.
+ * A call from the ADE with every terminal in a project (voiceCall/crewCall.ts):
+ * the voice types what the user wants into the terminal they name, opens new
+ * ones running whichever CLI they ask for, and is told when any of them
+ * stops. It needs no terminal to start with. Nothing is kept after.
  */
-async function startTerminalCall(ctx: FeatureContext, paneId: string, sender: WebContents | null): Promise<CallStartResult> {
+async function startAdeCall(ctx: FeatureContext, cwd: string, focusPaneId: string | null, sender: WebContents | null): Promise<CallStartResult> {
   const terminals = terminalsFeature.agentHost
-  const where = (): { cwd: string; pane: { id: string; name: string; agent: string } } | null => {
-    for (const [cwd, panes] of Object.entries(terminals.layout())) {
-      const pane = panes.find((p) => p.id === paneId)
-      if (pane) return { cwd, pane }
-    }
-    return null
-  }
-  const found = where()
-  if (!found) return { ok: false, reason: 'failed', error: 'That terminal isn’t open any more.' }
-  if (found.pane.agent === 'shell') return { ok: false, reason: 'failed', error: 'A call talks to a coding agent. Start one in a terminal first.' }
+  if (!(cwd in terminals.layout())) return { ok: false, reason: 'failed', error: 'That project isn’t open in the ADE any more.' }
   const picked = pickProvider()
   if (!picked.ok) return picked
   const { settings, provider, key } = picked
-  const agent = (await terminals.agents()).find((a) => a.id === found.pane.agent)?.label ?? found.pane.agent
-  const branch = await branchOf(found.cwd)
+  const branch = await branchOf(cwd)
   endActive()
 
   const callId = randomUUID()
-  // One voice per kind of agent, steady from call to call, until one is picked in Settings → Voice.
-  const voice = workerVoiceId(settings, provider.id, `agent:${found.pane.agent}`)
+  // One voice for the ADE, steady from call to call, until one is picked in Settings → Voice.
+  const voice = workerVoiceId(settings, provider.id, 'agent:ade')
   const emit = (event: CallEvent): void => ctx.send('call:event', event)
+  const panes = (): { id: string; name: string; agent: string; tab?: string }[] => (terminals.layout()[cwd] ?? []).filter((p) => !p.id.startsWith('guest-'))
   let call: RealtimeCall | null = null
-  const link = new TerminalLink(
+  const crew = new Crew(
     {
-      status: () => terminals.status(paneId),
-      exists: () => where() !== null,
-      running: () => terminals.running(paneId),
-      start: () => terminals.start(paneId),
-      write: (data) => terminals.write(paneId, data),
-      screen: (lines) => {
-        const shot = terminals.snapshot(paneId)
-        return screenText(shot.data, shot.cols, shot.rows, lines)
-      }
+      panes,
+      kinds: () => terminals.agents(),
+      terminal: (paneId) => ({
+        status: () => terminals.status(paneId),
+        exists: () => panes().some((p) => p.id === paneId),
+        running: () => terminals.running(paneId),
+        start: () => terminals.start(paneId),
+        write: (data) => terminals.write(paneId, data),
+        screen: (lines) => {
+          const shot = terminals.snapshot(paneId)
+          return screenText(shot.data, shot.cols, shot.rows, lines)
+        }
+      }),
+      open: async (pane, command) => {
+        // Beside the terminal the user is with, in its tab; else the project's first tab.
+        const near = panes().find((p) => p.id === (focusPaneId ?? '')) ?? panes()[0]
+        const tab = near ? paneTab(near) : FIRST_TAB
+        const spec: TerminalPaneSpec = {
+          id: `pane-${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36)}`,
+          name: pane.name,
+          agent: pane.agent as TerminalAgentId,
+          ...(tab !== FIRST_TAB ? { tab } : {}),
+          openedBy: 'voice-call',
+          ...(pane.prompt ? { prompt: pane.prompt } : {})
+        }
+        await terminals.open(cwd, spec, command)
+        return spec.id
+      },
+      close: (paneId) => terminals.close(cwd, paneId)
     },
     {
       finished: (taskId, outcome) => call?.taskFinished(taskId, outcome),
-      status: (status) => emit({ callId, kind: 'agent', status }),
-      gone: () => {
-        if (active?.call !== call) return
-        emit({ callId, kind: 'error', message: `${found.pane.name} was closed, so the call ended.`, fatal: true })
-        endActive()
-      }
-    }
+      started: (taskId, task) => call?.track(taskId, task),
+      settled: (name, runs, text) =>
+        call?.note(
+          `(Not from the user — ${name} (${runs}) has stopped working on what it was busy with.${text ? ` ${text}` : ''}) In a sentence, tell the user that ${name} finished and what it did, or what it's asking.`
+        ),
+      roster: (list, focus) => emit({ callId, kind: 'crew', terminals: list, focus })
+    },
+    focusPaneId
   )
-  await link.screen(30)
+  await crew.load()
+  const project = path.basename(cwd) || cwd
   call = new RealtimeCall({
     id: callId,
     provider,
@@ -248,33 +263,41 @@ async function startTerminalCall(ctx: FeatureContext, paneId: string, sender: We
     speed: Math.min(provider.speed.max, Math.max(provider.speed.min, settings.speed)),
     language: settings.language,
     open: openSocket(provider.company),
-    tools: TERMINAL_CALL_TOOLS,
+    tools: ADE_CALL_TOOLS,
     host: {
       instructions: (earlier) =>
-        terminalCallInstructions({
-          agent,
-          pane: found.pane.name,
-          project: path.basename(found.cwd) || found.cwd,
+        adeCallInstructions({
+          project,
           branch,
-          screen: link.latest,
-          working: link.working(),
+          ...crew.brief(),
+          openable: crew.openable(),
           now: Date.now(),
           language: callLanguage(callSettings(store.getSettings().voice?.call).language),
           earlier
         }),
-      startTask: (task) => link.send(task),
-      checkWork: () => link.check(),
+      startTask: (task, _context, args) => crew.send(args.terminal, task),
+      checkWork: (args) => crew.check(args.terminal),
       remember: () => 'Nothing is kept from this call.',
-      tool: (name, args) => (name === 'press_keys' ? link.press(args.keys) : null),
-      taskNote: (task, ok, result) =>
-        `(Not from the user — ${agent} ${ok ? 'stopped working on' : 'stopped before finishing'} "${task.length > 200 ? `${task.slice(0, 199)}…` : task}". ${result}) Tell the user in a sentence or two what it did or found. If it's asking something, say the choice in plain words and ask what to do.`,
+      tool: (name, args) => {
+        if (name === 'press_keys') return crew.press(args.terminal, args.keys)
+        if (name === 'open_terminal') return crew.open(args.runs, args.task, args.name)
+        if (name === 'team_status') return crew.status()
+        if (name === 'close_terminal') return crew.closeTerminal(args.terminal)
+        return null
+      },
+      taskTerminal: (taskId) => crew.taskTerminal(taskId),
+      taskNote: (task, ok, result, taskId) => {
+        const who = crew.taskTerminal(taskId)
+        const label = who ? `${who} (${crew.taskRuns(taskId) ?? 'the agent'})` : 'The agent'
+        return `(Not from the user — ${label} ${ok ? 'stopped working on' : 'stopped before finishing'} "${task.length > 200 ? `${task.slice(0, 199)}…` : task}". ${result}) Tell the user in a sentence or two what ${who ?? 'it'} did or found. If it's asking something, say the choice in plain words and ask what to do.`
+      },
       record: () => null,
       emit,
       now: () => Date.now()
     }
   })
 
-  const timer = setInterval(() => link.tick(), 500)
+  const timer = setInterval(() => crew.tick(), 500)
   timer.unref?.()
   const release = hangUpWithWindow(sender, call)
   active = {
@@ -282,13 +305,14 @@ async function startTerminalCall(ctx: FeatureContext, paneId: string, sender: We
     workerId: null,
     stopObserving: () => {
       clearInterval(timer)
-      link.close()
+      crew.close()
     },
     sender,
     release
   }
   call.start()
-  return { ok: true, callId, providerId: provider.id, voice, startedAt: Date.now() }
+  // The terminals go back with the call: an event sent before the window knows the call's id would be dropped.
+  return { ok: true, callId, providerId: provider.id, voice, startedAt: Date.now(), crew: crew.snapshot() }
 }
 
 function startCall(ctx: FeatureContext, workerId: string, sender: WebContents | null): CallStartResult {
@@ -448,11 +472,11 @@ export const voiceCallFeature: Feature = {
         return { ok: false, reason: 'failed', error: (error as Error).message } satisfies CallStartResult
       }
     })
-    // From the ADE: a call with the coding agent in one of its terminals.
-    ipcMain.handle('call:start-terminal', async (event, paneId: unknown): Promise<CallStartResult> => {
-      if (typeof paneId !== 'string' || !paneId) return { ok: false, reason: 'failed', error: 'No terminal to call.' }
+    // From the ADE: a call with every terminal in a project, starting with the one the user was in (if any).
+    ipcMain.handle('call:start-ade', async (event, cwd: unknown, paneId: unknown): Promise<CallStartResult> => {
+      if (typeof cwd !== 'string' || !cwd) return { ok: false, reason: 'failed', error: 'No project to call from.' }
       try {
-        return await startTerminalCall(ctx, paneId, event.sender)
+        return await startAdeCall(ctx, cwd, typeof paneId === 'string' && paneId ? paneId : null, event.sender)
       } catch (error) {
         return { ok: false, reason: 'failed', error: (error as Error).message }
       }
