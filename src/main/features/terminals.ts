@@ -35,6 +35,7 @@ import { gitSummary, handoffDocument, handoffFileName, handoffPrompt, transcript
 import type { GuestLaunch } from './terminals/guestSandbox'
 import { AgentBridge } from './terminals/agentBridge'
 import { createAgentTools, type AgentTerminalsHost, type AgentTool } from './terminals/agentTools'
+import { keepAwakeFor } from './awake'
 
 /**
  * The ADE's terminal view: real shells in the project folder, each optionally
@@ -840,7 +841,12 @@ export function createTerminals(options: TerminalsOptions = {}): Feature & {
       )
       watch.start()
       // Which agents are at work, kept as it changes: a crash gives no warning to note it then.
-      busyTimer = setInterval(() => noteBusy(isWorking), BUSY_CHECK_MS)
+      busyTimer = setInterval(() => {
+        noteBusy(isWorking)
+        // Anything at work in a terminal (an agent, a build) keeps the computer awake
+        // through a locked screen, and with the lid closed if Settings say so (features/awake).
+        keepAwakeFor('ade', [...manager.pids().keys()].some(isWorking))
+      }, BUSY_CHECK_MS)
       busyTimer.unref?.()
       // Agents the last quit or a crash cut off mid-task pick up again (shared/carryOn.ts).
       setTimeout(() => void carryOnAtLaunch().catch(() => undefined), options.carryOnDelayMs ?? CARRY_ON_DELAY_MS).unref?.()

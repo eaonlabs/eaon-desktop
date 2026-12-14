@@ -124,6 +124,7 @@ export const defaultSettings: Settings = {
     showInMenuBar: true,
     bottomPanel: false,
     preventSleep: false,
+    lidAwake: false,
     carryOn: true,
     quickChat: false,
     trading: false,

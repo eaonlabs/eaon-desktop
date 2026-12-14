@@ -23,6 +23,7 @@ import { workerHostFeature } from './workerHost'
 import { vmsFeature } from './vms'
 import { remoteFeature } from './remote'
 import { rcFeature } from './rc'
+import { awakeFeature } from './awake'
 import { controlFeature } from './control'
 import { starRepoFeature } from './starRepo'
 import { toknCliFeature } from './toknCli'
@@ -66,6 +67,8 @@ import type { Feature } from './types'
 export const FEATURES: Feature[] = [
   // First, so the policy is read and logged before anything it governs starts.
   enterpriseFeature,
+  // Early: chats, workers, terminals and Eaon Remote tell it when they have work going.
+  awakeFeature,
   providerAuthFeature,
   // Agent engines (Codex…) before workers, which run turns on them.
   enginesFeature,

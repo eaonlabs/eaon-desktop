@@ -70,6 +70,7 @@ import { readFile } from 'node:fs/promises'
 import type { ConnectorId } from '@shared/workerConnectors'
 import { mayHaveBoughtSince } from '../payments/plans'
 import { parseWorkerSetup, pluginIdsFor, setupFile, setupFileName, setupOf, type SetupPlugin } from '@shared/workerSetup'
+import { keepAwakeFor } from '../awake'
 
 /**
  * Glue between the workers engine and the app: files, the renderer, IPC and
@@ -359,6 +360,8 @@ export function createWorkersService(ctx: FeatureContext, overrides: WorkersOver
   /** Held while a worker is on a timed goal or a job runs (engine `keepAwake`). */
   let blocker: number | null = null
   const keepAwake = (on: boolean): void => {
+    // With the lid closed too, if Settings say so (features/awake).
+    keepAwakeFor('workers', on)
     if (on && blocker === null) blocker = powerSaveBlocker.start('prevent-app-suspension')
     else if (!on && blocker !== null) {
       powerSaveBlocker.stop(blocker)

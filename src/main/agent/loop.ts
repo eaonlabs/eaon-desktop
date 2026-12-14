@@ -40,6 +40,7 @@ import { audit, auditIncludesToolInputs } from '../enterprise/audit'
 import { clampUnattended } from '../enterprise/policy'
 import { forgetGoalPause, markGoalPaused } from './goalPause'
 import { isRemote } from '@shared/adeRemote'
+import { keepAwakeFor } from '../features/awake'
 
 /**
  * The agent loop — one implementation for every provider and both modes.
@@ -103,6 +104,8 @@ export function goalBudgetExceeded(
  */
 let sleepBlocker: number | null = null
 function holdAwake(): void {
+  // With the lid closed too, if Settings say so (features/awake).
+  keepAwakeFor('chat', activeRuns.size > 0 || untilRuns.size > 0)
   const wanted = untilRuns.size > 0 || (activeRuns.size > 0 && store.getSettings().general.preventSleep)
   if (wanted && sleepBlocker === null) sleepBlocker = powerSaveBlocker.start('prevent-app-suspension')
   else if (!wanted && sleepBlocker !== null) {

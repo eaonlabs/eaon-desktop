@@ -549,6 +549,14 @@ export interface Settings {
     bottomPanel: boolean
     preventSleep: boolean
     /**
+     * Keep working with the lid closed: while a chat, a worker or an ADE agent
+     * is working, or Eaon Remote is linked, the computer stays awake with its
+     * lid shut, and lets itself sleep once the battery is down to 20%
+     * (features/awake). Off until turned on, which on a Mac asks for an
+     * administrator's password once.
+     */
+    lidAwake: boolean
+    /**
      * When Eaon opens, work its last quit (or a crash) cut off mid-task picks
      * up again: a chat's unfinished reply, and an agent in an ADE terminal,
      * each told to carry on where it left off (shared/carryOn.ts). On unless

@@ -1,6 +1,6 @@
 import { hostname } from 'node:os'
 import path from 'node:path'
-import { app, dialog, shell } from 'electron'
+import { app, dialog, powerMonitor, shell } from 'electron'
 import type { Feature } from '../types'
 import { store } from '../../store'
 import { secrets } from '../../secrets'
@@ -13,6 +13,7 @@ import { onPath } from '../../shellEnv'
 import { createGuestTerminals, type GuestTerminals } from './guestTerminals'
 import { RelayClient } from './client'
 import { createRcHandler, type RcBrowsers } from './handler'
+import { keepAwakeFor } from '../awake'
 import { agentBrowsersOpen, browserStatus, browserSteps, onBrowserStep, watchBrowserFrames } from '../agentBrowser'
 
 /**
@@ -115,6 +116,8 @@ export const rcFeature: Feature = {
     const changed = (): void => ctx.send('rc:status', info())
 
     const disconnect = (): void => {
+      // Not reachable from the web now: no reason of its own to stay awake.
+      keepAwakeFor('remote', false)
       client?.stop()
       client = null
       handler?.dispose()
@@ -159,6 +162,8 @@ export const rcFeature: Feature = {
         }
       })
       client.start()
+      // Linked and on: the computer stays awake (with the lid closed, if Settings say so) so the web can reach it.
+      keepAwakeFor('remote', true)
     }
 
     const stopLinking = (): void => {
@@ -329,6 +334,11 @@ export const rcFeature: Feature = {
 
     // At launch: reconnect a linked computer that was left on.
     if (settings().enabled && secrets.has(VAULT_KEY)) connect()
+    // Woken: the connection from before leads nowhere now, and the website would
+    // show this computer offline until it gave up on it. A new one, now. Unlocked:
+    // asked whether it still answers, and replaced if not.
+    powerMonitor.on('resume', () => client?.reconnectNow())
+    powerMonitor.on('unlock-screen', () => client?.probe())
   },
   dispose: () => {
     untapGuestExits?.()

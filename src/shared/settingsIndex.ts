@@ -88,6 +88,7 @@ export const SETTINGS_ROWS: SettingsRowEntry[] = [
   { page: "general", title: "Beta ready", description: "Version installs when you restart", section: "Beta updates" },
   { page: "general", title: "Couldn't get the beta", description: "", section: "Beta updates" },
   { page: "general", title: "Trading", description: "On. Restart Eaon to start the Trading desk, its tools and trading workers. The Trading desk, its tools and trading workers. Off by default", section: "" },
+  { page: "general", title: "Keep working with the lid closed", description: "While a chat, a worker or a terminal is working, or Eaon Remote is linked, your computer stays awake with its lid shut, so the work carries on and Eaon Remote can reach it", section: "" },
   { page: "general", title: "Want to be on this list?", description: "Contributions are welcome. A pull request, a fix, or a better doc all count.", section: "Credits" },
   { page: "general", title: "Hold to talk", description: "", section: "" },
   { page: "general", title: "Key", description: "Press the key to hold: Option, Command, Control or Shift on either side, a function key, or Scroll Lock, Pause, Insert or Menu. Esc keeps the one you had. Hold it on its own: pressed with another key it stays a shortcut. Esc while holding cancels.", section: "" },
