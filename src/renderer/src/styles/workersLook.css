@@ -1396,6 +1396,20 @@ body[data-see-through='on'] .app[data-look='workers'] .worker-pill {
   background: color-mix(in srgb, var(--fg) 6%, transparent);
   color: var(--text-2);
 }
+/* Files added to a message: their row lines up with + under it, not 8px in
+   from it as in Chat's box, and each chip's corners follow the box's own
+   (its 22px less the 9px it sits in), so the chip nests in the corner. */
+.app[data-look='workers'] .composer--worker .composer__attachments {
+  padding: 0 0 8px;
+}
+.app[data-look='workers'] .composer--worker .attachment-chip {
+  height: 28px;
+  padding: 0 4px 0 10px;
+  border-radius: 13px;
+}
+.app[data-look='workers'] .composer--worker .attachment-chip__remove {
+  border-radius: 50%;
+}
 
 /* ---------------------------------------------------------------- Details panel */
 

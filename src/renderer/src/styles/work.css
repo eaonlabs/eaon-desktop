@@ -62,7 +62,9 @@
   height: 30px;
   padding: 0 4px 0 8px;
   border-radius: var(--r-sm);
-  background: var(--surface-4);
+  /* A soft tint with a hairline, so it sits on the box as on See-through's glass, never a grey slab. */
+  background: color-mix(in srgb, var(--fg) 7%, transparent);
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--fg) 10%, transparent);
   color: var(--text-2);
   font-size: var(--fs-xs);
 }
