@@ -164,6 +164,8 @@ export default function App(): JSX.Element {
   // What's beside a worker's page: its browser, its runs or its details, one
   // at a time. Kept a moment once closed, so it slides away (lib/sideSlide).
   const onWorkerPage = view === 'chat' && kind === 'workers'
+  // The worker (or room) page on screen: its side slides in only when opened beside it.
+  const workerPageId = useWorkers((s) => s.selectedRoomId ?? s.selectedId ?? null)
   const workerSide = useSideSlot(
     !onWorkerPage
       ? null
@@ -174,7 +176,8 @@ export default function App(): JSX.Element {
           : detailsWorker
             ? ({ kind: 'details', worker: detailsWorker } as const)
             : null,
-    onWorkerPage
+    onWorkerPage,
+    onWorkerPage ? workerPageId : null
   )
   // A friend's terminal, live, beside whatever is open (guestWatch/).
   const guestWatchOpen = useGuestWatch((s) => s.open && s.views.length > 0)

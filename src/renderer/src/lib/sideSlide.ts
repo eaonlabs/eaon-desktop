@@ -7,15 +7,23 @@ import { usePresence } from './presence'
  * it's opening onto an empty side (and so slides in), `closing` whether it's
  * on its way out. `keep` false drops it at once instead, as when the page it
  * sat beside has gone.
+ *
+ * `page` is the page the side sits beside (a worker's, by its id). It slides
+ * in only when opened beside the page already on screen. Arriving on a page
+ * with its side open (another worker, a new one, the tab) shows it in place:
+ * the page comes whole, and what's on it isn't moving as it's reached for.
  */
-export function useSideSlot<T>(now: T | null, keep = true): { side: T | null; enter: boolean; closing: boolean } {
+export function useSideSlot<T>(now: T | null, keep = true, page: unknown = null): { side: T | null; enter: boolean; closing: boolean } {
   const presence = usePresence(now !== null, SIDE_SLIDE_OUT_MS)
   const last = useRef(now)
   if (now !== null) last.current = now
   const wasOpen = useRef(false)
-  const enter = now !== null && !wasOpen.current
+  // Nothing was on screen before the first draw: arriving, not opening.
+  const lastPage = useRef<unknown>(undefined)
+  const enter = now !== null && !wasOpen.current && lastPage.current === page
   useEffect(() => {
     wasOpen.current = now !== null
+    lastPage.current = page
   })
   const side = now ?? (presence.mounted && keep ? last.current : null)
   return { side, enter, closing: now === null && side !== null }
