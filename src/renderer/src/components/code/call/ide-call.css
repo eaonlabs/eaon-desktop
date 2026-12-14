@@ -236,6 +236,9 @@
   width: 62px;
   height: 62px;
   border-radius: 50%;
+  /* Keeps the blur behind it inside the circle. */
+  overflow: hidden;
+  isolation: isolate;
   color: var(--text);
   background: color-mix(in srgb, var(--surface-3) 72%, transparent);
   -webkit-backdrop-filter: blur(14px);
@@ -252,9 +255,23 @@
 .ide-call__btn:active {
   transform: scale(0.94);
 }
+/* Muted: a solid light disc with a dark mark (the reverse in the light theme). Solid, with no blur behind it: a blur under a round button can be drawn square, and the theme's see-through surfaces left the mark nearly invisible on the disc. */
 .ide-call__btn[data-muted] {
-  color: var(--surface-3);
-  background: var(--fg);
+  color: #16181c;
+  background: #f4f4f5;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+[data-theme='light'] .ide-call__btn[data-muted] {
+  color: #ffffff;
+  background: #1a1c1f;
+}
+.ide-call__btn[data-muted]:hover {
+  background: #e4e4e7;
+}
+[data-theme='light'] .ide-call__btn[data-muted]:hover {
+  background: #2c2f34;
 }
 .ide-call__btn--end {
   color: #ffffff;
@@ -379,8 +396,12 @@
   color: var(--text);
 }
 .ide-call-pill__btn[data-muted] {
-  background: var(--fg);
-  color: var(--surface-3);
+  background: #f4f4f5;
+  color: #16181c;
+}
+[data-theme='light'] .ide-call-pill__btn[data-muted] {
+  background: #1a1c1f;
+  color: #ffffff;
 }
 .ide-call-pill__btn--end {
   background: var(--ide-call-end);

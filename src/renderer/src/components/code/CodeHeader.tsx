@@ -32,10 +32,13 @@ export function CodeHeader(): JSX.Element {
       right={
         <div className="chat-header__actions">
           <UsagePlacement />
-          <ReviewButton />
-          <IdeCallButton />
-          <NewTerminalButton />
-          {cwd && !dockOpen && <DockToggle store={useAdeDock} holds={`browser${browserKey ? ` (${browserKey})` : ''}, files, diff, pull request`} />}
+          {/* One capsule of matching round icons rather than a row of buttons of different shapes and widths; each says what it is on hover. */}
+          <div className="ade-tools" role="toolbar" aria-label="ADE tools">
+            <ReviewButton />
+            <IdeCallButton />
+            <NewTerminalButton />
+            {cwd && !dockOpen && <DockToggle store={useAdeDock} holds={`browser${browserKey ? ` (${browserKey})` : ''}, files, diff, pull request`} />}
+          </div>
         </div>
       }
     />
