@@ -147,7 +147,7 @@ scenario('first run: the setup signs in with Tokn, links tokn, picks dark, and t
     const version = await page.eval(() => window.api.app.version())
     assert.deepEqual(
       { ...(await onboarding(page)), finishedAt: null },
-      { setup: 'done', tour: 'done', finishedAt: null, whatsNew: '2026.7', fresh: true, tabsAsked: true, placeAsked: true, notesSeen: version }
+      { setup: 'done', tour: 'done', finishedAt: null, whatsNew: '2026.8', fresh: true, tabsAsked: true, placeAsked: true, notesSeen: version }
     )
     assert.equal(await page.eval(() => document.querySelector('.mode-switch__option[aria-selected="true"]')?.textContent?.trim()), 'Chat')
 
@@ -184,7 +184,7 @@ scenario('first run: skipping the setup, and the tour from Settings', { timeout:
 /** The what's-new tour's titles, stop by stop, pressing Next on each. */
 async function walkWhatsNew(s, page, shots) {
   const titles = []
-  const count = WHATS_NEW_TITLES.length
+  const count = Number(await page.waitFor(() => /^1 of (\d+)$/.exec(document.querySelector('.tour__count')?.textContent ?? '')?.[1], { message: 'the first stop' }))
   for (let stop = 1; stop <= count; stop++) {
     await page.waitFor((stop, count) => document.querySelector('.tour__count')?.textContent === `${stop} of ${count}`, { args: [stop, count], message: `stop ${stop}` })
     await page.waitFor(() => {
@@ -201,26 +201,29 @@ async function walkWhatsNew(s, page, shots) {
   return titles
 }
 
+const RINGS_STOP = 'Choose what the rings show'
 const WHATS_NEW_TITLES = [
-  'What’s new in Eaon 2026.7',
-  'Free models with Eaon Lite',
-  'A new message box',
-  'Work in a project',
-  'A dock beside your agents',
-  'Workers that keep going for hours',
-  'Automations',
-  'A worker computer, and more chat apps',
-  // 'Plan limits, up top' is the ADE's header, and these installs never used the ADE: not one of their tabs.
+  'What’s new in Eaon 2026.8',
+  'One smooth motion',
+  'Predictive text',
+  'Each chat keeps its model',
+  'Work carries on when Eaon opens',
+  'Talk to your workers',
+  'A Library of what it made',
+  // 'Talk to every terminal' is in the ADE, and these installs never used it: not one of their tabs.
+  RINGS_STOP,
   'And in Settings'
 ]
+/** The rings' stop is there only where Claude Code or Codex is on the computer (a developer's Mac, not CI). */
+const whatsNewTitles = (count) => (count === WHATS_NEW_TITLES.length ? WHATS_NEW_TITLES : WHATS_NEW_TITLES.filter((title) => title !== RINGS_STOP))
 
 scenario('an update from 2026.6: the setup again, then the tour of what’s new', { timeout: 120_000 }, async (s) => {
   // What 2026.6 left: settings with no word of the setup.
   const app = await s.launch({ env: { EAON_ONBOARDING: 'on' }, seed: { 'settings.json': { activeWorkspaceId: 'work', appearance: { mode: 'light' } } } })
   const page = app.page
 
-  await page.find('.onboarding .onboarding__title', { text: 'Eaon 2026.7 is here' })
-  assert.equal(await page.eval(() => document.querySelector('.onboarding')?.getAttribute('aria-label')), 'Set up Eaon 2026.7')
+  await page.find('.onboarding .onboarding__title', { text: 'Eaon 2026.8 is here' })
+  assert.equal(await page.eval(() => document.querySelector('.onboarding')?.getAttribute('aria-label')), 'Set up Eaon 2026.8')
   await s.shot(page, 'update-welcome')
   // Enter presses the white button, as its ↵ says.
   await page.press('Enter')
@@ -239,10 +242,11 @@ scenario('an update from 2026.6: the setup again, then the tour of what’s new'
   await page.click('.onboarding .onboarding__btn--primary', { text: 'See what’s new' })
 
   await page.waitFor(() => !document.querySelector('.onboarding'), { message: 'the setup to close' })
-  assert.deepEqual(await walkWhatsNew(s, page, true), WHATS_NEW_TITLES)
+  const walked = await walkWhatsNew(s, page, true)
+  assert.deepEqual(walked, whatsNewTitles(walked.length))
   const done = await onboarding(page)
   assert.equal(done.setup, 'done')
-  assert.equal(done.whatsNew, '2026.7')
+  assert.equal(done.whatsNew, '2026.8')
   assert.equal(done.tour, 'done', 'the tour of the app stays done: this install knows the app')
 
   // Not again on the next launch.
@@ -259,10 +263,10 @@ scenario('an update from a 2026.7 beta that went through the setup: only what’
     seed: { 'settings.json': { onboarding: { setup: 'done', tour: 'skipped', finishedAt: Date.now() - 86_400_000 } } }
   })
   const page = app.page
-  await page.find('.tour__title', { text: 'What’s new in Eaon 2026.7' })
+  await page.find('.tour__title', { text: 'What’s new in Eaon 2026.8' })
   assert.equal(await page.eval(() => Boolean(document.querySelector('.onboarding'))), false, 'no setup again')
   // Shown once, whether or not it's finished.
-  await page.waitFor(async () => (await window.api.settings.get()).onboarding.whatsNew === '2026.7', { message: 'what’s new to count as seen' })
+  await page.waitFor(async () => (await window.api.settings.get()).onboarding.whatsNew === '2026.8', { message: 'what’s new to count as seen' })
   await page.press('Escape')
   await page.waitFor(() => !document.querySelector('.tour'), { message: 'Escape to end the tour' })
   assert.equal((await onboarding(page)).tour, 'skipped', 'the tour of the app is left as it was')
@@ -283,14 +287,15 @@ scenario('an update from a 2026.7 beta that went through the setup: only what’
 
   await openSettings(page, 'General')
   await page.click('.settings button', { text: /^Show me$/ })
-  assert.deepEqual(await walkWhatsNew(s, page, false), WHATS_NEW_TITLES)
+  const walked = await walkWhatsNew(s, page, false)
+  assert.deepEqual(walked, whatsNewTitles(walked.length))
 })
 
 scenario('an update from 2026.7.8: asked once which tabs to have', { timeout: 90_000 }, async (s) => {
-  // Set up, and shown what's new, with tabs it never chose.
+  // Set up, and shown this release's what's new, with tabs it never chose.
   const app = await s.launch({
     env: { EAON_ONBOARDING: 'on' },
-    seed: { 'settings.json': { onboarding: { setup: 'done', tour: 'done', finishedAt: Date.now() - 86_400_000, whatsNew: '2026.7' } } }
+    seed: { 'settings.json': { onboarding: { setup: 'done', tour: 'done', finishedAt: Date.now() - 86_400_000, whatsNew: '2026.8' } } }
   })
   const page = app.page
   await page.find('.modal__title', { text: 'Pick your tabs' })

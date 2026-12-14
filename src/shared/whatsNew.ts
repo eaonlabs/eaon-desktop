@@ -4,4 +4,4 @@
  * (main/features/onboarding.ts); a fresh install isn't, since everything is
  * new to it. A release with new things to show bumps this and the tour's stops.
  */
-export const WHATS_NEW_RELEASE = '2026.7'
+export const WHATS_NEW_RELEASE = '2026.8'
