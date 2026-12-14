@@ -67,7 +67,7 @@ scenario('first run: the setup signs in with Tokn, links tokn, picks dark, and t
 
     // Where the tabs go: two small windows with those tabs in them, the sidebar's row chosen to begin with.
     await page.find('.onboarding__title', { text: 'Where should your tabs go?' })
-    assert.equal(await page.eval(() => document.querySelector('.onboarding__place[aria-checked="true"]')?.textContent), 'In the sidebarIcons, top of the sidebar')
+    assert.equal(await page.eval(() => document.querySelector('.onboarding__place[aria-checked="true"] .onboarding__place-text')?.textContent), 'In the sidebarA pill, top of the sidebar')
     assert.deepEqual(await page.eval(() => [...document.querySelectorAll('.onboarding__window-name')].map((n) => n.textContent)), ['Chat', 'Workers'])
     assert.equal(await page.eval(() => document.querySelectorAll('.onboarding__window-icon').length), 2)
     await sleep(700)

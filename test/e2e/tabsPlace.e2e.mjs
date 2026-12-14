@@ -1,7 +1,7 @@
 /**
- * Where the tabs go (Settings → General → Tabs): a row of icons at the top
- * of the sidebar, the default, or the named switch in the middle of the top
- * bar, as it was before, for those who keep it.
+ * Where the tabs go (Settings → General → Tabs): a track at the top of the
+ * sidebar, the tab in front a pill with its name, the default, or the named
+ * switch in the middle of the top bar, as it was before, for those who keep it.
  */
 import assert from 'node:assert/strict'
 import { openSettings, scenario } from './fixtures.mjs'
