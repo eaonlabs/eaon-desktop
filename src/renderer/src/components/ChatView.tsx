@@ -39,7 +39,6 @@ import { errorText } from '../lib/errors'
 import { Markdown } from './agent/Markdown'
 import { HandoffCard } from './chat/HandoffCard'
 import { EditedFiles } from './chatCode/EditedFiles'
-import { ThinkingPill } from './agentUi/ThinkingPill'
 import { toolPartChanges } from './agent/ToolCall'
 import { WorkerOutputs } from './workers/WorkerOutputs'
 import { TurnLive } from './agent/StepCards'
@@ -1047,17 +1046,13 @@ export const MessageRow = memo(function MessageRow({
             )}
           </div>
         ) : streaming ? (
-          // In the IDE the pill is one more thing in a busy screen; the turn's
-          // "Working for" line already says it's on its way. What's left there
-          // is unseen: the status for screen readers, and the mark that the
-          // reply is still coming (data-loading).
-          coding ? (
-            <span className="msg__waiting" data-loading role="status" aria-live="polite">
-              Thinking
-            </span>
-          ) : (
-            <ThinkingPill since={message.createdAt} />
-          )
+          // No pill saying Thinking: the turn's "Working" line above already
+          // says the reply is on its way. What's left here is unseen: the
+          // status for screen readers, and the mark that the reply is still
+          // coming (data-loading).
+          <span className="msg__waiting" data-loading role="status" aria-live="polite">
+            Thinking
+          </span>
         ) : message.error || message.interrupted || outputs ? null : (
           <div className="msg__status" style={{ color: 'var(--text-3)' }}>
             No response
