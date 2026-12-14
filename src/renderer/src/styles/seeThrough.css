@@ -552,3 +552,13 @@ body[data-see-through='on'] :is([data-liquid='panel'], [data-liquid='float'])[da
   --glass-float: color-mix(in srgb, var(--glass-base) clamp(0%, 100% - 40% * var(--glass-clear-k), 100%), transparent);
   --glass-field: color-mix(in srgb, var(--glass-base) clamp(0%, 100% - 62% * var(--glass-clear-k), 100%), transparent);
 }
+
+/* A segmented control turned to glass takes rounded ends, whatever track its
+   page gave it (or didn't): a square one showed only its edge light, as a
+   line under the tabs. */
+body[data-see-through='on'] .segment[data-liquid] {
+  border-radius: max(calc(var(--r-sm) + 2px), var(--seg-radius, 0px));
+}
+.app[data-look='workers'] .worker-details__tabs .segment {
+  --seg-radius: 999px;
+}

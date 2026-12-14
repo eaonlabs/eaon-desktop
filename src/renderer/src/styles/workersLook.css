@@ -2101,3 +2101,20 @@ body[data-see-through='on'] .worker-actions .icon-btn.wk-more:not(:hover) {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
+
+/* The Details, Library and Memory tabs sit in a track of their own, a
+   capsule like the top bar's, so the lit tab has something to sit in. Bare,
+   the row had no shape: with See-through its glass edge drew a flat line
+   under the tabs, with the lit one's rounded pill sitting on it. */
+.app[data-look='workers'] .worker-details__tabs .segment {
+  padding: 3px;
+  border-radius: var(--r-pill);
+}
+/* With See-through the track is glass instead (seeThrough.css). */
+body:not([data-see-through='on']) .app[data-look='workers'] .worker-details__tabs .segment {
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--wk-hair, var(--border-soft));
+}
+.app[data-look='workers'] .worker-details__tabs .segment__item {
+  border-radius: var(--r-pill);
+}
