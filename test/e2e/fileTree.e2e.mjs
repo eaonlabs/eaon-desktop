@@ -20,7 +20,7 @@ scenario('the file tree: folders spring open, the highlight glides, and the keys
   const page = app.page
   await openAde(page, { eaonCode: { lastCwd: project } })
   await page.click('button[aria-label="Dock"]')
-  await page.click('.dock-choice__main', { text: /^Files/ })
+  await page.click('.dock-tile', { text: /^Files/ })
 
   const names = () => page.eval(() => [...document.querySelectorAll('.files-view__rows [role="treeitem"]')].map((r) => r.querySelector('.files-view__name')?.textContent))
   const focused = () => page.eval(() => document.activeElement?.closest('[role="treeitem"]')?.querySelector('.files-view__name')?.textContent ?? null)
