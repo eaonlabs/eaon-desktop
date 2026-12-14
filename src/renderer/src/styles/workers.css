@@ -5774,3 +5774,12 @@ body[data-reduce-motion='on'] .wui-plot--empty {
   flex: none;
   color: var(--text-3);
 }
+
+/* A white or pale face's hairline edge, so it doesn't melt into a light page
+   (WorkerFace). On a dark page the edge is barely there. */
+.wf .wf-edge {
+  stroke: rgb(0 0 0 / 0.14);
+}
+:root:not([data-theme='light']) .wf .wf-edge {
+  stroke: rgb(255 255 255 / 0.06);
+}

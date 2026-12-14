@@ -1,7 +1,7 @@
 import type { WorkerMood } from '@shared/workers'
 
 /**
- * A worker's eyes: two slim, dark slits, set high and a little to one side
+ * A worker's eyes: two short, dark pills, set high and a little to one side
  * and leaning together, as if glancing up at you. Every expression is the
  * same kind of outline (POINTS points round it, starting at its top, going
  * clockwise, drawn as one smooth closed curve), so changing mood morphs one
@@ -220,9 +220,9 @@ function smooth(points: Point[]): string {
 /* ---------------------------------------------------------------- poses */
 
 /** The resting slit: what every other look is measured against. */
-const SLIT: [number, number] = [5.8, 15]
+const SLIT: [number, number] = [9.4, 16]
 /** How far the slits lean at rest, degrees: the top toward the face's left, as if glancing up and aside. */
-const LEAN = -26
+const LEAN = -16
 
 interface PoseSpec {
   shape: () => Point[]
@@ -240,36 +240,36 @@ interface PoseSpec {
 const POSES: Record<Exclude<WorkerMood, 'dizzy' | 'cool'>, PoseSpec | [PoseSpec, PoseSpec]> = {
   neutral: { shape: () => capsule(...SLIT), tilt: LEAN },
   // Bright and attentive: a little bigger and more upright, looking at you.
-  curious: { shape: () => capsule(6.6, 17), tilt: -12, scale: 1.04 },
+  curious: { shape: () => capsule(10.2, 17.6), tilt: -8, scale: 1.04 },
   // Smiling eyes: the slits bend into arches.
-  happy: { shape: () => arch(12.5, 7.6, 4.4), tilt: -8 },
+  happy: { shape: () => arch(14.5, 8.6, 5.6), tilt: -6 },
   // Delight: taller, rounder arches, upright (wf-delight bounces them).
-  excited: { shape: () => arch(13, 10, 4.6), tilt: 0 },
+  excited: { shape: () => arch(15, 11, 5.8), tilt: 0 },
   // Wide open: round, a size up.
-  surprised: { shape: () => oval(9, 14.5), tilt: -10, scale: 1.06 },
+  surprised: { shape: () => oval(11.6, 16), tilt: -8, scale: 1.06 },
   // Focused, as at work: the slits shorten into a steady look.
-  serious: { shape: () => capsule(5.8, 10.5), tilt: LEAN },
+  serious: { shape: () => capsule(9.4, 11.6), tilt: LEAN },
   // Pondering: narrowed and leaning further, eyes up and aside (GAZE_BIAS).
-  thinking: { shape: () => capsule(5.6, 11.5), tilt: -34 },
+  thinking: { shape: () => capsule(9, 12.6), tilt: -28 },
   // The inner ends raised, / \, and smaller: a hurt look.
-  sad: { shape: () => capsule(5.6, 11), tilt: 22, tiltRight: -22 },
+  sad: { shape: () => capsule(9, 12), tilt: 20, tiltRight: -20 },
   // Like sad, taller and more upright: anxious.
-  worried: { shape: () => capsule(6, 14), tilt: 26, tiltRight: -26 },
+  worried: { shape: () => capsule(9.4, 15), tilt: 22, tiltRight: -22 },
   // The inner ends pulled down, \ /.
-  angry: { shape: () => capsule(6.2, 11), tilt: -32, tiltRight: 32 },
+  angry: { shape: () => capsule(9.6, 12), tilt: -28, tiltRight: 28 },
   // Heavy-lidded: the slits sink to short, flat ovals.
-  sleepy: { shape: () => capsule(9, 4.4), tilt: -8 },
+  sleepy: { shape: () => capsule(12.6, 6), tilt: -6 },
   // Shut, content: thin curves dipping down, ∪, so falling asleep is the
   // sleepy ovals closing.
-  asleep: { shape: () => arch(11.5, 3.6, 2.6), tilt: 180 },
+  asleep: { shape: () => arch(13, 4.4, 3.4), tilt: 180 },
   // Stopped: an × each.
-  dead: { shape: () => cross(11, 3.4), tilt: 0 },
+  dead: { shape: () => cross(12.6, 4.4), tilt: 0 },
   // A heart each (wf-beat beats them).
-  love: { shape: () => heart(15), tilt: 0 },
+  love: { shape: () => heart(16.5), tilt: 0 },
   // Squeezed shut with laughter: > <.
   laughing: [
-    { shape: () => chevron(10.5, 13.5, 3.8, true), tilt: 0 },
-    { shape: () => chevron(10.5, 13.5, 3.8, false), tilt: 0 }
+    { shape: () => chevron(11.6, 14.6, 4.6, true), tilt: 0 },
+    { shape: () => chevron(11.6, 14.6, 4.6, false), tilt: 0 }
   ]
 }
 
@@ -313,8 +313,8 @@ export interface SlitPlacement {
  */
 export function slitPlacement(eyes: { x: [number, number]; y: number; scale: number }): SlitPlacement {
   const s = eyes.scale
-  const cx = (eyes.x[0] + eyes.x[1]) / 2 + 9 * s
-  const gap = 19 * s
+  const cx = (eyes.x[0] + eyes.x[1]) / 2 + 6 * s
+  const gap = 18.5 * s
   const y = eyes.y - 5 * s
   return { x: [cx - gap / 2, cx + gap / 2], y: [y + 2 * s, y - 2 * s], scale: [s * 1.08, s * 1.02] }
 }
