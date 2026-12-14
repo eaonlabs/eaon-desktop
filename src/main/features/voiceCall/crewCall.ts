@@ -67,8 +67,12 @@ const norm = (text: string): string => text.trim().toLowerCase()
 
 export class Crew {
   private readonly members = new Map<string, Member>()
-  /** Which terminal each task went to. */
-  private readonly tasks = new Map<string, string>()
+  /**
+   * Which terminal each task went to, and what ran in it then. A terminal's
+   * CLI is told apart by its process, which can read as a shell for a moment
+   * mid-task; the task is still reported as sent to the CLI it went to.
+   */
+  private readonly tasks = new Map<string, { paneId: string; runs: string }>()
   private kinds: CrewKind[] = []
   private focusId: string | null
   private closed = false
@@ -135,15 +139,14 @@ export class Crew {
 
   /** The terminal a task went to, by name. */
   taskTerminal(taskId: string): string | undefined {
-    const paneId = this.tasks.get(taskId)
+    const paneId = this.tasks.get(taskId)?.paneId
     return paneId ? (this.members.get(paneId)?.pane.name ?? undefined) : undefined
   }
 
-  /** What runs in the terminal a task went to. */
+  /** What ran in the terminal a task went to, when it was sent. */
   taskRuns(taskId: string): string | undefined {
-    const paneId = this.tasks.get(taskId)
-    const member = paneId ? this.members.get(paneId) : undefined
-    return member ? this.runs(member.pane.agent) : undefined
+    const task = this.tasks.get(taskId)
+    return task && this.members.has(task.paneId) ? task.runs : undefined
   }
 
   /** read_screen. */
@@ -254,7 +257,7 @@ export class Crew {
 
   private began(member: Member, local: string, task: string): string {
     const id = `${member.pane.id}#${local}`
-    this.tasks.set(id, member.pane.id)
+    this.tasks.set(id, { paneId: member.pane.id, runs: this.runs(member.pane.agent) })
     member.task = task
     this.focus(member, false)
     this.emitRoster()

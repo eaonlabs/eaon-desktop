@@ -92,19 +92,41 @@ scenario('a voice call in the ADE: ring the terminals, hear it, hand one a task 
   const scratch = mkdtempSync(join(tmpdir(), 'eaon-ade-call-'))
 
   // The "agent": answers each line after working on it for a couple of seconds.
+  // Run by node, as the real Qwen Code is, so the terminal is known for Qwen
+  // Code for as long as it runs. A shell script is seen as a shell running a
+  // script once the pane is done starting, which on a slow machine is before
+  // the work is over.
   const bin = join(scratch, 'bin')
   mkdirSync(bin, { recursive: true })
   const agent = join(bin, 'qwen')
   writeFileSync(
     agent,
     [
-      '#!/bin/bash',
-      'echo "Qwen (stand-in) ready"',
-      `: > '${join(scratch, 'ready')}'`,
-      'while IFS= read -r line; do',
-      '  for i in 1 2 3 4 5 6; do echo "  working on: $line ($i)"; sleep 0.3; done',
-      '  echo "Done: $line. 2 files changed."',
-      'done'
+      '#!/usr/bin/env node',
+      "const { writeFileSync } = require('node:fs')",
+      "console.log('Qwen (stand-in) ready')",
+      `writeFileSync(${JSON.stringify(join(scratch, 'ready'))}, '')`,
+      'const lines = []',
+      'let busy = false',
+      'const next = () => {',
+      '  if (busy || lines.length === 0) return',
+      '  busy = true',
+      '  const line = lines.shift()',
+      '  let i = 0',
+      '  const step = () => {',
+      '    i += 1',
+      '    if (i <= 6) {',
+      '      console.log(`  working on: ${line} (${i})`)',
+      '      setTimeout(step, 300)',
+      '      return',
+      '    }',
+      '    console.log(`Done: ${line}. 2 files changed.`)',
+      '    busy = false',
+      '    next()',
+      '  }',
+      '  step()',
+      '}',
+      "require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => { lines.push(line); next() })"
     ].join('\n')
   )
   chmodSync(agent, 0o755)

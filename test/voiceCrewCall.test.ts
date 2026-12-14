@@ -134,6 +134,16 @@ test('what a terminal was sent is reported under its own id when it stops, and t
   assert.equal(s.roster().terminals.find((t) => t.name === 'Ana')!.task, null)
 })
 
+test('a task is reported as sent to the CLI it went to, even when the terminal reads as a shell by the time it stops', async () => {
+  const s = setup(team(), 'p1')
+  await s.crew.load()
+  const a = s.crew.send('Ana', 'Fix the chip')
+  s.panes[1] = { ...s.panes[1], agent: 'shell' }
+  s.pass(500)
+  assert.equal(s.roster().terminals.find((t) => t.name === 'Ana')!.runs, 'Shell', 'the card shows what runs now')
+  assert.equal(s.crew.taskRuns(a), 'Codex')
+})
+
 test('it opens any installed CLI with its task on its command line, a shell with its command, under a free name', async () => {
   const s = setup(team())
   await s.crew.load()
