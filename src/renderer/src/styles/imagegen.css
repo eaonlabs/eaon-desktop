@@ -14,14 +14,18 @@
   animation: tool-in var(--dur-spring) var(--spring-moderate) both;
 }
 
+/* One quiet line: a sparkle, what's happening, and how long it has taken,
+   all in the one small type, so the tiles under it are what you look at. */
 .imggen__head {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 28px;
+  height: 26px;
+  margin-bottom: 6px;
   padding: 0 2px;
   font-size: var(--fs-sm);
   color: var(--text-3);
+  white-space: nowrap;
 }
 .imggen__glyph {
   flex: none;
@@ -30,6 +34,22 @@
   width: 16px;
   height: 16px;
 }
+/* The sparkle twinkles while the picture is being made. */
+.imggen[data-status='running'] .imggen__glyph {
+  color: var(--text-2);
+  animation: imggen-twinkle 1.8s ease-in-out infinite;
+}
+@keyframes imggen-twinkle {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.88) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06) rotate(12deg);
+  }
+}
 .imggen[data-status='error'] .imggen__glyph,
 .imggen[data-status='denied'] .imggen__glyph {
   color: var(--danger);
@@ -37,23 +57,12 @@
 .imggen__title {
   color: var(--text-2);
 }
+/* The time, or who made it, just after the words, fainter. */
 .imggen__meta {
-  margin-left: auto;
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
-  color: var(--text-3);
-}
-
-.imggen__prompt {
-  margin: 0 0 8px 26px;
-  font-size: var(--fs-sm);
-  line-height: 1.45;
-  color: var(--text-3);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  color: var(--text-4, var(--text-3));
   overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .imggen__error {
@@ -102,25 +111,6 @@
   width: 100%;
   height: 100%;
   pointer-events: none;
-}
-
-.imggen__stage {
-  position: absolute;
-  left: 10px;
-  bottom: 10px;
-  z-index: 3;
-  max-width: calc(100% - 20px);
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: rgb(0 0 0 / 0.42);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
-  color: rgb(255 255 255 / 0.82);
-  font-size: var(--fs-xs);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .imggen__open {
@@ -202,7 +192,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .imggen__tile[data-state='shown'][data-reveal='fade'] .imggen__open img {
+  .imggen__tile[data-state='shown'][data-reveal='fade'] .imggen__open img,
+  .imggen[data-status='running'] .imggen__glyph {
     animation: none;
   }
+}
+body[data-reduce-motion='on'] .imggen[data-status='running'] .imggen__glyph {
+  animation: none;
 }

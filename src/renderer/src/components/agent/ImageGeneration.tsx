@@ -1,20 +1,20 @@
 import { memo, useEffect, useRef, useState, type JSX } from 'react'
-import { Ban, Check, Copy, FolderOpen, ImagePlus, TriangleAlert } from '../icons'
+import { Ban, Check, Copy, FolderOpen, ImagePlus, Sparkles, TriangleAlert } from '../icons'
 import type { ChatToolPart } from '@shared/types'
 import { aspectRatio } from '@shared/images'
 import { fileName, fileUrl, revealLabel } from '../../lib/files'
 import { CLIPBOARD_FAILED, copyText } from '../../lib/clipboard'
 import { notify } from '../Notice'
 import { generatedPaths, madeWith } from './imageResults'
-import { DotMatrix } from './Loaders'
 import { DotField } from './DotField'
 import { Modal } from '../ui'
 import '../../styles/imagegen.css'
 
 /**
- * A `generate_image` call in the transcript. While it runs, one tile per
- * image at the shape that was asked for, each a dark field of fine dots with
- * light washing across them and the current stage on it; when it is done
+ * A `generate_image` call in the transcript: one quiet line saying what is
+ * happening, and under it, while it runs, one tile per image at the shape
+ * that was asked for, each a dark field of fine dots with light washing
+ * across them; when it is done
  * each picture develops through those same dots (DotField), so nothing
  * jumps. Click one to look at it full size; the corner buttons copy its path
  * or show it in the file manager (Finder on macOS).
@@ -38,13 +38,13 @@ function Tile({
   path,
   index,
   ratio,
-  stage,
+  prompt,
   onOpen
 }: {
   path: string | null
   index: number
   ratio: number
-  stage: string | null
+  prompt: string
   onOpen: () => void
 }): JSX.Element {
   const [picture, setPicture] = useState<HTMLImageElement | null>(null)
@@ -63,10 +63,9 @@ function Tile({
       style={{ aspectRatio: String(ratio), ['--i' as string]: index }}
     >
       {waited && !revealed && <DotField index={index} picture={picture} onRevealed={() => setRevealed(true)} />}
-      {developing && stage && index === 0 && <span className="imggen__stage">{stage}</span>}
       {path && (
         <>
-          <button className="imggen__open" onClick={onOpen} aria-label={`Open ${fileName(path)}`}>
+          <button className="imggen__open" onClick={onOpen} aria-label={`Open ${fileName(path)}`} title={prompt || undefined}>
             <img
               src={fileUrl(path)}
               alt=""
@@ -123,12 +122,17 @@ export const ImageGeneration = memo(function ImageGeneration({ part }: { part: C
   const reason =
     part.status === 'denied' ? 'You declined it, so nothing was billed.' : (part.output ?? '').replace(/^Error:\s*/, '').trim() || 'The provider gave no reason.'
 
+  // What it's doing right now, for a hover over the line (the line itself stays one short phrase).
+  const stage = running ? part.progress ?? 'Starting…' : undefined
+  const meta = running ? clock(elapsed) : madeWith(part.output)
+
   return (
     <div className="imggen" data-status={part.status} data-count={tiles || 1}>
-      <div className="imggen__head">
+      {/* One quiet line, as the tiles are the thing to look at: what's happening and for how long. The prompt is on a hover over a picture and in its full-size view. */}
+      <div className="imggen__head" title={stage}>
         <span className="imggen__glyph">
           {running ? (
-            <DotMatrix motion="snake" />
+            <Sparkles size={14} strokeWidth={1.9} />
           ) : failed ? (
             part.status === 'denied' ? <Ban size={14} strokeWidth={2} /> : <TriangleAlert size={14} strokeWidth={2} />
           ) : (
@@ -136,23 +140,15 @@ export const ImageGeneration = memo(function ImageGeneration({ part }: { part: C
           )}
         </span>
         <span className={`imggen__title${running ? ' step-shimmer' : ''}`}>{title}</span>
-        <span className="imggen__meta">{running ? clock(elapsed) : madeWith(part.output)}</span>
+        {meta && <span className="imggen__meta">{meta}</span>}
       </div>
-      {prompt && <p className="imggen__prompt">{prompt}</p>}
 
       {failed ? (
         <p className="imggen__error">{reason}</p>
       ) : (
         <div className="imggen__grid">
           {Array.from({ length: tiles }, (_, i) => (
-            <Tile
-              key={i}
-              index={i}
-              path={paths[i] ?? null}
-              ratio={ratio}
-              stage={running ? part.progress ?? 'Starting…' : null}
-              onOpen={() => setViewing(paths[i])}
-            />
+            <Tile key={i} index={i} path={paths[i] ?? null} ratio={ratio} prompt={prompt} onOpen={() => setViewing(paths[i])} />
           ))}
         </div>
       )}
