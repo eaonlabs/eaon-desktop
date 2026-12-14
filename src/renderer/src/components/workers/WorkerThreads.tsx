@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useSideSlide } from '../../lib/sideSlide'
 import { useShallow } from 'zustand/react/shallow'
 import {
   Archive,
@@ -271,7 +272,9 @@ function StatsStrip({ runs, now }: { runs: WorkerExecution[]; now: number }): JS
  * delegations the worker is part of. A failed or interrupted run can be
  * retried from here.
  */
-export function WorkerActivityPanel({ worker }: { worker: Worker }): JSX.Element {
+export function WorkerActivityPanel({ worker, enter = false, closing = false }: { worker: Worker; enter?: boolean; closing?: boolean }): JSX.Element {
+  const panel = useRef<HTMLElement>(null)
+  useSideSlide(panel, enter, closing)
   const { executions, delegations, loadExecutions, retry, selectThread, setActivityOpen, now } = useWorkers(
     useShallow((s) => ({
       executions: s.executions[worker.id],
@@ -298,7 +301,7 @@ export function WorkerActivityPanel({ worker }: { worker: Worker }): JSX.Element
   const threadTitle = (id: string): string | null => (id === MAIN_THREAD ? null : (worker.threads.find((t) => t.id === id)?.title ?? 'A deleted thread'))
 
   return (
-    <aside className="browser worker-activity" aria-label={`${worker.name}’s activity`}>
+    <aside ref={panel} className="browser worker-activity" aria-label={`${worker.name}’s activity`}>
       <div className="browser__tabs">
         <span className="agent-browser__title">
           <History size={14} strokeWidth={1.9} />

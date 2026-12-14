@@ -1880,3 +1880,27 @@ body[data-platform='linux'] .browser__tabs {
 .issues-connect__fields .input {
   width: 100%;
 }
+
+/* A panel beside the conversation (a worker's details, activity or browser)
+   sliding in from the window's edge and back out (lib/sideSlide.ts): by its
+   right margin, at its full width, so what's inside never reflows on the
+   way and the conversation gives up its room smoothly. */
+.browser[data-slide='in'] {
+  animation: side-slide-in 300ms var(--ease) both;
+}
+.browser[data-slide='out'] {
+  animation: side-slide-out 220ms var(--ease-exit, var(--ease)) forwards;
+  pointer-events: none;
+}
+@keyframes side-slide-in {
+  from {
+    margin-right: calc(-1 * var(--slide-w, 320px));
+    opacity: 0.4;
+  }
+}
+@keyframes side-slide-out {
+  to {
+    margin-right: calc(-1 * var(--slide-w, 320px));
+    opacity: 0.4;
+  }
+}

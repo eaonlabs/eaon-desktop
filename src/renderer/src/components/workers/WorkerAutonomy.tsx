@@ -1,4 +1,5 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { useSideSlide } from '../../lib/sideSlide'
 import { useShallow } from 'zustand/react/shallow'
 import {
   AppWindow,
@@ -798,13 +799,15 @@ export function WorkerBrowserFact({ worker }: { worker: Worker }): JSX.Element |
  * when the worker starts using its browser; "Take control" lets the user sign
  * it in or get it past a captcha, and the worker waits until handed back.
  */
-export function WorkerBrowserPanel({ worker }: { worker: Worker }): JSX.Element {
+export function WorkerBrowserPanel({ worker, enter = false, closing = false }: { worker: Worker; enter?: boolean; closing?: boolean }): JSX.Element {
+  const panel = useRef<HTMLElement>(null)
+  useSideSlide(panel, enter, closing)
   const setBrowser = useWorkers((s) => s.setBrowser)
   const target = workerBrowserTarget(worker.id)
   const { frame, steps, working, controlled, exists } = useLiveBrowser(target, true)
   const teaching = useWorkers((s) => s.teaching === worker.id)
   return (
-    <aside className="browser agent-browser" aria-label={`${worker.name}’s browser`}>
+    <aside ref={panel} className="browser agent-browser" aria-label={`${worker.name}’s browser`}>
       <div className="browser__tabs">
         <span className="agent-browser__title">
           <MonitorPlay size={14} strokeWidth={1.9} />
