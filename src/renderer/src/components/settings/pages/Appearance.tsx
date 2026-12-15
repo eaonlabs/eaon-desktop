@@ -384,7 +384,7 @@ function SeeThroughSection(): JSX.Element | null {
                   : 'A picture of your own, filling the screen'
                 : from === 'eaon'
                   ? live
-                    ? 'One of Eaon’s, drawn live: creatures made of characters swim across it. Light or dark to go with the theme'
+                    ? 'One of Eaon’s, drawn live: a scene made of characters on tiles, moving gently. Light or dark to go with the theme'
                     : 'One of Eaon’s, in its light or dark version to go with the theme'
                   : desktop && !desktop.readable
                     ? `Your desktop’s picture${desktop.name ? ` (${desktop.name})` : ''} can’t be found or read, so Eaon’s ${wallpaperOf(undefined).name} stands in. If an app draws your desktop, like a live wallpaper, choose Custom and pick its picture or video`
@@ -427,7 +427,7 @@ function SeeThroughSection(): JSX.Element | null {
           </Row>
         )}
         {live && see.enabled && (
-          <Row title="Play the animation" description="The creatures swim while Eaon is on screen. They hold still while Eaon is hidden, and with Reduce motion on">
+          <Row title="Play the animation" description="It moves while Eaon is on screen. It holds still while Eaon is hidden, and with Reduce motion on">
             <Switch label="Play the animation" checked={see.videoPlays !== false} onChange={(videoPlays) => set({ videoPlays })} />
           </Row>
         )}

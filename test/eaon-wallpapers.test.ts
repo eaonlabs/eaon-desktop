@@ -17,10 +17,11 @@ test('every Eaon wallpaper that is a picture ships in a dark and a light version
 })
 
 test('the live wallpapers are among Eaon’s, and only they are live', () => {
-  assert.deepEqual([...LIVE_WALLPAPERS], ['reef', 'shoal'])
-  for (const id of LIVE_WALLPAPERS) assert.ok(WALLPAPERS.some((w) => w.id === id), id)
-  assert.equal(liveWallpaperOf('reef'), 'reef')
-  assert.equal(liveWallpaperOf('shoal'), 'shoal')
+  assert.deepEqual([...LIVE_WALLPAPERS], ['reef', 'shoal', 'pond', 'fathom', 'pines', 'meadow'])
+  for (const id of LIVE_WALLPAPERS) {
+    assert.ok(WALLPAPERS.some((w) => w.id === id), id)
+    assert.equal(liveWallpaperOf(id), id)
+  }
   assert.equal(liveWallpaperOf('dusk'), null)
   // Unknown or unset is the first, a picture.
   assert.equal(liveWallpaperOf(undefined), null)

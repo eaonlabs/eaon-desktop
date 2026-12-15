@@ -16,9 +16,10 @@ export function wallpaperVideoUrl(path: string): string {
 /**
  * Eaon's own wallpapers. Each comes dark and light, and the window shows the
  * one that goes with the theme. Most are pictures (scripts/make-wallpapers.py),
- * shipped in resources/wallpapers; the live ones, Reef and Shoal, are drawn
- * as they play: creatures made of characters on tiles, swimming across
- * (shared/asciiSea.ts).
+ * shipped in resources/wallpapers; the live ones are drawn as they play:
+ * scenes made of characters on tiles (shared/asciiSea.ts). Reef, Shoal, Pond
+ * and Fathom are water seen from above; Pines and Meadow are seen from the
+ * side.
  */
 export const WALLPAPERS = [
   { id: 'dusk', name: 'Dusk' },
@@ -28,13 +29,17 @@ export const WALLPAPERS = [
   { id: 'ember', name: 'Ember' },
   { id: 'slate', name: 'Slate' },
   { id: 'reef', name: 'Reef' },
-  { id: 'shoal', name: 'Shoal' }
+  { id: 'shoal', name: 'Shoal' },
+  { id: 'pond', name: 'Pond' },
+  { id: 'fathom', name: 'Fathom' },
+  { id: 'pines', name: 'Pines' },
+  { id: 'meadow', name: 'Meadow' }
 ] as const
 
 export type WallpaperId = (typeof WALLPAPERS)[number]['id']
 
 /** The wallpapers drawn live rather than shipped as pictures. */
-export const LIVE_WALLPAPERS: readonly LiveWallpaperId[] = ['reef', 'shoal']
+export const LIVE_WALLPAPERS: readonly LiveWallpaperId[] = ['reef', 'shoal', 'pond', 'fathom', 'pines', 'meadow']
 
 /** One of Eaon's wallpapers by id; the first for an unknown or unset one. */
 export const wallpaperOf = (id: string | null | undefined): (typeof WALLPAPERS)[number] => WALLPAPERS.find((w) => w.id === id) ?? WALLPAPERS[0]
