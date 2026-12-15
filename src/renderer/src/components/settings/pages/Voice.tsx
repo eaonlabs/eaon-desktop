@@ -1,3 +1,4 @@
+import { PageHeader } from '../PageHeader'
 import { useEffect, useRef, useState, type CSSProperties, type JSX } from 'react'
 import { AudioLines, Check, ExternalLink, Eye, EyeOff, Loader2 } from '../../icons'
 import { CALL_PROVIDERS, callSettings, type CallProvider, type CallProviderId, type CallSettings } from '@shared/voiceCall'
@@ -35,11 +36,10 @@ export function VoicePage(): JSX.Element {
 
   return (
     <div className="voice-settings" style={{ '--call-color': 'var(--accent)' } as CSSProperties}>
-      <h1 className="settings__h1">Voice</h1>
-      <p className="settings__lede">
+      <PageHeader title="Voice" lede={<>
         Talk to your workers out loud and hear them answer in their own voice. Press <AudioLines size={13} strokeWidth={2.2} className="voice-settings__inline" /> next to a
         worker’s message box to start a voice chat. Anything you ask it to do goes to the worker, which does it while you talk.
-      </p>
+      </>} />
 
       <Section label="Voice API">
         <Card>

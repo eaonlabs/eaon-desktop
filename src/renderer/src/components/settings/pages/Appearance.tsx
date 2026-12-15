@@ -1,3 +1,4 @@
+import { PageHeader } from '../PageHeader'
 import { useEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useApp } from '../../../state/store'
@@ -64,9 +65,7 @@ export function AppearancePage(): JSX.Element {
 
   return (
     <>
-      <h1 className="settings__h1">Appearance</h1>
-
-      <p className="settings__lede">Light or dark, the app’s colours, the window, and the text.</p>
+      <PageHeader title="Appearance" lede={<>Light or dark, the app’s colours, the window, and the text.</>} />
 
       <Section label="Theme">
         <Card>

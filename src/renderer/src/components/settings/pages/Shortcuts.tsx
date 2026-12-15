@@ -1,3 +1,4 @@
+import { PageHeader } from '../PageHeader'
 import { useEffect, useMemo, useState, type JSX } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { Card, ConfirmDialog, SearchField, Section } from '../../ui'
@@ -195,13 +196,12 @@ export function ShortcutsPage(): JSX.Element {
 
   return (
     <>
-      <h1 className="settings__h1">Keyboard shortcuts</h1>
-      <p className="settings__lede">
+      <PageHeader title="Keyboard shortcuts" lede={<>
         Click a key to change it, then press the new one. A key another command already has is flagged before it is taken.{' '}
         <button type="button" className="link-btn" disabled={!anyChanged} onClick={() => setConfirmAll(true)}>
           Reset all shortcuts
         </button>
-      </p>
+      </>} />
 
       <div style={{ margin: '22px 0 22px' }}>
         <SearchField value={query} onChange={setQuery} placeholder="Search shortcuts" />

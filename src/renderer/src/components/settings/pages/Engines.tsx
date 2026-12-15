@@ -1,3 +1,4 @@
+import { PageHeader } from '../PageHeader'
 import { useCallback, useEffect, useState, type JSX } from 'react'
 import { Check, Copy, ExternalLink, Loader2, LogIn, RefreshCw, X } from '../../icons'
 import { ENGINE_LABEL, type CliEngineId, type EngineModel, type EngineModels, type EngineStatus } from '@shared/engines'
@@ -183,12 +184,11 @@ export function EnginesPage(): JSX.Element {
 
   return (
     <>
-      <h1 className="settings__h1">Agent engines</h1>
-      <p className="settings__lede">
+      <PageHeader title="Agent engines" lede={<>
         An engine runs a whole agent: its own tools, sandbox, sign-in and models. Eaon&rsquo;s own engine runs on the
         providers in Model providers. Codex, Claude Code, GitHub Copilot and Gemini CLI run on the copy you have
         installed, each signed in with your own account, so they use your own plan. Eaon never sees those sign-ins.
-      </p>
+      </>} />
 
       {loadError && (
         <div className="eng-notice" data-tone="error" role="alert">
