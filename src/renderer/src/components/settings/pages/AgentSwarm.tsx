@@ -1,3 +1,4 @@
+import { PageHeader } from '../PageHeader'
 import { useEffect, useMemo, useState, type JSX } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import type { Provider } from '@shared/types'
@@ -78,10 +79,9 @@ export function AgentSwarmPage(): JSX.Element {
 
   return (
     <>
-      <h1 className="settings__h1">Agent swarm</h1>
-      <p className="settings__lede">
+      <PageHeader title="Agent swarm" lede={<>
         Swarm lets Eaon split a big task across sub-agents that work in parallel. They can run on a different account from the chat, such as your ChatGPT plan while the chat uses an API key.
-      </p>
+      </>} />
 
       <Section>
         <Card>

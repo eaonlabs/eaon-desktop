@@ -1,3 +1,4 @@
+import { PageHeader } from '../PageHeader'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Camera, Check, ExternalLink, OctagonX, RotateCw } from '../../icons'
 import type { ComputerTestResult, ComputerUseStatus, PermissionKind, PermissionState } from '@shared/computerUse'
@@ -197,10 +198,9 @@ export function ComputerUsePage(): JSX.Element {
 
   return (
     <>
-      <h1 className="settings__h1">Computer use</h1>
-      <p className="settings__lede">
+      <PageHeader title="Computer use" lede={<>
         Let Eaon see your screen and use the mouse and keyboard from Chat and Workers, for apps it can't reach any other way.
-      </p>
+      </>} />
 
       {setupNeeded && (
         <section className="settings__section" ref={setupRef}>

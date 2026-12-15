@@ -37,8 +37,8 @@ import '../styles/seeThrough.css'
  * with the theme. A wallpaper of the user's own can be a video. It plays muted and looping,
  * as it is or redrawn in the style a few times a second, and holds still
  * while the window is hidden, with Reduce motion on, or when its Play switch
- * is off. Two of Eaon's own are live (seeThrough/liveWallpaper.ts): creatures
- * of characters on tiles, drawn here as they swim, which play and hold still
+ * is off. Some of Eaon's own are live (seeThrough/liveWallpaper.ts): scenes
+ * of characters on tiles, drawn here as they move, which play and hold still
  * as a video does. They are characters already, so no style redraws them.
  *
  * The picture is drawn once, at the display's size, into a layer that only

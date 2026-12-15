@@ -1,6 +1,7 @@
+import { IconTile, PageHeader } from '../PageHeader'
 import { useEffect, useMemo, useState } from 'react'
 import QRCode from 'qrcode'
-import { TriangleAlert } from '../../icons'
+import { Smartphone, TriangleAlert } from '../../icons'
 import { Card, Modal, Row, Section, Switch } from '../../ui'
 import type { RemoteInfo } from '@shared/remote'
 import { RemoteWebSection } from './RemoteWeb'
@@ -84,13 +85,13 @@ export function RemoteDevicesPage(): JSX.Element {
 
   return (
     <>
-      <h1 className="settings__h1">Remote devices</h1>
+      <PageHeader title="Remote devices" lede="Reach this computer from your phone or any browser: its ADE terminals, its workers and its models." />
 
       <RemoteWebSection />
 
-      <Section>
+      <Section label="The Eaon iPhone app">
         <Card>
-          <Row title="Allow remote devices" description="Let the Eaon app on your iPhone see and control your workers, and use this Mac’s models.">
+          <Row lead={<IconTile icon={<Smartphone />} size="md" />} title="Allow remote devices" description="Let the Eaon app on your iPhone see and control your workers, and use this Mac’s models.">
             <Switch label="Allow remote devices" checked={enabled} disabled={!info || busy} onChange={(on) => void run(() => window.api.remote.setEnabled(on))} />
           </Row>
           <div className="row row--stack">

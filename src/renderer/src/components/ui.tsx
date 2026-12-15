@@ -745,6 +745,7 @@ export function Row({
   title,
   description,
   more,
+  lead,
   children,
   onClick
 }: {
@@ -752,11 +753,14 @@ export function Row({
   description?: ReactNode
   /** The long version: folded away behind "Details" so the row stays one short line of text. */
   more?: ReactNode
+  /** Before the text: an icon tile or a logo. */
+  lead?: ReactNode
   children?: ReactNode
   onClick?: () => void
 }): JSX.Element {
   return (
     <div className="row" onClick={onClick}>
+      {lead && <span className="row__lead">{lead}</span>}
       <div className="row__body">
         <div className="row__title">{title}</div>
         {description && <div className="row__desc">{description}</div>}

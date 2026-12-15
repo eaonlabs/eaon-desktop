@@ -1,3 +1,4 @@
+import { PageHeader } from '../PageHeader'
 import { useEffect, useState, type JSX } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { Download, ExternalLink, FolderSearch, RefreshCw, RotateCcw } from '../../icons'
@@ -82,11 +83,10 @@ export function EaonCodePage(): JSX.Element {
 
   return (
     <>
-      <h1 className="settings__h1">Eaon Code</h1>
-      <p className="settings__lede">
+      <PageHeader title="Eaon Code" lede={<>
         Eaon Code is Eaon&rsquo;s coding agent. In the ADE, choose <strong>New terminal → Eaon Code</strong> to run it
         in your project folder, next to Claude Code, Codex or a plain shell.
-      </p>
+      </>} />
 
       <Section label="Installation">
         <Card>

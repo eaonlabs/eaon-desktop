@@ -1,3 +1,4 @@
+import { PageHeader } from '../PageHeader'
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import { Check, ChevronDown, ChevronRight, Copy, FolderOpen, RotateCw, SquareTerminal } from '../../icons'
 import type { ClaudeToolsStatus, ConnectAppId, ConnectAppStatus, ConnectChoice, ConnectWritten } from '@shared/connectApps'
@@ -110,11 +111,10 @@ export function ConnectAppsPage(): JSX.Element {
 
   return (
     <>
-      <h1 className="settings__h1">Connect apps</h1>
-      <p className="settings__lede">
+      <PageHeader title="Connect apps" lede={<>
         Use the models you&apos;ve added to Eaon in your other AI apps. Eaon sets each app up to talk to it, with your keys staying
         here.
-      </p>
+      </>} />
 
       {loadError && (
         <Section>

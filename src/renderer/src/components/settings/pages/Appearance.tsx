@@ -1,3 +1,4 @@
+import { PageHeader } from '../PageHeader'
 import { useEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useApp } from '../../../state/store'
@@ -43,7 +44,7 @@ const GROUPS: { id: Theme['group']; label: string }[] = [
  * OS, so the previews show what picking a theme would actually look like right
  * now rather than an arbitrary half.
  */
-function useResolvedTone(mode: ThemeMode): 'light' | 'dark' {
+export function useResolvedTone(mode: ThemeMode): 'light' | 'dark' {
   const [systemDark, setSystemDark] = useState(
     () => window.matchMedia('(prefers-color-scheme: dark)').matches
   )
@@ -64,9 +65,7 @@ export function AppearancePage(): JSX.Element {
 
   return (
     <>
-      <h1 className="settings__h1">Appearance</h1>
-
-      <p className="settings__lede">Light or dark, the app’s colours, the window, and the text.</p>
+      <PageHeader title="Appearance" lede={<>Light or dark, the app’s colours, the window, and the text.</>} />
 
       <Section label="Theme">
         <Card>
@@ -272,7 +271,7 @@ function ThemePicker({ current, tone, onPick }: { current: string | undefined; t
  * background by night, the background itself by day) and the sidebar panel is
  * `--surface-1`, lifted toward the ink by the theme's own contrast.
  */
-function ThemeSwatch({ palette, tone }: { palette: Palette; tone: 'light' | 'dark' }): JSX.Element {
+export function ThemeSwatch({ palette, tone }: { palette: Palette; tone: 'light' | 'dark' }): JSX.Element {
   const tint = (amount: number): string =>
     `color-mix(in srgb, ${palette.background}, ${palette.foreground} ${amount}%)`
   const page = tone === 'dark' ? `color-mix(in srgb, ${palette.background}, #000 22%)` : palette.background
@@ -384,7 +383,7 @@ function SeeThroughSection(): JSX.Element | null {
                   : 'A picture of your own, filling the screen'
                 : from === 'eaon'
                   ? live
-                    ? 'One of Eaon’s, drawn live: creatures made of characters swim across it. Light or dark to go with the theme'
+                    ? 'One of Eaon’s, drawn live: a scene made of characters on tiles, moving gently. Light or dark to go with the theme'
                     : 'One of Eaon’s, in its light or dark version to go with the theme'
                   : desktop && !desktop.readable
                     ? `Your desktop’s picture${desktop.name ? ` (${desktop.name})` : ''} can’t be found or read, so Eaon’s ${wallpaperOf(undefined).name} stands in. If an app draws your desktop, like a live wallpaper, choose Custom and pick its picture or video`
@@ -427,7 +426,7 @@ function SeeThroughSection(): JSX.Element | null {
           </Row>
         )}
         {live && see.enabled && (
-          <Row title="Play the animation" description="The creatures swim while Eaon is on screen. They hold still while Eaon is hidden, and with Reduce motion on">
+          <Row title="Play the animation" description="It moves while Eaon is on screen. It holds still while Eaon is hidden, and with Reduce motion on">
             <Switch label="Play the animation" checked={see.videoPlays !== false} onChange={(videoPlays) => set({ videoPlays })} />
           </Row>
         )}

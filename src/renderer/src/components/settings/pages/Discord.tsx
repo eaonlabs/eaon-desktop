@@ -1,3 +1,4 @@
+import { PageHeader } from '../PageHeader'
 import { useEffect, useState, type JSX } from 'react'
 import { Gamepad2, MoreHorizontal } from '../../icons'
 import { useApp } from '../../../state/store'
@@ -159,11 +160,10 @@ export function DiscordPage(): JSX.Element {
 
   return (
     <>
-      <h1 className="settings__h1">Discord</h1>
-      <p className="settings__lede">
+      <PageHeader title="Discord" lede={<>
         Show Eaon Desktop on your Discord profile while you use it, with an animated card and a button your friends can use
         to get it. Eaon never shares what you type or what it replies.
-      </p>
+      </>} />
 
       <Section>
         <Card>

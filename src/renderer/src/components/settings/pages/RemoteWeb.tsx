@@ -1,5 +1,6 @@
+import { IconTile } from '../PageHeader'
 import { useEffect, useState, type JSX } from 'react'
-import { Copy, ExternalLink, FolderLock, Github, Loader2 } from '../../icons'
+import { Copy, ExternalLink, FolderLock, Github, Globe, Loader2 } from '../../icons'
 import { Card, Row, Section, Segmented, Select, Switch } from '../../ui'
 import type { LockedMode, LockedSupport, LockedTerminal, RcInfo, RcShare } from '@shared/rc'
 import type { TerminalAgent } from '@shared/terminals'
@@ -85,6 +86,7 @@ export function RemoteWebSection(): JSX.Element {
           </Row>
         ) : (
           <Row
+            lead={<IconTile icon={<Globe />} size="md" />}
             title="Use this computer from the web"
             description={`Link it to your GitHub account, then open ${site} on any phone or computer to see and type into its ADE terminals and talk to its Workers. No app to install, and nothing on this computer is opened to the internet: it connects out.`}
           >

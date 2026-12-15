@@ -208,8 +208,11 @@ jobs:
       # what it is. It's installed and run on Debian below, under emulation.
       - name: Check the package
         run: |
-          deb="$(ls dist/*_armhf.deb | head -1)"
+          # electron-builder names the file …_armv7l.deb; the package inside
+          # says armhf, which is what dpkg on Raspberry Pi OS looks at.
+          deb="$(ls dist/*.deb | head -1)"
           dpkg-deb -f "$deb" Package Version Architecture Depends
+          [ "$(dpkg-deb -f "$deb" Architecture)" = armhf ] || { echo "$deb isn't an armhf package"; exit 1; }
           mkdir -p /tmp/deb && dpkg-deb -x "$deb" /tmp/deb
           for f in opt/Eaon/eaon opt/Eaon/resources/app.asar.unpacked/node_modules/node-pty/build/Release/pty.node \
                    opt/Eaon/resources/llama/linux-armv7l/llama-server opt/Eaon/resources/whisper/linux-armv7l/whisper-server; do
@@ -217,7 +220,9 @@ jobs:
             kind="$(file -L "/tmp/deb/$f")"; echo "$kind" | cut -c1-160
             echo "$kind" | grep -q 'ARM, EABI5' || { echo "$f isn't built for 32-bit Arm"; exit 1; }
           done
-          ls dist/*-armv7l.AppImage dist/latest-linux-armv7l.yml
+          # The update feed is …-arm.yml: the name the app's updater asks for
+          # on 32-bit Arm, where Node calls the processor "arm".
+          ls dist/*-armv7l.AppImage dist/latest-linux-arm.yml
 
       - name: Keep the files on the run
         uses: actions/upload-artifact@v4
@@ -226,7 +231,7 @@ jobs:
           path: |
             dist/*.AppImage
             dist/*.deb
-            dist/latest-linux-armv7l.yml
+            dist/latest-linux-arm.yml
           if-no-files-found: error
 
   # The packages as someone downloading them gets them, on the newest Ubuntu:
@@ -545,7 +550,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           VERSION="$(node -p "require('./package.json').version")"
-          FEED="latest-linux-armv7l.yml"
+          FEED="latest-linux-arm.yml"
           if ! gh release view "v$VERSION" > /dev/null 2>&1; then
             echo "No release v$VERSION yet; the files are on this run."
           elif gh release view "v$VERSION" --json assets -q '.assets[].name' | grep -qx "$FEED"; then

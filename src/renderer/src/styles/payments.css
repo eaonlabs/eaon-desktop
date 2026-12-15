@@ -143,3 +143,143 @@
   accent-color: var(--accent);
   cursor: pointer;
 }
+
+/* Adding a card: its face on the left, filling in as it is typed, and the
+   fields on the right. Under 560px the face goes above. */
+.pay-form {
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+  gap: 22px;
+  padding: 18px;
+}
+.pay-form__face {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pay-form__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.pay-form__fields .pay-actions {
+  margin-top: 4px;
+}
+@container (max-width: 560px) {
+  .pay-form {
+    grid-template-columns: 1fr;
+  }
+}
+.settings__inner .card:has(> .pay-form) {
+  container-type: inline-size;
+}
+
+/* A saved card: its face and what it is, with Replace and Remove. */
+.pay-saved {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 18px;
+}
+.pay-saved .card-face {
+  width: 200px;
+}
+.pay-saved__body {
+  flex: 1;
+  min-width: 0;
+}
+.pay-saved__actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* The card itself: the network's colour, lit from the top left, a chip, the
+   number in the middle and the holder along the bottom. */
+.card-face {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 100%;
+  aspect-ratio: 1.586;
+  padding: 14px 16px;
+  border-radius: 14px;
+  overflow: hidden;
+  color: #fff;
+  background: linear-gradient(150deg, oklch(0.34 0.004 260), oklch(0.2 0.004 260));
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.14),
+    inset 0 0 0 1px oklch(1 0 0 / 0.07),
+    0 10px 24px -14px oklch(0 0 0 / 0.6);
+}
+.card-face::after {
+  /* A faint sheen across the face. */
+  content: '';
+  position: absolute;
+  inset: -40% -10% auto;
+  height: 80%;
+  background: linear-gradient(105deg, transparent 38%, oklch(1 0 0 / 0.05) 50%, transparent 62%);
+  transform: rotate(-8deg);
+  pointer-events: none;
+}
+.card-face__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.card-face__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  opacity: 0.9;
+}
+.card-face__network {
+  flex: none;
+  font-size: 12px;
+  font-weight: 800;
+  font-style: italic;
+  letter-spacing: 0.04em;
+}
+.card-face__chip {
+  width: 30px;
+  height: 22px;
+  border-radius: 5px;
+  background:
+    linear-gradient(90deg, transparent 45%, oklch(0.45 0.005 260 / 0.5) 45% 55%, transparent 55%),
+    linear-gradient(0deg, transparent 45%, oklch(0.45 0.005 260 / 0.5) 45% 55%, transparent 55%),
+    linear-gradient(135deg, oklch(0.82 0.005 260), oklch(0.62 0.005 260));
+  box-shadow: inset 0 0 0 1px oklch(0.5 0.005 260 / 0.6);
+}
+.card-face__number {
+  font-family: var(--font-mono);
+  font-size: 14.5px;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.card-face__bottom {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.card-face__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.card-face__expiry {
+  flex: none;
+  font-family: var(--font-mono);
+}

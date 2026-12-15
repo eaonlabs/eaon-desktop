@@ -1,3 +1,4 @@
+import { PageHeader } from '../PageHeader'
 import { useEffect, type JSX } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { ArrowLeft, RotateCcw } from '../../icons'
@@ -40,17 +41,19 @@ export function UsageLimitsPage(): JSX.Element {
         <ArrowLeft size={14} strokeWidth={2} />
         Usage
       </button>
-      <div className="settings__title-row">
-        <h1 className="settings__h1">Plan rings</h1>
-        <button className="btn btn--ghost btn--sm limits-restore" onClick={() => void patchSettings({ usageLimits: DEFAULTS })}>
-          <RotateCcw size={13} strokeWidth={2} />
-          Restore defaults
-        </button>
-      </div>
-      <p className="settings__lede">
+      <PageHeader
+        title="Plan rings"
+        lede={<>
         The plan rings in the sidebar and the ADE’s header: which plans and accounts they show, and what their cards hold. You can
         also change them from the rings: right-click one, or open its card and choose Change rings.
-      </p>
+      </>}
+        actions={
+          <button className="btn btn--ghost btn--sm" onClick={() => void patchSettings({ usageLimits: DEFAULTS })}>
+            <RotateCcw size={13} strokeWidth={2} />
+            Restore defaults
+          </button>
+        }
+      />
 
       <Section label={`Usage rings · up to ${MAX_RINGS}`}>
         <Card>

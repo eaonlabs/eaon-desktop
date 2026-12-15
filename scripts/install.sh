@@ -146,16 +146,17 @@ if [ "$format" != appimage ] && [ "$can_admin" = no ]; then
   fail "Installing a .$format needs root, sudo or doas. Leave EAON_FORMAT unset to install the AppImage for this user."
 fi
 
+# Named as the app's updater asks for them: 32-bit Arm is "arm" to Node.
 case "$arch" in
   x64) feed=latest-linux.yml ;;
   arm64) feed=latest-linux-arm64.yml ;;
-  armv7l) feed=latest-linux-armv7l.yml ;;
+  armv7l) feed=latest-linux-arm.yml ;;
 esac
 case "$format" in
-  appimage) pattern='\.AppImage$' ;;
-  deb) pattern='\.deb$' ;;
-  rpm) pattern='\.rpm$' ;;
-  pacman) pattern='\.pacman$' ;;
+  appimage) ending=.AppImage ;;
+  deb) ending=.deb ;;
+  rpm) ending=.rpm ;;
+  pacman) ending=.pacman ;;
 esac
 
 # AppImages need FUSE to run in place; without it, unpacked.
@@ -165,12 +166,21 @@ if [ -z "$fuse" ]; then
 fi
 
 # The package in a release feed, and its SHA-512. The feed lists each file as
-# "- url: <name>" with its "sha512: <base64>" on a following line.
+# "- url: <name>" with its "sha512: <base64>" on a following line. Read in
+# plain sh: a minimal system (openSUSE's container image, for one) has no awk.
 pick() {
-  printf '%s\n' "$1" | awk -v pat="$pattern" '
-    /^[ ]*- url:/ { url = $3; want = (url ~ pat); next }
-    /^[ ]*sha512:/ && want && url != "" { print url, $2; exit }
-  '
+  printf '%s\n' "$1" | {
+    url='' want=no
+    while read -r one two rest; do
+      if [ "$one" = - ] && [ "$two" = url: ]; then
+        url="${rest%% *}"
+        case "$url" in *"$ending") want=yes ;; *) want=no ;; esac
+      elif [ "$one" = sha512: ] && [ "$want" = yes ] && [ -n "$url" ]; then
+        printf '%s %s\n' "$url" "$two"
+        break
+      fi
+    done
+  }
 }
 
 if [ -n "${EAON_DRY_RUN:-}" ]; then

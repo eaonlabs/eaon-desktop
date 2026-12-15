@@ -2245,7 +2245,7 @@ body[data-reduce-motion='on'] .ade-spinner {
   box-shadow: none;
   color: var(--text-3);
 }
-.code-header .ade-tools :is(.header-btn, .dock-tool) > span:not(.review-btn__count, .ide-call-orb) {
+.code-header .ade-tools :is(.header-btn, .dock-tool) > span:not(.review-btn__count, .ide-call-mark) {
   display: none;
 }
 .code-header .ade-tools :is(.header-btn, .dock-tool):hover:not(:disabled) {

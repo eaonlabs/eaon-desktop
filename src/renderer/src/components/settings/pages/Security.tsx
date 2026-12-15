@@ -1,3 +1,4 @@
+import { PageHeader } from '../PageHeader'
 import { useEffect, useState } from 'react'
 import type { AuditStatus, PolicyFeature, PolicyStatus } from '@shared/enterprise'
 import { Card, Row, Section } from '../../ui'
@@ -50,7 +51,7 @@ export function SecurityPage(): JSX.Element {
   if (!status && loadError)
     return (
       <>
-        <h1 className="settings__h1">Security</h1>
+        <PageHeader title="Security" />
         <Card>
           <Row title="Couldn’t load the security settings" description={loadError.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')}>
             <button className="btn" onClick={load}>
@@ -67,7 +68,7 @@ export function SecurityPage(): JSX.Element {
 
   return (
     <>
-      <h1 className="settings__h1">Security</h1>
+      <PageHeader title="Security" />
 
       <Section label="Organization policy">
         <Card>

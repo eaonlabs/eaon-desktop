@@ -50,3 +50,12 @@
   font-weight: 500;
   overflow-wrap: anywhere;
 }
+
+/* No memories yet: the page's mark and a line on how one gets here. */
+.memory-empty {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px 18px;
+  border-top: 1px solid var(--border-soft);
+}
