@@ -44,7 +44,7 @@ const GROUPS: { id: Theme['group']; label: string }[] = [
  * OS, so the previews show what picking a theme would actually look like right
  * now rather than an arbitrary half.
  */
-function useResolvedTone(mode: ThemeMode): 'light' | 'dark' {
+export function useResolvedTone(mode: ThemeMode): 'light' | 'dark' {
   const [systemDark, setSystemDark] = useState(
     () => window.matchMedia('(prefers-color-scheme: dark)').matches
   )
@@ -271,7 +271,7 @@ function ThemePicker({ current, tone, onPick }: { current: string | undefined; t
  * background by night, the background itself by day) and the sidebar panel is
  * `--surface-1`, lifted toward the ink by the theme's own contrast.
  */
-function ThemeSwatch({ palette, tone }: { palette: Palette; tone: 'light' | 'dark' }): JSX.Element {
+export function ThemeSwatch({ palette, tone }: { palette: Palette; tone: 'light' | 'dark' }): JSX.Element {
   const tint = (amount: number): string =>
     `color-mix(in srgb, ${palette.background}, ${palette.foreground} ${amount}%)`
   const page = tone === 'dark' ? `color-mix(in srgb, ${palette.background}, #000 22%)` : palette.background

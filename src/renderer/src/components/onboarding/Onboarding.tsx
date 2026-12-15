@@ -1,12 +1,17 @@
 import { useEffect, useRef, useState, type CSSProperties, type JSX, type MouseEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { AppWindow, ArrowLeft, ArrowUpRight, Check, CornerDownLeft, FolderInput, Laptop, LayoutGrid, LayoutPanelTop, Loader2, Moon, Palette, Sun } from '../icons'
+import { AppWindow, ArrowLeft, ArrowUpRight, Check, CornerDownLeft, Droplet, FolderInput, Laptop, LayoutGrid, LayoutPanelTop, Loader2, Moon, Palette, Sun } from '../icons'
 import { TabsPicker } from '../settings/TabsPicker'
+import { ThemeSwatch, useResolvedTone } from '../settings/pages/Appearance'
+import { EaonWallpapers } from '../settings/pages/WallpaperStyles'
 import { PlaceChoice } from './PlaceChoice'
 import { useShallow } from 'zustand/react/shallow'
 import type { LinkMethod } from '@shared/linkAccounts'
 import { providerReadiness } from '@shared/modelSelection'
-import type { Provider, ThemeMode } from '@shared/types'
+import { GLASS_DEFAULT } from '@shared/glass'
+import { desktopKnown, wallpaperOf, wallpaperSource } from '@shared/wallpaper'
+import type { LiquidLook, Provider, ThemeMode } from '@shared/types'
+import { THEMES, themePatch } from '../../lib/themes'
 import type { ToknAccount } from '@shared/usage'
 import { WHATS_NEW_RELEASE } from '@shared/whatsNew'
 import { shownTabs, TAB_LABEL } from '@shared/tabs'
@@ -16,7 +21,7 @@ import { LinkAccounts } from '../LinkAccounts'
 import { useImportServers } from '../ImportServers'
 import { useAgentAppsImport } from '../AgentAppsImport'
 import { ImportSources } from '../ImportSources'
-import { Switch } from '../ui'
+import { Card, Row, Segmented, Switch } from '../ui'
 import { BrandIcon } from '../../icons/brand'
 import { useOnboarding } from './onboardingStore'
 import { RedeemCode } from '../RedeemCode'
@@ -25,9 +30,10 @@ import '../../styles/onboarding.css'
 /**
  * The first-run setup: a few short steps over the whole window on a fresh
  * install (main/features/onboarding.ts decides which installs are fresh).
- * Welcome, a model, light or dark, which tabs to have, work from other apps (sessions, scripts
- * and MCP servers, only when there are some), the Tokn account that tracks
- * usage, then an offer of the tour. Every step can be skipped, and so can
+ * Welcome, a model, light or dark and a colour theme, See-through and liquid
+ * glass, which tabs to have, work from other apps (sessions, scripts and MCP
+ * servers, only when there are some), the Tokn account that tracks usage,
+ * then an offer of the tour. Every step can be skipped, and so can
  * the whole setup; nothing in it is needed to use Eaon, and all of it is in
  * Settings afterwards.
  *
@@ -48,6 +54,7 @@ const STEPS = [
   { id: 'welcome', label: 'Welcome' },
   { id: 'models', label: 'Models' },
   { id: 'look', label: 'Appearance' },
+  { id: 'glass', label: 'See-through and glass' },
   { id: 'tabs', label: 'Tabs' },
   { id: 'place', label: 'Where the tabs go' },
   { id: 'import', label: 'Import' },
@@ -183,6 +190,7 @@ function Setup(): JSX.Element {
             {step === 'welcome' && <Welcome updated={updated} onNext={next} />}
             {step === 'models' && <ModelsStep ready={ready} refresh={() => void refreshProviders()} onNext={next} />}
             {step === 'look' && <LookStep onNext={next} />}
+            {step === 'glass' && <GlassStep onNext={next} />}
             {step === 'tabs' && <TabsStep onNext={next} />}
             {step === 'place' && <PlaceStep onNext={next} />}
             {step === 'import' && <ImportStep onNext={next} />}
@@ -469,7 +477,11 @@ type ViewTransitionDocument = Document & { startViewTransition?: (update: () => 
 
 function LookStep({ onNext }: { onNext: () => void }): JSX.Element {
   const mode = useApp((s) => s.settings?.appearance.mode ?? 'system')
+  const preset = useApp((s) => s.settings?.appearance.light.preset)
   const patchSettings = useApp((s) => s.patchSettings)
+  // The colour themes painted in the light or dark that shows right now.
+  const tone = useResolvedTone(mode)
+  const colour = THEMES.find((theme) => theme.name === preset) ?? THEMES[0]
   const options: { value: ThemeMode; label: string; icon: JSX.Element }[] = [
     { value: 'system', label: 'System', icon: <Laptop size={14} strokeWidth={2} /> },
     { value: 'light', label: 'Light', icon: <Sun size={14} strokeWidth={2} /> },
@@ -518,7 +530,7 @@ function LookStep({ onNext }: { onNext: () => void }): JSX.Element {
         }
         title="Light or dark?"
       >
-        Themes, accent colours and text size are in Settings → Appearance.
+        And the colours to go with it. The app icon, text size and more are in Settings → Appearance.
       </Header>
       <div className="onboarding__themes" role="radiogroup" aria-label="Appearance" style={stagger(3)}>
         {options.map((option) => (
@@ -545,11 +557,144 @@ function LookStep({ onNext }: { onNext: () => void }): JSX.Element {
           </button>
         ))}
       </div>
+      <div className="onboarding__colours" style={stagger(4)}>
+        <div className="onboarding__colours-head">
+          <span>Colours</span>
+          <span className="onboarding__colours-name">{colour.name}</span>
+        </div>
+        <div className="onboarding__colours-grid" role="radiogroup" aria-label="Colour theme">
+          {THEMES.map((theme) => (
+            <button
+              key={theme.name}
+              type="button"
+              role="radio"
+              aria-checked={theme.name === colour.name}
+              aria-label={theme.name}
+              title={theme.name}
+              className="onboarding__colour"
+              data-on={theme.name === colour.name || undefined}
+              onClick={() => void patchSettings(themePatch(theme, useApp.getState().settings))}
+            >
+              <ThemeSwatch palette={theme[tone]} tone={tone} />
+            </button>
+          ))}
+        </div>
+      </div>
+      <Actions at={5}>
+        <Primary onClick={onNext}>Continue</Primary>
+      </Actions>
+    </>
+  )
+}
+
+/** Liquid glass in one choice: off, or on with one of its looks (Settings → Appearance → Glass has the strength). */
+type GlassChoice = 'off' | LiquidLook
+
+/**
+ * See-through and liquid glass: a wallpaper behind the window (the desktop's
+ * own, or one of Eaon's), with the panels as glass over it. While this step
+ * shows with See-through on, the setup is see-through too and the app under
+ * it steps aside (onboarding.css, `data-setup-glass`), so the step's own card
+ * is real liquid glass over the real wallpaper and every choice shows as it
+ * will look. A picture or video of one's own, tint and blur are in Settings.
+ */
+function GlassStep({ onNext }: { onNext: () => void }): JSX.Element {
+  const { see, glass, patchSettings } = useApp(
+    useShallow((s) => ({ see: s.settings?.appearance.seeThrough, glass: s.settings?.appearance.glass, patchSettings: s.patchSettings }))
+  )
+
+  useEffect(() => {
+    document.body.dataset.setupGlass = 'on'
+    return () => {
+      delete document.body.dataset.setupGlass
+    }
+  }, [])
+
+  const current = glass ?? GLASS_DEFAULT
+  const liquid = current.liquid ?? GLASS_DEFAULT.liquid ?? 50
+  const choice: GlassChoice = liquid === 0 ? 'off' : (current.liquidLook ?? 'frosted')
+  const chooseGlass = (next: GlassChoice): void => {
+    // On again after off: the design's own strength, not the 0 it was left at.
+    const strength = next === 'off' ? 0 : liquid > 0 ? liquid : (GLASS_DEFAULT.liquid ?? 50)
+    void patchSettings({ appearance: { glass: { ...current, liquid: strength, ...(next === 'off' ? {} : { liquidLook: next }) } } })
+  }
+
+  const header = (
+    <Header
+      hero={
+        <Tile>
+          <Droplet size={20} strokeWidth={1.8} />
+        </Tile>
+      }
+      title="See-through and liquid glass"
+    >
+      A wallpaper behind the window, with glass over it. More in Settings → Appearance.
+    </Header>
+  )
+  if (!see) {
+    return (
+      <>
+        {header}
+        <Actions>
+          <Primary onClick={onNext}>Continue</Primary>
+        </Actions>
+      </>
+    )
+  }
+
+  const set = (patch: Partial<typeof see>): void => void patchSettings({ appearance: { seeThrough: { ...see, ...patch } } })
+  const platform = window.api.platform
+  // A picture of one's own is chosen in Settings; one already chosen (an updated install) is offered back.
+  const source = wallpaperSource(see, platform)
+  const options = [
+    ...(desktopKnown(platform) ? [{ value: 'desktop' as const, label: 'Desktop' }] : []),
+    { value: 'eaon' as const, label: 'Eaon' },
+    ...(see.custom ? [{ value: 'custom' as const, label: 'Yours' }] : [])
+  ]
+  const wallpaperText = { desktop: 'Your desktop’s own', eaon: 'One of Eaon’s', custom: 'The one you chose' }
+  return (
+    <>
+      {header}
+      <div className="onboarding__glass" style={stagger(3)}>
+        <Card className="onboarding__glass-card">
+          <Row title="See-through" description="Show a wallpaper through the window">
+            <Switch label="See-through" checked={see.enabled} onChange={(enabled) => set({ enabled })} />
+          </Row>
+          {see.enabled && (
+            <>
+              <Row title="Wallpaper" description={wallpaperText[source]}>
+                <Segmented value={source} onChange={(next) => set({ source: next })} options={options} />
+              </Row>
+              {source === 'eaon' && <EaonWallpapers value={wallpaperOf(see.wallpaper).id} onChange={(wallpaper) => set({ source: 'eaon', wallpaper })} />}
+              <Row title="Liquid glass" description={GLASS_TEXT[choice]}>
+                <Segmented
+                  value={choice}
+                  onChange={chooseGlass}
+                  options={[
+                    { value: 'off' as const, label: 'Off' },
+                    { value: 'frosted' as const, label: 'Frosted' },
+                    { value: 'clear' as const, label: 'Clear' },
+                    { value: 'crystal' as const, label: 'Crystal' }
+                  ]}
+                />
+              </Row>
+            </>
+          )}
+        </Card>
+      </div>
       <Actions>
         <Primary onClick={onNext}>Continue</Primary>
       </Actions>
     </>
   )
+}
+
+/** What each liquid glass choice is, under it. */
+const GLASS_TEXT: Record<GlassChoice, string> = {
+  off: 'Plain frosted glass, with no lens at the edges',
+  frosted: 'Frosted in the middle so text always reads, with a lens at the edge',
+  clear: 'More of the picture through, lightly frosted',
+  crystal: 'A thicker lens at the edge and brighter light on it'
 }
 
 /**
