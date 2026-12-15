@@ -81,12 +81,20 @@ function CardForm({ onSaved, onCancel }: { onSaved: (status: PaymentsStatus) => 
 
   return (
     <form
-      className="row row--stack pay-form"
+      className="pay-form"
       onSubmit={(e) => {
         e.preventDefault()
         void save()
       }}
     >
+      <div className="pay-form__face">
+        <CardFace label={label} number={number} name={name} expiry={expiry} />
+        <p className="pay-hint">
+          Use a virtual card with its own spending limit from your bank or card issuer, so the issuer caps what can be spent as well. The number and code are
+          stored encrypted on this computer and are never shown again.
+        </p>
+      </div>
+      <div className="pay-form__fields">
       <label className="pay-field pay-field--wide">
         <span>Card number</span>
         <input className="input pay-mono" inputMode="numeric" autoComplete="off" value={number} placeholder="1234 5678 9012 3456" onChange={(e) => setNumber(spaced(e.target.value))} />
@@ -115,10 +123,6 @@ function CardForm({ onSaved, onCancel }: { onSaved: (status: PaymentsStatus) => 
           <input className="input" value={label} onChange={(e) => setLabel(e.target.value)} />
         </label>
       </div>
-      <p className="pay-hint">
-        Use a virtual card with its own spending limit from your bank or card issuer, so the issuer caps what can be spent as well. The number and code are
-        stored encrypted on this computer and are never shown again.
-      </p>
       {error && <p className="pay-error">{error}</p>}
       <div className="pay-actions">
         <button className="btn btn--primary" type="submit" disabled={saving || !number || !expiry || !cvc || !name.trim()}>
@@ -130,7 +134,45 @@ function CardForm({ onSaved, onCancel }: { onSaved: (status: PaymentsStatus) => 
           </button>
         )}
       </div>
+      </div>
     </form>
+  )
+}
+
+/** The network a card is on, from its first digits or the name saved with it. */
+function networkOf(digitsOrBrand: string): string {
+  const v = digitsOrBrand.toLowerCase()
+  if (/^4/.test(v) || v.includes('visa')) return 'VISA'
+  if (/^(5[1-5]|2[2-7])/.test(v) || v.includes('master')) return 'mastercard'
+  if (/^3[47]/.test(v) || v.includes('amex') || v.includes('american')) return 'AMEX'
+  if (/^6/.test(v) || v.includes('discover')) return 'DISCOVER'
+  return ''
+}
+
+/**
+ * The card as a card: its name, number, holder and expiry on a plain dark
+ * face. While a card is typed in it fills in as you go; a saved
+ * one shows only its last four digits.
+ */
+function CardFace({ label, number, last4, brand, name, expiry }: { label: string; number?: string; last4?: string; brand?: string; name: string; expiry: string }): JSX.Element {
+  const digits = (number ?? '').replace(/\D/g, '')
+  const network = networkOf(brand ?? digits)
+  const shown = last4
+    ? `•••• •••• •••• ${last4}`
+    : (digits + '•'.repeat(Math.max(0, 16 - digits.length))).slice(0, Math.max(16, digits.length)).replace(/(.{4})(?=.)/g, '$1 ')
+  return (
+    <div className="card-face" aria-hidden="true">
+      <div className="card-face__top">
+        <span className="card-face__label">{label.trim() || 'Agent card'}</span>
+        <span className="card-face__network">{network}</span>
+      </div>
+      <span className="card-face__chip" />
+      <div className="card-face__number">{shown}</div>
+      <div className="card-face__bottom">
+        <span className="card-face__name">{name.trim() || 'Name on card'}</span>
+        <span className="card-face__expiry">{expiry || 'MM/YY'}</span>
+      </div>
+    </div>
   )
 }
 
@@ -351,23 +393,33 @@ export function PaymentsPage(): JSX.Element {
       <Section label="Card">
         <Card>
           {card && !replacing ? (
-            <Row
-              title={
-                <span className="pay-card">
+            <div className="pay-saved">
+              <CardFace
+                label={card.label}
+                last4={card.last4}
+                brand={card.brand}
+                name={card.nameOnCard}
+                expiry={`${String(card.expMonth).padStart(2, '0')}/${String(card.expYear).slice(-2)}`}
+              />
+              <div className="pay-saved__body">
+                <div className="row__title pay-card">
                   <CreditCard size={15} strokeWidth={1.9} />
                   {card.brand} •••• {card.last4}
-                </span>
-              }
-              description={`${card.label} · ${card.nameOnCard} · expires ${String(card.expMonth).padStart(2, '0')}/${String(card.expYear).slice(-2)}`}
-            >
-              <button className="btn btn--sm" onClick={() => setReplacing(true)}>
-                Replace
-              </button>
-              <button className="btn btn--sm btn--ghost" aria-label="Remove card" onClick={() => void act(() => window.api.payments.removeCard())}>
-                <Trash2 size={13} strokeWidth={1.9} />
-                Remove
-              </button>
-            </Row>
+                </div>
+                <div className="row__desc">
+                  {card.label} · {card.nameOnCard} · expires {String(card.expMonth).padStart(2, '0')}/{String(card.expYear).slice(-2)}
+                </div>
+                <div className="pay-saved__actions">
+                  <button className="btn btn--sm" onClick={() => setReplacing(true)}>
+                    Replace
+                  </button>
+                  <button className="btn btn--sm btn--ghost" aria-label="Remove card" onClick={() => void act(() => window.api.payments.removeCard())}>
+                    <Trash2 size={13} strokeWidth={1.9} />
+                    Remove
+                  </button>
+                </div>
+              </div>
+            </div>
           ) : (
             <CardForm
               onSaved={(next) => {
