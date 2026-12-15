@@ -208,8 +208,11 @@ jobs:
       # what it is. It's installed and run on Debian below, under emulation.
       - name: Check the package
         run: |
-          deb="$(ls dist/*_armhf.deb | head -1)"
+          # electron-builder names the file …_armv7l.deb; the package inside
+          # says armhf, which is what dpkg on Raspberry Pi OS looks at.
+          deb="$(ls dist/*.deb | head -1)"
           dpkg-deb -f "$deb" Package Version Architecture Depends
+          [ "$(dpkg-deb -f "$deb" Architecture)" = armhf ] || { echo "$deb isn't an armhf package"; exit 1; }
           mkdir -p /tmp/deb && dpkg-deb -x "$deb" /tmp/deb
           for f in opt/Eaon/eaon opt/Eaon/resources/app.asar.unpacked/node_modules/node-pty/build/Release/pty.node \
                    opt/Eaon/resources/llama/linux-armv7l/llama-server opt/Eaon/resources/whisper/linux-armv7l/whisper-server; do
