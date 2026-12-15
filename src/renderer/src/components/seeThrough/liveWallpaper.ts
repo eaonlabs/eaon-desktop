@@ -1,9 +1,10 @@
 import { createSea, type LiveWallpaperId, type Sea, type SeaPaint } from '@shared/asciiSea'
 
 /**
- * Eaon's live wallpapers, drawn: the sea (shared/asciiSea.ts) as tiles on a
- * grid, a character on each tile, over water that is a soft gradient with a
- * faint grid of its own. Each comes light and dark, with the theme.
+ * Eaon's live wallpapers, drawn: the scene (shared/asciiSea.ts) as tiles on
+ * a grid, a character on each tile, over water (or sky) that is a soft
+ * gradient with a faint grid of its own, and soft lights under a firefly's
+ * tile. Each comes light and dark, with the theme.
  *
  * It is drawn a dozen times a second, in steps, as type on a grid moves, and
  * only while it plays: it holds still on its last frame while the window is
@@ -18,6 +19,9 @@ export const CELL = 14
 export const LIVE_FPS = 12
 
 const MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace'
+
+/** A tile with no fill: a bubble, a ripple or a speck is its character alone. */
+const CLEAR = 'rgba(0,0,0,0)'
 
 /** A part's tiles from its edge to its middle, and its characters' colour. */
 interface Ink {
@@ -38,9 +42,12 @@ interface Look {
   /** The three accent colours a few characters take. */
   accents: [string, string, string]
   inks: Record<SeaPaint, Ink>
+  /** The colour at the middle of a soft light (a firefly's) as bright as `light`, 0–1. */
+  halo?: (light: number) => string
 }
 
-const reefInks = (dark: boolean): Record<SeaPaint, Ink> => ({
+/** Every part's colours, for the theme; a look changes the few it wants otherwise. */
+const inksFor = (dark: boolean): Record<SeaPaint, Ink> => ({
   shark: { fills: ['#dfe7ea', '#c9d4d8', '#b1bfc4'], ink: '#33464d' },
   shell: dark ? { fills: ['#d8bf55', '#cdb046', '#bf9f3a', '#a98a2f'], ink: '#2b230a' } : { fills: ['#f7df70', '#f0d153', '#e5c043', '#cfa534'], ink: '#4a3910' },
   seam: dark ? { fills: ['#9a7e2c', '#866c25'], ink: '#1f1906' } : { fills: ['#c39a2e', '#a98427'], ink: '#3a2c0a' },
@@ -52,16 +59,45 @@ const reefInks = (dark: boolean): Record<SeaPaint, Ink> => ({
   petal: { fills: dark ? ['#e9e6dc', '#e2dccd', '#d8cfbb'] : ['#ffffff', '#fff6ea', '#ffead1'], ink: '#8a6a2a' },
   bloom: { fills: dark ? ['#e88aa6', '#dc6f90', '#cb587c'] : ['#ff9bbb', '#ff79a0', '#f05a88'], ink: '#6a1636' },
   pistil: { fills: dark ? ['#e8c445', '#dcb12f'] : ['#ffd84a', '#f8bd2c'], ink: '#7a5208' },
-  bubble: { fills: ['rgba(0,0,0,0)'], ink: dark ? 'rgba(190,240,255,0.75)' : 'rgba(255,255,255,0.85)' }
+  bubble: { fills: [CLEAR], ink: dark ? 'rgba(190,240,255,0.75)' : 'rgba(255,255,255,0.85)' },
+  // Pond: koi white, red, black and gold; pale fins you can see the water through; lily pads.
+  koi: dark ? { fills: ['#e6e2d8', '#d9d4c8', '#cac4b6', '#b9b2a3'], ink: '#5a5244' } : { fills: ['#ffffff', '#faf7f0', '#f0ebe0', '#e4ddcf'], ink: '#7a6e58' },
+  kohaku: dark ? { fills: ['#ec8a62', '#e2724c', '#d55e3b', '#c44d2e'], ink: '#5a1a0b' } : { fills: ['#ffa27a', '#fb8659', '#f06c40', '#e0582e'], ink: '#6a2410' },
+  sumi: dark ? { fills: ['#4a4a4e', '#3c3c40', '#303034', '#252529'], ink: '#b9b9bd' } : { fills: ['#5a5a5e', '#48484c', '#38383c', '#2a2a2e'], ink: '#d6d6d9' },
+  ogon: dark ? { fills: ['#f0cf6e', '#e6bd52', '#d9a93e', '#c79531'], ink: '#503708' } : { fills: ['#ffe28a', '#fad064', '#f0bc48', '#e0a535'], ink: '#5d410a' },
+  fin: dark ? { fills: ['rgba(215,230,220,0.12)', 'rgba(215,230,220,0.2)'], ink: 'rgba(220,235,226,0.6)' } : { fills: ['rgba(255,255,255,0.45)', 'rgba(255,255,255,0.62)'], ink: 'rgba(80,110,98,0.6)' },
+  pad: dark ? { fills: ['#6a9660', '#5d8a55', '#4f7b49', '#436c3e', '#375d34'], ink: '#cde8b4' } : { fills: ['#a9d690', '#9fcf86', '#8cc173', '#79b062', '#679f52'], ink: '#f0fae6' },
+  ripple: { fills: [CLEAR], ink: dark ? 'rgba(190,230,215,0.6)' : 'rgba(255,255,255,0.95)' },
+  // Fathom: a slate whale, pale flippers, marine snow.
+  whale: dark ? { fills: ['#4b6377', '#41586b', '#374d5f', '#2e4253', '#263847'], ink: '#a7bccb' } : { fills: ['#7d95a6', '#6f889a', '#627b8e', '#556f83', '#496377'], ink: '#eef4f7' },
+  flipper: dark ? { fills: ['#cfdbe2', '#bccbd4', '#a9bac5'], ink: '#3e5568' } : { fills: ['#d9e4eb', '#cbd8e1', '#bccbd6'], ink: '#566d80' },
+  snow: { fills: [CLEAR], ink: dark ? 'rgba(190,215,230,0.85)' : 'rgba(70,100,125,0.6)' },
+  // Pines: three greens, bluer and paler with distance, snow on them and under them.
+  pine: dark ? { fills: ['#33493f', '#2c4038', '#253830', '#1f3029'], ink: '#86a596' } : { fills: ['#71877a', '#647a6d', '#586e61', '#4c6155'], ink: '#eef3ef' },
+  pineMid: dark ? { fills: ['#2f4049', '#2a3941', '#24323a', '#1f2c33'], ink: '#7891a0' } : { fills: ['#8fa1a5', '#84979b', '#798c91', '#6e8187'], ink: '#f2f5f6' },
+  pineFar: dark ? { fills: ['#29344a', '#252f43', '#212a3c', '#1d2535'], ink: '#61728c' } : { fills: ['#b4c0c9', '#aab7c1', '#a0aeb8', '#96a4af'], ink: '#f6f8fa' },
+  frost: dark ? { fills: ['#cbd6e0', '#bac6d1'], ink: '#56677a' } : { fills: ['#ffffff', '#f6f9fb'], ink: '#8193a4' },
+  drift: dark ? { fills: ['#b9c6d3', '#aebccb', '#a2b1c1', '#97a7b8'], ink: '#5a6b7d' } : { fills: ['#ffffff', '#f7f9fb', '#eef2f6', '#e5eaf0'], ink: '#9aabbb' },
+  trunk: dark ? { fills: ['#3d3330', '#352c29'], ink: '#8f7c70' } : { fills: ['#7a685c', '#6d5c51'], ink: '#efe7e0' },
+  // Meadow: grass near and far, and fireflies, brightest at the height of their glow.
+  // Grass is strokes alone, no tiles: brighter near, dimmer far.
+  grass: { fills: [CLEAR], ink: dark ? '#7fa886' : '#5f7a4f' },
+  grassFar: { fills: [CLEAR], ink: dark ? '#46624f' : '#a3b394' },
+  firefly: dark ? { fills: ['#a8913f', '#d4b858', '#f1d97c'], ink: '#4a3606' } : { fills: ['#c48a2c', '#d99a3b', '#e8ad4c'], ink: '#fff3dc' }
 })
 
 const shoalInks = (dark: boolean): Record<SeaPaint, Ink> => {
   const shark: Ink = dark
     ? { fills: ['#34363a', '#3f4145', '#4a4c51', '#56585d', '#64666b'], ink: '#cfd0d2' }
     : { fills: ['#e7e6e2', '#d8d6d1', '#c6c4be', '#b1afa8', '#9a9891'], ink: '#3a3935' }
-  const reef = reefInks(dark)
-  return { ...reef, shark }
+  return { ...inksFor(dark), shark }
 }
+
+/** Pines' snow: white against the night, a blue-grey you can see against a pale sky. */
+const pinesInks = (dark: boolean): Record<SeaPaint, Ink> => ({
+  ...inksFor(dark),
+  snow: { fills: [CLEAR], ink: dark ? 'rgba(232,240,248,0.92)' : 'rgba(104,130,156,0.85)' }
+})
 
 const LOOKS: Record<LiveWallpaperId, { light: Look; dark: Look }> = {
   reef: {
@@ -80,7 +116,7 @@ const LOOKS: Record<LiveWallpaperId, { light: Look; dark: Look }> = {
       shadow: 'rgba(6, 74, 118, 0.2)',
       speck: (l) => `rgba(255, 255, 255, ${(0.15 + 0.6 * l).toFixed(2)})`,
       accents: ['#d9468f', '#6b4fe0', '#0f9a72'],
-      inks: reefInks(false)
+      inks: inksFor(false)
     },
     dark: {
       water: [
@@ -97,7 +133,7 @@ const LOOKS: Record<LiveWallpaperId, { light: Look; dark: Look }> = {
       shadow: 'rgba(0, 0, 0, 0.3)',
       speck: (l) => `rgba(190, 240, 255, ${(0.1 + 0.45 * l).toFixed(2)})`,
       accents: ['#ff86c2', '#a993ff', '#5fe0b4'],
-      inks: reefInks(true)
+      inks: inksFor(true)
     }
   },
   shoal: {
@@ -126,6 +162,136 @@ const LOOKS: Record<LiveWallpaperId, { light: Look; dark: Look }> = {
       speck: (l) => `rgba(230, 230, 230, ${(0.08 + 0.35 * l).toFixed(2)})`,
       accents: ['#d9966b', '#a493f0', '#6cc79c'],
       inks: shoalInks(true)
+    }
+  },
+  pond: {
+    light: {
+      water: [
+        [0, '#e6f0e6'],
+        [0.5, '#d5e7da'],
+        [1, '#c0dccf']
+      ],
+      glows: [{ x: 0.3, y: 0.25, r: 0.55, colour: 'rgba(255, 255, 245, 0.55)' }],
+      lines: 'rgba(0, 40, 30, 0.035)',
+      dots: null,
+      shadow: 'rgba(30, 70, 55, 0.14)',
+      speck: (l) => `rgba(60, 100, 85, ${(0.12 + 0.4 * l).toFixed(2)})`,
+      accents: ['#d9643a', '#c2457a', '#2f8f6a'],
+      inks: inksFor(false)
+    },
+    dark: {
+      water: [
+        [0, '#123630'],
+        [0.5, '#0d2a26'],
+        [1, '#081c1a']
+      ],
+      glows: [
+        { x: 0.28, y: 0.22, r: 0.55, colour: 'rgba(150, 200, 150, 0.12)' },
+        { x: 0.85, y: 0.9, r: 0.45, colour: 'rgba(0, 8, 6, 0.35)' }
+      ],
+      lines: 'rgba(255, 255, 255, 0.025)',
+      dots: null,
+      shadow: 'rgba(0, 0, 0, 0.32)',
+      speck: (l) => `rgba(200, 230, 200, ${(0.1 + 0.4 * l).toFixed(2)})`,
+      accents: ['#ffb36b', '#ff8fa3', '#9fe0b0'],
+      inks: inksFor(true)
+    }
+  },
+  fathom: {
+    light: {
+      water: [
+        [0, '#eef4f7'],
+        [0.5, '#dfe9ef'],
+        [1, '#cbdbe5']
+      ],
+      glows: [{ x: 0.5, y: 0.05, r: 0.7, colour: 'rgba(255, 255, 255, 0.6)' }],
+      lines: 'rgba(20, 50, 80, 0.03)',
+      dots: 'rgba(20, 50, 80, 0.06)',
+      shadow: 'rgba(30, 60, 90, 0.12)',
+      speck: (l) => `rgba(60, 90, 120, ${(0.1 + 0.4 * l).toFixed(2)})`,
+      accents: ['#b08d4a', '#3f7fb8', '#7a62c4'],
+      inks: inksFor(false)
+    },
+    dark: {
+      water: [
+        [0, '#0d2236'],
+        [0.5, '#08182a'],
+        [1, '#040c18']
+      ],
+      // Light from the surface, far above.
+      glows: [
+        { x: 0.5, y: 0.05, r: 0.7, colour: 'rgba(80, 140, 190, 0.16)' },
+        { x: 0.15, y: 0.95, r: 0.4, colour: 'rgba(0, 0, 10, 0.35)' }
+      ],
+      lines: 'rgba(255, 255, 255, 0.02)',
+      dots: 'rgba(255, 255, 255, 0.04)',
+      shadow: 'rgba(0, 0, 0, 0.35)',
+      speck: (l) => `rgba(170, 200, 225, ${(0.08 + 0.35 * l).toFixed(2)})`,
+      accents: ['#e8d6a0', '#9fd3ff', '#c9b8ff'],
+      inks: inksFor(true)
+    }
+  },
+  pines: {
+    light: {
+      water: [
+        [0, '#eef1f4'],
+        [0.6, '#f3f5f7'],
+        [1, '#e8edf2']
+      ],
+      glows: [{ x: 0.78, y: 0.14, r: 0.35, colour: 'rgba(255, 250, 235, 0.6)' }],
+      lines: 'rgba(20, 40, 60, 0.03)',
+      dots: null,
+      shadow: 'rgba(0, 0, 0, 0)',
+      speck: (l) => `rgba(120, 140, 160, ${(0.08 + 0.3 * l).toFixed(2)})`,
+      accents: ['#c4873a', '#4f78b0', '#4f8a6e'],
+      inks: pinesInks(false)
+    },
+    dark: {
+      water: [
+        [0, '#0b111d'],
+        [0.6, '#121a29'],
+        [1, '#1b2537']
+      ],
+      // Moonlight, high on the right.
+      glows: [{ x: 0.8, y: 0.14, r: 0.35, colour: 'rgba(200, 215, 240, 0.08)' }],
+      lines: 'rgba(255, 255, 255, 0.02)',
+      dots: null,
+      shadow: 'rgba(0, 0, 0, 0)',
+      speck: (l) => `rgba(220, 228, 240, ${(0.1 + 0.45 * l).toFixed(2)})`,
+      accents: ['#ffcf7a', '#a9c7ff', '#bfe3d0'],
+      inks: pinesInks(true)
+    }
+  },
+  meadow: {
+    light: {
+      water: [
+        [0, '#f4f1e8'],
+        [0.65, '#f1ece0'],
+        [1, '#e9e2d1']
+      ],
+      glows: [{ x: 0.5, y: 1, r: 0.6, colour: 'rgba(230, 200, 140, 0.25)' }],
+      lines: 'rgba(60, 50, 30, 0.03)',
+      dots: null,
+      shadow: 'rgba(0, 0, 0, 0)',
+      speck: (l) => `rgba(120, 110, 90, ${(0.08 + 0.3 * l).toFixed(2)})`,
+      accents: ['#c4873a', '#7a62c4', '#4f8a6e'],
+      inks: inksFor(false),
+      halo: (l) => `rgba(217, 154, 59, ${(0.24 * l).toFixed(3)})`
+    },
+    dark: {
+      water: [
+        [0, '#0a0f0d'],
+        [0.65, '#0e1512'],
+        [1, '#141d18']
+      ],
+      glows: [{ x: 0.5, y: 1, r: 0.6, colour: 'rgba(90, 130, 90, 0.08)' }],
+      lines: 'rgba(255, 255, 255, 0.018)',
+      dots: null,
+      shadow: 'rgba(0, 0, 0, 0)',
+      speck: (l) => `rgba(225, 232, 220, ${(0.08 + 0.4 * l).toFixed(2)})`,
+      accents: ['#f1d97c', '#b7a6ff', '#9fe0c0'],
+      inks: inksFor(true),
+      halo: (l) => `rgba(240, 215, 120, ${(0.3 * l).toFixed(3)})`
     }
   }
 }
@@ -189,19 +355,23 @@ class Sprites {
     const ctx = sprite.getContext('2d')
     if (ctx) {
       const gap = Math.max(1, this.cell / 11)
-      if (fill !== 'rgba(0,0,0,0)') {
+      if (fill !== CLEAR) {
         ctx.fillStyle = fill
         ctx.beginPath()
         ctx.roundRect(gap / 2, gap / 2, this.cell - gap, this.cell - gap, Math.max(0.5, this.cell / 9))
         ctx.fill()
       }
-      // Too small to read (a thumbnail): the tiles alone.
+      // Too small to read (a thumbnail): the tiles alone, and a character with no tile (grass, snow) a dot.
       if (this.cell >= 8 && glyph.trim()) {
         ctx.fillStyle = ink
         ctx.font = `600 ${Math.round(this.cell * 0.62)}px ${MONO}`
         ctx.textAlign = 'center'
         ctx.textBaseline = 'middle'
         ctx.fillText(glyph, this.cell / 2, this.cell / 2 + this.cell * 0.04)
+      } else if (fill === CLEAR && glyph.trim()) {
+        const dot = Math.max(1, this.cell * 0.45)
+        ctx.fillStyle = ink
+        ctx.fillRect((this.cell - dot) / 2, (this.cell - dot) / 2, dot, dot)
       }
     }
     this.cache.set(key, sprite)
@@ -224,13 +394,25 @@ function paint(ctx: CanvasRenderingContext2D, sea: Sea, look: Look, water: HTMLC
   }
   const frame = sea.frame()
   const gap = Math.max(1, cell / 11)
+  if (look.halo) {
+    for (const g of frame.glows) {
+      const x = g.x * cell
+      const y = g.y * cell
+      const r = g.r * cell
+      const light = ctx.createRadialGradient(x, y, 0, x, y, r)
+      light.addColorStop(0, look.halo(g.light))
+      light.addColorStop(1, look.halo(0))
+      ctx.fillStyle = light
+      ctx.fillRect(x - r, y - r, r * 2, r * 2)
+    }
+  }
   ctx.fillStyle = look.shadow
   for (const i of frame.shadow) {
     const col = i % frame.cols
     const row = (i - col) / frame.cols
     ctx.fillRect(col * cell + gap / 2, row * cell + gap / 2, cell - gap, cell - gap)
   }
-  const speckFill = 'rgba(0,0,0,0)'
+  const speckFill = CLEAR
   for (const s of frame.specks) {
     // A speck's brightness in a few steps, so their sprites stay few.
     const light = Math.round(s.light * 4) / 4
