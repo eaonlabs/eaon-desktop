@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -26,6 +26,8 @@ interface System {
   format?: string
   /** A release feed (latest-linux*.yml) to pick the package from. */
   manifest?: string
+  /** The commands the system has, in place of this machine's PATH. */
+  path?: string
 }
 
 function run(system: System): { code: number; out: string; err: string } {
@@ -34,7 +36,7 @@ function run(system: System): { code: number; out: string; err: string } {
     const release = join(dir, 'os-release')
     writeFileSync(release, system.osRelease)
     const env: Record<string, string> = {
-      PATH: process.env.PATH ?? '/usr/bin:/bin',
+      PATH: system.path ?? process.env.PATH ?? '/usr/bin:/bin',
       HOME: dir,
       EAON_DRY_RUN: '1',
       EAON_TEST_OS_RELEASE: release,
@@ -98,7 +100,7 @@ test('Raspberry Pi OS: the .deb for its system, 32-bit even on a 64-bit kernel',
   const pi32 = picked({ osRelease: RASPBIAN_BOOKWORM, machine: 'aarch64', bits: '32', dpkgArch: 'armhf', manager: 'apt' })
   assert.equal(pi32.arch, 'armv7l')
   assert.equal(pi32.format, 'deb')
-  assert.equal(pi32.feed, 'latest-linux-armv7l.yml')
+  assert.equal(pi32.feed, 'latest-linux-arm.yml')
   // A Pi 2 or 3 on 32-bit Raspberry Pi OS, as the older releases named it.
   const pi3 = picked({ osRelease: RASPBIAN_OLD, machine: 'armv7l', manager: 'apt' })
   assert.equal(pi3.family, 'debian')
@@ -198,6 +200,28 @@ test('it takes the package and its own checksum from the release feed', () => {
     const got = picked({ ...system, manifest: FEED })
     assert.equal(got.package, file)
     assert.ok(got.sha512.startsWith(sha) && got.sha512.endsWith('=='), `${file}'s own SHA-512, whole (${got.sha512})`)
+  }
+})
+
+test('the feed is read without awk, which a minimal openSUSE doesn’t have', () => {
+  // Every command this machine has, but no awk of any kind.
+  const bin = mkdtempSync(join(tmpdir(), 'eaon-noawk-'))
+  try {
+    // The first of each name on PATH, as the shell would find it.
+    const seen = new Set<string>()
+    for (const dir of (process.env.PATH ?? '/usr/bin:/bin').split(':')) {
+      if (!dir || !existsSync(dir)) continue
+      for (const name of readdirSync(dir)) {
+        if (/awk$/.test(name) || seen.has(name)) continue
+        seen.add(name)
+        symlinkSync(join(dir, name), join(bin, name))
+      }
+    }
+    const got = picked({ osRelease: OPENSUSE, machine: 'x86_64', manager: 'zypper', manifest: FEED, path: bin })
+    assert.equal(got.package, 'eaon-desktop-2026.7.9.x86_64.rpm')
+    assert.ok(got.sha512.startsWith('5QRE0uYR') && got.sha512.endsWith('=='), got.sha512)
+  } finally {
+    rmSync(bin, { recursive: true, force: true })
   }
 })
 

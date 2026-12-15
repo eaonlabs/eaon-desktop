@@ -501,11 +501,8 @@
   color: var(--text);
 }
 
-/* The local Whisper models: a row each, picked like a radio, with its download. */
+/* The local Whisper models: a card of rows, each picked like a radio, with its download. */
 .local-speech {
-  margin-top: 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
   overflow: hidden;
 }
 .local-speech__row {
@@ -513,7 +510,7 @@
   align-items: center;
   gap: 10px;
   min-height: 56px;
-  padding: 0 12px 0 4px;
+  padding: 0 14px 0 8px;
   transition: background var(--dur) var(--ease);
 }
 .local-speech__row + .local-speech__row {
@@ -597,9 +594,10 @@
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
+/* A model or voice typed in: the width of the selects in the rows above it. */
 .speech-model-input {
-  max-width: 320px;
-  margin-top: 8px;
+  width: 240px;
+  max-width: 100%;
 }
 .speech-status {
   padding: 0 4px;
@@ -985,6 +983,12 @@
   margin: 16px 0 2px;
   font-size: var(--fs-xs);
 }
+/* Every group after the first has room above it. Each label is the first div
+   in its group's wrapper, so settings.css's :first-of-type (no space above)
+   caught them all and the labels sat on the row before. */
+.providers-shell .providers-list__scroll > div + div .providers-list__group {
+  margin-top: 18px;
+}
 
 .providers-shell .providers-detail {
   padding: 0 32px 96px;
@@ -1152,4 +1156,124 @@ body[data-see-through='on'] .providers-shell .providers-list__top {
 }
 body[data-see-through='on'] .providers-shell .providers-list {
   border-right-color: var(--glass-edge);
+}
+
+/* ---- Speech to text and Text to speech (SpeechToText.tsx, TextToSpeech.tsx) ---- */
+
+/* At the top: what's in use now, or what's in its way, with the one thing to press. */
+.speech-now {
+  --speech-ok: #30a46c;
+  --speech-warn: #e0a03a;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+}
+:root[data-theme='light'] .speech-now {
+  --speech-ok: #1f8a55;
+  --speech-warn: #b7700f;
+}
+.speech-now__mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--hover);
+  color: var(--text-2);
+}
+.speech-now[data-tone='ok'] .speech-now__mark {
+  background: color-mix(in srgb, var(--speech-ok) 16%, transparent);
+  color: var(--speech-ok);
+}
+.speech-now[data-tone='warn'] .speech-now__mark {
+  background: color-mix(in srgb, var(--speech-warn) 18%, transparent);
+  color: var(--speech-warn);
+}
+.speech-now__text {
+  flex: 1;
+  min-width: 0;
+}
+.speech-now__title {
+  color: var(--text);
+  font-size: var(--fs-base);
+  font-weight: 500;
+}
+.speech-now__detail {
+  margin-top: 2px;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+}
+.speech-now__actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.speech-now__actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+@media (max-width: 720px) {
+  .speech-now {
+    flex-wrap: wrap;
+  }
+  .speech-now__actions {
+    margin-left: 46px;
+  }
+}
+
+/* The fine print under a card: which other services work there. */
+.speech-foot {
+  margin: 10px 2px 0;
+  max-width: 62ch;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+.speech-foot code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--surface-3);
+  font-size: 0.92em;
+}
+/* Find more on Hugging Face, a step under the card of models it adds to. */
+.settings__section .local-speech + .speech-hub__open,
+.settings__section .local-speech + .speech-hub {
+  margin-top: 10px;
+}
+.providers-detail .settings__section:first-of-type {
+  margin-top: 28px;
+}
+
+/* The dropdowns and fields in these cards: outlined, as Voice's language is,
+   so each reads as a field on the card, glass or not. */
+.speech-card .select {
+  height: 34px;
+  padding: 0 10px 0 12px;
+  border-radius: 10px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  font-size: var(--fs-base);
+}
+.speech-card .select:hover,
+.speech-card .select[data-open='true'] {
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+}
+body[data-see-through='on'] .speech-card .select {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+body[data-see-through='on'] .speech-card .select:hover,
+body[data-see-through='on'] .speech-card .select[data-open='true'] {
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+}
+.speech-card .speech-model-input {
+  height: 34px;
+  border-radius: 10px;
 }

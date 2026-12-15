@@ -1,5 +1,6 @@
 /**
- * The first run: the setup (welcome, a model, light or dark, Tokn, done),
+ * The first run: the setup (welcome, a model, light or dark and a colour,
+ * See-through and liquid glass, tabs, Tokn, done),
  * then the tour; and both skipped. The harness turns them off for every
  * other scenario (EAON_ONBOARDING=off); these turn them on.
  *
@@ -50,9 +51,49 @@ scenario('first run: the setup signs in with Tokn, links tokn, picks dark, and t
     await page.find('.onboarding__title', { text: 'Light or dark?' })
     await page.click('.onboarding__theme', { text: 'Dark' })
     await page.waitFor(() => document.documentElement.dataset.theme === 'dark', { message: 'the dark theme' })
+    // A colour theme, from every one there is.
+    assert.ok((await page.eval(() => document.querySelectorAll('.onboarding__colour').length)) > 10, 'every colour theme offered')
+    await page.click('.onboarding__colour[aria-label="Nord"]')
+    await page.waitFor(async () => (await window.api.settings.get()).appearance.dark.preset === 'Nord', { message: 'Nord saved' })
+    await page.find('.onboarding__colours-name', { text: 'Nord' })
     await sleep(700)
     await s.shot(page, 'setup-look')
     await page.click('.onboarding .onboarding__btn--primary', { text: 'Continue' })
+
+    // See-through and liquid glass: on as Eaon comes; off makes the setup solid again, and back
+    // on, one of Eaon's wallpapers and Crystal. With it on, the setup is see-through over the
+    // wallpaper alone and its card is liquid glass.
+    await page.find('.onboarding__title', { text: 'See-through and liquid glass' })
+    const seeSwitch = '.onboarding__glass-card .switch[aria-label="See-through"]'
+    assert.equal(await page.eval((sel) => document.querySelector(sel)?.getAttribute('aria-checked'), seeSwitch), 'true', 'See-through on as Eaon comes')
+    await page.click(seeSwitch)
+    await page.waitFor(() => document.body.dataset.seeThrough === undefined, { message: 'See-through off' })
+    await sleep(600)
+    assert.notEqual(await page.eval(() => getComputedStyle(document.querySelector('.onboarding')).backgroundColor), 'rgba(0, 0, 0, 0)', 'off, the setup is solid')
+    assert.equal(await page.eval(() => document.querySelector('.onboarding__glass-card .segment')), null, 'off, nothing more to choose')
+    await page.click(seeSwitch)
+    await page.click('.onboarding__glass-card .segment__item', { text: 'Eaon' })
+    await page.click('.onboarding__glass-card .segment__item', { text: 'Crystal' })
+    await page.waitFor(
+      async () => {
+        const a = (await window.api.settings.get()).appearance
+        return a.seeThrough.enabled && a.seeThrough.source === 'eaon' && a.glass.liquidLook === 'crystal' && (a.glass.liquid ?? 50) > 0
+      },
+      { message: 'See-through and Crystal saved' }
+    )
+    await page.waitFor(() => document.body.dataset.seeThrough === 'on' && document.body.dataset.setupGlass === 'on', { message: 'the wallpaper behind the setup', timeout: 20_000 })
+    await sleep(600)
+    assert.equal(await page.eval(() => getComputedStyle(document.querySelector('.onboarding')).backgroundColor), 'rgba(0, 0, 0, 0)', 'the setup is see-through over the wallpaper')
+    assert.equal(await page.eval(() => getComputedStyle(document.querySelector('.app')).visibility), 'hidden', 'the app steps aside')
+    await page.waitFor(() => document.querySelector('.onboarding__glass-card')?.hasAttribute('data-liquid'), { message: 'the card turned to liquid glass' })
+    await sleep(900)
+    await s.shot(page, 'setup-glass')
+    await page.click('.onboarding__glass-card .segment__item', { text: 'Off' })
+    await page.waitFor(async () => (await window.api.settings.get()).appearance.glass.liquid === 0, { message: 'liquid glass off' })
+    await page.click('.onboarding__glass-card .segment__item', { text: 'Frosted' })
+    await page.waitFor(async () => ((await window.api.settings.get()).appearance.glass.liquid ?? 0) > 0, { message: 'back on at its own strength' })
+    await page.click('.onboarding .onboarding__btn--primary', { text: 'Continue' })
+    await page.waitFor(() => document.body.dataset.setupGlass === undefined, { message: 'the setup solid again after the step' })
 
     // Tabs: Chat and Workers, in the top bar's order, each with its key; the ADE offered after them, off. One moved first, then back.
     await page.find('.onboarding__title', { text: 'Pick your tabs' })
@@ -147,7 +188,7 @@ scenario('first run: the setup signs in with Tokn, links tokn, picks dark, and t
     const version = await page.eval(() => window.api.app.version())
     assert.deepEqual(
       { ...(await onboarding(page)), finishedAt: null },
-      { setup: 'done', tour: 'done', finishedAt: null, whatsNew: '2026.7', fresh: true, tabsAsked: true, placeAsked: true, notesSeen: version }
+      { setup: 'done', tour: 'done', finishedAt: null, whatsNew: '2026.8', fresh: true, tabsAsked: true, placeAsked: true, notesSeen: version }
     )
     assert.equal(await page.eval(() => document.querySelector('.mode-switch__option[aria-selected="true"]')?.textContent?.trim()), 'Chat')
 
@@ -202,15 +243,11 @@ async function walkWhatsNew(s, page, shots) {
 }
 
 const WHATS_NEW_TITLES = [
-  'What’s new in Eaon 2026.7',
-  'Free models with Eaon Lite',
-  'A new message box',
-  'Work in a project',
-  'A dock beside your agents',
-  'Workers that keep going for hours',
-  'Automations',
-  'A worker computer, and more chat apps',
-  // 'Plan limits, up top' is the ADE's header, and these installs never used the ADE: not one of their tabs.
+  'What’s new in Eaon 2026.8',
+  'Predictive text',
+  'Talk to your workers',
+  'A Library of what it made',
+  // 'Talk to every terminal' is in the ADE, and these installs never used it: not one of their tabs.
   'And in Settings'
 ]
 
@@ -219,14 +256,16 @@ scenario('an update from 2026.6: the setup again, then the tour of what’s new'
   const app = await s.launch({ env: { EAON_ONBOARDING: 'on' }, seed: { 'settings.json': { activeWorkspaceId: 'work', appearance: { mode: 'light' } } } })
   const page = app.page
 
-  await page.find('.onboarding .onboarding__title', { text: 'Eaon 2026.7 is here' })
-  assert.equal(await page.eval(() => document.querySelector('.onboarding')?.getAttribute('aria-label')), 'Set up Eaon 2026.7')
+  await page.find('.onboarding .onboarding__title', { text: 'Eaon 2026.8 is here' })
+  assert.equal(await page.eval(() => document.querySelector('.onboarding')?.getAttribute('aria-label')), 'Set up Eaon 2026.8')
   await s.shot(page, 'update-welcome')
   // Enter presses the white button, as its ↵ says.
   await page.press('Enter')
   await page.find('.onboarding__title', { text: 'Connect a model' })
   await page.click('.onboarding .onboarding__btn--secondary', { text: 'Not now' })
   await page.find('.onboarding__title', { text: 'Light or dark?' })
+  await page.click('.onboarding .onboarding__btn--primary', { text: 'Continue' })
+  await page.find('.onboarding__title', { text: 'See-through and liquid glass' })
   await page.click('.onboarding .onboarding__btn--primary', { text: 'Continue' })
   await page.find('.onboarding__title', { text: 'Pick your tabs' })
   await page.click('.onboarding .onboarding__btn--primary', { text: 'Continue' })
@@ -242,7 +281,7 @@ scenario('an update from 2026.6: the setup again, then the tour of what’s new'
   assert.deepEqual(await walkWhatsNew(s, page, true), WHATS_NEW_TITLES)
   const done = await onboarding(page)
   assert.equal(done.setup, 'done')
-  assert.equal(done.whatsNew, '2026.7')
+  assert.equal(done.whatsNew, '2026.8')
   assert.equal(done.tour, 'done', 'the tour of the app stays done: this install knows the app')
 
   // Not again on the next launch.
@@ -259,10 +298,10 @@ scenario('an update from a 2026.7 beta that went through the setup: only what’
     seed: { 'settings.json': { onboarding: { setup: 'done', tour: 'skipped', finishedAt: Date.now() - 86_400_000 } } }
   })
   const page = app.page
-  await page.find('.tour__title', { text: 'What’s new in Eaon 2026.7' })
+  await page.find('.tour__title', { text: 'What’s new in Eaon 2026.8' })
   assert.equal(await page.eval(() => Boolean(document.querySelector('.onboarding'))), false, 'no setup again')
   // Shown once, whether or not it's finished.
-  await page.waitFor(async () => (await window.api.settings.get()).onboarding.whatsNew === '2026.7', { message: 'what’s new to count as seen' })
+  await page.waitFor(async () => (await window.api.settings.get()).onboarding.whatsNew === '2026.8', { message: 'what’s new to count as seen' })
   await page.press('Escape')
   await page.waitFor(() => !document.querySelector('.tour'), { message: 'Escape to end the tour' })
   assert.equal((await onboarding(page)).tour, 'skipped', 'the tour of the app is left as it was')
@@ -287,10 +326,10 @@ scenario('an update from a 2026.7 beta that went through the setup: only what’
 })
 
 scenario('an update from 2026.7.8: asked once which tabs to have', { timeout: 90_000 }, async (s) => {
-  // Set up, and shown what's new, with tabs it never chose.
+  // Set up, and shown this release's what's new, with tabs it never chose.
   const app = await s.launch({
     env: { EAON_ONBOARDING: 'on' },
-    seed: { 'settings.json': { onboarding: { setup: 'done', tour: 'done', finishedAt: Date.now() - 86_400_000, whatsNew: '2026.7' } } }
+    seed: { 'settings.json': { onboarding: { setup: 'done', tour: 'done', finishedAt: Date.now() - 86_400_000, whatsNew: '2026.8' } } }
   })
   const page = app.page
   await page.find('.modal__title', { text: 'Pick your tabs' })

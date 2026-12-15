@@ -208,7 +208,7 @@ for your user, with a launcher in the app menu.
 | **macOS** 12+ | `Eaon-<version>.dmg` | Open it and drag Eaon to Applications. Signed and notarized. |
 | **Windows** 10+ (x64, arm64) | `Eaon-<version>-setup.exe` | Installs for your user, with no administrator prompt. |
 | **Linux** (x64, arm64) | `.deb`, `.pacman`, `.rpm` or `.AppImage` | Ubuntu 22.04+, Debian 12+ and 64-bit Raspberry Pi OS (`.deb`), Arch, Omarchy, EndeavourOS and Manjaro (`.pacman`), Fedora and openSUSE (`.rpm`), anything else (`.AppImage`). X11 and Wayland, Hyprland included. |
-| **Linux** (32-bit Arm) | `_armhf.deb` or `-armv7l.AppImage` | 32-bit Raspberry Pi OS (Bookworm or newer) on a Pi 2, 3, 4, 5 or Zero 2 W, and other armhf systems. |
+| **Linux** (32-bit Arm) | `_armv7l.deb` or `-armv7l.AppImage` | 32-bit Raspberry Pi OS (Bookworm or newer) on a Pi 2, 3, 4, 5 or Zero 2 W, and other armhf systems. |
 
 <details>
 <summary>Platform notes</summary>

@@ -721,6 +721,83 @@ button.onboarding__row:hover .onboarding__row-chevron {
   font-weight: 500;
 }
 
+/* The colour themes under light or dark: every one as a small picture of the
+   app in it, the way Settings → Appearance's menu draws them (ThemeSwatch). */
+.onboarding__colours {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+}
+.onboarding__colours-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+.onboarding__colours-name {
+  color: var(--text-2);
+}
+.onboarding__colours-grid {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 6px;
+}
+.onboarding__colour {
+  display: grid;
+  place-items: center;
+  padding: 2px;
+  border-radius: 8px;
+  transition: transform var(--dur-spring) var(--spring-fast);
+}
+.onboarding__colour:active {
+  transform: scale(0.94);
+}
+.onboarding__colour:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+/* Drawn at the size Settings draws it and scaled down, so its bars keep their proportions. */
+.onboarding__colour .theme-swatch__preview {
+  width: 140px;
+  zoom: 0.26;
+  border-width: 4px;
+  border-radius: 26px;
+}
+.onboarding__colour:hover .theme-swatch__preview {
+  border-color: var(--border-strong);
+}
+.onboarding__colour[data-on] .theme-swatch__preview {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+/* See-through and liquid glass (GlassStep): Settings' own card and rows. */
+.onboarding__glass-card {
+  text-align: left;
+}
+.onboarding__glass .wallpaper-styles {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px 8px;
+}
+/* While that step shows with See-through on, the setup is see-through too and
+   the app under it steps aside: only the wallpaper is behind, and the step's
+   card is liquid glass over it (liquidGlass.ts finds it as a .card), so each
+   choice shows as it will look. */
+.onboarding {
+  transition: background 420ms var(--ease);
+}
+body[data-setup-glass][data-see-through='on'] .onboarding {
+  background: transparent;
+}
+body[data-setup-glass][data-see-through='on'] .onboarding::before {
+  opacity: 0;
+}
+body[data-setup-glass][data-see-through='on'] .app {
+  visibility: hidden;
+}
+
 /* The new appearance spreads out from the click (LookStep): the old snapshot
    stays still underneath and the new one is uncovered over it. */
 :root[data-theme-reveal]::view-transition-old(root),

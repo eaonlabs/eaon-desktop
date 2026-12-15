@@ -1,7 +1,7 @@
 /* The settings window: left navigation column and the settings body. */
 
 :root {
-  --settings-w: 664px;
+  --settings-w: 720px;
 }
 
 .settings {
@@ -240,14 +240,20 @@
   margin: 6px 0 0;
 }
 
-/* A page in tabs (Workers): the row under the title, a bar under the open
-   tab that slides to the next, and the open tab's content below. */
+/* A page in tabs (Workers): a row of pills under the header, the open one
+   on a lit pill that slides to the next, and the open tab's content below.
+   The same look as Usage's tabs. */
 .settings-tabs {
   position: relative;
   display: flex;
-  gap: 22px;
-  margin-top: 18px;
-  border-bottom: 1px solid var(--border);
+  width: fit-content;
+  max-width: 100%;
+  gap: 2px;
+  margin-top: 22px;
+  padding: 3px;
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--fg) 3.5%, transparent);
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -255,13 +261,17 @@
   display: none;
 }
 .settings-tabs__tab {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex: none;
   align-items: center;
   gap: 7px;
-  height: 38px;
-  padding: 0 1px;
-  font-size: var(--fs-base);
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 9px;
+  font-size: var(--fs-sm);
+  font-weight: 500;
   color: var(--text-3);
   white-space: nowrap;
   transition: color var(--dur) var(--ease);
@@ -280,11 +290,15 @@
 }
 .settings-tabs__bar {
   position: absolute;
-  bottom: -1px;
+  top: 3px;
+  bottom: 3px;
   left: 0;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--text);
+  z-index: 0;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--fg) 11%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--fg) 7%, transparent),
+    0 1px 2px color-mix(in srgb, var(--shadow-ink) 30%, transparent);
   transition:
     transform 280ms var(--spring-slow, var(--ease)),
     width 280ms var(--spring-slow, var(--ease));
@@ -310,14 +324,15 @@
 }
 
 .settings__section {
-  margin-top: 32px;
+  margin-top: 34px;
 }
 .settings__section-label {
-  font-size: var(--fs-base);
-  font-weight: 500;
-  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  letter-spacing: 0.005em;
+  color: var(--text-2);
   margin-bottom: 10px;
-  padding-left: 2px;
+  padding-left: 4px;
 }
 /* A line between a section's label and its card, saying what it holds. */
 .settings__section-note {
@@ -343,9 +358,24 @@
 .row + .row {
   border-top: 1px solid var(--border);
 }
-/* A group of settings is outlined, not a filled box: the page's own ground shows through, as in the rest of Settings' quiet look. */
+/* A group of settings is outlined, not a filled box: the page's own ground
+   shows through, as in the rest of Settings' quiet look. A lit top edge and a
+   soft shadow lift it off the page; the lines between its rows stop short of
+   its sides. */
 .settings__inner .card {
   background: transparent;
+  border-color: var(--border);
+  border-radius: var(--r-xl);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--fg) 4.5%, transparent),
+    0 1px 2px color-mix(in srgb, var(--shadow-ink) 16%, transparent);
+}
+.settings__inner .card > .row {
+  padding: 14px 18px;
+}
+.settings__inner .card > .row + .row {
+  border-top: 0;
+  background: linear-gradient(var(--border), var(--border)) 18px 0 / calc(100% - 36px) 1px no-repeat;
 }
 /* Off switches as a tint of the text, so the track shows on the page's ground (a solid one matched it). */
 .settings__inner {
@@ -2322,3 +2352,175 @@ body[data-reduce-motion='on'] .star-card {
 .theme-pick__option[aria-selected='true'] {
   background: var(--hover-strong);
 }
+
+/* ------------------------------------------------------------ Page header */
+
+/* A page's header (PageHeader.tsx): its icon on a tinted tile, its name and
+   what it's for, and its own buttons at the right. */
+.page-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 14px 0 6px;
+}
+.page-head__text {
+  flex: 1;
+  min-width: 0;
+}
+.page-head__title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.page-head .settings__h1 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.2;
+}
+.page-head .settings__lede {
+  margin: 4px 0 0;
+  max-width: 66ch;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+.page-head__actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.page-head + .settings__section,
+.page-head + .settings-tabs + .settings-tabpanel > .settings__section:first-child {
+  margin-top: 26px;
+}
+
+/* A quiet square behind an icon at the start of a row or an empty state. */
+.icon-tile-quiet {
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--text-2);
+  background: color-mix(in srgb, var(--fg) 4.5%, transparent);
+  border: 1px solid var(--border-soft);
+}
+.icon-tile-quiet--md {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+}
+.icon-tile-quiet--sm {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+}
+
+/* A state beside a title: a dot and a word. */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 2px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--text-2);
+}
+.status-pill__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.status-pill[data-tone='off'] .status-pill__dot {
+  background: var(--text-4);
+}
+.status-pill[data-tone='on'] .status-pill__dot {
+  background: oklch(0.72 0.17 150);
+  box-shadow: 0 0 0 3px oklch(0.72 0.17 150 / 0.16);
+}
+.status-pill[data-tone='warn'] .status-pill__dot {
+  background: oklch(0.8 0.15 80);
+}
+.status-pill[data-tone='error'] {
+  color: var(--danger);
+}
+.status-pill[data-tone='info'] .status-pill__dot {
+  background: var(--accent);
+}
+
+/* A row with an icon tile at its start. */
+.row__lead {
+  flex: none;
+  align-self: center;
+}
+
+/* ------------------------------------------------------------ MCP Servers */
+
+.mcp-server + .mcp-server {
+  background: linear-gradient(var(--border), var(--border)) 18px 0 / calc(100% - 36px) 1px no-repeat;
+}
+.mcp-server > .row {
+  padding: 14px 18px;
+  align-items: flex-start;
+}
+.mcp-server > .row > .row__lead,
+.mcp-server > .row > .row__trail {
+  align-self: center;
+}
+.mcp-server[data-off] .row__lead,
+.mcp-server[data-off] .mcp-server__runs {
+  opacity: 0.55;
+}
+.mcp-server__title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+.mcp-server__runs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-top: 5px;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.mcp-server__runs code {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+.mcp-server__transport,
+.mcp-server__env {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-3);
+}
+.mcp-server .mcp-tools {
+  margin: -2px 18px 8px 70px;
+  padding: 2px 0 6px;
+}
+.mcp-empty {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+}
+.mcp-empty__text {
+  flex: 1;
+  min-width: 0;
+}
+

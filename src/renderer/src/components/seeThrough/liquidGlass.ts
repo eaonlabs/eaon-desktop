@@ -36,24 +36,30 @@ export const LIQUID_SURFACES: Record<LiquidKind, string[]> = {
     '.code-failure', '.code-dialog__option', '.mlib-card', '.mlib-banner', '.model-card',
     '.provider-signin', '.usage-hero', '.usage-tile', '.usage-chart', '.usage-heat', '.usage-table', '.usage-split', '.usage-plan', '.limits-card', '.la-row', '.la__note',
     '.template-card', '.term-agent-card', '.ch-app', '.purchase__receipt',
-    '.browser__banner', '.team-hint', '.bx-status', '.credits-hero', '.credits-project', '.model-notice'
+    '.browser__banner', '.team-hint', '.bx-status', '.credits-hero', '.credits-project', '.model-notice',
+    '.team-table', '.team-table__new', '.tool-activity', '.envs', '.prov-tile', '.wd-card'
   ],
-  panel: ['.sidebar__panel', '.settings__nav-panel', '.composer', '.queued'],
+  panel: ['.sidebar__panel', '.settings__nav-panel', '.composer', '.queued', '.providers-shell'],
   control: [
-    '.composer__tray', '.composer__above .composer-pill', '.thread-jump', ".mode-switch[data-place='top']", '.usage-pill',
-    ".term-tab[aria-selected='true']", '.segment', '.input', '.select', '.search-field input',
-    '.btn:not(.btn--primary, .btn--accent, .btn--ghost, .btn--danger, .btn--provider, .btn--provider-ghost)'
+    '.composer__above .composer-pill', '.thread-jump', ".mode-switch[data-place='top']", '.usage-pill',
+    ".term-tab[aria-selected='true']", ".usage-tabs__tab[aria-selected='true']", '.segment', '.input', '.select', '.search-field input',
+    '.btn:not(.btn--primary, .btn--accent, .btn--ghost, .btn--danger, .btn--provider, .btn--provider-ghost)',
+    // Plugins' own pills: its search, Custom server, the kinds of app and each app's Connect.
+    '.apps-search', '.apps-side', '.apps-chip', '.apps-btn', '.envs-start',
+    // A worker's page: its name over the thread and the round buttons and switch in its bars.
+    '.worker-pill', '.wk-side-switch', '.wk-connect', '.wk-round:not([data-primary], [data-active])'
   ],
   float: ['.modal', '.approval', '.usage-card', '.update-toast', '.peek', '.menu', '.star-card', '.code-search', '.html-preview', '.ide-ask', '.elsewhere-ask']
 }
 /**
  * Glass that stays plain frosted glass, with no lens at its rim and no light
  * along its top: the dock, which runs flush to the window's edges and to what
- * it sits beside, so a lit, bending rim on those straight edges read as a
- * seam rather than a slab. What is inside it is left as it is, as inside any
- * other glass.
+ * it sits beside, and the band under the message box on the start page,
+ * which hangs flush from the box's bottom edge. A lit, bending rim on those
+ * straight edges read as a seam rather than a slab. What is inside them is
+ * left as it is, as inside any other glass.
  */
-export const FROSTED_HOLDERS = ['.dock']
+export const FROSTED_HOLDERS = ['.dock', '.composer__tray']
 
 const KINDS = Object.keys(LIQUID_SURFACES) as LiquidKind[]
 const ALL = KINDS.flatMap((kind) => LIQUID_SURFACES[kind]).join(', ')
@@ -312,8 +318,8 @@ export function startLiquidGlass(root: HTMLElement = document.body): () => void 
     })
   }
   const changes = new MutationObserver(later)
-  // Which tab is the open one, and where the tabs sit, change by attribute rather than by what is on the page.
-  changes.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-selected', 'data-place'] })
+  // Which tab is the open one, where the tabs sit, and which round button is lit change by attribute rather than by what is on the page.
+  changes.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-selected', 'data-place', 'data-active'] })
   // Appearance → Glass changing: App.tsx sets its values on the page's root.
   const setting = new MutationObserver(later)
   setting.observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-liquid-look'] })

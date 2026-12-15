@@ -1,3 +1,4 @@
+import { PageHeader } from '../PageHeader'
 import { useRef, useState, type JSX } from 'react'
 import { Check, ChevronDown, CircleAlert, Laptop, Loader2, MoreHorizontal, Pencil, Plug, Plus, RefreshCw, Server, Star, Trash2 } from '../../icons'
 import { useShallow } from 'zustand/react/shallow'
@@ -39,8 +40,7 @@ export function EnvironmentsPage(): JSX.Element {
 
   return (
     <>
-      <h1 className="settings__h1">Environments</h1>
-      <p className="settings__lede">Run sessions on a VM or a server instead of this computer. They keep working while it’s closed, and their changes come back here as a branch.</p>
+      <PageHeader title="Environments" lede={<>Run sessions on a VM or a server instead of this computer. They keep working while it’s closed, and their changes come back here as a branch.</>} />
 
       <section className="settings__section">
         <div className="envs-head">

@@ -1,3 +1,4 @@
+import { PageHeader } from '../PageHeader'
 import { useCallback, useEffect, useState } from 'react'
 import { Check, ExternalLink, ScanSearch, Trash2 } from '../../icons'
 import type { AppControlStatus, AppControlTraceEntry, AppInfo } from '@shared/appControl'
@@ -136,11 +137,10 @@ export function AppControlPage(): JSX.Element {
 
   return (
     <>
-      <h1 className="settings__h1">App control</h1>
-      <p className="settings__lede">
+      <PageHeader title="App control" lede={<>
         Let agents read and operate the apps on your computer through their accessibility tree, the structure screen readers use. They press buttons, fill in fields
         and choose menu items by name, with no screenshots and without taking over your mouse, so you can keep working while they do.
-      </p>
+      </>} />
 
       {needsPermission && (
         <Section label="Setup">

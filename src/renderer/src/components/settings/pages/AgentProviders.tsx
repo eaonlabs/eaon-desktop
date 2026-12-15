@@ -1,3 +1,4 @@
+import { PageHeader } from '../PageHeader'
 import { useEffect, useRef, useState, type JSX } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { ChevronDown, ChevronRight, Download, ExternalLink, GripVertical, RefreshCw, RotateCcw } from '../../icons'
@@ -100,14 +101,16 @@ export function AgentProvidersPage(): JSX.Element {
 
   return (
     <>
-      <div className="settings__title-row">
-        <h1 className="settings__h1">Agent providers</h1>
-        <button className="btn btn--ghost btn--sm limits-restore" onClick={() => void patchSettings({ agentProviders: restoredDefaults(prefs) })}>
-          <RotateCcw size={13} strokeWidth={2} />
-          Restore defaults
-        </button>
-      </div>
-      <p className="settings__lede">Choose the coding agents the ADE offers and manage their installed CLI tools.</p>
+      <PageHeader
+        title="Agent providers"
+        lede="Choose the coding agents the ADE offers and manage their installed CLI tools."
+        actions={
+          <button className="btn btn--ghost btn--sm" onClick={() => void patchSettings({ agentProviders: restoredDefaults(prefs) })}>
+            <RotateCcw size={13} strokeWidth={2} />
+            Restore defaults
+          </button>
+        }
+      />
 
       <Section label="Provider activity">
         <Card>

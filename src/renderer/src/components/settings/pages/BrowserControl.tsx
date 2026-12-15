@@ -1,3 +1,4 @@
+import { PageHeader } from '../PageHeader'
 import { useCallback, useEffect, useState, type JSX } from 'react'
 import { Check, ExternalLink, Loader2, RefreshCw } from '../../icons'
 import type { BrowserControlStatus } from '@shared/browserUse'
@@ -47,14 +48,13 @@ export function BrowserControlPage(): JSX.Element {
 
   return (
     <>
-      <h1 className="settings__h1">Browser control</h1>
-      <p className="settings__lede">
+      <PageHeader title="Browser control" lede={<>
         Lets the agent work in your own browser, with your logins, when you ask it to. Eaon uses{' '}
         <button type="button" className="link-btn" onClick={() => void window.api.app.openExternal('https://github.com/browser-use/browser-use')}>
           Browser Use
         </button>{' '}
         for this. There's no extension to install: your browser lets Eaon in through its own remote debugging switch, and asks you to Allow each time Eaon connects.
-      </p>
+      </>} />
 
       <Section label="Setup">
         <Card>
