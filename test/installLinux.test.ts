@@ -100,7 +100,7 @@ test('Raspberry Pi OS: the .deb for its system, 32-bit even on a 64-bit kernel',
   const pi32 = picked({ osRelease: RASPBIAN_BOOKWORM, machine: 'aarch64', bits: '32', dpkgArch: 'armhf', manager: 'apt' })
   assert.equal(pi32.arch, 'armv7l')
   assert.equal(pi32.format, 'deb')
-  assert.equal(pi32.feed, 'latest-linux-armv7l.yml')
+  assert.equal(pi32.feed, 'latest-linux-arm.yml')
   // A Pi 2 or 3 on 32-bit Raspberry Pi OS, as the older releases named it.
   const pi3 = picked({ osRelease: RASPBIAN_OLD, machine: 'armv7l', manager: 'apt' })
   assert.equal(pi3.family, 'debian')

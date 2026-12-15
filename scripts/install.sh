@@ -146,10 +146,11 @@ if [ "$format" != appimage ] && [ "$can_admin" = no ]; then
   fail "Installing a .$format needs root, sudo or doas. Leave EAON_FORMAT unset to install the AppImage for this user."
 fi
 
+# Named as the app's updater asks for them: 32-bit Arm is "arm" to Node.
 case "$arch" in
   x64) feed=latest-linux.yml ;;
   arm64) feed=latest-linux-arm64.yml ;;
-  armv7l) feed=latest-linux-armv7l.yml ;;
+  armv7l) feed=latest-linux-arm.yml ;;
 esac
 case "$format" in
   appimage) ending=.AppImage ;;
