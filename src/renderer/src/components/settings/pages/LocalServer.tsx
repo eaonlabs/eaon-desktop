@@ -1,3 +1,4 @@
+import { PageHeader, StatusPill } from '../PageHeader'
 import { useEffect, useState } from 'react'
 import { useApp } from '../../../state/store'
 import { Card, Row, Section, Switch } from '../../ui'
@@ -44,15 +45,27 @@ export function LocalServerPage(): JSX.Element {
 
   return (
     <>
-      <h1 className="settings__h1">Local API Server</h1>
+      <PageHeader
+        title="Local API Server"
+        status={
+          status.error ? (
+            <StatusPill tone="error">Couldn’t start</StatusPill>
+          ) : status.running ? (
+            <StatusPill tone="on">Running on :{status.port}</StatusPill>
+          ) : (
+            <StatusPill tone="off">Stopped</StatusPill>
+          )
+        }
+        lede="An OpenAI- and Anthropic-compatible server on this computer, so your other apps can use the models you added to Eaon with your keys."
+        actions={
+          <button className={status.running ? 'btn btn--sm' : 'btn btn--primary btn--sm'} disabled={busy} onClick={() => void toggle()}>
+            {busy ? '…' : status.running ? 'Stop server' : 'Start server'}
+          </button>
+        }
+      />
 
-      <Section>
+      <Section label="Server">
         <Card>
-          <Row title="Local API Server" description="Run an OpenAI-compatible server locally.">
-            <button className="btn btn--provider" disabled={busy} onClick={() => void toggle()}>
-              {busy ? '…' : status.running ? 'Stop server' : 'Start server'}
-            </button>
-          </Row>
           <Row title="Auto start" description="Automatically start the Local API Server when the application launches.">
             <Switch
               label="Auto start"
@@ -135,7 +148,7 @@ export function LocalServerPage(): JSX.Element {
         </Card>
       </Section>
 
-      <Section>
+      <Section label="Status">
         <Card>
           <Row
             title="Server status"
