@@ -133,73 +133,47 @@ const stops = (): Stop[] => [
   }
 ]
 
-/** What's new since 2026.6, for an install updated from it, tab by tab. */
+/**
+ * What's new since 2026.7, for an install updated from it, tab by tab. The
+ * tour of where everything is (`stops`) stays for new installs, and both
+ * can be taken again from Settings → General.
+ */
 const whatsNewStops = (): Stop[] => [
   {
     tab: 'chat',
     side: 'bottom',
     title: `What’s new in Eaon ${WHATS_NEW_RELEASE}`,
-    body: 'A one-minute look at what has changed since 2026.6, tab by tab. You can take it again from Settings → General.'
+    body: 'A one-minute look at what has changed, tab by tab. For a tour of where everything is instead, choose Take the tour in Settings → General.'
   },
   {
     tab: 'chat',
-    selector: '.main .chip--model',
+    selector: '.main .composer',
     side: 'top',
-    title: 'Free models with Eaon Lite',
-    body: 'MiMo v2.6 Flash and Muse Spark are in the model picker under Eaon Lite, free for everyone. No key, no sign-in.'
+    title: 'Predictive text',
+    body: 'As you type, the words you’re likely to write next show in grey. Tab writes them in, → takes one word and Esc hides them, here, in a worker’s message box and in the ADE’s terminals.'
   },
   {
-    tab: 'chat',
-    selector: '.main .composer-pill--permission',
-    side: 'top',
-    title: 'A new message box',
-    body: 'Choose here how much Eaon may do without asking. Approvals now show just above the box, and you can paste a screenshot straight in.'
+    tab: 'workers',
+    selector: '.sidebar__panel',
+    side: 'right',
+    title: 'Talk to your workers',
+    body: 'Press the sound bars beside a worker’s message box and talk to it out loud. It answers in its own voice and does what you ask while you talk. Drag a worker in this list to pin it at the top or hide it.'
   },
   {
-    tab: 'chat',
-    selector: '.main .composer-pill--project, .main .ws-card',
-    side: 'top',
-    title: 'Work in a project',
-    body: 'Pick a folder and the chat becomes a coding session in that project, listed under Projects, over your other chats. The switches at the top right open a terminal under the chat, and a dock beside it with the files, a browser and what the agent changed.'
-  },
-  {
-    // In Chat, where its switch is always at the top right: the ADE's shows only with a project open.
-    tab: 'chat',
-    selector: '.main .panel-toggles [aria-label="Dock"], .dock',
+    tab: 'workers',
+    // On a worker's page, the capsule at its top right; else the list.
+    selector: '.main .wk-side-switch, .sidebar__panel',
     side: 'bottom',
-    title: 'A dock beside your agents',
-    body: `The dock at the top right, beside a chat and beside an ADE session's terminals, shows a page in the browser (${shortcutLabel('⇧⌘B')}), the files, the diff and the pull request. Design Mode sends what you point at to an agent, and in the ADE, Hand off passes a stuck agent's work to another.`
-  },
-  {
-    tab: 'workers',
-    selector: '.sidebar .wk-place, .sidebar .nav-item',
-    text: 'New worker',
-    side: 'right',
-    title: 'Workers that keep going for hours',
-    body: 'Give a worker a goal and an end time and it keeps at it, woken when a background job ends or a page it watches changes. Teach one a task by doing it in its browser.'
-  },
-  {
-    tab: 'workers',
-    selector: '.sidebar .wk-place, .sidebar .nav-item',
-    text: 'Automations',
-    side: 'right',
-    title: 'Automations',
-    body: 'Scheduled is now Automations, with cron schedules: @daily, every few minutes or any pattern, in your time zone, with the next runs spelled out.'
-  },
-  {
-    tab: 'workers',
-    selector: '.sidebar .wk-foot__settings, .sidebar .nav-item, .sidebar .foot-bar__btn',
-    text: 'Settings',
-    side: 'right',
-    title: 'A worker computer, and more chat apps',
-    body: 'Settings → Workers → Worker computer moves your workers to a computer you leave on, like a Raspberry Pi, so they keep going while this one sleeps. They now answer in Slack, Matrix, Mattermost and Zulip too.'
+    title: 'A Library of what it made',
+    body: 'A worker’s Details has a Library of the files, pages and pictures it made, newest first, and a few things to try with it.'
   },
   {
     tab: 'ade',
-    selector: '.usage-rings, .usage-pill',
+    // The capsule at the top of a project; with none open, "Choose folder…".
+    selector: '.main .code-header .ade-tools, .main .code-home__cta',
     side: 'bottom',
-    title: 'Plan limits, up top',
-    body: 'How much is left on your Claude Code, Codex, Cursor, Copilot and other plans, and when each resets. Settings → Usage has the details.'
+    title: 'Talk to every terminal',
+    body: 'The sound-bars button at the top of a project calls every terminal in it at once. Hand one a task by name, open another CLI or a shell by voice, and hear when each one finishes.'
   },
   {
     tab: 'ade',
@@ -208,7 +182,7 @@ const whatsNewStops = (): Stop[] => [
     text: 'Settings',
     side: 'right',
     title: 'And in Settings',
-    body: `See-through windows and seven new app icons in Appearance, Eaon Remote for using Eaon from a browser, and dictation: hold ${window.api.platform === 'darwin' ? 'Right Option' : 'Right Alt'} to speak into a terminal.`
+    body: 'Live wallpapers, Reef and Shoal, and liquid glass with See-through in Appearance. Model providers → Text to speech picks the voice that reads replies aloud. General has this tour again, and the one of where everything is.'
   }
 ]
 

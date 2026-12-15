@@ -82,18 +82,30 @@ export function IdeCallButton(): JSX.Element | null {
         title={onCall ? 'Voice call: show or hide it' : 'Talk to your terminals: give them work, open new ones, hear when they finish'}
         onClick={ring}
       >
-        <CallOrb live={onCall} />
+        <CallMark live={onCall} />
       </button>
       <IdeCallCard anchor={ref} open={open} onClose={() => setOpen(false)} />
     </>
   )
 }
 
-/** The button's mark: a little ball of dots that glows and breathes while a call is on. */
-function CallOrb({ live }: { live: boolean }): JSX.Element {
+/**
+ * The button's mark: sound bars, drawn like the icons beside it. On a call
+ * they move gently, as a level meter does, in the same ink.
+ */
+function CallMark({ live }: { live: boolean }): JSX.Element {
   return (
-    <span className="ide-call-orb" data-live={live || undefined} aria-hidden="true">
-      <AudioLines size={15} strokeWidth={1.8} />
+    <span className="ide-call-mark" data-live={live || undefined} aria-hidden="true">
+      {live ? (
+        <span className="ide-call-mark__bars">
+          <i />
+          <i />
+          <i />
+          <i />
+        </span>
+      ) : (
+        <AudioLines size={15} strokeWidth={1.8} />
+      )}
     </span>
   )
 }

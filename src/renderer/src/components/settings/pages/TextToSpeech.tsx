@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Check, Loader2, Play, Speaker, Square, TriangleAlert } from '../../icons'
+import { Loader2, Play, Speaker, Square } from '../../icons'
 import { useShallow } from 'zustand/react/shallow'
 import { useApp } from '../../../state/store'
 import { BrandIcon } from '../../../icons/brand'
-import { Select } from '../../ui'
+import { Card, Row, Section, Select } from '../../ui'
+import { SpeechNow, type SpeechNowProps } from './SpeechToText'
 import { AUTO_TTS_PROVIDERS, SYSTEM_TTS_ID, TTS_PROVIDERS, ttsProvider, ttsSettings, type TtsSettings } from '@shared/tts'
 import { playSpeech, stopSpeech, systemVoices } from '../../../lib/speak'
 import type { Provider } from '@shared/types'
@@ -84,6 +85,45 @@ export function TextToSpeechDetail({ onOpenProvider }: { onOpenProvider: (id: st
     .sort((a, b) => Number(b.lang.startsWith(lang)) - Number(a.lang.startsWith(lang)) || a.name.localeCompare(b.name))
     .map((v) => ({ value: v.name, label: `${v.name} · ${v.lang}` }))
 
+  const sampleButton = (
+    <button type="button" className="btn btn--sm tts-sample" onClick={() => void playSample()}>
+      {sample?.state === 'playing' ? <Square size={11} strokeWidth={2.4} /> : <Play size={13} strokeWidth={2.2} />}
+      {sample?.state === 'playing' ? 'Stop' : 'Play a sample'}
+      {sample?.state === 'playing' && <Loader2 size={13} strokeWidth={2.2} className="spinner" />}
+    </button>
+  )
+  // "This computer's voice" mid-sentence.
+  const said = (name: string): string => name.replace(/^This /, 'this ')
+  // What reads replies now, or what's in its way, with the sample to hear it by.
+  const now: SpeechNowProps =
+    needsKey && chosen
+      ? {
+          tone: 'warn',
+          title: `${chosen.name} needs an API key`,
+          detail: 'Until it has one, this computer’s voice reads instead.',
+          action: (
+            <>
+              {sampleButton}
+              <button type="button" className="btn btn--sm btn--primary" onClick={() => onOpenProvider(chosen.id)}>
+                Add key
+              </button>
+            </>
+          )
+        }
+      : sample?.state === 'done' && sample.error
+        ? { tone: 'warn', title: 'The sample didn’t play as chosen', detail: `${sample.error}${sample.via ? ' This computer’s voice read it instead.' : ''}`, action: sampleButton }
+        : sample?.state === 'done' && sample.via
+          ? { tone: 'ok', title: `Played with ${said(sample.via)}`, action: sampleButton }
+          : speaker
+            ? { tone: 'ok', title: `Replies are read with ${said(speaker)}`, action: sampleButton }
+            : { tone: 'idle', title: 'Pick a voice below', action: sampleButton }
+  const autoOrder = AUTO_TTS_PROVIDERS.map((id) => providers.find((p) => p.id === id)?.name ?? id).join(', then ')
+  const providerNote = isSystem
+    ? 'Free, and works offline.'
+    : chosen
+      ? `Reads with your ${chosen.name} key.`
+      : `Tries ${autoOrder}, then this computer.`
+
   return (
     <>
       <div className="provider-detail__header">
@@ -94,119 +134,90 @@ export function TextToSpeechDetail({ onOpenProvider }: { onOpenProvider: (id: st
         </div>
       </div>
 
-      <div className="provider-detail__section">
-        <div className="provider-detail__section-title">Provider</div>
-        <div className="provider-detail__section-desc">
-          This computer’s voice is free and works offline. A hosted provider sounds more natural and uses its API key. Grok has its own speech API; any other that serves OpenAI’s{' '}
-          <code>/audio/speech</code> works too.
-        </div>
-        <Select
-          value={tts.providerId ?? AUTO}
-          width={320}
-          onChange={pickProvider}
-          options={[
-            { value: AUTO, label: `Automatic — ${AUTO_TTS_PROVIDERS.map((id) => providers.find((p) => p.id === id)?.name ?? id).join(', then ')}, then this computer` },
-            { value: SYSTEM_TTS_ID, label: 'This computer’s voice', icon: <TtsMark size={16} /> },
-            ...[...known, ...own].map((p) => ({ value: p.id, label: p.name, icon: <BrandIcon id={p.id} name={p.name} size={16} /> }))
-          ]}
-        />
-      </div>
+      <SpeechNow {...now} />
 
-      {tts.providerId && !isSystem && (spec ? spec.models.length > 0 : true) && (
-        <ModelField key={tts.providerId} models={spec?.models ?? []} value={tts.modelId} onChange={(modelId) => save({ ...tts, modelId })} />
-      )}
-
-      {tts.providerId && (
-        <div className="provider-detail__section">
-          <div className="provider-detail__section-title">Voice</div>
-          {isSystem ? (
+      <Section label="Reading aloud">
+        <Card className="speech-card">
+          <Row title="Provider" description={providerNote}>
             <Select
-              value={tts.voice ?? DEFAULT_VOICE}
-              width={320}
-              onChange={(value) => save({ ...tts, voice: value === DEFAULT_VOICE ? null : value })}
-              options={[{ value: DEFAULT_VOICE, label: 'The system’s default voice' }, ...systemOptions]}
+              value={tts.providerId ?? AUTO}
+              width={240}
+              label="Text to speech provider"
+              onChange={pickProvider}
+              options={[
+                { value: AUTO, label: 'Automatic' },
+                { value: SYSTEM_TTS_ID, label: 'This computer’s voice', icon: <TtsMark size={16} /> },
+                ...[...known, ...own].map((p) => ({ value: p.id, label: p.name, icon: <BrandIcon id={p.id} name={p.name} size={16} /> }))
+              ]}
             />
-          ) : spec ? (
-            <Select
-              value={tts.voice ?? spec.defaultVoice}
-              width={320}
-              onChange={(voice) => save({ ...tts, voice })}
-              options={spec.voices.map((v) => ({ value: v.id, label: v.id === spec.defaultVoice ? `${v.label} (default)` : v.label }))}
-            />
-          ) : (
-            <TypedField key={`${tts.providerId}-voice`} value={tts.voice} placeholder="Voice id, e.g. af_heart" onSave={(voice) => save({ ...tts, voice })} />
+          </Row>
+          {tts.providerId && !isSystem && (spec ? spec.models.length > 0 : true) && (
+            <ModelRows key={tts.providerId} models={spec?.models ?? []} value={tts.modelId} onChange={(modelId) => save({ ...tts, modelId })} />
           )}
-        </div>
-      )}
-
-      <div className="provider-detail__section">
-        <button type="button" className="btn btn--sm tts-sample" onClick={() => void playSample()}>
-          {sample?.state === 'playing' ? <Square size={12} strokeWidth={2.4} /> : <Play size={13} strokeWidth={2.2} />}
-          {sample?.state === 'playing' ? 'Stop' : 'Play a sample'}
-          {sample?.state === 'playing' && <Loader2 size={13} strokeWidth={2.2} className="spinner" />}
-        </button>
-      </div>
-
-      <div className="speech-status">
-        {needsKey ? (
-          <div className="provider-status" data-tone="error">
-            <TriangleAlert size={14} strokeWidth={2} />
-            <span>
-              {chosen.name} has no API key yet, so this computer’s voice reads instead.{' '}
-              <button className="provider-link" onClick={() => onOpenProvider(chosen.id)}>
-                Add one
-              </button>
-            </span>
-          </div>
-        ) : sample?.state === 'done' && sample.error ? (
-          <div className="provider-status" data-tone="error">
-            <TriangleAlert size={14} strokeWidth={2} />
-            <span>
-              {sample.error}
-              {sample.via ? ' This computer’s voice read the sample instead.' : ''}
-            </span>
-          </div>
-        ) : sample?.state === 'done' && sample.via ? (
-          <div className="provider-status" data-tone="ok">
-            <Check size={14} strokeWidth={2.2} />
-            <span>Played with {sample.via}.</span>
-          </div>
-        ) : speaker ? (
-          <div className="provider-status" data-tone="ok">
-            <Check size={14} strokeWidth={2.2} />
-            <span>Replies are read with {speaker}.</span>
-          </div>
-        ) : null}
-      </div>
+          {tts.providerId && (
+            <Row title="Voice">
+              {isSystem ? (
+                <Select
+                  value={tts.voice ?? DEFAULT_VOICE}
+                  width={240}
+                  label="Voice"
+                  onChange={(value) => save({ ...tts, voice: value === DEFAULT_VOICE ? null : value })}
+                  options={[{ value: DEFAULT_VOICE, label: 'The system’s default' }, ...systemOptions]}
+                />
+              ) : spec ? (
+                <Select
+                  value={tts.voice ?? spec.defaultVoice}
+                  width={240}
+                  label="Voice"
+                  onChange={(voice) => save({ ...tts, voice })}
+                  options={spec.voices.map((v) => ({ value: v.id, label: v.id === spec.defaultVoice ? `${v.label} (default)` : v.label }))}
+                />
+              ) : (
+                <TypedField key={`${tts.providerId}-voice`} value={tts.voice} placeholder="e.g. af_heart" label="Voice id" onSave={(voice) => save({ ...tts, voice })} />
+              )}
+            </Row>
+          )}
+        </Card>
+        <p className="speech-foot">
+          This computer’s voice is free and works offline. A hosted one sounds more natural and uses its API key: Grok has its own speech API, and any provider that serves
+          OpenAI’s <code>/audio/speech</code> works too.
+        </p>
+      </Section>
     </>
   )
 }
 
-/** A known provider's models to pick from, or one typed in (a custom provider, or "Another model…"). */
-function ModelField({ models, value, onChange }: { models: { id: string; label: string }[]; value: string | null; onChange: (modelId: string | null) => void }): JSX.Element {
+/** A known provider's models to pick from, or one typed in (a custom provider, or "Another model…"): a row or two of the card. */
+function ModelRows({ models, value, onChange }: { models: { id: string; label: string }[]; value: string | null; onChange: (modelId: string | null) => void }): JSX.Element {
   const custom = Boolean(value) && !models.some((m) => m.id === value)
   const [other, setOther] = useState(custom || models.length === 0)
   return (
-    <div className="provider-detail__section">
-      <div className="provider-detail__section-title">Model</div>
+    <>
       {models.length > 0 && (
-        <Select
-          value={other ? OTHER : (value ?? models[0].id)}
-          width={320}
-          onChange={(next) => {
-            if (next === OTHER) return setOther(true)
-            setOther(false)
-            onChange(next)
-          }}
-          options={[...models.map((m) => ({ value: m.id, label: m.label })), { value: OTHER, label: 'Another model…' }]}
-        />
+        <Row title="Model">
+          <Select
+            value={other ? OTHER : (value ?? models[0].id)}
+            width={240}
+            label="Model"
+            onChange={(next) => {
+              if (next === OTHER) return setOther(true)
+              setOther(false)
+              onChange(next)
+            }}
+            options={[...models.map((m) => ({ value: m.id, label: m.label })), { value: OTHER, label: 'Another model…' }]}
+          />
+        </Row>
       )}
-      {other && <TypedField value={custom ? value : null} placeholder={models.length > 0 ? 'Model id, e.g. tts-1' : 'Model id, e.g. kokoro'} onSave={onChange} />}
-    </div>
+      {other && (
+        <Row title={models.length > 0 ? 'Model id' : 'Model'}>
+          <TypedField value={custom ? value : null} placeholder={models.length > 0 ? 'e.g. tts-1' : 'e.g. kokoro'} label="Model id" onSave={onChange} />
+        </Row>
+      )}
+    </>
   )
 }
 
-function TypedField({ value, placeholder, onSave }: { value: string | null; placeholder: string; onSave: (value: string | null) => void }): JSX.Element {
+function TypedField({ value, placeholder, label, onSave }: { value: string | null; placeholder: string; label: string; onSave: (value: string | null) => void }): JSX.Element {
   const [typing, setTyping] = useState(value ?? '')
   const commit = (): void => {
     const next = typing.trim() || null
@@ -214,6 +225,7 @@ function TypedField({ value, placeholder, onSave }: { value: string | null; plac
   }
   return (
     <input
+      aria-label={label}
       className="input speech-model-input"
       value={typing}
       spellCheck={false}
