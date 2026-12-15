@@ -5,6 +5,10 @@ All notable changes to Eaon are documented here. Format loosely follows
 
 ## [Unreleased]
 
+## [2026.8.0-beta.1] — 2026-12-14
+
+A beta, for those who turned on beta updates (Settings → General → Beta updates).
+
 ### Added
 - **Set up your look when Eaon first opens.** The setup's light or dark step now offers every colour theme too, and a new step sets See-through and liquid glass: on or off, your desktop's wallpaper or one of Eaon's, and liquid glass off, Frosted, Clear or Crystal. While that step shows, the setup itself is see-through, so its card is real liquid glass over the wallpaper you pick and each choice shows as it will look.
 - **Live wallpapers: Reef and Shoal.** Two of Eaon's own wallpapers now move. Behind the app, creatures made of characters on small tinted tiles swim across a faint grid. Reef has sea turtles, schools of fish, jellyfish and flowers floating on turquoise water. Shoal has grey sharks circling over pale, dotted paper. Each comes light and dark to go with the theme. Pick one in Settings → Appearance → See-through → Wallpaper → Eaon. They hold still while Eaon is hidden, with Reduce motion on, or with Play the animation off. They're already drawn in characters, so the Style picker steps aside for them.
@@ -24,6 +28,7 @@ All notable changes to Eaon are documented here. Format loosely follows
 - **Choose the account Swarm runs on.** Settings → Agent swarm picks which connected account and model Swarm's sub-agents use, apart from the chat's, and how many work at once (2 to 6, 4 as before). With no model chosen they use the chat's model when that account has it. The Swarm chip in the composer names the choice, turns amber with the reason when that account isn't ready, and opens the page when clicked.
 
 ### Changed
+- **A calmer Settings.** Every page opens with the same quiet header: its name, a line on what it's for, where it stands beside the name (Memory On or Off, the Local API Server Running or Stopped with Start and Stop beside it), and its own buttons at the right. The column is a little wider, cards have a lit top edge, section names are quieter, and a page in tabs (Workers) uses pills like Usage's. MCP Servers lists the servers first, one line each, with the app's logo, a dot and a word for its state (tools, starting, needs sign-in, error, off) and what it runs. Payments shows your card as a card: its face fills in beside the fields as you type, and a saved card shows its face with Replace and Remove.
 - **Clearer Speech to text and Text to speech.** Settings → Model providers → Speech to text and Text to speech open on a card saying what dictation or reading aloud uses now, or what’s in its way, with the fix as a button (Add key, Play a sample). Their choices sit in cards of rows with outlined menus, like the rest of Settings, where they were loose paragraphs with red and blue lines of text between them. The group names in the providers list have room above them again.
 - **What’s new in 2026.8.** After an update, the one-minute tour of what’s new is about 2026.8’s new features, tab by tab: predictive text, talking to your workers out loud, a worker’s Library, talking to every terminal in the ADE, and live wallpapers, liquid glass and the voice that reads aloud in Settings. A new install still gets the tour of where everything is, and both are in Settings → General.
 - **Flat, bolder worker faces.** A worker's face is now one solid colour, with no light or shadow on it, and its eyes are shorter, chunkier pills that sit a little closer together. The Bun and Blob shapes sit turned a little, eyes and all. White joins the colours, with a hairline edge so it still shows on a light page. Every expression, blink and glance works as before.
