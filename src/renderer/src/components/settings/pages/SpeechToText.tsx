@@ -3,7 +3,7 @@ import { Check, Download, Info, Mic, RefreshCw, Trash2, TriangleAlert, X } from 
 import { useShallow } from 'zustand/react/shallow'
 import { useApp } from '../../../state/store'
 import { BrandIcon } from '../../../icons/brand'
-import { Select } from '../../ui'
+import { Card, Row, Section, Select } from '../../ui'
 import {
   AUTO_SPEECH_PROVIDERS,
   LOCAL_SPEECH_ID,
@@ -100,6 +100,37 @@ export function SpeechToTextDetail({ onOpenProvider }: { onOpenProvider: (id: st
       .finally(() => setRefreshing(false))
   }
 
+  // What dictation uses now, or what's in its way: one card at the top, with the fix as a button.
+  const modelLabel = voice.speechModelId ? (suggested.find((m) => m.id === voice.speechModelId)?.label ?? voice.speechModelId) : null
+  const now: SpeechNowProps | null =
+    dropped && !voice.speechProviderId
+      ? { tone: 'warn', title: 'Pick a speech model', detail: `Dictation was set to ${dropped}, which runs chat models and can’t turn speech into text.` }
+      : needsKey && chosen
+        ? {
+            tone: 'warn',
+            title: `${chosen.name} needs an API key`,
+            detail: 'Dictation won’t work until it has one.',
+            action: (
+              <button type="button" className="btn btn--sm btn--primary" onClick={() => onOpenProvider(chosen.id)}>
+                Add key
+              </button>
+            )
+          }
+        : localModel && local && !local.downloaded.includes(localModel.id)
+          ? { tone: 'idle', title: `Download ${localModel.label} to dictate`, detail: 'It runs on this computer, free and private.' }
+          : chosen && !voice.speechModelId
+            ? { tone: 'idle', title: `Type the model ${chosen.name} serves`, detail: 'Under Online, below.' }
+            : using
+              ? { tone: 'ok', title: `Dictation uses ${using}`, detail: chosen && modelLabel ? modelLabel : undefined }
+              : using === null
+                ? { tone: 'idle', title: 'Nothing to dictate with yet', detail: 'Download a model below, or add an OpenAI or Groq key.' }
+                : null
+  const autoOrder = AUTO_SPEECH_PROVIDERS.map((id) => providers.find((p) => p.id === id)?.name ?? id).join(', then ')
+  // Said at run time, so Settings search (shared/settingsIndex.ts) indexes the rows by their titles alone.
+  const providerNote = chosen ? `Transcribes with your ${chosen.name} key.` : `Tries ${autoOrder}, whichever has a key.`
+  const unlisted = chosen ? `${chosen.name} hasn’t listed its models yet.` : undefined
+  const idNote = chosen ? `As ${chosen.name} names it.` : undefined
+
   return (
     <>
       <div className="provider-detail__header">
@@ -110,129 +141,114 @@ export function SpeechToTextDetail({ onOpenProvider }: { onOpenProvider: (id: st
         </div>
       </div>
 
-      <div className="speech-status">
-        {dropped && !voice.speechProviderId ? (
-          <div className="provider-status">
-            <Info size={14} strokeWidth={2} />
-            <span>
-              Dictation was set to {dropped}, which runs chat models and can’t turn speech into text. Pick a speech model below: one on this
-              computer is free.
-            </span>
-          </div>
-        ) : needsKey && chosen ? (
-          <div className="provider-status" data-tone="error">
-            <TriangleAlert size={14} strokeWidth={2} />
-            <span>
-              {chosen.name} has no API key yet, so dictation won’t work.{' '}
-              <button className="provider-link" onClick={() => onOpenProvider(chosen.id)}>
-                Add one
-              </button>
-            </span>
-          </div>
-        ) : localModel && local && !local.downloaded.includes(localModel.id) ? (
-          <div className="provider-status">
-            <Info size={14} strokeWidth={2} />
-            <span>Download {localModel.label} below to dictate on this computer.</span>
-          </div>
-        ) : chosen && !voice.speechModelId ? (
-          <div className="provider-status">
-            <Info size={14} strokeWidth={2} />
-            <span>Type the model id {chosen.name} serves.</span>
-          </div>
-        ) : using ? (
-          <div className="provider-status" data-tone="ok">
-            <Check size={14} strokeWidth={2.2} />
-            <span>
-              Dictation uses {using}
-              {voice.speechModelId && chosen ? ` · ${voice.speechModelId}` : ''}.
-            </span>
-          </div>
-        ) : using === null ? (
-          <div className="provider-status">
-            <Info size={14} strokeWidth={2} />
-            <span>Nothing to dictate with yet. Download a model that runs on this computer, or add an OpenAI or Groq key.</span>
-          </div>
-        ) : null}
-      </div>
+      {now && <SpeechNow {...now} />}
 
-      <div className="provider-detail__section">
-        <div className="provider-detail__section-title">On this computer</div>
-        <div className="provider-detail__section-desc">
-          Free and private: recordings never leave this computer. Download one and it’s used straight away; each is checked before it’s used.
-        </div>
+      <Section label="On this computer">
+        <p className="settings__section-note">Free and private: recordings never leave this computer. Download a model and it’s used straight away.</p>
         <LocalSpeechModels state={local} selected={localModel?.id ?? null} onSelect={(id) => save(LOCAL_SPEECH_ID, id)} />
         {local?.available !== false && <SpeechHub state={local} selected={localModel?.id ?? null} onSelect={(id) => save(LOCAL_SPEECH_ID, id)} />}
-      </div>
+      </Section>
 
-      <div className="provider-detail__section">
-        <div className="provider-detail__section-title">Online</div>
-        <div className="provider-detail__section-desc">
-          A provider transcribes the recording with your API key. Any that serves OpenAI’s <code>/audio/transcriptions</code> works.
-        </div>
-        {isLocal ? (
-          <div className="speech-online-off">
-            <span>Not in use while dictation runs on this computer.</span>
-            <button type="button" className="btn btn--sm" onClick={() => save(null, null)}>
-              Use online instead
-            </button>
-          </div>
-        ) : (
-          <>
-            <Select
-              value={voice.speechProviderId ?? AUTO}
-              width={320}
-              label="Online provider"
-              onChange={pickProvider}
-              options={[
-                { value: AUTO, label: `Automatic — ${AUTO_SPEECH_PROVIDERS.map((id) => providers.find((p) => p.id === id)?.name ?? id).join(', then ')}` },
-                ...choices.map((p) => ({ value: p.id, label: p.name, icon: <BrandIcon id={p.id} name={p.name} size={16} /> }))
-              ]}
-            />
-            {chosen && suggested.length === 0 && (
-              <div className="speech-online-empty">
-                <span>{chosen.name} hasn’t listed its models yet.</span>
-                <button type="button" className="btn btn--sm" disabled={refreshing} onClick={refresh}>
-                  <RefreshCw size={13} strokeWidth={2} className={refreshing ? 'spinner' : undefined} />
-                  {refreshing ? 'Asking…' : 'Get its models'}
-                </button>
-              </div>
-            )}
-            {chosen && suggested.length > 0 && (
-              <div className="speech-online-model">
+      <Section label="Online">
+        <p className="settings__section-note">A provider transcribes the recording with your API key.</p>
+        <Card className="speech-card">
+          {isLocal ? (
+            <Row title="Not in use" description="Dictation runs on this computer.">
+              <button type="button" className="btn btn--sm" onClick={() => save(null, null)}>
+                Use online instead
+              </button>
+            </Row>
+          ) : (
+            <>
+              <Row title="Provider" description={providerNote}>
                 <Select
-                  value={other ? OTHER : (voice.speechModelId ?? suggested[0].id)}
-                  width={320}
-                  label="Online model"
-                  onChange={(value) => {
-                    if (value === OTHER) {
-                      setOther(true)
-                      return
-                    }
-                    setOther(false)
-                    save(chosen.id, value)
-                  }}
-                  options={[...suggested.map((m) => ({ value: m.id, label: m.label })), { value: OTHER, label: 'Another model…' }]}
+                  value={voice.speechProviderId ?? AUTO}
+                  width={240}
+                  label="Online provider"
+                  onChange={pickProvider}
+                  options={[
+                    { value: AUTO, label: 'Automatic' },
+                    ...choices.map((p) => ({ value: p.id, label: p.name, icon: <BrandIcon id={p.id} name={p.name} size={16} /> }))
+                  ]}
                 />
-              </div>
-            )}
-            {chosen && other && (
-              <input
-                aria-label="Model id"
-                className="input speech-model-input"
-                value={typing}
-                spellCheck={false}
-                placeholder="The model’s id, as the provider names it"
-                onChange={(e) => setTyping(e.target.value)}
-                onBlur={() => typing.trim() && save(chosen.id, typing.trim())}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && typing.trim()) save(chosen.id, typing.trim())
-                }}
-              />
-            )}
-          </>
-        )}
-      </div>
+              </Row>
+              {chosen && suggested.length === 0 && (
+                <Row title="Model" description={unlisted}>
+                  <button type="button" className="btn btn--sm" disabled={refreshing} onClick={refresh}>
+                    <RefreshCw size={13} strokeWidth={2} className={refreshing ? 'spinner' : undefined} />
+                    {refreshing ? 'Asking…' : 'Get its models'}
+                  </button>
+                </Row>
+              )}
+              {chosen && suggested.length > 0 && (
+                <Row title="Model">
+                  <Select
+                    value={other ? OTHER : (voice.speechModelId ?? suggested[0].id)}
+                    width={240}
+                    label="Online model"
+                    onChange={(value) => {
+                      if (value === OTHER) {
+                        setOther(true)
+                        return
+                      }
+                      setOther(false)
+                      save(chosen.id, value)
+                    }}
+                    options={[...suggested.map((m) => ({ value: m.id, label: m.label })), { value: OTHER, label: 'Another model…' }]}
+                  />
+                </Row>
+              )}
+              {chosen && other && (
+                <Row title="Model id" description={idNote}>
+                  <input
+                    aria-label="Model id"
+                    className="input speech-model-input"
+                    value={typing}
+                    spellCheck={false}
+                    placeholder="e.g. whisper-1"
+                    onChange={(e) => setTyping(e.target.value)}
+                    onBlur={() => typing.trim() && save(chosen.id, typing.trim())}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && typing.trim()) save(chosen.id, typing.trim())
+                    }}
+                  />
+                </Row>
+              )}
+            </>
+          )}
+        </Card>
+        <p className="speech-foot">
+          Any provider that serves OpenAI’s <code>/audio/transcriptions</code> works, a whisper server of your own included.
+        </p>
+      </Section>
     </>
+  )
+}
+
+export interface SpeechNowProps {
+  tone: 'ok' | 'warn' | 'idle'
+  title: string
+  detail?: string
+  action?: JSX.Element
+}
+
+/**
+ * The top of Speech to text and Text to speech: what is in use now, or what's
+ * in its way, with the one thing to press about it. A tinted mark says which:
+ * a check when it works, a warning when it can't yet, a note otherwise.
+ */
+export function SpeechNow({ tone, title, detail, action }: SpeechNowProps): JSX.Element {
+  return (
+    <div className="card speech-now" data-tone={tone} role="status">
+      <span className="speech-now__mark" aria-hidden="true">
+        {tone === 'ok' ? <Check size={15} strokeWidth={2.4} /> : tone === 'warn' ? <TriangleAlert size={15} strokeWidth={2.1} /> : <Info size={15} strokeWidth={2.1} />}
+      </span>
+      <div className="speech-now__text">
+        <div className="speech-now__title">{title}</div>
+        {detail && <div className="speech-now__detail">{detail}</div>}
+      </div>
+      {action && <div className="speech-now__actions">{action}</div>}
+    </div>
   )
 }
 
@@ -256,10 +272,9 @@ export function LocalSpeechModels({
   const [failed, setFailed] = useState<string | null>(null)
   if (state && !state.available) {
     return (
-      <div className="provider-status" data-tone="error">
-        <TriangleAlert size={14} strokeWidth={2} />
-        <span>This build of Eaon has no local speech engine for this computer.</span>
-      </div>
+      <Card>
+        <Row title="Not in this build" description="This copy of Eaon doesn’t include the speech engine for this computer. Dictating online works as usual." />
+      </Card>
     )
   }
   const download = (id: string): void => {
@@ -278,7 +293,7 @@ export function LocalSpeechModels({
   ]
   return (
     <>
-      <div className="local-speech" role="radiogroup" aria-label="Speech models on this computer">
+      <div className="card local-speech" role="radiogroup" aria-label="Speech models on this computer">
         {rows.map((model) => {
           const have = Boolean(state?.downloaded.includes(model.id))
           const progress = state?.downloading?.id === model.id ? state.downloading.progress : null
