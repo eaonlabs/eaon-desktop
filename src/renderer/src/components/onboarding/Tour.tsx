@@ -147,30 +147,10 @@ const whatsNewStops = (): Stop[] => [
   },
   {
     tab: 'chat',
-    selector: '.mode-switch',
-    side: 'bottom',
-    title: 'One smooth motion',
-    body: 'Switching tabs, opening Settings and every other page is now one motion: the page you leave holds still, and the new one crossfades in whole.'
-  },
-  {
-    tab: 'chat',
     selector: '.main .composer',
     side: 'top',
     title: 'Predictive text',
     body: 'As you type, the words you’re likely to write next show in grey. Tab writes them in, → takes one word and Esc hides them, here, in a worker’s message box and in the ADE’s terminals.'
-  },
-  {
-    tab: 'chat',
-    selector: '.main .chip--model',
-    side: 'top',
-    title: 'Each chat keeps its model',
-    body: 'Picking a model in one chat no longer switches the others. New chats start on the one you picked last.'
-  },
-  {
-    tab: 'chat',
-    side: 'bottom',
-    title: 'Work carries on when Eaon opens',
-    body: 'Close Eaon while an agent is working, or have the computer restart, and it picks up where it left off: a chat’s unfinished reply, and on a Mac or Linux the coding agents in the ADE’s terminals.'
   },
   {
     tab: 'workers',
@@ -185,7 +165,7 @@ const whatsNewStops = (): Stop[] => [
     selector: '.main .wk-side-switch, .sidebar__panel',
     side: 'bottom',
     title: 'A Library of what it made',
-    body: 'Activity, Browser and Details share one capsule at the top of a worker’s page. Details has a Library of the files, pages and pictures the worker made, and a few things to try with it.'
+    body: 'A worker’s Details has a Library of the files, pages and pictures it made, newest first, and a few things to try with it.'
   },
   {
     tab: 'ade',
@@ -194,15 +174,6 @@ const whatsNewStops = (): Stop[] => [
     side: 'bottom',
     title: 'Talk to every terminal',
     body: 'The sound-bars button at the top of a project calls every terminal in it at once. Hand one a task by name, open another CLI or a shell by voice, and hear when each one finishes.'
-  },
-  {
-    tab: 'ade',
-    or: 'chat',
-    selector: '.usage-rings, .usage-pill',
-    shown: () => ringViews(useApp.getState().settings?.usageLimits?.sidebar ?? ['codex', 'claude']).length > 0,
-    side: 'bottom',
-    title: 'Choose what the rings show',
-    body: 'Right-click a ring, or open its card and choose Change rings, to pick the two plans the rings show, down to a single account.'
   },
   {
     tab: 'ade',

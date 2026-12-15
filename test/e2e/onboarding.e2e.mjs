@@ -184,7 +184,7 @@ scenario('first run: skipping the setup, and the tour from Settings', { timeout:
 /** The what's-new tour's titles, stop by stop, pressing Next on each. */
 async function walkWhatsNew(s, page, shots) {
   const titles = []
-  const count = Number(await page.waitFor(() => /^1 of (\d+)$/.exec(document.querySelector('.tour__count')?.textContent ?? '')?.[1], { message: 'the first stop' }))
+  const count = WHATS_NEW_TITLES.length
   for (let stop = 1; stop <= count; stop++) {
     await page.waitFor((stop, count) => document.querySelector('.tour__count')?.textContent === `${stop} of ${count}`, { args: [stop, count], message: `stop ${stop}` })
     await page.waitFor(() => {
@@ -201,21 +201,14 @@ async function walkWhatsNew(s, page, shots) {
   return titles
 }
 
-const RINGS_STOP = 'Choose what the rings show'
 const WHATS_NEW_TITLES = [
   'What’s new in Eaon 2026.8',
-  'One smooth motion',
   'Predictive text',
-  'Each chat keeps its model',
-  'Work carries on when Eaon opens',
   'Talk to your workers',
   'A Library of what it made',
   // 'Talk to every terminal' is in the ADE, and these installs never used it: not one of their tabs.
-  RINGS_STOP,
   'And in Settings'
 ]
-/** The rings' stop is there only where Claude Code or Codex is on the computer (a developer's Mac, not CI). */
-const whatsNewTitles = (count) => (count === WHATS_NEW_TITLES.length ? WHATS_NEW_TITLES : WHATS_NEW_TITLES.filter((title) => title !== RINGS_STOP))
 
 scenario('an update from 2026.6: the setup again, then the tour of what’s new', { timeout: 120_000 }, async (s) => {
   // What 2026.6 left: settings with no word of the setup.
@@ -242,8 +235,7 @@ scenario('an update from 2026.6: the setup again, then the tour of what’s new'
   await page.click('.onboarding .onboarding__btn--primary', { text: 'See what’s new' })
 
   await page.waitFor(() => !document.querySelector('.onboarding'), { message: 'the setup to close' })
-  const walked = await walkWhatsNew(s, page, true)
-  assert.deepEqual(walked, whatsNewTitles(walked.length))
+  assert.deepEqual(await walkWhatsNew(s, page, true), WHATS_NEW_TITLES)
   const done = await onboarding(page)
   assert.equal(done.setup, 'done')
   assert.equal(done.whatsNew, '2026.8')
@@ -287,8 +279,7 @@ scenario('an update from a 2026.7 beta that went through the setup: only what’
 
   await openSettings(page, 'General')
   await page.click('.settings button', { text: /^Show me$/ })
-  const walked = await walkWhatsNew(s, page, false)
-  assert.deepEqual(walked, whatsNewTitles(walked.length))
+  assert.deepEqual(await walkWhatsNew(s, page, false), WHATS_NEW_TITLES)
 })
 
 scenario('an update from 2026.7.8: asked once which tabs to have', { timeout: 90_000 }, async (s) => {
