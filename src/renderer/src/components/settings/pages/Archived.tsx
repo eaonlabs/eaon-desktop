@@ -1,3 +1,4 @@
+import { PageHeader } from '../PageHeader'
 import { useDeferredValue, useMemo, useState } from 'react'
 import { Archive, ArchiveRestore, ExternalLink, Trash2 } from '../../icons'
 import { useShallow } from 'zustand/react/shallow'
@@ -27,8 +28,7 @@ export function ArchivedPage(): JSX.Element {
 
   return (
     <>
-      <h1 className="settings__h1">Archived chats</h1>
-      <p className="settings__lede">Archived chats are hidden from the sidebar but keep their full history. Open one to read it, or restore it to the sidebar.</p>
+      <PageHeader title="Archived chats" lede={<>Archived chats are hidden from the sidebar but keep their full history. Open one to read it, or restore it to the sidebar.</>} />
 
       <Section label="Everything at once">
         <Card>

@@ -1,3 +1,4 @@
+import { PageHeader } from '../PageHeader'
 import { useEffect, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useApp } from '../../../state/store'
@@ -31,10 +32,9 @@ export function BrowserSettingsPage(): JSX.Element {
 
   return (
     <>
-      <h1 className="settings__h1">Browser</h1>
-      <p className="settings__lede">
+      <PageHeader title="Browser" lede={<>
         The browser panel beside a chat. Open it from the message box's + menu{panelKey ? `, or with ${panelKey}` : ''}.
-      </p>
+      </>} />
       <Section>
         <Card>
           <Row title="Search engine" description="Used when you type something that isn't a web address">

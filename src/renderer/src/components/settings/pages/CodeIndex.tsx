@@ -1,3 +1,4 @@
+import { PageHeader } from '../PageHeader'
 import { useEffect, useState } from 'react'
 import { RefreshCw, Trash2 } from '../../icons'
 import { useShallow } from 'zustand/react/shallow'
@@ -56,11 +57,10 @@ export function CodeIndexPage(): JSX.Element {
 
   return (
     <>
-      <h1 className="settings__h1">Code index</h1>
-      <p className="settings__lede">
+      <PageHeader title="Code index" lede={<>
         Eaon indexes the project a chat codes in so it can search code by meaning, not just by keyword. The index is
         built and stored entirely on this machine.
-      </p>
+      </>} />
 
       <Section label="Status">
         <Card>

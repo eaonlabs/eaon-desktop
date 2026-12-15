@@ -1,3 +1,4 @@
+import { PageHeader } from '../PageHeader'
 import { useEffect, useState, type JSX } from 'react'
 import { Check, ExternalLink, Loader2, Plus, RefreshCw } from '../../icons'
 import {
@@ -48,11 +49,10 @@ export function AccountsPage(): JSX.Element {
 
   return (
     <>
-      <h1 className="settings__h1">Accounts</h1>
-      <p className="settings__lede">
+      <PageHeader title="Accounts" lede={<>
         The Claude Code and Codex accounts Eaon’s terminals use, and how much of each plan is left. Each CLI signs in and reads its own
         usage; Eaon never sees your login.
-      </p>
+      </>} />
 
       {state ? CLI_TOOLS.map((tool) => <ToolAccounts key={tool} tool={tool} state={state} />) : <p className="settings__lede">Loading…</p>}
 

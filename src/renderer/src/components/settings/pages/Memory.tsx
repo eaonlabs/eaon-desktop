@@ -1,5 +1,6 @@
+import { IconTile, PageHeader, StatusPill } from '../PageHeader'
 import { useState } from 'react'
-import { Check, Pencil, Plus, Trash2, X } from '../../icons'
+import { Brain, Check, Pencil, Plus, Trash2, X } from '../../icons'
 import { MEMORY_COUNT_LIMIT, MEMORY_TEXT_LIMIT, type MemoryChange, type MemoryItem } from '@shared/personalize'
 import { Card, ConfirmDialog, Row, Section, Switch } from '../../ui'
 import { usePersonalize } from './usePersonalize'
@@ -13,7 +14,7 @@ export function MemoryPage(): JSX.Element {
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null)
   const [clearing, setClearing] = useState(false)
 
-  if (!value) return <h1 className="settings__h1">Memory</h1>
+  if (!value) return <PageHeader title="Memory" />
   const { enabled, items } = value.memory
 
   const report = (result: MemoryChange): boolean => {
@@ -31,8 +32,7 @@ export function MemoryPage(): JSX.Element {
 
   return (
     <>
-      <h1 className="settings__h1">Memory</h1>
-      <p className="settings__lede">Short facts Eaon keeps between chats, such as your name or how you like answers. They are stored on this computer only.</p>
+      <PageHeader title="Memory" status={<StatusPill tone={enabled ? 'on' : 'off'}>{enabled ? 'On' : 'Off'}</StatusPill>} lede={<>Short facts Eaon keeps between chats, such as your name or how you like answers. They are stored on this computer only.</>} />
 
       <Section>
         <Card>
@@ -70,7 +70,15 @@ export function MemoryPage(): JSX.Element {
             </button>
           </div>
           {error && <div className="memory-error">{error}</div>}
-          {items.length === 0 && <Row title="Nothing remembered yet" description="Add a fact here, or turn memory on and ask Eaon in a chat to remember something." />}
+          {items.length === 0 && (
+            <div className="memory-empty">
+              <IconTile icon={<Brain />} size="md" />
+              <div>
+                <div className="row__title">Nothing remembered yet</div>
+                <div className="row__desc">Add a fact above, or turn memory on and ask Eaon in a chat to remember something.</div>
+              </div>
+            </div>
+          )}
           {items.map((item) =>
             editing?.id === item.id ? (
               <Row key={item.id} title={
@@ -96,7 +104,11 @@ export function MemoryPage(): JSX.Element {
                 </div>
               } />
             ) : (
-              <Row key={item.id} title={<span className="memory-text">{item.text}</span>} description={describe(item)}>
+              <Row
+                key={item.id}
+                title={<span className="memory-text">{item.text}</span>}
+                description={describe(item)}
+              >
                 <button type="button" className="icon-btn" aria-label="Edit memory" onClick={() => setEditing({ id: item.id, text: item.text })}>
                   <Pencil size={15} strokeWidth={1.9} />
                 </button>

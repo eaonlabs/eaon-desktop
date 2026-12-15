@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
-import { ChevronDown, Download, Pencil, Plus, Trash2 } from '../../icons'
+import { ChevronDown, Download, Pencil, Plug, Plus, Trash2 } from '../../icons'
+import { IconTile, PageHeader, StatusPill } from '../PageHeader'
+import { PluginLogo } from '../../plugins/PluginLogo'
+import { MCP_CATALOG } from '@shared/mcpCatalog'
 import { useApp } from '../../../state/store'
 import { Card, ConfirmDialog, Modal, Row, Section, Select, Switch } from '../../ui'
 import type { McpServer, McpServerStatus, McpTool } from '@shared/types'
@@ -53,36 +56,58 @@ export function McpServersPage(): JSX.Element {
 
   return (
     <>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <h1 className="settings__h1">MCP Servers</h1>
-        <div style={{ display: 'flex', gap: 8, marginTop: 24 }}>
-          <button className="pill-btn" onClick={() => setImporting(true)}>
-            <Download size={14} strokeWidth={2} />
-            Import from another app
-          </button>
-          <button className="pill-btn" onClick={() => setAdding(true)}>
-            <Plus size={14} strokeWidth={2} />
-            Add MCP server
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title="MCP Servers"
+        status={<span className="badge">Experimental</span>}
+        lede="Model Context Protocol servers give the assistant extra tools it can call during a chat."
+        actions={
+          <>
+            <button className="btn btn--sm" onClick={() => setImporting(true)}>
+              <Download size={14} strokeWidth={2} />
+              Import
+            </button>
+            <button className="btn btn--primary btn--sm" onClick={() => setAdding(true)}>
+              <Plus size={14} strokeWidth={2} />
+              Add server
+            </button>
+          </>
+        }
+      />
 
-      <Section>
-        <Card>
-          <div className="row" style={{ paddingBottom: 4 }}>
-            <div className="row__body">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span className="provider-detail__section-title" style={{ marginBottom: 0 }}>
-                  MCP Servers
-                </span>
-                <span className="badge">Experimental</span>
+      <Section label={`Servers${mcpServers.length ? ` · ${mcpServers.filter((s) => s.enabled).length} of ${mcpServers.length} on` : ''}`}>
+        {mcpServers.length === 0 ? (
+          <Card>
+            <div className="mcp-empty">
+              <IconTile icon={<Plug />} size="md" />
+              <div className="mcp-empty__text">
+                <div className="row__title">No MCP servers yet</div>
+                <div className="row__desc">Add one, or bring the servers over from Claude, Cursor or another app.</div>
               </div>
-              <div className="row__desc">
-                Model Context Protocol servers give the assistant extra tools it can call during a chat.
-              </div>
+              <button className="btn btn--sm" onClick={() => setAdding(true)}>
+                <Plus size={14} strokeWidth={2} />
+                Add server
+              </button>
             </div>
-          </div>
+          </Card>
+        ) : (
+          <Card className="mcp-list">
+            {mcpServers.map((server) => (
+              <ServerCard
+                key={server.id}
+                server={server}
+                status={statusFor(server.id)}
+                onEdit={() => setEditing(server)}
+                onDelete={() => setRemoving(server)}
+                onToggle={(on) => void saveMcpServers(mcpServers.map((s) => (s.id === server.id ? { ...s, enabled: on } : s)))}
+                onTools={(disabledTools) => void saveMcpServers(mcpServers.map((s) => (s.id === server.id ? { ...s, disabledTools } : s)))}
+              />
+            ))}
+          </Card>
+        )}
+      </Section>
 
+      <Section label="Options">
+        <Card>
           <Row
             title="Allow all MCP tool permissions"
             description="When enabled, all MCP tool calls will be automatically approved without showing permission dialogs. This setting applies globally to all conversations, including new chats."
@@ -119,31 +144,6 @@ export function McpServersPage(): JSX.Element {
             />
           </Row>
         </Card>
-      </Section>
-
-      <Section>
-        {mcpServers.length === 0 ? (
-          <Card>
-            <Row title="No MCP servers" description="Add one to give the assistant extra tools." />
-          </Card>
-        ) : (
-          mcpServers.map((server) => (
-            <div key={server.id} style={{ marginBottom: 14 }}>
-              <ServerCard
-                server={server}
-                status={statusFor(server.id)}
-                onEdit={() => setEditing(server)}
-                onDelete={() => setRemoving(server)}
-                onToggle={(on) =>
-                  void saveMcpServers(mcpServers.map((s) => (s.id === server.id ? { ...s, enabled: on } : s)))
-                }
-                onTools={(disabledTools) =>
-                  void saveMcpServers(mcpServers.map((s) => (s.id === server.id ? { ...s, disabledTools } : s)))
-                }
-              />
-            </div>
-          ))
-        )}
       </Section>
 
       <ServerDialog
@@ -185,14 +185,6 @@ function ServerCard({
   onToggle: (on: boolean) => void
   onTools: (disabledTools: string[] | undefined) => void
 }): JSX.Element {
-  const dotColor =
-    status.state === 'ready'
-      ? 'var(--diff-add-fg)'
-      : status.state === 'starting'
-        ? 'var(--text-3)'
-        : status.state === 'error' || status.state === 'needs-auth'
-          ? 'var(--danger)'
-          : 'var(--text-4)'
   const [signingIn, setSigningIn] = useState(false)
   const [signInError, setSignInError] = useState<string | null>(null)
 
@@ -209,40 +201,40 @@ function ServerCard({
     }
   }
 
+  const logo = MCP_CATALOG.find((entry) => entry.id === server.pluginId)?.logoAssetName
+  const envCount = Object.keys(server.env).length
+  const runs = server.transport === 'stdio' ? [server.command, ...server.args].join(' ') : server.url || 'No address yet'
+  const state = !server.enabled
+    ? { tone: 'off' as const, text: 'Off' }
+    : status.state === 'ready'
+      ? { tone: 'on' as const, text: `${status.toolCount} tool${status.toolCount === 1 ? '' : 's'}` }
+      : status.state === 'starting'
+        ? { tone: 'info' as const, text: 'Starting' }
+        : status.state === 'needs-auth'
+          ? { tone: 'warn' as const, text: 'Needs sign-in' }
+          : status.state === 'error'
+            ? { tone: 'error' as const, text: 'Error' }
+            : { tone: 'off' as const, text: 'Stopped' }
+
   return (
-    <Card>
+    <div className="mcp-server" data-off={!server.enabled || undefined}>
       <div className="row">
+        <span className="row__lead">
+          <PluginLogo logo={logo} name={server.name} size={34} look="bare" />
+        </span>
         <div className="row__body">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span style={{ width: 7, height: 7, borderRadius: '50%', background: dotColor, flex: 'none' }} />
-            <span className="provider-card__name">{server.name}</span>
+          <div className="mcp-server__title">
+            <span className="row__title">{server.name}</span>
+            <StatusPill tone={state.tone}>{state.text}</StatusPill>
             {server.official && <span className="badge">Official</span>}
-            {status.state === 'ready' && (
-              <span className="badge badge--ok">
-                {status.toolCount} tool{status.toolCount === 1 ? '' : 's'}
-              </span>
-            )}
           </div>
-          <div className="row__desc" style={{ fontFamily: 'var(--font-mono)', fontSize: 12 }}>
-            Transport: {server.transport.toUpperCase()}
-            {server.transport === 'stdio' ? (
-              <>
-                <br />
-                Command: {server.command}
-                <br />
-                Args: {server.args.join(', ') || '—'}
-                {Object.keys(server.env).length > 0 && (
-                  <>
-                    <br />
-                    Env: {Object.keys(server.env).map((k) => `${k}=******`).join(', ')}
-                  </>
-                )}
-              </>
-            ) : (
-              <>
-                <br />
-                URL: {server.url || '—'}
-              </>
+          <div className="mcp-server__runs" title={runs}>
+            <span className="mcp-server__transport">{server.transport === 'stdio' ? 'Local' : 'HTTP'}</span>
+            <code>{runs}</code>
+            {envCount > 0 && (
+              <span className="mcp-server__env" title={Object.keys(server.env).join(', ')}>
+                {envCount} env {envCount === 1 ? 'var' : 'vars'}
+              </span>
             )}
           </div>
           {status.state === 'error' && status.error && (
@@ -280,7 +272,7 @@ function ServerCard({
         </div>
       </div>
       {status.state === 'ready' && status.toolCount > 0 && <ToolList server={server} status={status} onChange={onTools} />}
-    </Card>
+    </div>
   )
 }
 

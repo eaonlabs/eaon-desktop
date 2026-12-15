@@ -1,3 +1,4 @@
+import { PageHeader } from '../PageHeader'
 import { useEffect, useMemo, useState, type JSX } from 'react'
 import { Download, FolderSearch, Loader2 } from '../../icons'
 import { useShallow } from 'zustand/react/shallow'
@@ -145,8 +146,7 @@ export function AdePage(): JSX.Element {
 
   return (
     <>
-      <h1 className="settings__h1">ADE</h1>
-      <p className="settings__lede">Sessions in the ADE: a piece of work in a project, on a branch of its own, with the coding agents working on it.</p>
+      <PageHeader title="ADE" lede={<>Sessions in the ADE: a piece of work in a project, on a branch of its own, with the coding agents working on it.</>} />
 
       <AdeTabSection />
       <LookSection />

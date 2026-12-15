@@ -1,3 +1,4 @@
+import { PageHeader } from '../PageHeader'
 import { useShallow } from 'zustand/react/shallow'
 import { useApp } from '../../../state/store'
 import { Card, Row, Section, Select } from '../../ui'
@@ -18,8 +19,7 @@ export function ConfigurationPage(): JSX.Element {
 
   return (
     <>
-      <h1 className="settings__h1">Configuration</h1>
-      <p className="settings__lede">How the assistant gets current information in every chat.</p>
+      <PageHeader title="Configuration" lede={<>How the assistant gets current information in every chat.</>} />
 
       <Section label="Web">
         <Card>

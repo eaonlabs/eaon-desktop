@@ -1,3 +1,4 @@
+import { PageHeader } from '../PageHeader'
 import { useEffect, useLayoutEffect, useRef, useState, type JSX, type KeyboardEvent } from 'react'
 import { CreditCard, HardDrive, Mail, MessagesSquare, type IconComponent } from '../../icons'
 import { useShallow } from 'zustand/react/shallow'
@@ -56,7 +57,7 @@ export function WorkersPage({ blocked }: { blocked?: ReadonlySet<string> }): JSX
 
   return (
     <>
-      <h1 className="settings__h1">Workers</h1>
+      <PageHeader title="Workers" lede="What your workers can reach beyond chat: a card to pay with, the chat apps and inbox they answer, and a computer of their own." />
       {tab && (
         <>
           <Tabs tabs={tabs} active={tab.id} onPick={setSettingsPage} />

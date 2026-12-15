@@ -1,3 +1,4 @@
+import { PageHeader } from '../PageHeader'
 import { useEffect, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useApp, useIsWork } from '../../../state/store'
@@ -59,8 +60,7 @@ export function GeneralPage(): JSX.Element {
 
   return (
     <>
-      <h1 className="settings__h1">General</h1>
-      <p className="settings__lede">How Eaon starts, how chats behave{isWork ? ', and what the agent may do on its own' : ''}.</p>
+      <PageHeader title="General" lede={<>How Eaon starts, how chats behave{isWork ? ', and what the agent may do on its own' : ''}.</>} />
 
       <Section label="Tabs">
         <p className="settings__section-note">Which tabs there are, in order from left to right. Chat holds every chat: the ones coding in a project folder under Projects, the rest under Chats. The ADE runs coding agents side by side in terminals.</p>
