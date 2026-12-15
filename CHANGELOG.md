@@ -42,6 +42,7 @@ All notable changes to Eaon are documented here. Format loosely follows
 - **No outline when you click into a field.** The message box and the text fields in Settings no longer draw a ring or a brighter edge when you click into them; the caret shows where you're typing.
 
 ### Fixed
+- **The project bar no longer shows through the message box.** On the start page, the band under the message box (Work in a project, the branch) was tucked up under the box, and with See-through on its top edge showed through the glass box as a second outline inside it. It now hangs from the box's bottom edge, starting where the box ends, as plain frosted glass.
 - **The usage card's plan has room round it again.** With See-through on, the plan inside the card a usage ring opens was drawn as a glass card of its own, with nothing between its edge and the name, bar and Details inside it. It sits flat on the card's glass again.
 - **The .rpm installs on openSUSE.** Its dependencies were named only as Fedora names them, and openSUSE calls GTK, NSS, libnotify and the screensaver library something else, so zypper found nothing to install them with. Each now gives both names.
 - **The .deb's dependencies on Debian 13 and Ubuntu 24.04 by their new names.** The 64-bit time_t change renamed GTK's and AT-SPI's packages (…t64). The old names still work on 64-bit systems, but not on 32-bit Arm, so each is now listed by both names.

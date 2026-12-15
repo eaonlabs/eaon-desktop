@@ -551,8 +551,14 @@
   padding: 8px 10px 2px;
 }
 /* The row under the box (what Eaon may do, the project, the model, the
-   context). On the start page it sits in a frosted band tucked under the
-   box; in a conversation it is bare, on the page itself. */
+   context). On the start page it sits in a frosted band hanging from the
+   box's bottom edge; in a conversation it is bare, on the page itself.
+
+   It hangs from the edge rather than tucking under it: with See-through
+   on, the box is glass, and a band slid under it showed through as a second
+   outline inside the box. Inset past the box's corner radius, so it hangs
+   from the straight part of the edge, and no top line of its own, so the
+   box's edge is the only line between them. */
 .composer__tray {
   position: relative;
   z-index: 1;
@@ -564,13 +570,16 @@
   padding: 0;
 }
 .composer[data-variant='home'] + .composer__tray {
-  margin: -18px 16px 0;
-  padding: 22px 8px 5px;
+  margin: 0 calc(var(--r-composer) + 2px) 0;
+  padding: 4px 8px 5px;
   border-radius: 0 0 16px 16px;
   background: color-mix(in srgb, var(--surface-2) 50%, transparent);
   -webkit-backdrop-filter: blur(16px) saturate(1.4);
   backdrop-filter: blur(16px) saturate(1.4);
-  box-shadow: inset 0 0 0 1px var(--border-soft);
+  box-shadow:
+    inset 1px 0 0 var(--border-soft),
+    inset -1px 0 0 var(--border-soft),
+    inset 0 -1px 0 var(--border-soft);
 }
 .composer__tray .composer-pill {
   flex-shrink: 0;
@@ -1620,14 +1629,18 @@ body[data-platform='darwin'][data-translucent='on']:not([data-see-through='on'])
   margin-right: 2px;
 }
 
-/* Under the box in a project: its folder at one end and the branch at the other, small and quiet. */
+/* Under the box in a project: its folder at one end and the branch at the other, small and quiet.
+   Hanging from the box's edge, not tucked under it (see .composer__tray). */
 .composer[data-shape='box'] + .composer__tray,
 .composer[data-shape='box'][data-variant='home'] + .composer__tray {
-  margin: -16px 22px 0;
-  padding: 19px 6px 3px;
+  margin: 0 22px 0;
+  padding: 3px 6px 3px;
   border-radius: 0 0 16px 16px;
   background: color-mix(in srgb, var(--surface-2) 55%, transparent);
-  box-shadow: inset 0 0 0 1px var(--border-soft);
+  box-shadow:
+    inset 1px 0 0 var(--border-soft),
+    inset -1px 0 0 var(--border-soft),
+    inset 0 -1px 0 var(--border-soft);
 }
 .composer[data-shape='box'] + .composer__tray .composer-pill {
   height: 26px;

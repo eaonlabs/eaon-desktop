@@ -40,7 +40,7 @@ export const LIQUID_SURFACES: Record<LiquidKind, string[]> = {
   ],
   panel: ['.sidebar__panel', '.settings__nav-panel', '.composer', '.queued'],
   control: [
-    '.composer__tray', '.composer__above .composer-pill', '.thread-jump', ".mode-switch[data-place='top']", '.usage-pill',
+    '.composer__above .composer-pill', '.thread-jump', ".mode-switch[data-place='top']", '.usage-pill',
     ".term-tab[aria-selected='true']", '.segment', '.input', '.select', '.search-field input',
     '.btn:not(.btn--primary, .btn--accent, .btn--ghost, .btn--danger, .btn--provider, .btn--provider-ghost)'
   ],
@@ -49,11 +49,12 @@ export const LIQUID_SURFACES: Record<LiquidKind, string[]> = {
 /**
  * Glass that stays plain frosted glass, with no lens at its rim and no light
  * along its top: the dock, which runs flush to the window's edges and to what
- * it sits beside, so a lit, bending rim on those straight edges read as a
- * seam rather than a slab. What is inside it is left as it is, as inside any
- * other glass.
+ * it sits beside, and the band under the message box on the start page,
+ * which hangs flush from the box's bottom edge. A lit, bending rim on those
+ * straight edges read as a seam rather than a slab. What is inside them is
+ * left as it is, as inside any other glass.
  */
-export const FROSTED_HOLDERS = ['.dock']
+export const FROSTED_HOLDERS = ['.dock', '.composer__tray']
 
 const KINDS = Object.keys(LIQUID_SURFACES) as LiquidKind[]
 const ALL = KINDS.flatMap((kind) => LIQUID_SURFACES[kind]).join(', ')
