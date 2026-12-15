@@ -23,9 +23,17 @@ scenario('liquid glass: see-through’s cards bend the picture at their rims, sh
   await page.reload()
   await page.waitFor(() => document.body.dataset.seeThrough === 'on', { timeout: 30_000, message: 'see-through on' })
 
-  // The small pieces too: the message box is a panel of glass, the tray under it a control.
+  // The small pieces too: the message box is a panel of glass. The tray hangs flush from its
+  // bottom edge, so it stays plain frosted glass (a lit rim there read as a seam), and it starts
+  // at the box's edge rather than tucked under it, where the glass box showed it through.
   await page.waitFor(() => document.querySelector('.composer')?.getAttribute('data-liquid') === 'panel', { timeout: 15_000, message: 'the message box as glass' })
-  assert.equal(await page.eval(() => document.querySelector('.composer__tray')?.getAttribute('data-liquid') ?? null), 'control', 'the tray under it')
+  assert.equal(await page.eval(() => document.querySelector('.composer__tray')?.getAttribute('data-liquid') ?? null), null, 'the tray under it is frosted, not liquid')
+  const overlap = await page.eval(() => {
+    const box = document.querySelector('.composer')?.getBoundingClientRect()
+    const tray = document.querySelector('.composer__tray')?.getBoundingClientRect()
+    return box && tray ? Math.round(box.bottom - tray.top) : null
+  })
+  assert.ok(overlap !== null && overlap <= 0, `the tray starts at the box's bottom edge, not under it (overlap ${overlap}px)`)
   assert.equal(await page.eval(() => document.querySelector('.composer [data-liquid]')), null, 'nothing inside it is glass again')
   await new Promise((r) => setTimeout(r, 1200))
   await s.shot(page, 'home')
