@@ -368,6 +368,23 @@ test('a rate limit from Eaon’s gateway says its own reason; a day’s limit sa
   assert.equal(minute.message, 'Too many requests. This gateway allows 30 a minute per user; try again in 12s.')
   assert.equal(minute.action, 'retry')
 
+  // A key the gateway's provider turned down is the gateway's to fix, not the
+  // person's: Eaon Lite and Eaon Event say they're down for now, not "fix key".
+  const upstream = new ProviderHttpError(401, '401: {"error":{"code":"authentication_error","message":"Invalid Anthropic API Key","type":"invalid_request_error","param":null}}')
+  for (const own of [lite, event]) {
+    const down = classifyProviderError(upstream, own)
+    assert.equal(down.kind, 'outage', `${own.name}: a provider's refused key is an outage`)
+    assert.equal(down.action, 'retry')
+    assert.equal(down.message, `${own.name} is having problems right now. Try again in a few minutes.`)
+  }
+  // The gateway's own refusals still say what it wants.
+  const gatewayKey = new ProviderHttpError(401, '401: {"error":{"message":"Invalid or missing gateway API key.","code":"invalid_api_key"}}')
+  assert.equal(classifyProviderError(gatewayKey, lite).kind, 'key-invalid')
+  const ended = new ProviderHttpError(401, '401: {"error":{"message":"The code \\"Falcon Hacks\\" ended on 2026-12-01.","code":"code_ended"}}')
+  assert.notEqual(classifyProviderError(ended, event).kind, 'outage')
+  // Anyone else's 401 is still the person's key.
+  assert.equal(classifyProviderError(upstream, like()).kind, 'key-invalid')
+
   // Another provider's long wait is in hours too; a short one is as before.
   const other = like({ id: 'openai', name: 'OpenAI', auth: 'key', baseUrl: 'https://api.openai.com/v1' })
   assert.match(classifyProviderError(refused('Rate limit reached', 3 * 3_600_000), other).message, /^OpenAI is limiting how fast requests can be made\. Try again in 3 h\.$/)

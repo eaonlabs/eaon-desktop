@@ -257,6 +257,13 @@ export function classifyProviderError(error: unknown, provider: ProviderLike, co
   }
 
   const keyWords = /invalid[_ ]api[_ ]key|incorrect api key|invalid x-api-key|api key not valid|API_KEY_INVALID|invalid authentication|authentication_error|invalid_api_key|no auth credentials|missing (api )?key|unauthenticated/i.test(text)
+  // The gateway hands on the last provider's answer as it is, so a key that
+  // provider turned down is the gateway's own key to a model, which nobody
+  // using Eaon Lite or Eaon Event can fix: it's down for now. Its own refusals
+  // name what it wants instead (the signature above, a gateway key, a code).
+  if ((status === 401 || keyWords) && goesToEaonGateway(provider) && !/gateway API key|The code "|code_ended|code_not_started/i.test(text)) {
+    return issue(provider, 'outage', `${name} is having problems right now. Try again in a few minutes.`, 'retry', f)
+  }
   if (!oauth && (status === 401 || keyWords)) {
     return issue(provider, 'key-invalid', `${name} rejected the API key. Check it, or paste a new one.`, 'fix-key', f)
   }
