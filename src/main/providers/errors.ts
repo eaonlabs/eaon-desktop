@@ -256,7 +256,30 @@ export function classifyProviderError(error: unknown, provider: ProviderLike, co
     return issue(provider, 'insufficient-scope', `${name} only answers up-to-date copies of Eaon. Update Eaon in Settings → General, or choose another model.`, 'choose-model', f)
   }
 
+  // A model on the gateway that asks who you are on GitHub (gatewayGithub.ts
+  // has already tried a sign-in by now): a star to give, a GitHub CLI to sign
+  // in, an account too new, or one the gateway's owner blocked. Its words name
+  // the model and the repository.
+  if (goesToEaonGateway(provider)) {
+    const said = gatewayReason(text)
+    if (/star_required/.test(text)) return issue(provider, 'other', said || `This ${name} model is for people who starred Eaon on GitHub. Star it, then try again.`, 'star-repo', f)
+    if (/github_required/.test(text)) return issue(provider, 'other', `This ${name} model needs your GitHub account. Sign in to GitHub on this computer with the GitHub CLI (gh auth login), then try again.`, 'retry', f)
+    if (/github_account_too_new/.test(text)) return issue(provider, 'other', `${said || `This ${name} model needs an older GitHub account.`} Choose another model for now.`, 'choose-model', f)
+    if (/github_blocked/.test(text)) return issue(provider, 'insufficient-scope', `Your GitHub account can’t use ${name}. Choose another model.`, 'choose-model', f)
+    if (/model_daily_limit/.test(text)) {
+      const wait = f.retryAfterMs
+      return issue(provider, 'rate-limit', `${said || `You’ve used today’s requests for this ${name} model.`} Choose another model to keep going.`, 'choose-model', f, wait ? { retryAfterMs: wait } : {})
+    }
+  }
+
   const keyWords = /invalid[_ ]api[_ ]key|incorrect api key|invalid x-api-key|api key not valid|API_KEY_INVALID|invalid authentication|authentication_error|invalid_api_key|no auth credentials|missing (api )?key|unauthenticated/i.test(text)
+  // The gateway hands on the last provider's answer as it is, so a key that
+  // provider turned down is the gateway's own key to a model, which nobody
+  // using Eaon Lite or Eaon Event can fix: it's down for now. Its own refusals
+  // name what it wants instead (the signature above, a gateway key, a code).
+  if ((status === 401 || keyWords) && goesToEaonGateway(provider) && !/gateway API key|The code "|code_ended|code_not_started/i.test(text)) {
+    return issue(provider, 'outage', `${name} is having problems right now. Try again in a few minutes.`, 'retry', f)
+  }
   if (!oauth && (status === 401 || keyWords)) {
     return issue(provider, 'key-invalid', `${name} rejected the API key. Check it, or paste a new one.`, 'fix-key', f)
   }

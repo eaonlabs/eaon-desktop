@@ -204,6 +204,8 @@ export type ProviderAction =
   | 'choose-model'
   /** Try the same thing again. */
   | 'retry'
+  /** Star Eaon on GitHub (through the GitHub CLI, or on its page), then try again: a gateway model that asks for it. */
+  | 'star-repo'
 
 export interface ProviderIssue {
   kind: ProviderErrorKind

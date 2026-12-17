@@ -1,5 +1,6 @@
 import { shell } from 'electron'
 import type { StarAnswer, StarResult, StarStatus } from '@shared/star'
+import { noteStarChanged } from '../gatewayGithub'
 import { alreadyStarred, shouldAsk, starRepository, starStatus } from '../starPrompt'
 import { store } from '../store'
 import type { Feature } from './types'
@@ -61,6 +62,8 @@ export const starRepoFeature: Feature = {
       const result = await starRepository((url) => shell.openExternal(url))
       // Opened but not starred (no GitHub CLI): they may still press the star on the page, so it is not asked again.
       patch({ status: 'starred' })
+      // Either way the gateway's record of their stars may be out of date: its models that ask for one check again next time.
+      noteStarChanged()
       return result
     })
   }
