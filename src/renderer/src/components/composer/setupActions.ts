@@ -30,6 +30,10 @@ export function useSetupAction(): (action: SetupAction, providerId: string | nul
         case 'get-local-model':
           setView('models')
           return
+        // A gateway model that asks for a star: starred through the GitHub CLI, or its page opens.
+        case 'star-repo':
+          void window.api.star.answer('star')
+          return
         case 'fix-key':
         case 'add-key':
         case 'open-settings':

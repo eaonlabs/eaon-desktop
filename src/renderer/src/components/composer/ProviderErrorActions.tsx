@@ -26,6 +26,12 @@ export function ProviderErrorActions({ issue, retryId }: { issue: ProviderIssue 
   const run = (): void => {
     if (action === 'retry') onRetry?.()
     else if (action === 'choose-model') openModelMenu()
+    // Stars it through the GitHub CLI and asks again; without the CLI its page opens to star there.
+    else if (action === 'star-repo')
+      void window.api.star.answer('star').then((result) => {
+        if (result?.starred) onRetry?.()
+        else notify('Star Eaon on the page that opened, then try again.')
+      })
     else if (action) runAction(action, issue?.providerId ?? null)
   }
   const showAction = action && (action !== 'retry' || onRetry)
