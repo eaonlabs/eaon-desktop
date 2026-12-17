@@ -11,10 +11,13 @@
  * didn't point them.
  *
  * A request to Eaon's gateway is signed here too, on every hop
- * (gatewaySignature.ts).
+ * (gatewaySignature.ts), and carries the person's GitHub pass once they have
+ * one; a model there that asks for GitHub gets a sign-in and one more try
+ * (gatewayGithub.ts).
  */
 
 import { isGatewayRequest } from '../eaonAddress'
+import { currentPass, githubLinkUrl, githubPassHeaders, isGithubLink, linkGithub, needsGithub, worthLinking } from '../gatewayGithub'
 import { noteGatewayClock, signatureExpired, signedRequest } from '../gatewaySignature'
 
 /** Thrown when a provider tries to send the request, and so the key, to another site. */
@@ -63,9 +66,18 @@ export async function providerFetch(url: string | URL, init: RequestInit = {}): 
   let method = init.method ?? 'GET'
   let body = init.body
   let resigned = false
+  let signedIn = false
   for (let hops = 0; ; hops++) {
     const gateway = isGatewayRequest(target)
-    const signed = gateway ? await signedRequest(target, { method, body, headers: init.headers }) : null
+    let headers = init.headers
+    const sentPass = gateway ? currentPass() : ''
+    if (gateway) {
+      // The GitHub pass, when there is one, goes with every request to the gateway (it isn't part of the signature).
+      const withPass = new Headers(init.headers)
+      for (const [name, value] of Object.entries(githubPassHeaders())) withPass.set(name, value)
+      headers = withPass
+    }
+    const signed = gateway ? await signedRequest(target, { method, body, headers }) : null
     const response = await fetch(target, { ...init, method, body: signed ? signed.body : body, ...(signed ? { headers: signed.headers } : {}), redirect: 'manual' })
     if (gateway) {
       noteGatewayClock(response)
@@ -74,6 +86,21 @@ export async function providerFetch(url: string | URL, init: RequestInit = {}): 
         resigned = true
         await response.body?.cancel().catch(() => {})
         continue
+      }
+      // A model that asks for GitHub (or a star given since the last sign-in): sign in, then once more.
+      const why = signedIn || isGithubLink(target) ? null : await needsGithub(response)
+      const linkUrl = why ? githubLinkUrl(target) : null
+      if (why && linkUrl) {
+        // Another request signed in while this one was out: its pass is enough.
+        const fresher = currentPass() !== sentPass
+        if (fresher || worthLinking(why)) {
+          signedIn = true
+          const outcome = fresher ? { ok: true } : await linkGithub(linkUrl, (url, request) => providerFetch(url, request))
+          if (outcome.ok) {
+            await response.body?.cancel().catch(() => {})
+            continue
+          }
+        }
       }
     }
     if (fromLocalGateway(target, response)) {

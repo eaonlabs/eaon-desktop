@@ -589,6 +589,8 @@ export function actionLabel(action: string): string {
       return 'Choose a model'
     case 'retry':
       return 'Try again'
+    case 'star-repo':
+      return 'Star on GitHub'
     default:
       return 'Fix'
   }

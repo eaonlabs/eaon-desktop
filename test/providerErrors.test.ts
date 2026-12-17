@@ -391,3 +391,34 @@ test('a rate limit from Eaon’s gateway says its own reason; a day’s limit sa
   assert.match(classifyProviderError(refused('Rate limit reached', 20_000), other).message, /Try again in 20 s\./)
   assert.match(classifyProviderError(refused('Rate limit reached', 20 * 60_000), other).message, /Try again in 20 min\./)
 })
+
+test('a gateway model that asks for GitHub says what it wants: a star, a sign-in, an older account, its own day', () => {
+  const lite = like({ id: 'eaon-gateway', name: 'Eaon Lite', auth: 'none', baseUrl: 'https://gateway.eaon.dev/v1' })
+  const said = (status: number, code: string, message: string, retryAfterMs?: number): ProviderHttpError =>
+    new ProviderHttpError(status, `${status}: ${JSON.stringify({ error: { message, type: 'permission_error', param: null, code } })}`, retryAfterMs)
+
+  const star = classifyProviderError(said(403, 'star_required', 'Claude Sonnet 5.5 is for people who starred eaonlabs/eaon-desktop on GitHub. Star it, then try again.'), lite)
+  assert.equal(star.action, 'star-repo')
+  assert.equal(star.message, 'Claude Sonnet 5.5 is for people who starred eaonlabs/eaon-desktop on GitHub. Star it, then try again.')
+  assert.equal(star.kind, 'other', 'one model asking for a star doesn’t mark all of Eaon Lite as needing attention')
+
+  const signIn = classifyProviderError(said(403, 'github_required', 'Claude Sonnet 5.5 needs a GitHub account. Sign in to GitHub in Eaon, then try again.'), lite)
+  assert.equal(signIn.action, 'retry')
+  assert.match(signIn.message, /GitHub CLI \(gh auth login\)/)
+
+  const young = classifyProviderError(said(403, 'github_account_too_new', 'Claude Sonnet 5.5 needs a GitHub account at least 30 days old.'), lite)
+  assert.equal(young.action, 'choose-model')
+  assert.equal(young.message, 'Claude Sonnet 5.5 needs a GitHub account at least 30 days old. Choose another model for now.')
+
+  const blocked = classifyProviderError(said(403, 'github_blocked', "This GitHub account can't use Eaon's models."), lite)
+  assert.equal(blocked.message, 'Your GitHub account can’t use Eaon Lite. Choose another model.')
+
+  // A model's own day is its own, not "Eaon Lite's free requests on this network".
+  const day = classifyProviderError(said(429, 'model_daily_limit', "You've used today's 40 requests for Claude Sonnet 5.5. More in 6 h.", 6 * 3_600_000), lite)
+  assert.equal(day.kind, 'rate-limit')
+  assert.equal(day.message, "You've used today's 40 requests for Claude Sonnet 5.5. More in 6 h. Choose another model to keep going.")
+  assert.equal(day.retryAfterMs, 6 * 3_600_000)
+
+  // Anyone else's 403 is as before.
+  assert.equal(classifyProviderError(said(403, 'star_required', 'nope'), like()).action, 'fix-key')
+})
