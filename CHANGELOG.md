@@ -5,6 +5,9 @@ All notable changes to Eaon are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Fixed
+- **The call card's main button can be read again.** When a call from the ADE couldn't start, its Voice settings (or Call again) button was a white pill with a label you could barely see, because with See-through on the label took a see-through tint for its colour. The label is now the page's own solid colour: dark on the white pill, white on the dark pill in the light theme.
+
 ## [2026.8.0-beta.1] — 2026-12-14
 
 A beta, for those who turned on beta updates (Settings → General → Beta updates).

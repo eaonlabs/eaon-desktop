@@ -342,7 +342,9 @@ body[data-reduce-motion='on'] .ide-call-mark__bars i {
   padding: 0 12px;
   border-radius: var(--r-pill);
   background: var(--fg);
-  color: var(--surface-3);
+  /* The page's own colour, solid in every theme. A surface token turns into
+     a faint tint under See-through, and the label all but vanished. */
+  color: var(--bg);
   font-size: 13px;
   font-weight: 550;
 }
