@@ -5,6 +5,9 @@ All notable changes to Eaon are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Added
+- Atlara added to the CLI's provider directory (Inference hosts).
+
 ### Fixed
 - **The call card's main button can be read again.** When a call from the ADE couldn't start, its Voice settings (or Call again) button was a white pill with a label you could barely see, because with See-through on the label took a see-through tint for its colour. The label is now the page's own solid colour: dark on the white pill, white on the dark pill in the light theme.
 
