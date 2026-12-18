@@ -5183,6 +5183,60 @@ body[data-reduce-motion='on'] .wui-plot--empty {
   flex: none;
 }
 
+/* A card about an app (show_ui's app): its logo on a tile, from Eaon's own
+   set, and its title over what it is about. An ask for access is that and a
+   button, in one row with the button at the end; a narrow thread puts the
+   button under it. */
+.wui__logo {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 9%, transparent);
+}
+.wui__head:has(> .wui__logo) {
+  gap: 12px;
+}
+.wui__head:has(> .wui__logo) .wui__names {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+}
+.wui[data-inline] > .wui__head {
+  flex-wrap: wrap;
+}
+.wui[data-inline] > .wui__head .wcard-actions {
+  flex: none;
+  margin: 0 0 0 auto;
+}
+.wconnect-ask {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.wconnect-ask__error {
+  font-size: 12.5px;
+  color: var(--danger);
+}
+.wconnect-ask__cancel {
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+.wconnect-ask__cancel:hover {
+  color: var(--text);
+}
+.wbtn[data-busy],
+.wbtn--granted {
+  cursor: default;
+}
+.wbtn[data-busy] {
+  color: var(--text-2);
+}
+
 /* A pill: a change, a status. Tinted with its tone. */
 .wui-pill {
   display: inline-flex;
