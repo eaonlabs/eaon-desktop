@@ -297,11 +297,11 @@ const LOOKS: Record<LiveWallpaperId, { light: Look; dark: Look }> = {
 }
 
 /** The water at a quarter of the size: it is a gradient, and nobody can tell it was drawn small. */
-function waterOf(look: Look, w: number, h: number): HTMLCanvasElement {
+function waterOf(look: Look, w: number, h: number, cpu = false): HTMLCanvasElement {
   const canvas = document.createElement('canvas')
   canvas.width = Math.max(1, Math.round(w / 4))
   canvas.height = Math.max(1, Math.round(h / 4))
-  const ctx = canvas.getContext('2d')
+  const ctx = canvas.getContext('2d', cpu ? { willReadFrequently: true } : undefined)
   if (!ctx) return canvas
   const fall = ctx.createLinearGradient(0, 0, 0, canvas.height)
   for (const [at, colour] of look.water) fall.addColorStop(at, colour)
@@ -340,7 +340,11 @@ function gridOf(cols: number, rows: number, cell: number): { lines: Path2D; dots
 /** Tiles drawn once and stamped: a tile's colour, its character and the character's colour. */
 class Sprites {
   private cache = new Map<string, HTMLCanvasElement>()
-  constructor(private cell: number) {}
+  /** `cpu`: kept off the GPU, for a copy that is read back (LiveWallpaper.still). */
+  constructor(
+    private cell: number,
+    private cpu = false
+  ) {}
 
   get(fill: string, ink: string, glyph: string): HTMLCanvasElement {
     const key = `${fill}\u0000${ink}\u0000${glyph}`
@@ -352,7 +356,7 @@ class Sprites {
     sprite = document.createElement('canvas')
     sprite.width = size
     sprite.height = size
-    const ctx = sprite.getContext('2d')
+    const ctx = sprite.getContext('2d', this.cpu ? { willReadFrequently: true } : undefined)
     if (ctx) {
       const gap = Math.max(1, this.cell / 11)
       if (fill !== CLEAR) {
@@ -429,9 +433,19 @@ function paint(ctx: CanvasRenderingContext2D, sea: Sea, look: Look, water: HTMLC
   ctx.globalAlpha = 1
 }
 
+/** How wide the small copy for reading colours is, in pixels: enough to tell how bright it is behind the text. */
+const STILL_WIDTH = 320
+
 export interface LiveWallpaper {
   /** What to show: a canvas the display's size in points (at `scale` pixels a point), drawn over and over while it plays. */
   canvas: HTMLCanvasElement
+  /**
+   * The frame it's on, drawn again small on a canvas kept on the CPU, for
+   * reading its colours. `canvas` is the GPU's: reading it back waits for the
+   * GPU, which with liquid glass over a moving wallpaper held the window still
+   * for a third of a second every time the text's legibility was checked.
+   */
+  still(): HTMLCanvasElement
   /** Plays, or holds still on the frame it's on. */
   setPlaying(on: boolean): void
   stop(): void
@@ -461,6 +475,30 @@ export function startLiveWallpaper(id: LiveWallpaperId, width: number, height: n
   sea.step(0.5)
   draw()
 
+  // The small copy, set up the first time it's asked for, every canvas it is drawn from kept on the CPU
+  // too. Its tiles are too small for characters, which a reading of how bright it is can do without, and
+  // it has no grid: a line a pixel wide there would cover half of it, where on screen the faint grid is
+  // a few hundredths of the water.
+  let small: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D | null; water: HTMLCanvasElement; grid: { lines: Path2D; dots: Path2D }; sprites: Sprites; cell: number } | null = null
+  const still = (): HTMLCanvasElement => {
+    if (!small) {
+      const k = Math.min(1, STILL_WIDTH / canvas.width)
+      const copy = document.createElement('canvas')
+      copy.width = Math.max(1, Math.round(canvas.width * k))
+      copy.height = Math.max(1, Math.round(canvas.height * k))
+      small = {
+        canvas: copy,
+        ctx: copy.getContext('2d', { willReadFrequently: true }),
+        water: waterOf(look, copy.width, copy.height, true),
+        grid: { lines: new Path2D(), dots: new Path2D() },
+        sprites: new Sprites(cell * k, true),
+        cell: cell * k
+      }
+    }
+    if (small.ctx) paint(small.ctx, sea, look, small.water, small.grid, small.sprites, small.cell)
+    return small.canvas
+  }
+
   let playing = false
   let handle = 0
   let last = 0
@@ -477,6 +515,7 @@ export function startLiveWallpaper(id: LiveWallpaperId, width: number, height: n
   }
   return {
     canvas,
+    still,
     setPlaying(on) {
       if (on === playing) return
       playing = on

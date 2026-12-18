@@ -179,13 +179,29 @@ function bake(plate: HTMLCanvasElement, adjust: Adjustment, displayWidth: number
   return out
 }
 
+/**
+ * One pixel to paint a colour on and read it back, kept on the CPU. A canvas
+ * of the GPU's has to wait for the GPU to catch up before a pixel can be read,
+ * and with a live wallpaper moving under the glass that was most of a second,
+ * every two seconds: the window froze, and a page opening then stopped half drawn.
+ */
+let pixel: CanvasRenderingContext2D | null | undefined
+
 /** A CSS colour as the browser paints it, sRGB 0–255, whatever form the theme wrote it in. */
 function colourOf(css: string): Rgb | null {
-  const ctx = document.createElement('canvas').getContext('2d')
-  if (!ctx) return null
-  ctx.fillStyle = css
-  ctx.fillRect(0, 0, 1, 1)
-  const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data
+  if (pixel === undefined) {
+    const canvas = document.createElement('canvas')
+    canvas.width = 1
+    canvas.height = 1
+    pixel = canvas.getContext('2d', { willReadFrequently: true })
+  }
+  if (!pixel) return null
+  pixel.clearRect(0, 0, 1, 1)
+  // A colour it can't read leaves the last one standing: start from black, as a new canvas does.
+  pixel.fillStyle = '#000'
+  pixel.fillStyle = css
+  pixel.fillRect(0, 0, 1, 1)
+  const [r, g, b] = pixel.getImageData(0, 0, 1, 1).data
   return [r, g, b]
 }
 
@@ -445,7 +461,7 @@ export function SeeThrough(): JSX.Element | null {
       return
     }
     // A live wallpaper is characters on purpose, as a style is: toned, never softened.
-    const next = readable ? adjustmentFor(base, light, display.width, style === 'photo' && !scene, blur) : blur > 0 ? { ...UNADJUSTED, blur } : UNADJUSTED
+    const next = readable ? adjustmentFor(scene ? scene.still() : base, light, display.width, style === 'photo' && !scene, blur) : blur > 0 ? { ...UNADJUSTED, blur } : UNADJUSTED
     setAdjust(next)
     if (moving) {
       base.style.filter = next === UNADJUSTED ? '' : filterOf(next)
@@ -513,7 +529,8 @@ export function SeeThrough(): JSX.Element | null {
     const measure = (): void => {
       const colours = themeColours()
       // A video's (or a live wallpaper's) adjustment is a filter over it, not in its frames: measured with it applied.
-      const picture = sampleOf(plate, moving ? adjust : UNADJUSTED, display?.width)
+      // A live wallpaper is read from its small copy on the CPU (LiveWallpaper.still): reading its own canvas waits on the GPU.
+      const picture = sampleOf(scene ? scene.still() : plate, moving ? adjust : UNADJUSTED, display?.width)
       setLegible(
         colours && picture
           ? legibleWash(
@@ -536,7 +553,7 @@ export function SeeThrough(): JSX.Element | null {
       if (timer !== undefined) window.clearInterval(timer)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, plate, moving, tint, light, adjust, readable, display])
+  }, [ready, plate, scene, moving, tint, light, adjust, readable, display])
 
   // An entry animation that keeps its last frame (`both`, `forwards`) leaves
   // its element with a live opacity or transform effect, and Chromium makes
