@@ -73,6 +73,10 @@ const blurOf = (setting: number | undefined): number => Math.round((Math.min(100
 /** A setting dragged along a slider redraws the picture once it comes to rest, not at every step. */
 const SETTLE_MS = 160
 
+/** No picture back from main: asked for again after this long, twice as long each time after, up to the most. */
+const ASK_AGAIN_MS = 2000
+const MOST_ASK_AGAIN_MS = 30_000
+
 type Plate = HTMLCanvasElement | HTMLVideoElement
 
 /**
@@ -310,15 +314,30 @@ export function SeeThrough(): JSX.Element | null {
   useEffect(() => {
     if (!on || video || liveId || displayId === undefined) return
     let live = true
-    // No picture back (main couldn't make one just then) leaves the one up as it is: dropping it
-    // only had the same picture come back as new on the next ask, and drawn all over again.
+    let again: number | undefined
+    let wait = ASK_AGAIN_MS
+    // No picture back (macOS too busy to say which it is yet, or main couldn't make one just then)
+    // leaves the one up as it is: dropping it only had the same picture come back as new on the
+    // next ask, and drawn all over again. It is asked for again a little later, then less often,
+    // so it comes as soon as it can without waiting for the window to come forward.
     const load = (): void => {
-      void window.api.wallpaper.picture(displayId, light).then((url) => live && url && setPicture((current) => (current === url ? current : url)))
+      window.clearTimeout(again)
+      void window.api.wallpaper.picture(displayId, light).then((url) => {
+        if (!live) return
+        if (url) {
+          wait = ASK_AGAIN_MS
+          setPicture((current) => (current === url ? current : url))
+          return
+        }
+        again = window.setTimeout(load, wait)
+        wait = Math.min(wait * 2, MOST_ASK_AGAIN_MS)
+      })
     }
     load()
     window.addEventListener('focus', load)
     return () => {
       live = false
+      window.clearTimeout(again)
       window.removeEventListener('focus', load)
     }
   }, [on, video, liveId, displayId, source, light])
