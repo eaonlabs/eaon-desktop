@@ -15,6 +15,7 @@
  * link, or starts signing the worker in to one of its apps.
  */
 
+import { pluginNamed } from './mcpCatalog'
 import { workerAppsEnabled } from './workerApps'
 
 export type CardTone = 'done' | 'action' | 'working' | 'failed' | 'info' | 'submitted'
@@ -29,6 +30,12 @@ export interface CardAction {
   browser?: boolean
   /** Starts the sign-in sheet for this linked app. */
   signIn?: string
+  /**
+   * Asks the user for a plugin the agent needs (a catalog id): connects it, or
+   * lets this worker use one that is connected. Eaon words the button itself,
+   * so what it grants is always what it says.
+   */
+  connect?: string
   primary?: boolean
 }
 
@@ -170,7 +177,14 @@ const rows = <T>(value: unknown, map: (row: Raw) => T | null): T[] =>
     .slice(0, MAX_ROWS)
 
 export function cardActions(value: unknown): CardAction[] | undefined {
-  const list = rows(value, (a): CardAction | null => {
+  // A bare string is a button that answers with its label: ["Yes", "Not now"].
+  const given = structured(value)
+  const shorthand = Array.isArray(given) ? given.map((a) => (typeof a === 'string' ? { label: a, reply: a } : a)) : given
+  const list = rows(shorthand, (a): CardAction | null => {
+    if (a.connect !== undefined) {
+      const plugin = pluginNamed(text(a.connect, 60))
+      return plugin ? { label: `Connect ${plugin.displayName}`, connect: plugin.id, ...(a.primary === false ? {} : { primary: true }) } : null
+    }
     const label = text(a.label, 40)
     if (!label) return null
     const action: CardAction = { label }
