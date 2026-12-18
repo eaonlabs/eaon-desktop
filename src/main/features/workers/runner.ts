@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { ChatMessage, GoalState, Provider, Settings, StreamEvent, StreamRequest, TokenUsage } from '@shared/types'
 import { clampEffort } from '@shared/effort'
-import { MAIN_THREAD, threadKey, type Worker, type WorkerMail, type WorkerRoutine, clipWords, type WorkerThread } from '@shared/workers'
+import { MAIN_THREAD, MID_TURN_NOTE, threadKey, type Worker, type WorkerMail, type WorkerRoutine, clipWords, type WorkerThread } from '@shared/workers'
 import { CHANNEL_LABEL, type GuestAccess } from '@shared/channels'
 import { handoffNote } from '@shared/chatHandoff'
 import type { Arrival, RunOptions, RunOutcome } from '../../agent/loop'
@@ -272,6 +272,36 @@ export interface TurnInput {
    * going until goal_complete, goal_blocked, a sleep or its limits.
    */
   goal?: GoalState | null
+  /**
+   * The user's messages to this thread that came in while the turn runs,
+   * taken from its inbox to be read at the turn's next step (Eaon's own loop;
+   * RunOptions.incoming). [] when none have.
+   */
+  takeMail?: () => WorkerMail[]
+  /**
+   * The reply was split around messages read mid-turn: `user` holds them,
+   * after `done`, and the rest of the reply goes into `next`. All three are
+   * in the thread already.
+   */
+  onSplit?: (done: ChatMessage, user: ChatMessage, next: ChatMessage) => void
+}
+
+/**
+ * Messages read mid-turn, as the thread keeps them: a turn's message
+ * (buildTurnMessage) under MID_TURN_NOTE, so the next turn's history reads
+ * as the model read them.
+ */
+export function midTurnMessage(mail: WorkerMail[], now: number): ChatMessage {
+  const user = buildTurnMessage(mail, null, now)
+  const text = user.parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('\n')
+  return { ...user, parts: [{ type: 'text', text: `${MID_TURN_NOTE}\n${text}` }] }
+}
+
+/** How messages read mid-turn reach the model within the turn: their text, and the files attached by path (a tool's result can't carry a picture). */
+export function midTurnText(user: ChatMessage, mail: WorkerMail[]): string {
+  const said = user.parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('\n')
+  const files = mail.flatMap((m) => m.files ?? [])
+  return `${said}${files.length > 0 ? `\nFiles they attached: ${files.join(', ')}` : ''}`
 }
 
 export interface TurnOutcome {
@@ -427,6 +457,29 @@ export async function runWorkerTurn(input: TurnInput): Promise<TurnOutcome> {
   const stallMs = input.stallMs ?? STALL_MS
   const dog = watchdog(input.signal, stallMs)
 
+  // Where the reply goes now. A message read mid-turn takes its place in the
+  // thread where it was read, and the rest of the reply follows it as a part
+  // of its own, so the thread (and the next turn's history) reads in order.
+  let reply = assistant
+  const messages = input.takeMail
+    ? (): Arrival[] => {
+        const mail = input.takeMail!()
+        if (mail.length === 0) return []
+        const now = Date.now()
+        const user = midTurnMessage(mail, now)
+        const next: ChatMessage = { id: randomUUID(), role: 'assistant', parts: [], createdAt: now + 1, ...(reply.model ? { model: reply.model } : {}) }
+        const done = reply
+        thread.messages.push(user, next)
+        reply = next
+        input.onSplit?.(done, user, next)
+        // It shows in the thread as the user's own message, so the reply needs no note for it.
+        return [{ text: midTurnText(user, mail) }]
+      }
+    : undefined
+  // One hook for the loop: answers and dismissals (input.incoming), then the user's plain messages.
+  const incoming =
+    input.incoming || messages ? (): Arrival[] => [...(input.incoming?.() ?? []), ...(messages?.() ?? [])] : undefined
+
   let outcome: RunOutcome
   try {
     outcome = input.signal.aborted
@@ -435,16 +488,18 @@ export async function runWorkerTurn(input: TurnInput): Promise<TurnOutcome> {
           request,
           (event) => {
             dog.alive()
-            applyStreamEvent(thread, event)
-            input.onEvent(event)
+            // The loop writes the whole turn to one id; after a split, the rest goes to the newest part.
+            const routed = reply !== assistant && event.messageId === assistant.id ? ({ ...event, messageId: reply.id } as StreamEvent) : event
+            applyStreamEvent(thread, routed)
+            input.onEvent(routed)
           },
           {
+            ...(incoming ? { incoming } : {}),
             signal: dog.signal,
             unattended: access,
             ...(input.allowOnce ? { allowOnce: input.allowOnce } : {}),
             ...(gate ? { toolGate: gate } : {}),
             ...(input.onToolRun ? { onToolRun: input.onToolRun } : {}),
-            ...(input.incoming ? { incoming: input.incoming } : {}),
             ...(input.origin ? { origin: input.origin } : {}),
             // Only a tool's own extra confirmation (computer use before each
             // click) reaches this. An autonomous worker was trusted to act;
@@ -459,7 +514,7 @@ export async function runWorkerTurn(input: TurnInput): Promise<TurnOutcome> {
   }
 
   const error = outcome.error ?? (dog.stalled() ? stallError(stallMs) : undefined)
-  if (error && !assistant.error) assistant.error = error
+  if (error && !reply.error) reply.error = error
   const cancelled = !error && (input.signal.aborted || outcome.cancelled === true)
   return {
     text: outcome.text,

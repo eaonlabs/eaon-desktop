@@ -71,7 +71,8 @@ import {
   type WorkerDelegation,
   type WorkerControl,
   type WorkerPlace,
-  normalizeControl
+  normalizeControl,
+  readsMidTurn
 } from '@shared/workers'
 import type { GuestAccess } from '@shared/channels'
 import type { ToolGate, TurnOrigin } from '../../agent/policy'
@@ -153,8 +154,9 @@ export interface TransferWatch {
  * one timer is armed for the soonest heartbeat and a 30-second tick (plus a
  * resume hook in the service) re-checks everything, because timers alone do
  * not survive sleep. At most `concurrency` turns run at once, oldest-waiting
- * first, and a worker never runs two turns at once — mail that arrives
- * mid-turn waits in its inbox for the next one.
+ * first, and a worker never runs two turns at once. The user's own message
+ * that arrives mid-turn is read by that turn at its next step (readsMidTurn);
+ * other mail waits in its inbox for the next turn.
  *
  * Wake-ups the worker caused itself (heartbeats, a colleague's mail) are
  * budgeted per hour so two workers cannot talk each other into a loop that
@@ -323,7 +325,10 @@ interface Running {
   threadId: string
   execution: WorkerExecution
   controller: AbortController
+  /** The reply the turn started, as the agent loop knows it (goal pauses, spending checks): it stays put. */
   messageId: string
+  /** The part of the reply being written now: the same message, or the newest part after a message read mid-turn. */
+  reply: ChatMessage
   /** The turn ran in goal mode, for the worker's goal run. */
   goalTurn: boolean
   /** What woke this turn, for observers. */
@@ -960,7 +965,7 @@ export class WorkersEngine {
       const worker = this.find(run.workerId)
       const thread = this.threads.get(threadKey(run.workerId, run.threadId))
       if (thread) {
-        sealInterrupted(thread.messages.find((m) => m.id === run.messageId))
+        sealInterrupted(thread.messages.find((m) => m.id === run.reply.id))
         this.deps.saveThread(thread)
       }
       this.runs.update(run.execution, {
@@ -3954,6 +3959,39 @@ export class WorkersEngine {
     if (worker.status === 'asleep') worker.status = 'idle'
   }
 
+  /**
+   * The user's plain messages that came into a running turn's thread, for
+   * the turn to read at its next step rather than after it (readsMidTurn).
+   * Anything else waits in the inbox for a turn of its own, as does what the
+   * turn ends without taking.
+   */
+  private takeMidTurn(run: Running): WorkerMail[] {
+    if (this.disposed || run.controller.signal.aborted || this.running.get(slotKey(run.workerId, run.threadId)) !== run) return []
+    const worker = this.find(run.workerId)
+    const slot = worker ? this.slot(worker, run.threadId) : null
+    if (!worker || !slot || worker.paused) return []
+    const taken = slot.inbox.filter((mail) => readsMidTurn(mail, worker.engine))
+    if (taken.length === 0) return []
+    slot.inbox = slot.inbox.filter((mail) => !taken.includes(mail))
+    run.mail.push(...taken)
+    run.fromUser = true
+    // The user is waiting on this reply now, as on one their message started.
+    run.userTriggered = true
+    return taken
+  }
+
+  /** A message read mid-turn went into the thread, and the rest of the reply after it (runner.ts takeMail). */
+  private split(run: Running, done: ChatMessage, user: ChatMessage, next: ChatMessage): void {
+    run.reply = next
+    const worker = this.find(run.workerId)
+    const slot = worker ? this.slot(worker, run.threadId) : null
+    if (slot) slot.runningMessageId = next.id
+    for (const message of [done, user, next]) this.deps.onMessage?.(run.workerId, clone(message), run.threadId)
+    const thread = this.threads.get(threadKey(run.workerId, run.threadId))
+    if (thread) this.deps.saveThread(thread)
+    this.commit()
+  }
+
   /** A unique folder for a new worker under `<Work folder>/Workers/`. */
   private folderFor(name: string): string {
     const settings = this.deps.getSettings()
@@ -4138,6 +4176,7 @@ export class WorkersEngine {
       execution,
       controller: new AbortController(),
       messageId: assistant.id,
+      reply: assistant,
       goalTurn: goalRun !== null,
       mail,
       guestCap: cap,
@@ -4220,7 +4259,10 @@ export class WorkersEngine {
       onToolRun: (_name, mutating) => {
         if (mutating && !execution.sideEffects) this.runs.update(execution, { sideEffects: true })
       },
+      // Answers and dismissals ride on the reply (takeIncoming); the user's plain messages go into the thread where read (takeMidTurn).
       incoming: () => this.takeIncoming(run),
+      takeMail: () => this.takeMidTurn(run),
+      onSplit: (done, user, next) => this.split(run, done, user, next),
       onEvent: (event) => {
         if (event.type === 'goal' && isMain) this.goalProgress(snapshot.id, event.goal)
         if (event.type === 'usage') this.runs.addUsage(execution, event.usage)
@@ -4228,7 +4270,8 @@ export class WorkersEngine {
       }
     })
       .catch((error): TurnOutcome => ({ text: '', error: errorText(error), cancelled: false }))
-      .then((outcome) => this.finish(run, assistant, outcome))
+      // The reply's last part: what it ended on, after any message it read mid-turn.
+      .then((outcome) => this.finish(run, run.reply, outcome))
       .catch((error) => console.error('[workers] failed to record a turn:', error))
       .finally(() => {
         this.inflight.delete(work)
