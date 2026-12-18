@@ -3,6 +3,7 @@ import { Bot, Brain, Check, ChevronRight, Eye, FolderSearch, Globe, Hammer, Moni
 import type { ChatToolPart, TodoItem } from '@shared/types'
 import { Markdown } from '../agent/Markdown'
 import { describeToolPart, ToolCall } from '../agent/ToolCall'
+import { CommandTransit } from '../agent/StepCards'
 import { isGitHubCommand } from '../agent/githubLink'
 import { Octicon } from '../pullRequests/octicons'
 import { DiffStat } from '../chatCode/diff/DiffCard'
@@ -70,6 +71,9 @@ export const ToolRun = memo(function ToolRun({ parts }: { parts: ChatToolPart[] 
   const apps: PluginApp[] = running ? (runningApp ? [runningApp] : []) : summary.apps
   // Plugin calls with no app to show (looking the plugins up) get the plugin mark, not a wrench.
   const plugged = running ? Boolean(running.plugin?.length) : calls.every((c) => c.plugin && c.plugin.length > 0)
+  // The run's latest command: one carrying something (an install, a download) shows its trip under
+  // the folded line, so it is followed without opening the steps; open, its own card shows it.
+  const command = useMemo(() => [...parts].reverse().find((p) => p.name === 'run_command') ?? null, [parts])
   return (
     <div className="wl" data-open={open || undefined}>
       <button type="button" className="wl-row" aria-expanded={open} onClick={() => setOpen(!open)} title={open ? 'Hide the steps' : 'Show the steps'}>
@@ -93,6 +97,7 @@ export const ToolRun = memo(function ToolRun({ parts }: { parts: ChatToolPart[] 
         {!running && summary.failed === 0 && summary.skipped === 0 && <Check size={14} strokeWidth={2.2} className="wl-row__done" aria-label="Done" />}
         <ChevronRight size={14} strokeWidth={2} className="wl-row__chev" aria-hidden />
       </button>
+      {!open && <CommandTransit part={command} />}
       {open && (
         <div className="wl__calls">
           {parts.map((part) => (
