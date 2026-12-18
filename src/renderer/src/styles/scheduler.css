@@ -378,9 +378,9 @@
   color: var(--danger);
 }
 
-/* The modal sits on --surface-3, which is also the resting fill of selects,
-   segments and buttons — so inside the form they take the input look
-   instead, or they would vanish into the sheet. */
+/* The modal sits on --surface-3, which is also the resting fill of selects
+   and buttons — so inside the form they take the input look instead, or
+   they would vanish into the sheet. */
 .sched-form .select,
 .sched-form__btn {
   background: var(--sunken);
@@ -390,16 +390,6 @@
 .sched-form .select[data-open='true'],
 .sched-form__btn:hover:not(:disabled) {
   background: var(--hover-strong);
-}
-.sched-form .segment {
-  padding: 2px;
-  border-radius: calc(var(--r-sm) + 2px);
-  background: var(--sunken);
-  border: 1px solid var(--border);
-}
-.sched-form .segment__item[data-active='true'] {
-  background: var(--surface-4);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
 }
 .sched-seg {
   display: inline-flex;
