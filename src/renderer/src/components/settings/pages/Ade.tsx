@@ -363,6 +363,7 @@ function LookSection(): JSX.Element {
   const engine = useApp((s) => s.settings?.ade.engine ?? 'xterm')
   const confirmClose = useApp((s) => s.settings?.ade.confirmClose ?? true)
   const agentRow = useApp((s) => s.settings?.ade.agentRow ?? false)
+  const progressCards = useApp((s) => s.settings?.ade.progressCards ?? true)
   const patchSettings = useApp((s) => s.patchSettings)
   return (
     <Section label="Look">
@@ -401,6 +402,12 @@ function LookSection(): JSX.Element {
           description="When an agent or another program is still running in a terminal, closing it asks first, since closing ends it. A shell at its prompt closes straight away."
         >
           <Switch label="Ask before closing a busy terminal" checked={confirmClose} onChange={(next) => void patchSettings({ ade: { confirmClose: next } })} />
+        </Row>
+        <Row
+          title="Progress cards"
+          description="While a command carries something, like an install, a clone or a download, a card over its terminal shows from where to where, how far it has got and how long is left."
+        >
+          <Switch label="Progress cards" checked={progressCards} onChange={(next) => void patchSettings({ ade: { progressCards: next } })} />
         </Row>
       </Card>
     </Section>

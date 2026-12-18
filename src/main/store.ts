@@ -247,7 +247,8 @@ export const defaultSettings: Settings = {
     look: 'rounded',
     engine: 'xterm',
     confirmClose: true,
-    agentRow: false
+    agentRow: false,
+    progressCards: true
   },
   predict: {
     enabled: true,
