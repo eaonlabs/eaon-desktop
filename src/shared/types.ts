@@ -764,6 +764,12 @@ export interface Settings {
     /** How the terminals are drawn: `squared`, flat panes edge to edge in thin lines, or `rounded`, cards with title bars as before. */
     look: 'squared' | 'rounded'
     /**
+     * What runs the terminals: `xterm` (xterm.js, as always) or `ghostty`,
+     * Ghostty's own terminal core in WebAssembly (code/terminal/ghostty.ts).
+     * New terminals use it at once; open ones when Eaon next starts.
+     */
+    engine: 'xterm' | 'ghostty'
+    /**
      * Ask before closing a terminal with something still running in it (an
      * agent or another program), which closing ends. The ask's own
      * "Don't ask again" turns it off (code/terminal/CloseTerminal.tsx).

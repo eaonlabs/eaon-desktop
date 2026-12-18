@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import { app } from 'electron'
 import type { Feature } from './types'
@@ -44,6 +45,17 @@ import { keepAwakeFor } from './awake'
  */
 
 const LAYOUT_FILE = 'ade-terminals.json'
+
+/**
+ * The Ghostty engine's code (Settings → ADE → Engine): Ghostty's terminal
+ * core compiled to WebAssembly, which the window compiles once and runs
+ * (renderer code/terminal/ghostty.ts). It ships in the package rather than in
+ * the window's bundle, so windows that never use it never load it; and it is
+ * read when asked for, not kept here.
+ */
+function ghosttyEngine(): Promise<Uint8Array> {
+  return fs.promises.readFile(createRequire(import.meta.url).resolve('ghostty-web/ghostty-vt.wasm'))
+}
 
 /**
  * The other coding CLIs a pane recognises (agentSessions.ts), and how each is
@@ -857,6 +869,7 @@ export function createTerminals(options: TerminalsOptions = {}): Feature & {
         await refreshWindowsPath()
         return listAgents()
       })
+      ipcMain.handle('terminal:ghostty-engine', () => ghosttyEngine())
       // A session's worktree is deleted only once every shell in it is gone:
       // Windows won't delete a folder a process is in.
       onWorktreeRemoval((dir) => manager.closeIn(dir))

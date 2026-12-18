@@ -336,6 +336,17 @@ body[data-term-resizing] .term-pane {
   position: relative;
   z-index: 1;
 }
+/* The Ghostty engine (code/terminal/ghostty.ts): a canvas over the scene, in a
+   wrapper that is itself the editable element taking the keyboard, so it
+   shows neither a focus ring nor a caret of its own. */
+.term-wrapper--ghostty {
+  outline: none;
+  caret-color: transparent;
+}
+.term-ghostty-screen {
+  position: relative;
+  z-index: 1;
+}
 .term-pane .xterm {
   height: 100%;
 }

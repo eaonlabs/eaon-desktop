@@ -52,6 +52,7 @@
     "baileys": "7.0.0-rc14",
     "betterwright": "2.8.8",
     "electron-updater": "^6.3.9",
+    "ghostty-web": "0.4.0",
     "node-pty": "^1.1.0",
     "opus-decoder": "0.7.12",
     "postal-mime": "^4.2.0",

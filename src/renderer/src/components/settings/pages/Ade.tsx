@@ -360,6 +360,7 @@ function AdeTabSection(): JSX.Element {
 /** How the terminals are drawn: squared (the default) or as rounded cards; and whether closing a busy one asks first. */
 function LookSection(): JSX.Element {
   const look = useApp((s) => s.settings?.ade.look ?? 'rounded')
+  const engine = useApp((s) => s.settings?.ade.engine ?? 'xterm')
   const confirmClose = useApp((s) => s.settings?.ade.confirmClose ?? true)
   const agentRow = useApp((s) => s.settings?.ade.agentRow ?? false)
   const patchSettings = useApp((s) => s.patchSettings)
@@ -374,6 +375,19 @@ function LookSection(): JSX.Element {
               { value: 'rounded', label: 'Rounded' }
             ]}
             onChange={(next) => void patchSettings({ ade: { look: next } })}
+          />
+        </Row>
+        <Row
+          title="Terminal engine"
+          description="Ghostty runs your terminals on Ghostty's own terminal core. It draws only when something changes, and a full terminal uses about half the memory, keeping about 5,000 lines of scrollback where xterm.js keeps 10,000. New terminals use it straight away; open ones switch when Eaon next starts."
+        >
+          <Segmented
+            value={engine}
+            options={[
+              { value: 'xterm', label: 'xterm.js' },
+              { value: 'ghostty', label: 'Ghostty (beta)' }
+            ]}
+            onChange={(next) => void patchSettings({ ade: { engine: next } })}
           />
         </Row>
         <Row

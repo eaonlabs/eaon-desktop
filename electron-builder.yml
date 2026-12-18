@@ -27,6 +27,9 @@ files:
   # The Agent SDK's own copies of Claude Code: Eaon's Claude engine runs the
   # user's install (engines/claude), never one of its own.
   - '!**/node_modules/@anthropic-ai/claude-agent-sdk-*/**'
+  # ghostty-web's JavaScript is bundled into the window; only its WebAssembly
+  # is read from the package, by main (features/terminals.ts ghosttyEngine).
+  - '!**/node_modules/ghostty-web/dist/**'
 # Electron fuses, flipped in the binary at package time. Without them a local
 # process can run any script under Eaon's signature (NODE_OPTIONS, --inspect)
 # and inherit what macOS has granted Eaon: the microphone, Accessibility and
