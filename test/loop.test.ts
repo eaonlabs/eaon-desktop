@@ -1067,3 +1067,58 @@ test('what reaches the agent mid-turn rides on the step’s last result, and a r
   assert.deepEqual(notices, [porto.note, friday.note], 'each arrival is said in the reply')
   assert.equal(arrivals.length, 0)
 })
+
+test('a message the user sends mid-turn is read at the next step, after the last tool result', async () => {
+  const req = request()
+  writeFileSync(join(req.cwd!, 'fence.txt'), 'paint: red')
+  const incoming: { text: string }[] = []
+  const { server, requests } = await setup((_b, i) => {
+    if (i === 0) {
+      // The user writes while the model is answering with its call.
+      incoming.push({ text: '[The user sent this while you were working] make it blue' })
+      return toolCall('read_file', { path: 'fence.txt' })
+    }
+    return say('Blue it is.')
+  })
+  const outcome = await runAgent(req, () => {}, { incoming: () => incoming.splice(0) })
+  server.close()
+  assert.equal(outcome.error, undefined)
+  assert.equal(requests.length, 2, 'read in the same turn, with no request of its own')
+  const last = (requests[1] as unknown as Body).messages.at(-1)
+  assert.equal(last?.role, 'tool')
+  assert.match(JSON.stringify(last?.content), /paint: red[\s\S]*make it blue/, 'after what the tool returned')
+  assert.equal(outcome.answer, 'Blue it is.')
+})
+
+test('a message sent while the reply writes its last words keeps the reply going', async () => {
+  const incoming: { text: string }[] = []
+  const { server, requests } = await setup((_b, i) => {
+    if (i === 0) {
+      incoming.push({ text: 'also, say hi to Sam' })
+      return say('Done.')
+    }
+    return say('Hi Sam!')
+  })
+  const outcome = await runAgent(request(), () => {}, { incoming: () => incoming.splice(0) })
+  server.close()
+  assert.equal(requests.length, 2)
+  const last = (requests[1] as unknown as Body).messages.at(-1)
+  assert.equal(last?.role, 'user')
+  assert.match(JSON.stringify(last?.content), /also, say hi to Sam/)
+  assert.equal(outcome.answer, 'Hi Sam!')
+})
+
+test('with nothing sent mid-turn, the turn asks and ends as it always has', async () => {
+  let asked = 0
+  const { server, requests } = await setup(() => say('Done.'))
+  const outcome = await runAgent(request(), () => {}, {
+    incoming: () => {
+      asked++
+      return []
+    }
+  })
+  server.close()
+  assert.equal(requests.length, 1)
+  assert.equal(asked, 1, 'asked once, before it would end')
+  assert.equal(outcome.answer, 'Done.')
+})

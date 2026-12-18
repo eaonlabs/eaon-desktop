@@ -245,10 +245,14 @@ export function timeLeft(until: number, now = Date.now()): string {
 
 /* ---------------------------------------------------------------- the loop */
 
-/** Something that reached a running agent (`RunOptions.incoming`): what the model reads, and the line the reply shows for it. */
+/**
+ * Something that reached a running agent (`RunOptions.incoming`): what the
+ * model reads, and the line the reply shows for it. A message the thread
+ * shows on its own (one the user sent mid-turn) needs no line.
+ */
 export interface Arrival {
   text: string
-  note: string
+  note?: string
 }
 
 /** How arrivals read to the model when they ride on a tool's result: plainly not part of that result. */
@@ -725,7 +729,7 @@ export async function runLoop(params: LoopParams): Promise<LoopOutcome> {
     if (result.calls.length === 0 && params.depth === 0 && !signal.aborted) {
       const arrived = params.incoming?.() ?? []
       if (arrived.length > 0) {
-        for (const a of arrived) note(a.note)
+        for (const a of arrived) if (a.note) note(a.note)
         messages.push({ role: 'user', text: arrived.map((a) => a.text).join('\n') })
         continue
       }
@@ -818,7 +822,7 @@ export async function runLoop(params: LoopParams): Promise<LoopOutcome> {
     if (params.depth === 0 && results.length > 0) {
       const arrived = params.incoming?.() ?? []
       if (arrived.length > 0) {
-        for (const a of arrived) note(a.note)
+        for (const a of arrived) if (a.note) note(a.note)
         const last = results[results.length - 1]
         results[results.length - 1] = { ...last, output: `${last.output}\n\n${arrivalText(arrived)}` }
       }
