@@ -147,7 +147,7 @@ async function previewOf(path: string): Promise<string | null> {
  * The picture behind the window on `display`: the user's own when they chose
  * one, one of Eaon's in the version for the theme, or the desktop's. When the
  * desktop's can't be read, Eaon's first stands in rather than nothing (see
- * desktopPicture).
+ * desktopPicture); while the OS hasn't said which it is, nothing does.
  */
 async function wallpaperPath(display: Display, light: boolean): Promise<string | null> {
   const see = store.getSettings().appearance.seeThrough
@@ -161,50 +161,76 @@ async function wallpaperPath(display: Display, light: boolean): Promise<string |
   // A live one is drawn by the page as it plays: there is no picture of it to make.
   if (source === 'eaon') return liveWallpaperOf(see.wallpaper) ? null : join(eaonDir(), wallpaperFile(see.wallpaper, light))
   const desktop = await desktopPicture(display)
-  return desktop.readable ? desktop.path : join(eaonDir(), wallpaperFile(undefined, light))
+  if (desktop.readable) return desktop.path
+  // The OS hasn't said yet (a Mac too busy to answer since Eaon started): no
+  // picture this time, and the page asks again. Eaon's stood in here, and a
+  // busy Mac put it behind the app as if the desktop's picture were gone.
+  if (!desktop.answered) return null
+  return join(eaonDir(), wallpaperFile(undefined, light))
 }
 
 /**
- * The file the OS says the desktop on `display` shows, and whether it can be
- * read. It can name a file that is gone: a live wallpaper app (a video drawn
- * over the desktop) leaves the name of an old frame behind, and a picture
- * set from Downloads can be moved or deleted while the desktop keeps showing
- * its own copy. Or it names none (Linux).
+ * The OS answered, and named no picture for the display: Linux, or a desktop
+ * with none set. A busy Mac can answer so too while its desktop shows a
+ * picture as ever, so one heard before stands (desktopPath).
  */
-async function desktopPicture(display: Display): Promise<{ path: string | null; readable: boolean }> {
-  const path = await desktopPath(display).catch(() => null)
-  if (!path) return { path: null, readable: false }
+class NoPicture extends Error {
+  constructor() {
+    super('The OS names no picture for this display')
+  }
+}
+
+/**
+ * The file the OS says the desktop on `display` shows, whether it can be
+ * read, and whether the OS has said at all. It can name a file that is gone:
+ * a live wallpaper app (a video drawn over the desktop) leaves the name of an
+ * old frame behind, and a picture set from Downloads can be moved or deleted
+ * while the desktop keeps showing its own copy. Or it names none (Linux).
+ */
+async function desktopPicture(display: Display): Promise<{ path: string | null; readable: boolean; answered: boolean }> {
+  let path: string
+  try {
+    path = await desktopPath(display)
+  } catch (error) {
+    // Naming no picture is an answer; running out of time is not.
+    return { path: null, readable: false, answered: error instanceof NoPicture }
+  }
   const readable = await access(path, constants.R_OK).then(
     () => true,
     () => false
   )
-  return { path, readable }
+  return { path, readable, answered: true }
 }
 
 /**
- * The picture on `display`, or null when the OS won't say. Every window asks
- * again each time it comes forward, and an ask that fails (osascript out of
- * time on a busy machine) says nothing about the wallpaper: the last answer
- * for the display stands rather than Eaon's stepping in, which put Eaon's
- * picture behind the app until the next ask came back with the desktop's.
+ * The picture on `display`. Every window asks again each time it comes
+ * forward, and an ask that fails (osascript out of time on a busy machine),
+ * or comes back naming no picture, says nothing about the wallpaper: the last
+ * picture named for the display stands rather than Eaon's stepping in, which
+ * put Eaon's picture behind the app until the next ask came back with the
+ * desktop's. Rejects when there is none to stand: NoPicture when the OS named
+ * none, or why the ask failed.
  */
 const desktopPath = lastAnswer(askDesktopPath, (display: Display) => String(display.id))
 
-async function askDesktopPath(display: Display): Promise<string | null> {
+async function askDesktopPath(display: Display): Promise<string> {
   if (process.platform === 'darwin') {
     const screens = JSON.parse(await run('osascript', ['-l', 'JavaScript', '-e', MAC_SCREENS], DESKTOP_ASK_MS)) as MacScreen[]
     // AppKit measures up from the primary screen's bottom; Electron, down from its top.
     const primaryHeight = screens[0]?.h ?? 0
     const { x, y, width, height } = display.bounds
     const match = screens.find((s) => Math.round(s.x) === x && Math.round(primaryHeight - (s.y + s.h)) === y && Math.round(s.w) === width && Math.round(s.h) === height)
-    return (match ?? screens[0])?.path ?? null
+    const path = (match ?? screens[0])?.path
+    if (!path) throw new NoPicture()
+    return path
   }
   if (process.platform === 'win32') {
     const out = await run('reg', ['query', 'HKCU\\Control Panel\\Desktop', '/v', 'WallPaper'], DESKTOP_ASK_MS)
     const path = /WallPaper\s+REG_SZ\s+(.+)/i.exec(out)?.[1]?.trim()
-    return path || null
+    if (!path) throw new NoPicture()
+    return path
   }
-  return null
+  throw new NoPicture()
 }
 
 /**
@@ -389,8 +415,9 @@ export const wallpaperFeature: Feature = {
     ipcMain.handle('wallpaper:desktop', async (event): Promise<{ name: string | null; readable: boolean }> => {
       const window = BrowserWindow.fromWebContents(event.sender)
       const display = window ? screen.getDisplayMatching(window.getContentBounds()) : screen.getPrimaryDisplay()
-      const { path, readable } = await desktopPicture(display)
-      return { name: path ? basename(path) : null, readable }
+      const { path, readable, answered } = await desktopPicture(display)
+      // Not said yet is nothing to warn about: Eaon's doesn't stand in for it, and the picture comes once the OS answers.
+      return { name: path ? basename(path) : null, readable: readable || !answered }
     })
     // The picture behind the window now, small: what Settings' style previews are drawn from.
     ipcMain.handle('wallpaper:thumbnail', async (event, light: unknown): Promise<string | null> => {
