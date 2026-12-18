@@ -2189,45 +2189,19 @@ body[data-reduce-motion='on'] .star-card {
   padding: 12px 16px;
   border-bottom: 1px solid var(--border);
 }
-.rules__tabs {
-  display: inline-flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: var(--r-md);
-  background: var(--surface-2, var(--hover));
-}
-.rules__tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 28px;
-  padding: 0 11px;
-  border-radius: calc(var(--r-md) - 2px);
-  color: var(--text-3);
-  font-size: var(--fs-sm);
-  white-space: nowrap;
-  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
-}
-.rules__tab:hover {
-  color: var(--text-2);
-}
-.rules__tab[aria-selected='true'] {
-  background: var(--surface-3);
-  color: var(--text);
-}
 .rules__dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: var(--text-3);
 }
-.rules__tab[data-kind='allow'] .rules__dot {
+.rules__dot[data-kind='allow'] {
   background: var(--success, #34c759);
 }
-.rules__tab[data-kind='ask'] .rules__dot {
+.rules__dot[data-kind='ask'] {
   background: #e9b949;
 }
-.rules__tab[data-kind='deny'] .rules__dot {
+.rules__dot[data-kind='deny'] {
   background: var(--danger, #ff453a);
 }
 .rules__count {
