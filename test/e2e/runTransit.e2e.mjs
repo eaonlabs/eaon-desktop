@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { reply } from './fakeProvider.mjs'
 import { openAde, scenario, sendMessage, useFakeModel, waitForReply } from './fixtures.mjs'
+import { timeoutScale } from './timing.mjs'
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const skip = process.platform === 'win32' ? 'the stand-in CLIs are shell scripts' : false
@@ -148,11 +149,16 @@ scenario('ADE terminal: a download shows its trip over the pane and lands; a fai
     // Timed in the page from just before Enter, so a busy machine can't make it look early or late.
     await page.click('.term-pane .term-pane__screen')
     await page.type('curl -fLO https://downloads.example.com/releases/eaon-cli-2.4.0.tar.gz')
+    // Watched for as the page changes rather than each frame: a busy machine can hold back frames past the card's arrival.
     await page.eval(() => {
       window.__enterAt = Date.now()
       window.__cardAt = 0
-      const look = () => (document.querySelector('.term-transit') ? (window.__cardAt = Date.now()) : requestAnimationFrame(look))
-      requestAnimationFrame(look)
+      const watch = new MutationObserver(() => {
+        if (!document.querySelector('.term-transit')) return
+        window.__cardAt = Date.now()
+        watch.disconnect()
+      })
+      watch.observe(document.body, { childList: true, subtree: true })
     })
     await page.press('Enter')
     await page.find('.term-transit .run-transit[data-state="running"]', { timeout: 10_000 })
@@ -304,7 +310,8 @@ scenario('Chat: a download the agent runs shows its trip in the command card', {
   const { fx, env } = standIns()
   try {
     const fake = await s.fake()
-    const app = await s.launch({ env })
+    // A download as much longer as the machine is slower, so it is still going when the card is opened.
+    const app = await s.launch({ env: { ...env, TRANSIT_STEPS: String(28 * timeoutScale) } })
     const page = app.page
     await useFakeModel(page, fake)
     await page.eval(() => window.api.settings.patch({ approvalMode: 'full' }))
@@ -323,13 +330,21 @@ scenario('Chat: a download the agent runs shows its trip in the command card', {
     assert.deepEqual(shown, { from: 'downloads.example.com', to: 'tiny-model.gguf' })
     await page.waitFor(() => Number(document.querySelector('.wl [role="progressbar"]')?.getAttribute('aria-valuenow') ?? 0) >= 30, { timeout: 15_000, message: 'the chat’s download past 30%' })
     await s.shot(page, 'chat-running')
+    // Landed, it shows for 4 s: noted as the page changes, so a slow screenshot in between can't miss it.
+    await page.eval(() => {
+      window.__landed = null
+      new MutationObserver(() => {
+        const time = document.querySelector('.msg--assistant .run-transit[data-state="done"] .run-transit__time')
+        if (time) window.__landed = time.textContent
+      }).observe(document.body, { childList: true, subtree: true, attributes: true, characterData: true })
+    })
     // Open, the command's own card shows the same trip, its clock not started again.
     await page.click('.wl-row')
     await page.find('.command-card .run-transit')
     await s.shot(page, 'chat-running-open')
     // Landed: in the open card, or under the run's line if the reply's next words folded it again.
-    await page.find('.msg--assistant .run-transit[data-state="done"]', { timeout: 20_000 })
-    assert.match(await page.eval(() => document.querySelector('.msg--assistant .run-transit[data-state="done"] .run-transit__time')?.textContent ?? ''), /^Took \d+s$/)
+    await page.waitFor(() => window.__landed !== null, { timeout: 20_000, message: 'the chat’s download landed' })
+    assert.match(await page.eval(() => window.__landed ?? ''), /^Took \d+s$/)
     await s.shot(page, 'chat-done')
     const held = await fake.nextHeld()
     held.finish('It is all there.')
