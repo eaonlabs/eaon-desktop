@@ -1,12 +1,12 @@
-import { speechUrl } from '@shared/speech'
+import { speechProvider, speechUrl } from '@shared/speech'
 
 /**
  * Speech to text for dictation in the composers. The audio is recorded in the
  * renderer (MediaRecorder, webm/opus) and sent here; this sends it to the
  * speech-to-text model the user picked in Settings → Model providers, or,
  * with none picked, the first provider the user has a key for: OpenAI first,
- * then Groq, which runs Whisper fast and cheaply. Nothing is sent to a
- * hosted provider without a saved key.
+ * then Groq, which runs Whisper fast and cheaply, then xAI (Grok Voice
+ * Transcribe). Nothing is sent to a hosted provider without a saved key.
  */
 
 export interface Transcriber {
@@ -19,7 +19,8 @@ export interface Transcriber {
 
 export const TRANSCRIBERS: Transcriber[] = [
   { provider: 'openai', label: 'OpenAI', url: 'https://api.openai.com/v1/audio/transcriptions', models: ['gpt-4o-mini-transcribe', 'whisper-1'] },
-  { provider: 'groq', label: 'Groq', url: 'https://api.groq.com/openai/v1/audio/transcriptions', models: ['whisper-large-v3-turbo'] }
+  { provider: 'groq', label: 'Groq', url: 'https://api.groq.com/openai/v1/audio/transcriptions', models: ['whisper-large-v3-turbo'] },
+  { provider: 'xai', label: 'xAI', url: 'https://api.x.ai/v1/stt', models: ['grok-voice-transcribe-2.0'] }
 ]
 
 /** The speech-to-text model picked in settings, and what is needed to reach it. */
@@ -38,7 +39,7 @@ export interface SpeechChoice {
 export const MAX_AUDIO_BYTES = 24 * 1024 * 1024
 
 export const NO_KEY_MESSAGE =
-  'Dictation needs an OpenAI or Groq API key. Add one in Settings → Model providers, then try again.'
+  'Dictation needs an OpenAI, Groq or xAI API key. Add one in Settings → Model providers, then try again.'
 
 export function pickTranscriber(
   getKey: (providerId: string) => string | undefined,
@@ -80,12 +81,17 @@ function fileNameFor(mimeType: string): string {
   return 'speech.webm'
 }
 
-/** One request, as multipart form data, the way both APIs take it. */
-export function transcriptionRequest(audio: Uint8Array, mimeType: string, model: string, key: string): RequestInit {
+/**
+ * One request, as multipart form data, the way every provider here takes it.
+ * The file goes last: xAI reads the form as it streams in and may ignore a
+ * field that comes after the file. `bare` leaves out OpenAI's
+ * `response_format`, which xAI's form doesn't have (shared/speech.ts).
+ */
+export function transcriptionRequest(audio: Uint8Array, mimeType: string, model: string, key: string, bare = false): RequestInit {
   const form = new FormData()
-  form.append('file', new Blob([audio], { type: mimeType || 'audio/webm' }), fileNameFor(mimeType))
   form.append('model', model)
-  form.append('response_format', 'json')
+  if (!bare) form.append('response_format', 'json')
+  form.append('file', new Blob([audio], { type: mimeType || 'audio/webm' }), fileNameFor(mimeType))
   // A local server needs no key, and some refuse an empty bearer.
   return { method: 'POST', headers: key ? { Authorization: `Bearer ${key}` } : {}, body: form }
 }
@@ -103,9 +109,10 @@ class ProviderError extends Error {
 async function errorFrom(response: Response, label: string): Promise<ProviderError> {
   let detail = ''
   try {
-    const body = (await response.json()) as { error?: { message?: string; code?: string } }
-    detail = body.error?.message ?? ''
-    const code = body.error?.code ?? ''
+    // OpenAI's shape nests the message; xAI's puts it, and the code, at the top.
+    const body = (await response.json()) as { error?: string | { message?: string; code?: string }; code?: string }
+    detail = (typeof body.error === 'string' ? body.error : body.error?.message) ?? ''
+    const code = (typeof body.error === 'string' ? body.code : body.error?.code) ?? ''
     const modelProblem = /model/i.test(code) || /model/i.test(detail)
     if (response.status === 401) return new ProviderError(`${label} didn't accept the API key saved in Eaon. Check it in Settings → Model providers.`, 401, false)
     if (response.status === 429) return new ProviderError(`${label} is rate-limiting this key, or its quota is used up. Try again in a moment.`, 429, false)
@@ -160,7 +167,8 @@ async function transcribeWith(transcriber: Transcriber, key: string, audio: Uint
   for (const model of transcriber.models) {
     let response: Response
     try {
-      response = await send(transcriber.url, { ...transcriptionRequest(audio, mimeType, model, key), signal: AbortSignal.timeout(deps.timeoutMs ?? 120_000) })
+      const bare = speechProvider(transcriber.provider)?.bare === true
+      response = await send(transcriber.url, { ...transcriptionRequest(audio, mimeType, model, key, bare), signal: AbortSignal.timeout(deps.timeoutMs ?? 120_000) })
     } catch (error) {
       const reason = (error as Error).name === 'TimeoutError' ? 'it took too long' : (error as Error).message
       throw new Error(`Couldn't reach ${transcriber.label} to transcribe (${reason}).`)

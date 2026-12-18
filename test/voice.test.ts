@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { MAX_AUDIO_BYTES, NO_KEY_MESSAGE, pickTranscriber, transcribe } from '../src/main/features/voice/transcribe'
 import { followLevel, formatElapsed, levelFromSamples } from '../src/renderer/src/components/composer/voiceLevel'
 import { joinTranscript } from '../src/renderer/src/components/composer/useDictation'
-import { canTranscribe, hubSpeechEnglishOnly, hubSpeechId, hubSpeechLabel, isSpeechRepo, offeredSpeechModel, whisperModelFiles } from '../src/shared/speech'
+import { AUTO_SPEECH_PROVIDERS, canTranscribe, speechProvider, hubSpeechEnglishOnly, hubSpeechId, hubSpeechLabel, isSpeechRepo, offeredSpeechModel, whisperModelFiles } from '../src/shared/speech'
 
 /**
  * Dictation turns a recording into text with the user's own OpenAI or Groq
@@ -20,6 +20,8 @@ interface Sent {
   auth: string | null
   model: string | null
   file: File | null
+  /** The form's fields, in the order they were sent. */
+  fields: string[]
 }
 
 function fakeFetch(answers: { status: number; body: unknown }[]) {
@@ -30,7 +32,8 @@ function fakeFetch(answers: { status: number; body: unknown }[]) {
       url,
       auth: new Headers(init.headers).get('authorization'),
       model: form.get('model') as string | null,
-      file: form.get('file') as File | null
+      file: form.get('file') as File | null,
+      fields: [...form.keys()]
     })
     const answer = answers[Math.min(sent.length - 1, answers.length - 1)]
     return new Response(JSON.stringify(answer.body), { status: answer.status, headers: { 'content-type': 'application/json' } })
@@ -38,11 +41,42 @@ function fakeFetch(answers: { status: number; body: unknown }[]) {
   return { fetch, sent }
 }
 
-test('OpenAI is used when its key is saved, Groq otherwise, and nothing without either', () => {
-  assert.equal(pickTranscriber(keys({ openai: 'sk-a', groq: 'gsk-b' }))?.transcriber.provider, 'openai')
-  assert.equal(pickTranscriber(keys({ groq: 'gsk-b' }))?.transcriber.provider, 'groq')
+test('OpenAI is used when its key is saved, then Groq, then xAI, and nothing without any', () => {
+  assert.equal(pickTranscriber(keys({ openai: 'sk-a', groq: 'gsk-b', xai: 'xai-c' }))?.transcriber.provider, 'openai')
+  assert.equal(pickTranscriber(keys({ groq: 'gsk-b', xai: 'xai-c' }))?.transcriber.provider, 'groq')
+  assert.equal(pickTranscriber(keys({ xai: 'xai-c' }))?.transcriber.provider, 'xai')
   assert.equal(pickTranscriber(keys({ openai: '  ' })), null, 'a blank key is no key')
   assert.equal(pickTranscriber(keys({})), null)
+  assert.deepEqual(AUTO_SPEECH_PROVIDERS, ['openai', 'groq', 'xai'], 'Settings names the same order')
+})
+
+test('xAI gets its own endpoint and Grok Voice Transcribe, with the file last and no response_format', async () => {
+  const { fetch, sent } = fakeFetch([{ status: 200, body: { text: ' The balance is $167,983.15. ', language: 'en', duration: 3.45 } }])
+  const result = await transcribe(audio, 'audio/webm;codecs=opus', { getKey: keys({ xai: 'xai-test' }), fetch })
+  assert.deepEqual(result, { text: 'The balance is $167,983.15.', provider: 'xAI' })
+  assert.equal(sent[0].url, 'https://api.x.ai/v1/stt')
+  assert.equal(sent[0].auth, 'Bearer xai-test')
+  assert.equal(sent[0].model, 'grok-voice-transcribe-2.0')
+  assert.equal(sent[0].file?.name, 'speech.webm')
+  // xAI reads the form as it streams in: a field after the file may be ignored.
+  assert.deepEqual(sent[0].fields, ['model', 'file'])
+
+  // Picked in Settings, the same.
+  const picked = fakeFetch([{ status: 200, body: { text: 'hi' } }])
+  const choice = { providerId: 'xai', modelId: speechProvider('xai')!.models[0].id, label: 'xAI' }
+  await transcribe(audio, 'audio/webm', { getKey: keys({ openai: 'sk', xai: 'xai-test' }), choice, fetch: picked.fetch })
+  assert.equal(picked.sent[0].url, 'https://api.x.ai/v1/stt')
+  assert.deepEqual(picked.sent[0].fields, ['model', 'file'])
+
+  // xAI's refusals put the message at the top of the body.
+  const refused = fakeFetch([{ status: 400, body: { code: 'invalid_argument', error: 'Unsupported audio format' } }])
+  await assert.rejects(transcribe(audio, 'audio/webm', { getKey: keys({ xai: 'x' }), fetch: refused.fetch }), /xAI couldn't transcribe the recording \(400: Unsupported audio format\)/)
+})
+
+test('the others keep OpenAI’s form, with the file last too', async () => {
+  const { fetch, sent } = fakeFetch([{ status: 200, body: { text: 'hi' } }])
+  await transcribe(audio, 'audio/webm', { getKey: keys({ openai: 'sk' }), fetch })
+  assert.deepEqual(sent[0].fields, ['model', 'response_format', 'file'])
 })
 
 test('a recording goes up as multipart with the key, the model and a file the provider can read', async () => {
