@@ -289,7 +289,7 @@ body[data-see-through='on']
     .plugin-list, .skills__list, .card, .cfiles, .worker-card, .team-table, .team-table__new, .worker-memory, .worker-trading, .worker-fact,
     .tasks, .tr-panel, .tr-strip, .ca-feature, .ca-app, .plan-card, .code-stats, .code-queue, .code-checks, .voice-settings__grid,
     .code-failure, .code-dialog__option, .mlib-card, .mlib-banner, .model-card,
-    .provider-signin, .usage-hero, .usage-tile, .usage-chart, .usage-heat, .usage-table, .usage-split, .usage-plan, .limits-card:not([data-flat]), .la-row, .la__note,
+    .provider-signin, .github-signin, .usage-hero, .usage-tile, .usage-chart, .usage-heat, .usage-table, .usage-split, .usage-plan, .limits-card:not([data-flat]), .la-row, .la__note,
     .template-card, .term-agent-card, .ch-app, .purchase__receipt,
     .browser__banner, .team-hint, .bx-status, .credits-hero, .credits-project, .model-notice,
     .envs, .prov-tile, .wd-card

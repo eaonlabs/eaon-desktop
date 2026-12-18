@@ -3,6 +3,7 @@ import type { ProviderIssue } from '@shared/providers'
 import { useApp } from '../../state/store'
 import { CLIPBOARD_FAILED, copyText } from '../../lib/clipboard'
 import { notify } from '../Notice'
+import { GithubSignInProgress, useGithubAccount } from '../GithubSignIn'
 import { actionLabel } from './ModelPicker'
 import { useSetupAction } from './setupActions'
 
@@ -39,10 +40,15 @@ export function ProviderErrorActions({ issue, retryId }: { issue: ProviderIssue 
   if (!showAction && !detail) return null
   return (
     <span className="msg__error-actions">
-      {showAction && (
-        <button className="btn btn--sm" onClick={run}>
-          {actionLabel(action)}
-        </button>
+      {/* Signs in right here, with the code under the error, and asks again once it's done. */}
+      {action === 'github-sign-in' ? (
+        <GithubSignInAction onRetry={onRetry} />
+      ) : (
+        showAction && (
+          <button className="btn btn--sm" onClick={run}>
+            {actionLabel(action)}
+          </button>
+        )
       )}
       {detail && (
         <button
@@ -60,5 +66,36 @@ export function ProviderErrorActions({ issue, retryId }: { issue: ProviderIssue 
         </button>
       )}
     </span>
+  )
+}
+
+/**
+ * "Sign in with GitHub" for an Eaon Lite model that asks who you are on
+ * GitHub, without the GitHub CLI: Eaon's own sign-in, its code shown under the
+ * error, and the reply asked for again once GitHub says yes.
+ */
+function GithubSignInAction({ onRetry }: { onRetry: (() => void) | undefined }): JSX.Element {
+  const status = useGithubAccount()
+  const [started, setStarted] = useState(false)
+  const start = (): void => {
+    setStarted(true)
+    void window.api.githubAccount.signIn().then((result) => {
+      setStarted(false)
+      if (result.ok) {
+        if (onRetry) onRetry()
+        else notify(result.login ? `Signed in to GitHub as ${result.login}. Try again.` : 'Signed in to GitHub. Try again.')
+      } else if (result.error) notify(result.error, 'error')
+    })
+  }
+  if (started && status?.state === 'pending')
+    return (
+      <span className="msg__error-signin">
+        <GithubSignInProgress status={status} />
+      </span>
+    )
+  return (
+    <button className="btn btn--sm" disabled={started} onClick={start}>
+      {actionLabel('github-sign-in')}
+    </button>
   )
 }

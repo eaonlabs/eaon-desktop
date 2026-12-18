@@ -26,6 +26,7 @@ import { rcFeature } from './rc'
 import { awakeFeature } from './awake'
 import { controlFeature } from './control'
 import { starRepoFeature } from './starRepo'
+import { githubAccountFeature } from './githubAccount'
 import { toknCliFeature } from './toknCli'
 import { freeCreditsFeature } from './freeCredits'
 import { cliAccountsFeature } from './cliAccounts'
@@ -132,6 +133,7 @@ export const FEATURES: Feature[] = [
   projectAvatarsFeature,
   usageFeature,
   starRepoFeature,
+  githubAccountFeature,
   toknCliFeature,
   freeCreditsFeature,
   cliAccountsFeature,

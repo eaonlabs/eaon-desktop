@@ -10,7 +10,7 @@ import { anthropicAdapter } from '../src/main/providers/adapters/anthropic'
 import { ollamaAdapter } from '../src/main/providers/adapters/ollama'
 import { openaiChatAdapter } from '../src/main/providers/adapters/openaiChat'
 import { openaiResponsesAdapter } from '../src/main/providers/adapters/openaiResponses'
-import { ProviderHttpError, type Adapter, type TurnRequest } from '../src/main/providers/adapters/types'
+import { describeErrorBody, errorBodyCode, ProviderHttpError, type Adapter, type TurnRequest } from '../src/main/providers/adapters/types'
 import { classifyProviderError, ProviderIssueError, redactSecrets } from '../src/main/providers/errors'
 import { secrets } from '../src/main/secrets'
 import { provider } from './helpers'
@@ -421,4 +421,15 @@ test('a gateway model that asks for GitHub says what it wants: a star, a sign-in
 
   // Anyone else's 403 is as before.
   assert.equal(classifyProviderError(said(403, 'star_required', 'nope'), like()).action, 'fix-key')
+
+  // As the adapters hand them on: the gateway's words alone, its code beside them (errorBodyCode).
+  const body = (code: string, message: string): string => JSON.stringify({ error: { message, type: 'permission_error', param: null, code } })
+  const asSent = (status: number, code: string, message: string): ProviderHttpError =>
+    new ProviderHttpError(status, describeErrorBody(status, body(code, message)), undefined, errorBodyCode(body(code, message)))
+  assert.equal(asSent(403, 'github_required', 'x').message, '403: x', 'the code isn’t in the words')
+  assert.equal(classifyProviderError(asSent(403, 'star_required', 'Claude Sonnet 5.5 is for people who starred eaonlabs/eaon-desktop on GitHub.'), lite).action, 'star-repo')
+  assert.match(classifyProviderError(asSent(403, 'github_required', 'Claude Sonnet 5.5 needs a GitHub account.'), lite).message, /needs your GitHub account/)
+  assert.equal(classifyProviderError(asSent(403, 'github_account_too_new', 'Claude Sonnet 5.5 needs a GitHub account at least 30 days old.'), lite).action, 'choose-model')
+  assert.equal(classifyProviderError(asSent(403, 'github_blocked', "This GitHub account can't use Eaon's models."), lite).message, 'Your GitHub account can’t use Eaon Lite. Choose another model.')
+  assert.equal(classifyProviderError(asSent(429, 'model_daily_limit', "You've used today's 40 requests for Claude Sonnet 5.5."), lite).kind, 'rate-limit')
 })

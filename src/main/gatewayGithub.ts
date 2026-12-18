@@ -1,20 +1,22 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { findGh } from './ghCli'
+import { forgetGithubToken, githubAccountToken } from './githubAccount'
 
 /**
  * Who someone is on GitHub, for the gateway's models that ask (gateway.eaon.dev
  * → Models → Who can use it: a GitHub account, a star on Eaon's repository, an
  * account old enough).
  *
- * Eaon has no GitHub login of its own; it uses the GitHub CLI the person
- * already signed in (as the Pull requests page and the star popup do). Only
- * when the gateway answers that a model needs GitHub does Eaon send that CLI's
- * token, once, to the gateway's POST /v1/eaon/github. The gateway asks GitHub
- * who it is and what they starred, keeps that answer (never the token), and
- * hands back a pass that lasts a day. The pass goes with each request to the
- * gateway after that, in X-Eaon-GitHub, and the token is not sent again until
- * the pass runs out.
+ * The token comes from Eaon's own GitHub sign-in when the person used it
+ * (githubAccount.ts), or else from the GitHub CLI they already signed in (as
+ * the Pull requests page and the star popup use). Only when the gateway
+ * answers that a model needs GitHub does Eaon send that token, once, to the
+ * gateway's POST /v1/eaon/github. The gateway asks GitHub who it is and what
+ * they starred, keeps that answer (never the token), and hands back a pass
+ * that lasts a day. The pass goes with each request to the gateway after
+ * that, in X-Eaon-GitHub, and the token is not sent again until the pass runs
+ * out.
  */
 
 export const GITHUB_PASS_HEADER = 'X-Eaon-GitHub'
@@ -34,8 +36,12 @@ export async function needsGithub(response: Response): Promise<'github_required'
 
 export type LinkOutcome = { ok: true; login: string } | { ok: false; reason: 'no-gh' | 'not-signed-in' | 'refused' | 'failed' }
 
-/** The person's GitHub token, from the GitHub CLI; `no-gh` without one, `not-signed-in` when it has none. Run as a function so tests can stand in. */
-export type TokenSource = () => Promise<{ token: string } | { reason: 'no-gh' | 'not-signed-in' }>
+/**
+ * The person's GitHub token and where it came from: Eaon's own sign-in or the
+ * GitHub CLI. `no-gh` with neither, `not-signed-in` when the CLI has none. Run
+ * as a function so tests can stand in.
+ */
+export type TokenSource = () => Promise<{ token: string; from?: 'eaon' | 'gh' } | { reason: 'no-gh' | 'not-signed-in' }>
 
 const exec = promisify(execFile)
 
@@ -46,10 +52,16 @@ export const ghToken: TokenSource = async () => {
     // windowsHide: a console window would flash otherwise.
     const { stdout } = await exec(gh, ['auth', 'token'], { timeout: 10_000, windowsHide: true })
     const token = stdout.trim()
-    return /^[A-Za-z0-9_]{20,255}$/.test(token) ? { token } : { reason: 'not-signed-in' }
+    return /^[A-Za-z0-9_]{20,255}$/.test(token) ? { token, from: 'gh' } : { reason: 'not-signed-in' }
   } catch {
     return { reason: 'not-signed-in' }
   }
+}
+
+/** Eaon's own GitHub sign-in first (the person chose that account for this), then the GitHub CLI's. */
+export const githubToken: TokenSource = async () => {
+  const own = githubAccountToken()
+  return own ? { token: own, from: 'eaon' } : ghToken()
 }
 
 interface Pass {
@@ -86,12 +98,18 @@ export function noteStarChanged(): void {
   starsChanged = true
 }
 
+/** Someone signed in to GitHub in Eaon, or out: the pass named the account before, so it goes, and the next request signs in afresh. */
+export function noteGithubAccountChanged(): void {
+  pass = null
+  starsChanged = true
+}
+
 /**
  * Signs in with GitHub at the gateway and keeps the pass. One at a time: every
  * request waiting on a sign-in shares it. `post` sends the signed request
  * (providerFetch), so the gateway knows it comes from Eaon.
  */
-export function linkGithub(linkUrl: string, post: (url: string, init: RequestInit) => Promise<Response>, tokenSource: TokenSource = ghToken, now: () => number = Date.now): Promise<LinkOutcome> {
+export function linkGithub(linkUrl: string, post: (url: string, init: RequestInit) => Promise<Response>, tokenSource: TokenSource = githubToken, now: () => number = Date.now): Promise<LinkOutcome> {
   if (linking) return linking
   linking = (async (): Promise<LinkOutcome> => {
     lastLinkAt = now()
@@ -106,6 +124,8 @@ export function linkGithub(linkUrl: string, post: (url: string, init: RequestIni
     }
     if (!response.ok) {
       await response.body?.cancel().catch(() => {})
+      // GitHub didn't take Eaon's own token (revoked on github.com): it goes, and "Sign in with GitHub" starts over.
+      if (response.status === 401 && found.from === 'eaon') forgetGithubToken(found.token)
       return { ok: false, reason: response.status === 401 || response.status === 403 ? 'refused' : 'failed' }
     }
     try {

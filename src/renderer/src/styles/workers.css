@@ -5736,6 +5736,54 @@ body[data-reduce-motion='on'] .wui-plot--empty {
   flex-basis: 100%;
   padding-left: 23px;
 }
+/* Eaon's own GitHub sign-in under way (GithubSignIn.tsx): the code to type on
+   GitHub, under a failed reply or in Eaon Lite's settings. */
+/* Under a failed reply it takes a row of its own, with Copy details below it. */
+.msg__error-signin {
+  display: flex;
+  flex-basis: 100%;
+}
+.github-signin {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  max-width: 420px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--sunken);
+}
+.github-signin__message {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+.github-signin__code {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.github-signin__code-value {
+  font-family: var(--font-mono);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--text);
+  user-select: all;
+}
+.github-signin__waiting {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+.github-signin__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
 .msg__error-problem {
   color: var(--text-2);
   font-size: var(--fs-xs);

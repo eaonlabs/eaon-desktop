@@ -34,6 +34,11 @@ export function useSetupAction(): (action: SetupAction, providerId: string | nul
         case 'star-repo':
           void window.api.star.answer('star')
           return
+        // One that asks for GitHub: Eaon's own sign-in, its code shown in the provider's settings.
+        case 'github-sign-in':
+          openProviderSettings(providerId)
+          void window.api.githubAccount.signIn()
+          return
         case 'fix-key':
         case 'add-key':
         case 'open-settings':
