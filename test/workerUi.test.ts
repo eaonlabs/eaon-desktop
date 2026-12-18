@@ -171,3 +171,55 @@ test('in a chat, a card is drawn as a card; ids are kept to names an agent would
   assert.equal(cardId('has spaces'), undefined)
   assert.equal(cardId(42), '42')
 })
+
+test('an ask for access: a plugin’s logo heads it, and Eaon words its button, whatever the agent called it', async () => {
+  const ask = {
+    app: 'GitHub',
+    title: 'GitHub',
+    subtitle: 'Nova can’t reach eaonlabs/eaon-desktop yet',
+    actions: [{ label: 'View the report', connect: 'github' }]
+  }
+  const result = normalizeUi(ask)
+  assert.ok('ui' in result)
+  assert.equal(result.ui.app, 'github', 'named as a person would, kept as the catalog’s id')
+  assert.deepEqual(result.ui.blocks, [], 'a header and its button are a card')
+  assert.deepEqual(result.ui.actions, [{ label: 'Connect GitHub', connect: 'github', primary: true }], 'the button says what it grants')
+  assert.equal(normalizeUi({ ...ask, actions: [{ connect: 'Google Drive' }] }).ui?.actions?.[0].connect, 'googledrive')
+
+  const told = await uiTool.run(ask, {} as never)
+  assert.match(String(told), /You asked for GitHub: you get a message once the user has given it/, 'the agent knows to wait for word')
+
+  const typo = normalizeUi({ ...ask, actions: [{ connect: 'githubb' }] })
+  assert.ok('error' in typo, 'an ask for nothing Eaon has draws nothing')
+  assert.match(typo.error, /no plugin called "githubb" \(did you mean github/)
+  const half = normalizeUi({ ...ask, app: 'Myspace', blocks: [{ type: 'text', text: 'x' }] })
+  assert.ok('ui' in half && half.ui.app === undefined)
+  assert.match(half.skipped.join('|'), /app: no plugin called "Myspace"/)
+})
+
+test('the short ways to write a card: "Label: value" figures, a string for a paragraph, strings for reply buttons', () => {
+  const result = normalizeUi({
+    title: 'NW 214',
+    blocks: [
+      { type: 'fields', items: ['Gate: B31', 'Boards: 10:30', 'no colon here'] },
+      { type: 'stats', items: ['Delay: 25 min'] },
+      'Boarding starts **soon**.',
+      { type: 'buttons', actions: ['Track it', { label: 'Open the app', url: 'https://example.com' }] }
+    ],
+    actions: ['Thanks']
+  })
+  assert.ok('ui' in result)
+  const [fields, stats, text, buttons] = result.ui.blocks
+  assert.ok(fields.type === 'fields')
+  assert.deepEqual(fields.items, [{ label: 'Gate', value: 'B31' }, { label: 'Boards', value: '10:30' }], 'split at the first ": ", so times survive')
+  assert.ok(stats.type === 'stats' && stats.items[0].value === '25 min')
+  assert.deepEqual(text, { type: 'text', text: 'Boarding starts **soon**.' })
+  assert.ok(buttons.type === 'buttons')
+  assert.deepEqual(buttons.actions[0], { label: 'Track it', reply: 'Track it' })
+  assert.deepEqual(result.ui.actions, [{ label: 'Thanks', reply: 'Thanks' }])
+})
+
+test('show_ui stays small: its whole definition, sent with every turn, under 3,000 characters', () => {
+  const size = uiTool.description.length + JSON.stringify(uiTool.inputSchema).length
+  assert.ok(size < 3000, `show_ui is ${size} characters`)
+})
