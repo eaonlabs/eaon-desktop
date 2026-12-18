@@ -573,23 +573,86 @@ export function Switch({
   )
 }
 
+/**
+ * A switch of a few choices: a sunken track with the chosen one raised in it
+ * as a pill, which slides to a new choice (as the sidebar's tabs do). The
+ * pill is drawn under the options, where the chosen one is measured to be,
+ * so labels of any width line up; until it is measured the chosen option is
+ * lit on its own (controls.css). Arrow keys move the choice, as in any tab row.
+ */
 export function Segmented<T extends string>({
   value,
   options,
-  onChange
+  onChange,
+  label,
+  className
 }: {
   value: T
-  options: { value: T; label: ReactNode }[]
+  options: { value: T; label: ReactNode; title?: string }[]
   onChange: (value: T) => void
+  /** What it switches, for screen readers. */
+  label?: string
+  className?: string
 }): JSX.Element {
+  const track = useRef<HTMLDivElement>(null)
+  const [thumb, setThumb] = useState<{ x: number; w: number } | null>(null)
+  // The pill slides only once it's on screen where it belongs, so it shows up in place.
+  const [settled, setSettled] = useState(false)
+
+  useLayoutEffect(() => {
+    const el = track.current
+    if (!el) return
+    const place = (): void => {
+      const on = el.querySelector<HTMLElement>(":scope > .segment__item[data-active='true']")
+      setThumb((was) => {
+        if (!on || !on.offsetWidth) return null
+        return was && was.x === on.offsetLeft && was.w === on.offsetWidth ? was : { x: on.offsetLeft, w: on.offsetWidth }
+      })
+    }
+    place()
+    // Fonts landing, a label changing or the row being shown all move the chosen option.
+    const watch = new ResizeObserver(place)
+    watch.observe(el)
+    for (const item of el.querySelectorAll(':scope > .segment__item')) watch.observe(item)
+    return () => watch.disconnect()
+  }, [value, options.length])
+
+  useEffect(() => {
+    if (!thumb || settled) return
+    const frame = requestAnimationFrame(() => setSettled(true))
+    return () => cancelAnimationFrame(frame)
+  }, [thumb, settled])
+
+  const move = (e: React.KeyboardEvent<HTMLDivElement>): void => {
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0
+    const at = options.findIndex((o) => o.value === value)
+    const to = e.key === 'Home' ? 0 : e.key === 'End' ? options.length - 1 : step ? (at + step + options.length) % options.length : -1
+    if (to < 0 || to === at) return
+    e.preventDefault()
+    onChange(options[to].value)
+    track.current?.querySelectorAll<HTMLElement>(':scope > .segment__item')[to]?.focus()
+  }
+
   return (
-    <div className="segment" role="tablist">
-      {options.map((option) => (
+    <div
+      ref={track}
+      className={className ? `segment ${className}` : 'segment'}
+      role="tablist"
+      aria-label={label}
+      data-thumb={thumb ? '' : undefined}
+      data-settled={settled ? '' : undefined}
+      style={thumb ? ({ '--thumb-x': `${thumb.x}px`, '--thumb-w': `${thumb.w}px` } as CSSProperties) : undefined}
+      onKeyDown={move}
+    >
+      <span className="segment__thumb" aria-hidden />
+      {options.map((option, i) => (
         <button
           key={option.value}
           type="button"
           role="tab"
           aria-selected={option.value === value}
+          tabIndex={option.value === value || (i === 0 && !options.some((o) => o.value === value)) ? 0 : -1}
+          title={option.title}
           className="segment__item"
           data-active={option.value === value}
           onClick={() => onChange(option.value)}
