@@ -119,7 +119,7 @@ export function SpeechSetup({
         ) : (
           <>
             <span className="speech-setup__title">Dictation needs a speech model</span>
-            <span className="speech-setup__desc">Add an OpenAI or Groq key, or pick another speech model, in Settings.</span>
+            <span className="speech-setup__desc">Add an OpenAI, Groq or xAI key, or pick another speech model, in Settings.</span>
           </>
         )}
       </div>

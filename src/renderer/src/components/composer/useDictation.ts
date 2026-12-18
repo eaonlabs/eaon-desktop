@@ -219,7 +219,7 @@ export function useDictation(onText: (text: string) => void, options: DictationO
     try {
       // Before recording, so nobody talks for a minute only to be told there's no key.
       if (!(await window.api.voice.provider(pick))) {
-        setError(optionsRef.current.missing?.(local) ?? 'Dictation needs an OpenAI or Groq API key. Add one in Settings → Model providers.')
+        setError(optionsRef.current.missing?.(local) ?? 'Dictation needs an OpenAI, Groq or xAI API key. Add one in Settings → Model providers.')
         setNeedsSetup(true)
         setState('idle')
         return
