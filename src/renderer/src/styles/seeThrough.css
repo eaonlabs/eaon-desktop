@@ -641,12 +641,11 @@ body[data-see-through='on'] .voice-settings__grid {
   border-radius: var(--r-lg);
 }
 
-/* A segmented control turned to glass takes rounded ends, whatever track its
-   page gave it (or didn't): a square one showed only its edge light, as a
-   line under the tabs. */
-body[data-see-through='on'] .segment[data-liquid] {
-  border-radius: max(calc(var(--r-sm) + 2px), var(--seg-radius, 0px));
-}
-.app[data-look='workers'] .worker-details__tabs .segment {
-  --seg-radius: 999px;
+/* A segmented control's track is the glass (a control, liquidGlass.ts); the
+   pill in it is a brighter step of the same glass, so it needs no outline. */
+body[data-see-through='on'] .segment {
+  --seg-thumb: color-mix(in srgb, var(--fg) 16%, transparent);
+  --seg-thumb-shadow:
+    inset 0 1px 0 color-mix(in srgb, #fff 14%, transparent),
+    0 1px 3px rgb(0 0 0 / 0.22);
 }
