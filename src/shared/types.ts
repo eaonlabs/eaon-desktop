@@ -777,12 +777,6 @@ export interface Settings {
     confirmClose: boolean
     /** The row of installed agents over the terminals (code/terminal/AgentLauncher.tsx); off, New terminal in the top bar opens them. */
     agentRow: boolean
-    /**
-     * A card over a terminal while a command in it carries something (an
-     * install, a clone, a download): from where to where, how far, and how long
-     * is left (code/terminal/TerminalTransit.tsx).
-     */
-    progressCards: boolean
   }
   /**
    * Predictive text in the message boxes: Chat's, a worker's, and the ADE's

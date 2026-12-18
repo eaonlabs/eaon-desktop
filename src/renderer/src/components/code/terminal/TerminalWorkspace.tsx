@@ -44,7 +44,6 @@ import { FIRST_TAB, minimizedPanes, openPanes, paneTab, type TerminalAgent, type
 import { ThemePicker } from './ThemePicker'
 import { closeTerminals } from './CloseTerminal'
 import { TerminalFind } from './TerminalFind'
-import { TerminalTransit } from './TerminalTransit'
 import { adePathLinks } from './pathLinks'
 import { AdeDictation } from './AdeDictation'
 import { shellQuote } from './input'
@@ -867,8 +866,6 @@ const TerminalPane = memo(function TerminalPane({
         </div>
       )}
       <TerminalFind paneId={pane.id} open={finding} asked={findAsk} onClose={() => setFinding(false)} />
-      {/* A command carrying something (an install, a clone, a download): its trip, over the pane. */}
-      {pane.agent === 'shell' && <TerminalTransit paneId={pane.id} finding={finding} />}
       {menu && (
         <ContextMenu
           x={menu.x}

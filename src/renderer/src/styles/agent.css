@@ -1111,25 +1111,6 @@ body[data-reduce-motion='on'] .step-shimmer {
   max-height: 340px;
   overflow-y: auto;
 }
-/* A command carrying something: its trip (ui/eaon/RunTransit.tsx), over the output's tail. */
-.command-card__transit {
-  padding: 10px 12px 9px;
-}
-/* Under a run's folded line in Chat (chat/WorkRows.tsx): the same box, lined up with the line's words. */
-.wl > .step-card__panel {
-  --card-line: var(--border);
-  --card-body: var(--code-bg);
-}
-[data-theme='light'] .wl > .step-card__panel {
-  --card-body: var(--bg);
-}
-.wl > .step-card__panel > .step-card__box {
-  max-width: 560px;
-  margin: 4px 0 8px 22px;
-}
-.command-card__mark {
-  border-radius: 3px;
-}
 
 /* ---------- A turn's header: "Working for 18s" ---------- */
 

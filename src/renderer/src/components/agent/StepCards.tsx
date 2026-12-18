@@ -12,9 +12,6 @@ import { PeekLine } from './ToolPeek'
 import { Octicon } from '../pullRequests/octicons'
 import { isGitHubCommand } from './githubLink'
 import { refusalDetail, refusalLabel } from '@shared/refusals'
-import { RunTransit } from '../ui/eaon/RunTransit'
-import { useCommandTransit } from './commandTransit'
-import eaonLogo from '../../assets/providers/eaon.png'
 
 /**
  * The two calls that keep a card of their own in the transcript, where the
@@ -153,25 +150,6 @@ export const EditCard = memo(function EditCard({ part }: { part: ChatToolPart })
   )
 })
 
-/**
- * A command's trip (Run transit) in a box under its line, with Eaon's mark
- * riding the bar: Eaon's own agent is the one carrying it. Shown by the
- * command's card, and under a run's folded line in Chat (chat/WorkRows.tsx)
- * so a download is followed without opening the steps; null when the call
- * carries nothing or isn't live.
- */
-export function CommandTransit({ part }: { part: ChatToolPart | null }): JSX.Element | null {
-  const transit = useCommandTransit(part)
-  if (!transit) return null
-  return (
-    <div className="step-card__panel">
-      <div className="step-card__box command-card__transit">
-        <RunTransit variant="inline" plan={transit.plan} view={transit.view} mark={<img className="command-card__mark" src={eaonLogo} alt="" draggable={false} />} />
-      </div>
-    </div>
-  )
-}
-
 /** A `run_command` call: the command line, then the end of what it printed. */
 export const CommandCard = memo(function CommandCard({ part }: { part: ChatToolPart }): JSX.Element {
   const command = text(part.input.command)
@@ -201,11 +179,9 @@ export const CommandCard = memo(function CommandCard({ part }: { part: ChatToolP
   const line = command.split('\n')[0] || commandSummary(command) || 'command'
   // Running, the output's tail shows under the line as it prints; done, it is a click away.
   const showOutput = Boolean(output) && (open || running)
-  // A command carrying something (an install, a download) shows its trip while it runs, and lands.
-  const transit = useCommandTransit(part) !== null
 
   return (
-    <div className="step-card command-card" data-status={part.status} data-open={showOutput || transit || undefined} data-exit={badExit || undefined}>
+    <div className="step-card command-card" data-status={part.status} data-open={showOutput || undefined} data-exit={badExit || undefined}>
       <PeekLine className="step-card__bar" summary={`${verb} ${commandSummary(command) || 'a command'}${background ? ' in the background' : ''}`} raw={command}>
         <button className="step-card__head" onClick={() => setOpen(!open)} aria-expanded={output ? open : undefined} disabled={!output}>
           <span className="step-card__icon">
@@ -231,7 +207,6 @@ export const CommandCard = memo(function CommandCard({ part }: { part: ChatToolP
           {output && <ChevronRight size={13} strokeWidth={2} className="step-card__chevron" />}
         </button>
       </PeekLine>
-      <CommandTransit part={part} />
       {showOutput && (
         <div className="step-card__panel">
           <div className="step-card__box command-card__body">

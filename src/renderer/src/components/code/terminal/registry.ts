@@ -9,7 +9,6 @@ import { feedInput, type LineState } from './input'
 import { TerminalGhost } from './terminalGhost'
 import { GhosttyTerm } from './ghostty'
 import { Backlog } from './backlog'
-import { transits } from './transits'
 import { learnSent } from '../../predict/usePrediction'
 import { noteOutput, quietActivity, wentQuiet, type Activity } from '@shared/terminalActivity'
 import { keepMatch, readRow, readRows, searchRows, stepIndex, type SearchMatch, type SearchOptions, type SearchRow } from '@shared/terminalSearch'
@@ -381,7 +380,6 @@ class TerminalRegistry {
       if (!rt || requested) return
       rt.exitCode = exitCode
       rt.spawned = false
-      transits.exited(paneId)
       this.feed(paneId, rt, `\r\n\x1b[2m[process exited${exitCode ? ` with code ${exitCode}` : ''}]\x1b[0m\r\n`)
       this.setStatus(rt, 'exited')
     })
@@ -615,10 +613,6 @@ class TerminalRegistry {
         for (const listener of this.commandListeners) listener('theme', paneId)
         return
       }
-      // A command entered at a shell's prompt may be a trip worth a card (transits.ts); read before the
-      // shell has the Enter, while the cursor's line still holds the prompt and the command.
-      if (data === '\r') this.noteEnter(paneId, rt, typed)
-      else if (data === '\x03' || data === '\x1a') transits.key(paneId, data)
       window.api.terminals.write(paneId, data)
     })
     term.onBinary((data) => {
@@ -676,16 +670,6 @@ class TerminalRegistry {
   private takesCommands(paneId: string, rt: Runtime): boolean {
     const agent = this.agentOf(paneId)
     return !((agent === undefined || agent === 'shell') && rt.term.buffer.active.type === 'alternate')
-  }
-
-  /**
-   * Enter in one of the ADE's shells (not a coding agent's pane, whose
-   * commands run inside its own UI, and not a full-screen program).
-   */
-  private noteEnter(paneId: string, rt: Runtime, typed: LineState): void {
-    const agent = this.agentOf(paneId)
-    if ((agent !== undefined && agent !== 'shell') || !this.inAde.has(paneId)) return
-    transits.enter(paneId, rt.term, typed, rt.launch?.cwd ?? null)
   }
 
   /** `/theme` typed in a pane. */
@@ -901,7 +885,6 @@ class TerminalRegistry {
     if (!rt) return
     window.api.terminals.kill(paneId)
     rt.spawned = false
-    transits.forget(paneId)
     rt.term.reset()
     void this.spawn(paneId, launch)
   }
@@ -977,35 +960,6 @@ class TerminalRegistry {
       .join('\n')
       .replace(/\n{3,}/g, '\n\n')
       .trim()
-  }
-
-  /**
-   * What is on a pane's screen now, as cells: how far each visible row's text
-   * reaches, the cursor's row, and the screen's box on the page. Where the
-   * run transit card may sit without hiding output (transitPlace.ts).
-   */
-  screenGrid(paneId: string): { cols: number; rows: number; used: number[]; cursor: number; screen: DOMRect } | null {
-    const rt = this.panes.get(paneId)
-    // xterm's screen, or the canvas of a pane on the Ghostty engine.
-    const screen = rt?.wrapper.querySelector<HTMLElement>('.xterm-screen, .term-ghostty-screen')?.getBoundingClientRect()
-    if (!rt?.host || !screen || screen.width === 0) return null
-    const buffer = rt.term.buffer.active
-    const used: number[] = []
-    for (let y = 0; y < rt.term.rows; y++) {
-      const line = buffer.getLine(buffer.viewportY + y)
-      let reach = 0
-      // From the right, the last cell with something in it: a wide character takes two cells, so the text's length won't do.
-      for (let x = (line?.length ?? 0) - 1; x >= 0 && line; x--) {
-        const chars = line.getCell(x)?.getChars() ?? ''
-        if (chars !== '' && chars !== ' ') {
-          reach = x + 1
-          break
-        }
-      }
-      used.push(reach)
-    }
-    const cursor = buffer.baseY + buffer.cursorY - buffer.viewportY
-    return { cols: rt.term.cols, rows: rt.term.rows, used, cursor: cursor >= 0 && cursor < rt.term.rows ? cursor : -1, screen }
   }
 
   /** Types `data` into a pane as if from the keyboard, past the `/theme` watch. */
@@ -1315,7 +1269,6 @@ class TerminalRegistry {
       for (const listener of this.serverListeners) listener()
     }
     this.inAde.delete(paneId)
-    transits.forget(paneId)
     if (!rt) return
     this.endFind(rt)
     rt.ghost?.dispose()

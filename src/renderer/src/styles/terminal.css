@@ -1111,48 +1111,6 @@ body[data-reduce-motion='on'] .theme-picker {
   color: var(--danger);
 }
 
-/* Run transit over a shell pane (code/terminal/TerminalTransit.tsx): in the
-   top right corner under the header, clear of the prompt at the bottom, and
-   under the find bar while that is open. The card is ui/eaon/run-transit.css. */
-.term-transit {
-  position: absolute;
-  top: 40px;
-  right: 12px;
-  z-index: 6;
-  width: min(420px, calc(100% - 24px));
-  transition: top var(--dur) var(--ease);
-}
-.term-transit[data-finding] {
-  top: 84px;
-}
-/* Below the output, clear of the prompt (TerminalTransit.tsx decides; code/terminal/transitPlace.ts). */
-.term-transit[data-spot='bottom'] {
-  top: auto;
-  bottom: 12px;
-}
-/* One line in the header's free stretch, when the screen has no room: placed by inline style. */
-.term-transit[data-spot='header'] {
-  z-index: 3;
-  animation: term-transit-fade var(--dur) var(--ease) both;
-}
-/* Measured and placed before it is painted. */
-.term-transit[data-placing] {
-  visibility: hidden;
-}
-@keyframes term-transit-fade {
-  from {
-    opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .term-transit[data-spot='header'] {
-    animation: none;
-  }
-}
-body[data-reduce-motion='on'] .term-transit[data-spot='header'] {
-  animation: none;
-}
-
 /* Find in a terminal (code/terminal/TerminalFind.tsx): the conversation's find
    bar (.find-bar), moved into the pane's top right corner. */
 .find-bar--term {
