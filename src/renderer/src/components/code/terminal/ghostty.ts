@@ -505,7 +505,11 @@ export class GhosttyTerm {
   }
 
   write(data: string | Uint8Array, done?: () => void): void {
-    if (this.disposed || !this.raw.isOpen) return
+    if (this.disposed || !this.raw.isOpen) {
+      // Nothing to parse it, but whoever counts what is waiting (backlog.ts) hears it's done.
+      if (done) queueMicrotask(done)
+      return
+    }
     this.t.write(data)
     this.wake()
     this.writeParsed.fire()
