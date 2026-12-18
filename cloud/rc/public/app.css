@@ -38,6 +38,14 @@
   --attention: #0a84ff;
 }
 
+/* Safari before 17.2 has no linear() easing, and an animation using one then doesn't run at all. */
+@supports not (transition-timing-function: linear(0, 1)) {
+  :root {
+    --spring-fast: cubic-bezier(0.25, 1, 0.5, 1);
+    --spring-slow: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
 /* ---------- Dark (the app's default) ---------- */
 :root,
 :root[data-theme='dark'] {
@@ -132,6 +140,15 @@ html,
 body {
   margin: 0;
   height: 100%;
+  /* The app scrolls inside its own panes: the page itself doesn't bounce or pull to refresh. */
+  overscroll-behavior: none;
+}
+html {
+  /* Safari on iPhone enlarges text when the phone turns sideways, which also breaks the terminal's grid. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  /* No double-tap zoom: two quick taps on ↑ are two key presses. Pinch zoom still works. */
+  touch-action: manipulation;
 }
 body {
   background: var(--canvas);
@@ -159,6 +176,14 @@ button {
   background: none;
   cursor: pointer;
   text-align: inherit;
+}
+button,
+a,
+input,
+textarea,
+summary,
+.term-screen {
+  touch-action: manipulation;
 }
 a {
   color: var(--link);
@@ -192,8 +217,26 @@ svg.i {
   white-space: nowrap;
   transition: background var(--dur) var(--ease), opacity var(--dur) var(--ease), transform var(--dur) var(--ease);
 }
-.btn:hover:not(:disabled) {
-  background: var(--surface-4);
+/* Hover only where there's a pointer to hover with: on a phone, a tapped button would stay lit. */
+@media (hover: hover) {
+  .btn:hover:not(:disabled) {
+    background: var(--surface-4);
+  }
+  .btn--primary:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--fg), var(--bg) 14%);
+  }
+  .btn--ghost:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--text);
+  }
+  .icon-btn:hover {
+    background: var(--hover-strong);
+    color: var(--text);
+  }
+  .keycap:hover {
+    background: var(--surface-4);
+    color: var(--text);
+  }
 }
 .btn:active:not(:disabled) {
   transform: scale(0.97);
@@ -207,16 +250,9 @@ svg.i {
   color: var(--bg);
   font-weight: 500;
 }
-.btn--primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--fg), var(--bg) 14%);
-}
 .btn--ghost {
   background: none;
   color: var(--text-2);
-}
-.btn--ghost:hover:not(:disabled) {
-  background: var(--hover);
-  color: var(--text);
 }
 .btn--sm {
   height: 26px;
@@ -239,9 +275,8 @@ svg.i {
   color: var(--text-2);
   transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
 }
-.icon-btn:hover {
+.icon-btn:active {
   background: var(--hover-strong);
-  color: var(--text);
 }
 
 .input {
@@ -309,11 +344,9 @@ svg.i {
   white-space: nowrap;
   transition: background var(--dur) var(--ease), transform 90ms var(--ease);
 }
-.keycap:hover {
+.keycap:active {
   background: var(--surface-4);
   color: var(--text);
-}
-.keycap:active {
   transform: scale(0.94);
 }
 
@@ -322,8 +355,11 @@ svg.i {
   position: fixed;
   z-index: 101;
   min-width: 220px;
+  max-width: calc(100vw - 16px);
   max-height: min(380px, calc(100vh - 24px));
+  max-height: min(380px, calc(var(--vv-h, 100dvh) - 24px));
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 5px;
   background: var(--menu-bg);
   backdrop-filter: blur(28px) saturate(180%);
@@ -507,6 +543,15 @@ svg.i {
   background: var(--text-4);
 }
 .status-dot[data-s='working'] {
+  position: relative;
+  background: var(--live);
+}
+/* The pulse is a ring that grows and fades: scale and opacity only, which the GPU draws without repainting the page. */
+.status-dot[data-s='working']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
   background: var(--live);
   animation: dot-pulse 1.8s ease-out infinite;
 }
@@ -521,11 +566,13 @@ svg.i {
 }
 @keyframes dot-pulse {
   0% {
-    box-shadow: 0 0 0 0 rgba(52, 199, 89, 0.55);
+    opacity: 0.55;
+    transform: scale(1);
   }
   70%,
   100% {
-    box-shadow: 0 0 0 6px rgba(52, 199, 89, 0);
+    opacity: 0;
+    transform: scale(2.7);
   }
 }
 .diff {
@@ -577,18 +624,15 @@ svg.i {
   overflow: visible;
 }
 .wf-eyes {
-  animation: wf-blink 5.2s infinite;
-  animation-delay: var(--blink-delay, 0s);
   transform-box: fill-box;
   transform-origin: center;
 }
+/* One blink at a time, started by app.js now and then (a looping animation redraws the face every frame). */
+.wf-eyes[data-blink] {
+  animation: wf-blink 200ms ease-in-out;
+}
 @keyframes wf-blink {
-  0%,
-  94%,
-  100% {
-    transform: scaleY(1);
-  }
-  96% {
+  50% {
     transform: scaleY(0.1);
   }
 }
@@ -610,10 +654,19 @@ svg.i {
 
 /* ------------------------------------------------------------------ shell */
 
+/* The shell covers exactly what's visible (app.js keeps --vv-h and --vv-top current): with a phone's keyboard up,
+   the header stays at the top and the composer sits right above the keys. Clear of a landscape iPhone's notch. */
 .shell {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: var(--vv-top, 0px);
   display: flex;
   height: 100%;
+  height: var(--vv-h, 100dvh);
   min-height: 0;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
 }
 .sidebar {
   flex: 0 0 var(--sidebar-w);
@@ -664,6 +717,7 @@ svg.i {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 0 6px 10px;
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--fg) 16%, transparent) transparent;
@@ -964,6 +1018,7 @@ svg.i {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--fg) 16%, transparent) transparent;
 }
@@ -1077,8 +1132,18 @@ svg.i {
 .card__row + .card__row {
   border-top: 1px solid var(--border);
 }
-a.card__row:hover,
-button.card__row:hover {
+@media (hover: hover) {
+  a.card__row:hover,
+  button.card__row:hover {
+    background: var(--hover);
+  }
+  a.card__row:hover .card__row-trail > .i:last-child {
+    color: var(--text-2);
+    transform: translateX(2px);
+  }
+}
+a.card__row:active,
+button.card__row:active {
   background: var(--hover);
 }
 .card__row-body {
@@ -1111,10 +1176,6 @@ button.card__row:hover {
 .card__row-trail > .i:last-child {
   color: var(--text-4);
   transition: transform var(--dur) var(--ease), color var(--dur) var(--ease);
-}
-a.card__row:hover .card__row-trail > .i:last-child {
-  color: var(--text-2);
-  transform: translateX(2px);
 }
 
 /* Skeletons while the computer answers. */
@@ -1205,9 +1266,14 @@ a.card__row:hover .card__row-trail > .i:last-child {
   overflow: hidden;
   transition: box-shadow var(--dur) var(--ease), transform 240ms var(--spring-slow);
 }
-.pane-card:hover {
-  box-shadow: 0 0 0 1px var(--border-strong), var(--shadow-menu);
-  transform: translateY(-1px);
+@media (hover: hover) {
+  .pane-card:hover {
+    box-shadow: 0 0 0 1px var(--border-strong), var(--shadow-menu);
+    transform: translateY(-1px);
+  }
+}
+.pane-card:active {
+  box-shadow: 0 0 0 1px var(--border-strong);
 }
 .pane-card__body {
   flex: 1;
@@ -1235,7 +1301,8 @@ a.card__row:hover .card__row-trail > .i:last-child {
   font-size: var(--fs-sm);
   outline-offset: -2px;
 }
-.pane-card--new:hover {
+.pane-card--new:hover,
+.pane-card--new:active {
   background: var(--hover);
   color: var(--text);
   box-shadow: inset 0 0 0 1px var(--border-strong);
@@ -1353,6 +1420,7 @@ a.card__row:hover .card__row-trail > .i:last-child {
   display: flex;
   gap: 6px;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
   scrollbar-width: none;
   animation: page-in 360ms var(--spring-slow) 60ms backwards;
 }
@@ -1416,8 +1484,10 @@ a.card__row:hover .card__row-trail > .i:last-child {
   opacity: 0.45;
   cursor: default;
 }
-.send:not(:disabled):hover {
-  background: color-mix(in srgb, var(--send-bg), var(--lift-color) 25%);
+@media (hover: hover) {
+  .send:not(:disabled):hover {
+    background: color-mix(in srgb, var(--send-bg), var(--lift-color) 25%);
+  }
 }
 .send:not(:disabled):active {
   transform: scale(0.94);
@@ -2425,16 +2495,18 @@ a.card__row:hover .card__row-trail > .i:last-child {
     flex-basis: 140px;
   }
 }
-@media (max-width: 760px) {
+/* Phones: narrow, or turned sideways (short), get the drawer, so the terminal has the whole width. */
+@media (max-width: 760px), (pointer: coarse) and (max-height: 500px) {
   .sidebar {
     position: fixed;
     inset: 0 auto 0 0;
     z-index: 60;
     width: min(300px, 86vw);
     flex-basis: auto;
-    padding: max(var(--sidebar-gap), env(safe-area-inset-top)) var(--sidebar-gap) max(var(--sidebar-gap), env(safe-area-inset-bottom));
+    padding: max(var(--sidebar-gap), env(safe-area-inset-top)) var(--sidebar-gap) max(var(--sidebar-gap), env(safe-area-inset-bottom)) max(var(--sidebar-gap), env(safe-area-inset-left));
     transform: translateX(-104%);
-    transition: transform 320ms var(--spring-slow);
+    /* Hidden only once it has slid away, so closing animates too. */
+    transition: transform 320ms var(--spring-slow), visibility 0s linear 320ms;
     visibility: hidden;
   }
   .sidebar__panel {
@@ -2443,6 +2515,7 @@ a.card__row:hover .card__row-trail > .i:last-child {
   .shell[data-drawer] .sidebar {
     transform: none;
     visibility: visible;
+    transition: transform 320ms var(--spring-slow);
   }
   .sidebar__close {
     display: grid;
@@ -2514,6 +2587,53 @@ a.card__row:hover .card__row-trail > .i:last-child {
   .term-keys {
     display: none;
   }
+}
+
+/* ------------------------------------------------------------------ touch */
+
+@media (pointer: coarse) {
+  /* Safari on iPhone zooms the whole page into any field whose text is under 16px, and stays zoomed. */
+  .input,
+  .input.share__link,
+  .composer__input,
+  .composer--mono .composer__input {
+    font-size: 16px;
+  }
+  .code-input .input {
+    font-size: 18px;
+  }
+  /* The terminal's hidden text box, which the keyboard types into. */
+  .term-screen .xterm .xterm-helper-textarea {
+    font-size: 16px !important;
+  }
+  .composer__input {
+    min-height: 36px;
+  }
+  /* Keys and buttons sized for a thumb. */
+  .keycap {
+    min-width: 42px;
+    height: 36px;
+    font-size: var(--fs-sm);
+  }
+  .icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+  /* Inside the terminal's 32px header. */
+  .icon-btn.term-head__btn {
+    width: 32px;
+    height: 32px;
+  }
+  .send {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+/* Clear of a landscape iPhone's notch on the pages without the sidebar (.shell does the same for the rest). */
+.solo {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
 }
 
 @media (prefers-reduced-motion: reduce) {
