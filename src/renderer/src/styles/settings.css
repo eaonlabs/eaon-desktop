@@ -128,7 +128,7 @@
     backdrop-filter: var(--frost);
     box-shadow: var(--shadow-menu);
   }
-  .settings__nav:not([data-expanded]) :is(.settings__search, .settings__back span, .nav-item__label, .nav-item__where) {
+  .settings__nav:not([data-expanded]) :is(.settings__search, .settings__back span, .nav-item__label, .nav-item__where, .settings__hit-text) {
     display: none;
   }
   .settings__nav:not([data-expanded]) .settings__search-btn {
@@ -321,6 +321,62 @@
   flex: none;
   font-size: var(--fs-xs);
   color: var(--text-3);
+}
+
+/* A single setting found by a search (SettingHit): its name, up to two lines,
+   with where it is under it. The icon is its page's, level with the name. */
+.nav-item.settings__hit {
+  height: auto;
+  min-height: var(--nav-row-h);
+  align-items: flex-start;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+.settings__hit .nav-item__icon {
+  height: calc(var(--fs-sm) * 1.35);
+}
+.settings__hit-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.settings__hit-title {
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.settings__hit-title mark {
+  background: none;
+  color: inherit;
+  font-weight: 600;
+}
+.settings__hit-where {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The setting a search result opened, lit for a moment so the eye lands on
+   it (revealSetting.ts sets and clears data-found). */
+.row[data-found] {
+  animation: settings-found 2.4s var(--ease) both;
+}
+@keyframes settings-found {
+  0%,
+  45% {
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    box-shadow: inset 2px 0 0 var(--accent);
+  }
+  100% {
+    background: transparent;
+    box-shadow: inset 2px 0 0 transparent;
+  }
 }
 
 .settings__section {

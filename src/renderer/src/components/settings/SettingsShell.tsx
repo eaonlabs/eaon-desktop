@@ -65,6 +65,9 @@ import { EnginesPage } from './pages/Engines'
 import { SecurityPage } from './pages/Security'
 import type { PolicyFeature } from '@shared/enterprise'
 import { matchesSearch } from '@shared/searchWords'
+import { SETTINGS_ROWS, type SettingsRowEntry } from '@shared/settingsIndex'
+import { findSettings, markWords, settingKey } from '@shared/settingsSearch'
+import { revealSetting } from './revealSetting'
 import { WindowTitle } from '../WindowTitle'
 import { FadingBody } from '../FadingBody'
 
@@ -287,6 +290,45 @@ export function SettingsShell(): JSX.Element {
     return q ? visibleNav.filter((entry) => matchesSearch(q, `${entry.label} ${KEYWORDS[entry.id] ?? ''}`)) : visibleNav.filter((entry) => !entry.parent)
   }, [query, visibleNav])
 
+  // Single settings a search finds, listed under the pages it found (shared/settingsSearch.ts).
+  const hits = useMemo(() => {
+    const label = new Map(visibleNav.map((entry) => [entry.id, entry.label]))
+    return findSettings(query, SETTINGS_ROWS, (page) => label.get(page))
+  }, [query, visibleNav])
+
+  // A setting picked from them: its page opens, and the setting is brought into view there (revealSetting.ts).
+  const [reveal, setReveal] = useState<SettingsRowEntry | null>(null)
+  const body = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!reveal || !body.current) return
+    return revealSetting(body.current, reveal)
+  }, [reveal])
+  const openSetting = (row: SettingsRowEntry): void => {
+    setSettingsPage(row.page)
+    // A new object each time, so picking the same setting again lights it again.
+    setReveal({ ...row })
+    if (expanded) collapse()
+  }
+
+  // Search's keys: Enter opens the first result, the arrows walk the list and back up to the field.
+  const onSearchKeys = (event: React.KeyboardEvent<HTMLDivElement>): void => {
+    if (!query.trim() || !['Enter', 'ArrowDown', 'ArrowUp'].includes(event.key)) return
+    const field = nav.current?.querySelector<HTMLInputElement>('.settings__search input')
+    const results = [...(nav.current?.querySelectorAll<HTMLButtonElement>('.settings__nav-body button') ?? [])]
+    const at = results.indexOf(document.activeElement as HTMLButtonElement)
+    if (event.key === 'Enter') {
+      if (event.target !== field) return
+      results[0]?.click()
+    } else if (event.key === 'ArrowDown') {
+      results[Math.min(at + 1, results.length - 1)]?.focus()
+    } else if (at <= 0) {
+      field?.focus()
+    } else {
+      results[at - 1]?.focus()
+    }
+    event.preventDefault()
+  }
+
   // The open tab's own row when a search lists it, otherwise its page's.
   const current = entries.some((entry) => entry.id === settingsPage) ? settingsPage : (PARENT[settingsPage] ?? settingsPage)
 
@@ -313,7 +355,7 @@ export function SettingsShell(): JSX.Element {
   return (
     <div className="settings">
       <nav ref={nav} className="settings__nav" data-expanded={expanded || undefined}>
-        <div className="settings__nav-panel">
+        <div className="settings__nav-panel" onKeyDown={onSearchKeys}>
         <div className="settings__nav-top">
           <WindowTitle />
         </div>
@@ -330,7 +372,7 @@ export function SettingsShell(): JSX.Element {
           <SearchField value={query} onChange={setQuery} placeholder="Search settings..." variant="sm" />
         </div>
         <FadingBody className="settings__nav-body">
-          {groups.length === 0 && <div className="settings__no-match">No settings match “{query.trim()}”.</div>}
+          {groups.length === 0 && hits.length === 0 && <div className="settings__no-match">No settings match “{query.trim()}”.</div>}
           {groups.map(([group, items]) => (
             <div key={group}>
               <div className="settings__group">{group}</div>
@@ -354,11 +396,19 @@ export function SettingsShell(): JSX.Element {
               ))}
             </div>
           ))}
+          {hits.length > 0 && (
+            <div className="settings__hits">
+              <div className="settings__group">Settings</div>
+              {hits.map((row) => (
+                <SettingHit key={settingKey(row)} row={row} query={query} onOpen={() => openSetting(row)} />
+              ))}
+            </div>
+          )}
         </FadingBody>
         </div>
       </nav>
 
-      <div className="settings__body">
+      <div ref={body} className="settings__body">
         <div className="settings__titlebar" />
         {/* One page failing shows an error in its place; the navigation, and every other page, keep working. */}
         {page === 'providers' ? (
@@ -378,6 +428,35 @@ export function SettingsShell(): JSX.Element {
         )}
       </div>
     </div>
+  )
+}
+
+/**
+ * One setting a search found: its name, with the words searched for marked,
+ * and under it the page and heading it is on. Its description is the tooltip.
+ */
+function SettingHit({ row, query, onOpen }: { row: SettingsRowEntry; query: string; onOpen: () => void }): JSX.Element {
+  const entry = NAV.find((e) => e.id === row.page)
+  const parent = entry?.parent ? NAV.find((e) => e.id === entry.parent)?.label : undefined
+  const where = [parent, entry?.label].filter(Boolean).join(' › ')
+  return (
+    <button
+      className="nav-item settings__hit"
+      title={row.description ? `${row.title}: ${row.description}` : row.title}
+      aria-label={`${row.title}, in ${where}${row.section ? `, ${row.section}` : ''}`}
+      onClick={onOpen}
+    >
+      <span className="nav-item__icon">{entry?.icon}</span>
+      <span className="settings__hit-text">
+        <span className="settings__hit-title">
+          {markWords(row.title, query).map((part, i) => (part.hit ? <mark key={i}>{part.text}</mark> : part.text))}
+        </span>
+        <span className="settings__hit-where">
+          {where}
+          {row.section && row.section !== entry?.label ? ` · ${row.section}` : ''}
+        </span>
+      </span>
+    </button>
   )
 }
 
