@@ -274,7 +274,10 @@ a:hover {
      it so their blur takes in its gutter too. */
   position: relative;
   z-index: 4;
-  transition: flex-basis 240ms var(--ease), width 240ms var(--ease), padding 240ms var(--ease);
+  transition:
+    flex-basis var(--sidebar-slide-dur) var(--sidebar-slide-ease),
+    width var(--sidebar-slide-dur) var(--sidebar-slide-ease),
+    padding var(--sidebar-slide-dur) var(--sidebar-slide-ease);
 }
 
 
@@ -297,14 +300,19 @@ a:hover {
 }
 
 
-/* Collapse — the sidebar's own width eases to zero (an accordion on the
-   horizontal axis) while its content slides and fades out in the same
-   direction it's collapsing, rather than just clipping abruptly. */
+/* Collapse — the sidebar's width eases to zero while the panel slides out by
+   its own width, on the same curve and clock. So the panel moves as one
+   piece, its right edge and the gutter beside it travelling with the page's
+   left edge, instead of being wiped away from the right while the page
+   slides over it. Open is the same move backwards. The panel stays drawn
+   until the slide ends, then is hidden. Only the side gutters close: the
+   top and bottom ones stay, so the panel slides straight across rather than
+   drifting up as it goes. Timing: --sidebar-slide-* in tokens.css. */
 .sidebar[data-open='false'] {
   flex-basis: 0;
   width: 0;
   min-width: 0;
-  padding: 0;
+  padding-inline: 0;
 }
 
 .sidebar__content {
@@ -313,13 +321,37 @@ a:hover {
   height: 100%;
   display: flex;
   flex-direction: column;
-  transition: opacity 160ms var(--ease), transform 240ms var(--ease);
+  transition:
+    transform var(--sidebar-slide-dur) var(--sidebar-slide-ease),
+    visibility 0s linear 0s;
 }
 
 .sidebar[data-open='false'] .sidebar__content {
-  opacity: 0;
-  transform: translateX(-24px);
+  transform: translateX(-100%);
+  visibility: hidden;
   pointer-events: none;
+  transition:
+    transform var(--sidebar-slide-dur) var(--sidebar-slide-ease),
+    visibility 0s linear var(--sidebar-slide-dur);
+}
+
+/* The panel's own window controls fade quickly as it leaves, while the same
+   controls open out in the top bar (.collapsed-nav), so there's only ever one
+   set to look at. Back in as the panel lands. */
+.sidebar__panel .titlebar {
+  transition: opacity 160ms var(--ease) 80ms;
+}
+.sidebar[data-open='false'] .sidebar__panel .titlebar {
+  opacity: 0;
+  transition: opacity 100ms var(--ease-exit);
+}
+
+/* A tab switch (⌘1–⌘3) made while the panel is sliding away leaves its row
+   alone: lifted into the transition, the row would be drawn unclipped, over
+   the page. */
+:root .sidebar[data-open='false'] .mode-switch,
+:root .sidebar[data-open='false'] .mode-switch * {
+  view-transition-name: none !important;
 }
 
 .main {
@@ -566,9 +598,12 @@ a:hover {
   /* Starts where the row's own padding did: 3px past the traffic lights. */
   padding-left: calc(2px + max(0px, var(--window-controls-left) - 13px));
 }
-/* Its width is the grid's to give (minmax(0, 1fr)), so it can be asked about. */
+/* Its width is the grid's to give (minmax(0, 1fr)), so it can be asked about.
+   The room for the traffic lights opens and closes with the sidebar's slide
+   (same curve and clock), so what's on the left glides with it. */
 .topbar__side--left {
   container: topbar-left / inline-size;
+  transition: padding-left var(--sidebar-slide-dur) var(--sidebar-slide-ease);
 }
 .topbar__side {
   display: flex;
@@ -606,9 +641,6 @@ a:hover {
   .page__bar.topbar[data-tabs] {
     grid-template-columns: minmax(0, 1fr) auto auto;
   }
-}
-.topbar .collapsed-nav {
-  margin-right: 2px;
 }
 
 /* The tabs (ModeSwitch.tsx), each named in its tooltip. In the sidebar
@@ -1400,13 +1432,45 @@ a:hover {
 
 /* Leading window-controls cluster shown when the sidebar is hidden; always
    rendered inline inside the screen's own draggable header row, never as a
-   second overlapping drag region. */
+   second overlapping drag region.
+
+   Always in the row, folded to nothing while the sidebar is open. Its one
+   column eases from 0fr to 1fr on the sidebar's curve and clock, which grows
+   its width evenly from nothing to its buttons' width, so it opens out as the
+   sidebar slides away and the title beside it moves left the whole way,
+   never jumping right first. The buttons keep their full width inside
+   (min-width: 0 lets the column be narrower than them) and the box clips
+   them at its edge. The -6px margin cancels the row's gap while it takes no
+   room; shown, 2px more than the gap keeps it 8px from the title. The
+   buttons fade in once the slide is under way, and out at once. */
 .collapsed-nav {
+  display: inline-grid;
+  grid-template-columns: 0fr;
+  flex: none;
+  margin-right: -6px;
+  opacity: 0;
+  /* The margin keeps focus rings and the downloads ring whole once open. */
+  overflow: clip;
+  overflow-clip-margin: 3px;
+  transition:
+    grid-template-columns var(--sidebar-slide-dur) var(--sidebar-slide-ease),
+    margin-right var(--sidebar-slide-dur) var(--sidebar-slide-ease),
+    opacity 100ms var(--ease-exit);
+}
+.collapsed-nav[data-shown] {
+  grid-template-columns: 1fr;
+  margin-right: 2px;
+  opacity: 1;
+  transition:
+    grid-template-columns var(--sidebar-slide-dur) var(--sidebar-slide-ease),
+    margin-right var(--sidebar-slide-dur) var(--sidebar-slide-ease),
+    opacity 180ms var(--ease) 90ms;
+}
+.collapsed-nav__row {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  flex: none;
-  margin-right: 6px;
+  min-width: 0;
 }
 
 .spinner {

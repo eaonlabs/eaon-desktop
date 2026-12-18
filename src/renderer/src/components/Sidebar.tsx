@@ -8,6 +8,7 @@ import { DownloadsButton } from './DownloadsPanel'
 import { WindowTitle } from './WindowTitle'
 import { ModeSwitch, useTabsPlace } from './ModeSwitch'
 import { FadingBody } from './FadingBody'
+import { usePresence } from '../lib/presence'
 import { UsageRings } from './UsageRings'
 import { AdeDock, AdeFind, CodeSidebar } from './code/CodeSidebar'
 import { COMPUTERS_IN_SIDEBAR } from './computers/ComputersPage'
@@ -33,6 +34,11 @@ export function Sidebar(): JSX.Element {
 
   const kind = useWorkspaceKind()
   const tabsPlace = useTabsPlace()
+  // The tabs' row rides out with the panel and goes once it's out of sight
+  // (the slide is --sidebar-slide-dur, 280ms, tokens.css). Dropped the moment
+  // the sidebar closed, it made everything under it jump up a row as the
+  // panel started to move.
+  const tabsRow = usePresence(sidebarOpen, 340)
   // Inert, not only aria-hidden: a hidden sidebar's buttons were still reached
   // by Tab, invisibly. (React 18 has no `inert` prop, so it is set directly.)
   const content = useRef<HTMLDivElement>(null)
@@ -61,9 +67,9 @@ export function Sidebar(): JSX.Element {
       </div>
 
       {/* The tabs, a row of their own under the window controls (unless they're
-          kept in the top bar). Only while the sidebar is open: once it's
-          hidden they're in CollapsedNav. */}
-      {sidebarOpen && tabsPlace === 'sidebar' && <ModeSwitch place="sidebar" />}
+          kept in the top bar). Gone while the sidebar is hidden, so a tab
+          switch (⌘1–⌘3) never lifts a hidden row into its transition. */}
+      {tabsRow.mounted && tabsPlace === 'sidebar' && <ModeSwitch place="sidebar" />}
 
       {/* Each tab's places stay put; its list scrolls under them and fades at its edges.
           Chat's and the ADE's other places are icons along the foot. */}
