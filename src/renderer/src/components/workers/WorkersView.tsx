@@ -42,7 +42,7 @@ import { RoomEditor, RoomPage, TeamDialog } from './WorkerRooms'
 import { ThreadTabs } from './WorkerThreads'
 import { useWorkers } from './workersStore'
 import { fileName, fileUrl, isImagePath } from '../../lib/files'
-import { MAIN_THREAD, MAX_WORKERS, answerOf, describeWorker, threadKey, workerMood, type Worker, type WorkerThreadInfo } from '@shared/workers'
+import { MAIN_THREAD, MAX_WORKERS, answerOf, describeWorker, readsMidTurn, threadKey, workerMood, type Worker, type WorkerThreadInfo } from '@shared/workers'
 import { AnswerMail } from './AnswerMail'
 import { connectApp } from './WorkerDetails'
 import { placeMenuItems, plainLine } from './WorkersSidebar'
@@ -496,7 +496,9 @@ function WorkerPage({ worker }: { worker: Worker }): JSX.Element {
               <span className="msg__queued">
                 <Clock size={11} strokeWidth={2.2} />
                 {runningId
-                  ? `Queued — ${worker.name} reads this when it finishes what it’s doing here`
+                  ? readsMidTurn(mail, worker.engine)
+                    ? `Sent — ${worker.name} reads this at its next step`
+                    : `Queued — ${worker.name} reads this when it finishes what it’s doing here`
                   : worker.queued
                     ? `Queued — ${worker.queued}`
                     : worker.paused
