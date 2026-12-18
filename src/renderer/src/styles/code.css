@@ -2212,7 +2212,7 @@ body[data-reduce-motion='on'] .ade-spinner {
   color: var(--text-2);
 }
 
-/* The ADE's tools, top right: Review, the voice call, New terminal and the
+/* The ADE's tools, top right: Review, New terminal and the
    dock's switch, in one capsule (CodeHeader) instead of a row of buttons of
    different shapes, some with words and some without. Icons only, round,
    the open one lit; each keeps its title, and Review keeps its count. */
@@ -2245,7 +2245,7 @@ body[data-reduce-motion='on'] .ade-spinner {
   box-shadow: none;
   color: var(--text-3);
 }
-.code-header .ade-tools :is(.header-btn, .dock-tool) > span:not(.review-btn__count, .ide-call-mark) {
+.code-header .ade-tools :is(.header-btn, .dock-tool) > span:not(.review-btn__count) {
   display: none;
 }
 .code-header .ade-tools :is(.header-btn, .dock-tool):hover:not(:disabled) {

@@ -8,14 +8,13 @@ import { ReviewButton } from './ReviewPanel'
 import { useBindingLabel } from '../../lib/bindings'
 import { DockToggle } from '../ide/Dock'
 import { useAdeDock } from '../ide/adeDock'
-import { IdeCallButton } from './call/IdeCall'
 
 export const folderName = (path: string): string => path.split(/[\\/]/).filter(Boolean).pop() ?? path
 
 /**
  * The ADE's top bar: the folder's terminal tabs on the left; plan usage,
- * review, a voice call with the terminal's agent and the dock's switch on
- * the right. New terminals start from the
+ * review and the dock's switch on the right (voice calls are Chat's, not
+ * the ADE's: call/ChatCall.tsx). New terminals start from the
  * row of agents under it (AgentLauncher), or with that row turned off, from
  * New terminal here; the project is the one picked
  * in the sidebar, whose menu for a session also opens it in an editor.
@@ -35,7 +34,6 @@ export function CodeHeader(): JSX.Element {
           {/* One capsule of matching round icons rather than a row of buttons of different shapes and widths; each says what it is on hover. */}
           <div className="ade-tools" role="toolbar" aria-label="ADE tools">
             <ReviewButton />
-            <IdeCallButton />
             <NewTerminalButton />
             {cwd && !dockOpen && <DockToggle store={useAdeDock} holds={`browser${browserKey ? ` (${browserKey})` : ''}, files, diff, pull request`} />}
           </div>

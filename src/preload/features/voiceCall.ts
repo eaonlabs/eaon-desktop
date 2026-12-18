@@ -1,8 +1,8 @@
 import { ipcRenderer } from 'electron'
-import type { CallEvent, CallProviderId, CallStartResult, CallStatus, CallVoice } from '@shared/voiceCall'
+import type { CallEvent, CallProviderId, CallStartResult, CallStatus, CallVoice, ChatCallStart, ChatCallState } from '@shared/voiceCall'
 
 /**
- * Renderer bridge for voice chat with a worker. Exposed as `window.api.call`.
+ * Renderer bridge for voice calls with a worker or from a chat. Exposed as `window.api.call`.
  * The provider key stays in main: the window sends microphone audio and gets
  * the voice's audio and transcript back as events.
  */
@@ -10,9 +10,13 @@ export const voiceCallApi = {
   /** Which providers have a key linked, and which one a call would use. */
   status: (): Promise<CallStatus> => ipcRenderer.invoke('call:status'),
   start: (workerId: string): Promise<CallStartResult> => ipcRenderer.invoke('call:start', workerId),
-  /** From the ADE: a call with the coding agent in a terminal. */
-  /** From the ADE: a call with every terminal in the project `cwd`, starting with the one the user was in. */
-  startAde: (cwd: string, paneId: string | null): Promise<CallStartResult> => ipcRenderer.invoke('call:start-ade', cwd, paneId),
+  /** From a chat: a call with the chat's agent, through messages in the chat. */
+  startChat: (start: ChatCallStart): Promise<CallStartResult> => ipcRenderer.invoke('call:start-chat', start),
+  /** On a call from a chat: what the chat is doing now, for the voice's check_work. Fire and forget. */
+  chatState: (callId: string, state: ChatCallState): void => ipcRenderer.send('call:chat-state', callId, state),
+  /** On a call from a chat: the agent's reply to what the voice sent (a `chat-send` event), or why there is none. */
+  chatReplied: (callId: string, taskId: string, outcome: { ok: boolean; text: string }): Promise<void> =>
+    ipcRenderer.invoke('call:chat-replied', callId, taskId, outcome),
   /** PCM16 mono at 24 kHz. Fire and forget: it runs many times a second. */
   audio: (callId: string, pcm: Uint8Array): void => ipcRenderer.send('call:audio', callId, pcm),
   mute: (callId: string, muted: boolean): Promise<void> => ipcRenderer.invoke('call:mute', callId, muted),

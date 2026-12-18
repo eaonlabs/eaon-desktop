@@ -153,6 +153,14 @@ const whatsNewStops = (): Stop[] => [
     body: 'As you type, the words you’re likely to write next show in grey. Tab writes them in, → takes one word and Esc hides them, here, in a worker’s message box and in the ADE’s terminals.'
   },
   {
+    tab: 'chat',
+    // In a chat, its header's button; on the start page, no chat has one yet.
+    selector: '.main .chat-header__actions .chat-call-btn',
+    side: 'bottom',
+    title: 'Talk to a chat',
+    body: 'The sound bars at the top of a chat start a voice call with it. Say what you want: it goes into the chat as a message, the agent replies there, and you hear what it said.'
+  },
+  {
     tab: 'workers',
     selector: '.sidebar__panel',
     side: 'right',
@@ -166,14 +174,6 @@ const whatsNewStops = (): Stop[] => [
     side: 'bottom',
     title: 'A Library of what it made',
     body: 'A worker’s Details has a Library of the files, pages and pictures it made, newest first, and a few things to try with it.'
-  },
-  {
-    tab: 'ade',
-    // The capsule at the top of a project; with none open, "Choose folder…".
-    selector: '.main .code-header .ade-tools, .main .code-home__cta',
-    side: 'bottom',
-    title: 'Talk to every terminal',
-    body: 'The sound-bars button at the top of a project calls every terminal in it at once. Hand one a task by name, open another CLI or a shell by voice, and hear when each one finishes.'
   },
   {
     tab: 'ade',

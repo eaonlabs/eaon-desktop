@@ -245,9 +245,9 @@ async function walkWhatsNew(s, page, shots) {
 const WHATS_NEW_TITLES = [
   'What’s new in Eaon 2026.8',
   'Predictive text',
+  'Talk to a chat',
   'Talk to your workers',
   'A Library of what it made',
-  // 'Talk to every terminal' is in the ADE, and these installs never used it: not one of their tabs.
   'And in Settings'
 ]
 

@@ -1,6 +1,4 @@
 import { randomUUID } from 'node:crypto'
-import { execFile } from 'node:child_process'
-import path from 'node:path'
 import { app, type WebContents } from 'electron'
 import WebSocket from 'ws'
 import { secrets } from '../secrets'
@@ -8,12 +6,7 @@ import { store } from '../store'
 import { providerAllowed } from '../enterprise/policy'
 import { workersService } from './workers'
 import { finalReply } from './workers/engine'
-import { terminalsFeature } from './terminals'
-import { screenText } from './terminals/screenText'
 import { RealtimeCall, type OpenCallSocket } from './voiceCall/session'
-import { Crew } from './voiceCall/crewCall'
-import { FIRST_TAB, paneTab, type TerminalAgentId, type TerminalPaneSpec } from '@shared/terminals'
-import { isRemote } from '@shared/adeRemote'
 import {
   builtInVoices,
   CALL_PROVIDERS,
@@ -21,9 +14,9 @@ import {
   callLanguage,
   callProvider,
   callSettings,
+  chatCallInstructions,
+  CHAT_CALL_TOOLS,
   pickCallProvider,
-  adeCallInstructions,
-  ADE_CALL_TOOLS,
   workerVoiceId,
   xaiVoice,
   type CallEvent,
@@ -32,22 +25,28 @@ import {
   type CallSettings,
   type CallStartResult,
   type CallStatus,
-  type CallVoice
+  type CallVoice,
+  type ChatCallStart,
+  type ChatCallState
 } from '@shared/voiceCall'
 import type { Feature, FeatureContext } from './types'
 
 /**
- * Voice chat with a worker (shared/voiceCall.ts): opens the provider's
- * realtime socket with the key saved in Eaon, relays microphone audio in and
- * the voice's audio and transcript out, and connects the voice to the worker
- * — tasks it takes on become the worker's mail, and the worker's reply comes
- * back to the call. One call at a time. Channels are `call:*`.
+ * Voice calls (shared/voiceCall.ts): opens the provider's realtime socket
+ * with the key saved in Eaon, relays microphone audio in and the voice's
+ * audio and transcript out, and connects the voice to whoever the call is
+ * with. With a worker, tasks it takes on become the worker's mail and the
+ * worker's reply comes back to the call. With a chat, the window sends them
+ * into the chat and hands back its reply (call:chat-replied). One call at a
+ * time. Channels are `call:*`.
  */
 
 interface ActiveCall {
   call: RealtimeCall
-  /** The worker on the call, or null on a call with a terminal's agent. */
+  /** The worker on the call, or null on a call from a chat. */
   workerId: string | null
+  /** On a call from a chat: which chat, and what it's doing as the window last said. */
+  chat: { id: string; state: ChatCallState } | null
   stopObserving: () => void
   /** The window that started it; closing or reloading it hangs up. */
   sender: WebContents | null
@@ -175,85 +174,52 @@ function hangUpWithWindow(sender: WebContents | null, call: RealtimeCall): () =>
   }
 }
 
-/** The branch a folder is on, for the voice to know; null where there is none (or it's on another computer). */
-function branchOf(cwd: string): Promise<string | null> {
-  if (isRemote(cwd)) return Promise.resolve(null)
-  return new Promise((resolve) => {
-    // symbolic-ref, not rev-parse: a branch with no commits yet still has its name; a detached HEAD has none.
-    execFile('git', ['-C', cwd, 'symbolic-ref', '--short', '-q', 'HEAD'], { timeout: 3000 }, (error, stdout) => {
-      const branch = String(stdout ?? '').trim()
-      resolve(error || !branch ? null : branch)
-    })
-  })
+/** A string from the window, clipped: it goes into the voice's instructions. */
+function clipped(value: unknown, max: number): string {
+  if (typeof value !== 'string') return ''
+  const text = value.trim()
+  return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text
+}
+
+/** A call's start from a chat, as the window sent it, checked; null when it names no chat. */
+function chatStart(raw: unknown): ChatCallStart | null {
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as Record<string, unknown>
+  if (typeof r.chatId !== 'string' || !r.chatId) return null
+  return {
+    chatId: r.chatId,
+    title: clipped(r.title, 200) || 'New chat',
+    project: clipped(r.project, 200) || null,
+    recent: clipped(r.recent, 6000)
+  }
+}
+
+/** What the chat is doing, for the voice's check_work. */
+function chatStatus(state: ChatCallState): string {
+  const last = state.last.trim()
+  return [state.working ? 'Working on a reply right now.' : 'Not working right now.', last ? `Last thing it said: ${last}` : ''].filter(Boolean).join(' ')
 }
 
 /**
- * A call from the ADE with every terminal in a project (voiceCall/crewCall.ts):
- * the voice types what the user wants into the terminal they name, opens new
- * ones running whichever CLI they ask for, and is told when any of them
- * stops. It needs no terminal to start with. Nothing is kept after.
+ * A call from a chat (Chat's conversations, project chats too): the voice
+ * hands what the user wants to the window, which sends it into the chat as a
+ * message and hands back the agent's reply once it's written
+ * (call:chat-replied). The window also keeps main told what the chat is
+ * doing (call:chat-state), for check_work. Nothing is kept from the call:
+ * the messages and the replies are in the chat.
  */
-async function startAdeCall(ctx: FeatureContext, cwd: string, focusPaneId: string | null, sender: WebContents | null): Promise<CallStartResult> {
-  const terminals = terminalsFeature.agentHost
-  if (!(cwd in terminals.layout())) return { ok: false, reason: 'failed', error: 'That project isn’t open in the ADE any more.' }
+function startChatCall(ctx: FeatureContext, start: ChatCallStart, sender: WebContents | null): CallStartResult {
   const picked = pickProvider()
   if (!picked.ok) return picked
   const { settings, provider, key } = picked
-  const branch = await branchOf(cwd)
   endActive()
 
   const callId = randomUUID()
-  // One voice for the ADE, steady from call to call, until one is picked in Settings → Voice.
-  const voice = workerVoiceId(settings, provider.id, 'agent:ade')
+  // One voice for chats, steady from call to call, until one is picked in Settings → Voice.
+  const voice = workerVoiceId(settings, provider.id, 'agent:chat')
   const emit = (event: CallEvent): void => ctx.send('call:event', event)
-  const panes = (): { id: string; name: string; agent: string; tab?: string }[] => (terminals.layout()[cwd] ?? []).filter((p) => !p.id.startsWith('guest-'))
-  let call: RealtimeCall | null = null
-  const crew = new Crew(
-    {
-      panes,
-      kinds: () => terminals.agents(),
-      terminal: (paneId) => ({
-        status: () => terminals.status(paneId),
-        exists: () => panes().some((p) => p.id === paneId),
-        running: () => terminals.running(paneId),
-        start: () => terminals.start(paneId),
-        write: (data) => terminals.write(paneId, data),
-        screen: (lines) => {
-          const shot = terminals.snapshot(paneId)
-          return screenText(shot.data, shot.cols, shot.rows, lines)
-        }
-      }),
-      open: async (pane, command) => {
-        // Beside the terminal the user is with, in its tab; else the project's first tab.
-        const near = panes().find((p) => p.id === (focusPaneId ?? '')) ?? panes()[0]
-        const tab = near ? paneTab(near) : FIRST_TAB
-        const spec: TerminalPaneSpec = {
-          id: `pane-${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36)}`,
-          name: pane.name,
-          agent: pane.agent as TerminalAgentId,
-          ...(tab !== FIRST_TAB ? { tab } : {}),
-          openedBy: 'voice-call',
-          ...(pane.prompt ? { prompt: pane.prompt } : {})
-        }
-        await terminals.open(cwd, spec, command)
-        return spec.id
-      },
-      close: (paneId) => terminals.close(cwd, paneId)
-    },
-    {
-      finished: (taskId, outcome) => call?.taskFinished(taskId, outcome),
-      started: (taskId, task) => call?.track(taskId, task),
-      settled: (name, runs, text) =>
-        call?.note(
-          `(Not from the user — ${name} (${runs}) has stopped working on what it was busy with.${text ? ` ${text}` : ''}) In a sentence, tell the user that ${name} finished and what it did, or what it's asking.`
-        ),
-      roster: (list, focus) => emit({ callId, kind: 'crew', terminals: list, focus })
-    },
-    focusPaneId
-  )
-  await crew.load()
-  const project = path.basename(cwd) || cwd
-  call = new RealtimeCall({
+  const chat: NonNullable<ActiveCall['chat']> = { id: start.chatId, state: { working: false, last: '' } }
+  const call = new RealtimeCall({
     id: callId,
     provider,
     model: settings.models[provider.id]?.trim() || provider.model,
@@ -263,56 +229,45 @@ async function startAdeCall(ctx: FeatureContext, cwd: string, focusPaneId: strin
     speed: Math.min(provider.speed.max, Math.max(provider.speed.min, settings.speed)),
     language: settings.language,
     open: openSocket(provider.company),
-    tools: ADE_CALL_TOOLS,
+    tools: CHAT_CALL_TOOLS,
     host: {
       instructions: (earlier) =>
-        adeCallInstructions({
-          project,
-          branch,
-          ...crew.brief(),
-          openable: crew.openable(),
+        chatCallInstructions({
+          title: start.title,
+          project: start.project,
+          recent: start.recent,
           now: Date.now(),
           language: callLanguage(callSettings(store.getSettings().voice?.call).language),
           earlier
         }),
-      startTask: (task, _context, args) => crew.send(args.terminal, task),
-      checkWork: (args) => crew.check(args.terminal),
-      remember: () => 'Nothing is kept from this call.',
-      tool: (name, args) => {
-        if (name === 'press_keys') return crew.press(args.terminal, args.keys)
-        if (name === 'open_terminal') return crew.open(args.runs, args.task, args.name)
-        if (name === 'team_status') return crew.status()
-        if (name === 'close_terminal') return crew.closeTerminal(args.terminal)
-        return null
+      startTask: (task) => {
+        const taskId = randomUUID()
+        emit({ callId, kind: 'chat-send', taskId, text: task })
+        return taskId
       },
-      taskTerminal: (taskId) => crew.taskTerminal(taskId),
-      taskNote: (task, ok, result, taskId) => {
-        const who = crew.taskTerminal(taskId)
-        const label = who ? `${who} (${crew.taskRuns(taskId) ?? 'the agent'})` : 'The agent'
-        return `(Not from the user — ${label} ${ok ? 'stopped working on' : 'stopped before finishing'} "${task.length > 200 ? `${task.slice(0, 199)}…` : task}". ${result}) Tell the user in a sentence or two what ${who ?? 'it'} did or found. If it's asking something, say the choice in plain words and ask what to do.`
+      checkWork: () => chatStatus(chat.state),
+      remember: () => 'Nothing is kept from this call; what was said to the agent is in the chat.',
+      tool: (name) => {
+        if (name !== 'stop_reply') return null
+        if (!chat.state.working) return JSON.stringify({ ok: true, note: "It isn't replying to anything." })
+        emit({ callId, kind: 'chat-stop' })
+        return JSON.stringify({ ok: true, note: 'Stopped.' })
       },
+      taskNote: (task, ok, result) =>
+        ok
+          ? `(Not from the user — the agent replied to "${clipped(task, 200)}". Its reply: ${result}) Tell the user in a sentence or two what it did or found. If it asks something or offers a choice, say it in plain words and ask what to do.`
+          : `(Not from the user — "${clipped(task, 200)}" didn't get a full reply: ${result}) Tell the user in a sentence what happened.`,
       record: () => null,
       emit,
       now: () => Date.now()
     }
   })
 
-  const timer = setInterval(() => crew.tick(), 500)
-  timer.unref?.()
+  // The window that holds the microphone going away is a hang-up.
   const release = hangUpWithWindow(sender, call)
-  active = {
-    call,
-    workerId: null,
-    stopObserving: () => {
-      clearInterval(timer)
-      crew.close()
-    },
-    sender,
-    release
-  }
+  active = { call, workerId: null, chat, stopObserving: () => undefined, sender, release }
   call.start()
-  // The terminals go back with the call: an event sent before the window knows the call's id would be dropped.
-  return { ok: true, callId, providerId: provider.id, voice, startedAt: Date.now(), crew: crew.snapshot() }
+  return { ok: true, callId, providerId: provider.id, voice, startedAt: Date.now() }
 }
 
 function startCall(ctx: FeatureContext, workerId: string, sender: WebContents | null): CallStartResult {
@@ -377,7 +332,7 @@ function startCall(ctx: FeatureContext, workerId: string, sender: WebContents | 
   // The window that holds the microphone going away is a hang-up.
   const release = hangUpWithWindow(sender, call)
 
-  active = { call, workerId, stopObserving, sender, release }
+  active = { call, workerId, chat: null, stopObserving, sender, release }
   call.start()
   return { ok: true, callId, providerId: provider.id, voice, startedAt: Date.now() }
 }
@@ -472,11 +427,12 @@ export const voiceCallFeature: Feature = {
         return { ok: false, reason: 'failed', error: (error as Error).message } satisfies CallStartResult
       }
     })
-    // From the ADE: a call with every terminal in a project, starting with the one the user was in (if any).
-    ipcMain.handle('call:start-ade', async (event, cwd: unknown, paneId: unknown): Promise<CallStartResult> => {
-      if (typeof cwd !== 'string' || !cwd) return { ok: false, reason: 'failed', error: 'No project to call from.' }
+    // From a chat: a call with the chat's agent, through messages in the chat.
+    ipcMain.handle('call:start-chat', (event, raw: unknown): CallStartResult => {
+      const start = chatStart(raw)
+      if (!start) return { ok: false, reason: 'failed', error: 'No chat to call from.' }
       try {
-        return await startAdeCall(ctx, cwd, typeof paneId === 'string' && paneId ? paneId : null, event.sender)
+        return startChatCall(ctx, start, event.sender)
       } catch (error) {
         return { ok: false, reason: 'failed', error: (error as Error).message }
       }
@@ -488,6 +444,19 @@ export const voiceCallFeature: Feature = {
       else if (pcm instanceof ArrayBuffer) active.call.appendAudio(new Uint8Array(pcm))
     })
     const current = (callId: unknown): RealtimeCall | null => (active && active.call.id === callId ? active.call : null)
+    // On a call from a chat: what the chat is doing, whenever that changes (fire and forget).
+    ipcMain.on('call:chat-state', (_e, callId: unknown, state: unknown) => {
+      if (!active?.chat || active.call.id !== callId || !state || typeof state !== 'object') return
+      const s = state as { working?: unknown; last?: unknown }
+      active.chat.state = { working: s.working === true, last: clipped(s.last, 1500) }
+    })
+    // On a call from a chat: the agent's reply to what the voice sent, or why there is none.
+    ipcMain.handle('call:chat-replied', (_e, callId: unknown, taskId: unknown, outcome: unknown) => {
+      const call = current(callId)
+      if (!call || !active?.chat || typeof taskId !== 'string' || !outcome || typeof outcome !== 'object') return
+      const o = outcome as { ok?: unknown; text?: unknown }
+      call.taskFinished(taskId, { ok: o.ok === true, text: clipped(o.text, 4000) })
+    })
     ipcMain.handle('call:mute', (_e, callId: unknown, muted: unknown) => {
       current(callId)?.setMuted(muted === true)
     })
