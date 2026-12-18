@@ -1,0 +1,544 @@
+/* ==================================================================
+   Run transit (RunTransit.tsx): a command's trip, origin to destination,
+   with a bar its carrier rides. Colours are the theme's own (over a
+   terminal, the pane's --text tones follow its theme): running is the
+   accent, waiting on you amber, done green, failed the danger red.
+
+   Every number sits in a box of fixed width and tabular figures, so the
+   card never shifts as they change. The only endless motion is the light
+   across the bar, stepped by the shared motion clock (lib/motionClock.ts)
+   rather than a CSS animation, which would repaint the window sixty times
+   a second for as long as a download runs.
+   ================================================================== */
+
+.run-transit {
+  --rt-tone: var(--accent);
+  --rt-ink: var(--text);
+  --rt-muted: var(--text-3);
+  --rt-faint: var(--text-4, var(--text-3));
+  --rt-rail: color-mix(in srgb, var(--rt-ink) 11%, transparent);
+  container: run-transit / inline-size;
+  position: relative;
+  color: var(--rt-ink);
+  font-family: var(--font-ui);
+}
+.run-transit[data-state='paused'] {
+  --rt-tone: var(--rt-muted);
+}
+.run-transit[data-needs] {
+  --rt-tone: var(--git-modified);
+}
+.run-transit[data-state='done'] {
+  --rt-tone: var(--git-added);
+}
+.run-transit[data-state='failed'] {
+  --rt-tone: var(--danger);
+}
+.run-transit[data-state='stopped'] {
+  --rt-tone: var(--rt-muted);
+}
+
+.run-transit__card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 10px 12px 10px;
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
+  box-shadow:
+    0 0 0 1px var(--border-soft),
+    0 8px 24px -12px rgba(0, 0, 0, 0.35);
+}
+
+/* Docked over a terminal: the pane's own background, solid and lifted a
+   shade by a tint of its text, so the card's words read in every terminal
+   theme. A see-through card let the output behind it show through its words. */
+.run-transit[data-variant='dock'] .run-transit__card {
+  background-color: var(--term-bg, #111);
+  background-image: linear-gradient(color-mix(in srgb, var(--rt-ink) 6%, transparent), color-mix(in srgb, var(--rt-ink) 6%, transparent));
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--rt-ink) 13%, transparent),
+    0 10px 28px -14px rgba(0, 0, 0, 0.55);
+}
+/* Inside a chat's command card: no second frame, just the trip. */
+.run-transit[data-variant='inline'] .run-transit__card {
+  padding: 2px 2px 0;
+  background: none;
+  box-shadow: none;
+}
+
+/* ---- Frame ---- */
+
+.run-transit__head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  height: 20px;
+}
+.run-transit__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--r-xs);
+  background: color-mix(in srgb, var(--rt-tone) 16%, transparent);
+  color: var(--rt-tone);
+  transition:
+    background var(--dur) var(--ease),
+    color var(--dur) var(--ease);
+}
+.run-transit__title {
+  flex: none;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.run-transit__cmd {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--rt-faint);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xxs, 11px);
+}
+.run-transit[data-variant='inline'] .run-transit__cmd {
+  /* The command is already the card's own line. */
+  display: none;
+}
+.run-transit__action,
+.run-transit__close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  border-radius: var(--r-xs);
+  color: var(--rt-muted);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  transition:
+    background var(--dur) var(--ease),
+    color var(--dur) var(--ease);
+}
+.run-transit__action {
+  margin-left: auto;
+  padding: 0 8px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rt-ink) 16%, transparent);
+  color: var(--rt-ink);
+}
+.run-transit__close {
+  width: 22px;
+}
+.run-transit__cmd + .run-transit__close {
+  margin-left: 2px;
+}
+.run-transit__action:hover,
+.run-transit__close:hover {
+  background: color-mix(in srgb, var(--rt-ink) 10%, transparent);
+  color: var(--rt-ink);
+}
+.run-transit__action:focus-visible,
+.run-transit__close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* ---- Route: origin, the path, destination ---- */
+
+.run-transit__route {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+.run-transit__place {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.run-transit__place[data-side='to'] {
+  align-items: flex-end;
+  text-align: right;
+}
+.run-transit__name,
+.run-transit__detail {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.run-transit__name {
+  font-size: calc(var(--fs-base) + 1px);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+.run-transit__detail {
+  color: var(--rt-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.3;
+}
+/* A dotted path between the two, ending in an arrowhead: the way the trip goes. */
+.run-transit__path {
+  position: relative;
+  height: 10px;
+}
+.run-transit__path::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 5px;
+  top: 50%;
+  border-top: 1.5px dotted color-mix(in srgb, var(--rt-ink) 30%, transparent);
+}
+.run-transit__path i {
+  position: absolute;
+  right: 1px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border-top: 1.5px solid color-mix(in srgb, var(--rt-ink) 45%, transparent);
+  border-right: 1.5px solid color-mix(in srgb, var(--rt-ink) 45%, transparent);
+  transform: translateY(-50%) rotate(45deg);
+}
+
+/* ---- Meter: the bar, its rider, the percentage and the time pill ---- */
+
+.run-transit__meter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 22px;
+}
+.run-transit__track {
+  --f: 0;
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: var(--rt-rail);
+}
+.run-transit__fill,
+.run-transit__band {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: var(--rt-tone);
+  overflow: hidden;
+}
+.run-transit__fill {
+  width: calc(var(--f) * 100%);
+  transition:
+    width 480ms var(--ease),
+    background var(--dur) var(--ease);
+}
+/* The light that sweeps the filled part while it runs. */
+.run-transit__fill.motion::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.55) 50%, transparent 100%) no-repeat;
+  background-size: 45% 100%;
+  background-position: calc(-60% + var(--motion, 0) * 220%) 0;
+  mix-blend-mode: overlay;
+}
+/* Nothing says how far: a soft band crosses the track instead of a made-up number. */
+.run-transit__band {
+  width: 32%;
+  left: calc(-32% + var(--motion, 0.4) * 132%);
+  background: linear-gradient(90deg, transparent, var(--rt-tone) 40%, var(--rt-tone) 60%, transparent);
+  opacity: 0.85;
+}
+.run-transit[data-state='paused'] .run-transit__band,
+.run-transit[data-state='stopped'] .run-transit__band,
+.run-transit[data-state='failed'] .run-transit__band {
+  left: 0;
+  opacity: 0.45;
+}
+
+/* The carrier's mark, riding the head of the bar. */
+.run-transit__rider {
+  position: absolute;
+  top: 50%;
+  /* Kept whole at the ends: never half off the track. */
+  left: clamp(10px, calc(var(--f) * 100%), calc(100% - 10px));
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--term-bg, var(--surface-2));
+  box-shadow:
+    0 0 0 1.5px var(--rt-tone),
+    0 2px 6px -2px rgba(0, 0, 0, 0.45);
+  transform: translate(-50%, -50%);
+  transition:
+    left 480ms var(--ease),
+    box-shadow var(--dur) var(--ease);
+}
+.run-transit[data-variant='inline'] .run-transit__rider {
+  background: var(--surface-2);
+}
+.run-transit__rider > * {
+  width: 12px !important;
+  height: 12px !important;
+}
+.run-transit__rider .term-mark--letter {
+  border-radius: 3px;
+  font-size: 8px !important;
+}
+
+.run-transit__pct {
+  flex: none;
+  width: 4ch;
+  text-align: right;
+  color: var(--rt-muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.run-transit__pct:empty {
+  width: 0;
+  margin-left: -10px;
+}
+.run-transit__time {
+  flex: none;
+  min-width: 9.5ch;
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--rt-tone) 14%, transparent);
+  color: color-mix(in srgb, var(--rt-tone) 70%, var(--rt-ink));
+  font-size: var(--fs-xxs, 11px);
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  transition:
+    background var(--dur) var(--ease),
+    color var(--dur) var(--ease);
+}
+.run-transit[data-state='paused']:not([data-needs]) .run-transit__time,
+.run-transit[data-state='stopped'] .run-transit__time {
+  background: color-mix(in srgb, var(--rt-ink) 8%, transparent);
+  color: var(--rt-muted);
+}
+
+.run-transit__status {
+  margin: -3px 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--rt-muted);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+.run-transit[data-state='failed'] .run-transit__status {
+  color: color-mix(in srgb, var(--danger) 80%, var(--rt-ink));
+}
+
+.run-transit__live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---- Strip: one line in a terminal's header, when the screen has no room ---- */
+
+.run-transit[data-variant='strip'] {
+  height: 100%;
+}
+.run-transit__strip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 100%;
+  min-width: 0;
+  padding: 0 4px 0 6px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--rt-tone) 9%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rt-tone) 22%, transparent);
+  font-size: var(--fs-xs);
+}
+.run-transit__strip-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  color: var(--rt-tone);
+}
+.run-transit__strip-mark > * {
+  width: 12px !important;
+  height: 12px !important;
+}
+.run-transit__strip-mark .term-mark--letter {
+  border-radius: 3px;
+  font-size: 8px !important;
+}
+.run-transit__strip-route {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 45%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--rt-ink);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.run-transit__strip-from,
+.run-transit__strip-to {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.run-transit__strip-from {
+  flex: 0 2 auto;
+  color: var(--rt-muted);
+}
+.run-transit__strip-to {
+  flex: 0 1 auto;
+}
+.run-transit__strip-arrow {
+  flex: none;
+  color: var(--rt-faint);
+}
+.run-transit__strip .run-transit__track {
+  min-width: 36px;
+  height: 3px;
+}
+.run-transit__strip .run-transit__pct {
+  width: 3.6ch;
+  font-size: var(--fs-xxs, 11px);
+}
+.run-transit__strip .run-transit__pct:empty {
+  width: 0;
+  margin-left: -7px;
+}
+.run-transit__strip .run-transit__time {
+  min-width: 0;
+  padding: 0 6px;
+  line-height: 15px;
+}
+.run-transit__strip .run-transit__action {
+  height: 18px;
+  margin-left: 0;
+  padding: 0 6px;
+  font-size: var(--fs-xxs, 11px);
+}
+.run-transit__strip .run-transit__close {
+  width: 18px;
+  height: 18px;
+}
+/* A header with little room: the bar, how far, and the time pill. */
+@container run-transit (max-width: 240px) {
+  .run-transit__strip-route,
+  .run-transit__strip .run-transit__action {
+    display: none;
+  }
+}
+@container run-transit (max-width: 130px) {
+  .run-transit__strip .run-transit__track,
+  .run-transit__strip .run-transit__close {
+    display: none;
+  }
+}
+
+/* ---- Narrow: a terminal split four ways ---- */
+
+/* The command is a stub of letters at this width, and the terminal shows it whole anyway. */
+@container run-transit (max-width: 460px) {
+  .run-transit__cmd {
+    display: none;
+  }
+  .run-transit__title {
+    flex: 1 1 auto;
+    max-width: none;
+  }
+}
+@container run-transit (max-width: 360px) {
+  .run-transit__card {
+    gap: 7px;
+    padding: 9px 10px;
+  }
+  .run-transit__cmd {
+    display: none;
+  }
+  .run-transit__action {
+    margin-left: auto;
+  }
+  .run-transit__title {
+    max-width: none;
+    flex: 1 1 auto;
+  }
+  .run-transit__name {
+    font-size: var(--fs-sm);
+  }
+  .run-transit__route {
+    grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr);
+    gap: 6px;
+  }
+  .run-transit__meter {
+    gap: 8px;
+  }
+  .run-transit__time {
+    min-width: 0;
+    padding: 2px 6px;
+  }
+}
+@container run-transit (max-width: 250px) {
+  .run-transit__detail,
+  .run-transit__pct {
+    display: none;
+  }
+}
+
+/* ---- Arriving ---- */
+
+.run-transit[data-variant='dock'] {
+  animation: run-transit-in var(--dur-spring-slow, 240ms) var(--spring-moderate, var(--ease)) both;
+}
+@keyframes run-transit-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .run-transit,
+  .run-transit__fill,
+  .run-transit__rider {
+    animation: none;
+    transition: none;
+  }
+  .run-transit__fill.motion::after {
+    display: none;
+  }
+  .run-transit__band {
+    left: 0;
+  }
+}
+body[data-reduce-motion='on'] :is(.run-transit, .run-transit__fill, .run-transit__rider) {
+  animation: none !important;
+  transition: none !important;
+}
+body[data-reduce-motion='on'] .run-transit__fill.motion::after {
+  display: none;
+}
+body[data-reduce-motion='on'] .run-transit__band {
+  left: 0;
+}
