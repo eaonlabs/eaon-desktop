@@ -32,6 +32,12 @@
 }
 /* The segmented control sits on Discord's dark page, not Eaon's surface, so
    it takes Discord's colours too — Eaon's light-theme inks vanish on it. */
+.dc-stage .segment {
+  --seg-track: rgba(255, 255, 255, 0.04);
+  --seg-edge: rgba(255, 255, 255, 0.06);
+  --seg-thumb: rgba(255, 255, 255, 0.1);
+  --seg-thumb-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.3);
+}
 .dc-stage .segment__item {
   color: var(--dc-muted);
 }
@@ -39,7 +45,6 @@
   color: var(--dc-text);
 }
 .dc-stage .segment__item[data-active='true'] {
-  background: rgba(255, 255, 255, 0.08);
   color: var(--dc-head);
 }
 
