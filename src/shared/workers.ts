@@ -244,6 +244,44 @@ export interface WorkerMailAnswer {
   action?: string
 }
 
+/**
+ * The first line of a message a worker read mid-turn, as the model reads it
+ * and as its thread keeps it: a model told why the user is writing while it
+ * works takes it as a change of course. A Claude session continued across
+ * turns (providers/claudeAgent/history.ts) knows it by this line too: it
+ * reached Claude within that turn, not as a turn of its own.
+ */
+export const MID_TURN_NOTE = '[The user sent this while you were working. Read it now: it may change what you do next.]'
+
+/** Whether a worker on this engine reads messages mid-turn: Eaon's own does; Codex and Claude Code run turns of their own. */
+export const readsMidTurnOn = (engine: Worker['engine'] | undefined): boolean => !engine || engine === 'native'
+
+/**
+ * Whether a message is read by a turn already running in its thread, at the
+ * turn's next step, rather than waiting for a turn of its own: the user's own
+ * plain message, written to the worker here, on Eaon's own engine. Mail that
+ * changes what a turn may do or where its reply goes (a chat app's, an email,
+ * a goal, an answer, a colleague's, a group chat's, a voice call's) still
+ * starts a turn of its own.
+ */
+export function readsMidTurn(mail: WorkerMail, engine: Worker['engine'] | undefined): boolean {
+  if (!readsMidTurnOn(engine)) return false
+  return (
+    mail.from === 'user' &&
+    !mail.channel &&
+    !mail.email &&
+    !mail.goal &&
+    !mail.room &&
+    !mail.via &&
+    !mail.call &&
+    !mail.answer &&
+    !mail.event &&
+    !mail.handoff &&
+    !mail.handoffResult &&
+    !mail.fromChat
+  )
+}
+
 /** How long a quoted question may run: cut at a word, never mid-word ("no passwor"). */
 export function clipWords(text: string, max: number): string {
   const flat = text.replace(/\s+/g, ' ').trim()
