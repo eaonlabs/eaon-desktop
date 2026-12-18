@@ -7,6 +7,7 @@ import { taskFromTerminalTitle } from '@shared/adeSessions'
 import { adeKeyAction } from '@shared/adeKeys'
 import { feedInput, type LineState } from './input'
 import { TerminalGhost } from './terminalGhost'
+import { GhosttyTerm } from './ghostty'
 import { learnSent } from '../../predict/usePrediction'
 import { noteOutput, quietActivity, wentQuiet, type Activity } from '@shared/terminalActivity'
 import { keepMatch, readRow, readRows, searchRows, stepIndex, type SearchMatch, type SearchOptions, type SearchRow } from '@shared/terminalSearch'
@@ -31,6 +32,10 @@ import { useApp } from '../../../state/store'
  * WebGL contexts are held only for panes on screen: a browser keeps a limited
  * number alive and silently drops the oldest, which demotes a *visible* pane to
  * the slower DOM renderer (with hairline cracks through block art).
+ *
+ * A pane runs on xterm.js or, with Settings → ADE → Engine on Ghostty, on
+ * Ghostty's terminal core (ghostty.ts), which stands in for xterm's API here;
+ * the few things it can't do (decorations, WebGL) are skipped for it below.
  */
 
 export type PaneStatus = 'starting' | 'working' | 'idle' | 'exited'
@@ -49,7 +54,9 @@ export interface Launch {
 
 interface Runtime {
   term: Terminal
-  fit: FitAddon
+  /** Set when the pane runs on the Ghostty engine; `term` is then this, as xterm. */
+  ghostty: GhosttyTerm | null
+  fit: { fit(): void }
   wrapper: HTMLDivElement
   host: HTMLElement | null
   observer: ResizeObserver | null
@@ -155,6 +162,10 @@ export interface PaneInfo {
 const FINISH_WORKED_MS = 15_000
 /** …once the pane has been quiet this long, so a pause between steps isn't "done". */
 const FINISH_QUIET_MS = 4_000
+
+/** The terminals' type, on either engine. */
+const FONT_FAMILY = "ui-monospace, 'SF Mono', Menlo, Monaco, Consolas, monospace"
+const FONT_SIZE = 12.5
 
 /* ------------------------------------------------------------------ keys */
 
@@ -340,6 +351,10 @@ class TerminalRegistry {
    * command line (see PROMPT_ARG), once that agent is up and waiting.
    */
   private typed = new Map<string, { text: string; agent: TerminalAgentId; since: number; checking: boolean }>()
+  /** Panes whose Ghostty terminal is being made, and where to show each once it is (null: nowhere yet). */
+  private making = new Map<string, { host: HTMLElement | null; launch: Launch }>()
+  /** The Ghostty engine didn't load in this window: every pane gets xterm. */
+  private ghosttyFailed = false
 
   private bind(): void {
     if (this.bound) return
@@ -428,43 +443,57 @@ class TerminalRegistry {
     return { status: rt?.status ?? 'starting', error: rt?.error ?? null, exitCode: rt?.exitCode ?? null, privacy: rt?.privacy ?? false }
   }
 
-  private ensure(paneId: string): Runtime {
+  /** A link in a pane's output was clicked: the ADE takes it (its browser), or the system browser does. */
+  private openLink(uri: string, paneId: string): void {
+    if (!this.linkOpener?.(uri, paneId)) void window.api.app.openExternal(uri)
+  }
+
+  /** The pane's terminal and its runtime, made the first time; `ghostty`, the pane's Ghostty terminal when it runs on that engine (makeGhostty). */
+  private ensure(paneId: string, ghostty?: GhosttyTerm): Runtime {
     const existing = this.panes.get(paneId)
     if (existing) return existing
     this.bind()
     if (!this.theme) this.theme = xtermTheme(this.look)
 
     const wrapper = document.createElement('div')
-    wrapper.className = 'term-wrapper'
-    const term = new Terminal({
-      allowProposedApi: true,
-      // A scene shows through the terminal's background (scenes.ts); without
-      // one the background is opaque, as before. It can only be set here.
-      allowTransparency: true,
-      fontFamily: "ui-monospace, 'SF Mono', Menlo, Monaco, Consolas, monospace",
-      fontSize: 12.5,
-      lineHeight: 1.15,
-      cursorBlink: true,
-      scrollback: 10_000,
-      macOptionIsMeta: true,
-      // A CLI's colours are its own business; contrast "correction" rewrites them.
-      minimumContrastRatio: 1,
-      // Block and box-drawing characters as geometry, so solid runs meet
-      // exactly (only the GPU renderer honours it).
-      customGlyphs: true,
-      // Windows shells run under ConPTY, which redraws the screen itself after
-      // a resize; xterm reflowing the same lines as well duplicated or lost
-      // them. Without a build number xterm assumes an older ConPTY and leaves
-      // reflow to it, which is the safe side.
-      ...(isWindows ? { windowsPty: { backend: 'conpty' as const } } : {}),
-      theme: this.theme
-    })
-    const fit = new FitAddon()
-    term.loadAddon(fit)
-    try {
-      term.loadAddon(new WebLinksAddon((_e, uri) => (this.linkOpener?.(uri, paneId) ? undefined : void window.api.app.openExternal(uri))))
-    } catch {
-      /* links are a nicety */
+    wrapper.className = ghostty ? 'term-wrapper term-wrapper--ghostty' : 'term-wrapper'
+    let term: Terminal
+    let fit: { fit(): void }
+    if (ghostty) {
+      term = ghostty.term
+      fit = ghostty.fit
+    } else {
+      term = new Terminal({
+        allowProposedApi: true,
+        // A scene shows through the terminal's background (scenes.ts); without
+        // one the background is opaque, as before. It can only be set here.
+        allowTransparency: true,
+        fontFamily: FONT_FAMILY,
+        fontSize: FONT_SIZE,
+        lineHeight: 1.15,
+        cursorBlink: true,
+        scrollback: 10_000,
+        macOptionIsMeta: true,
+        // A CLI's colours are its own business; contrast "correction" rewrites them.
+        minimumContrastRatio: 1,
+        // Block and box-drawing characters as geometry, so solid runs meet
+        // exactly (only the GPU renderer honours it).
+        customGlyphs: true,
+        // Windows shells run under ConPTY, which redraws the screen itself after
+        // a resize; xterm reflowing the same lines as well duplicated or lost
+        // them. Without a build number xterm assumes an older ConPTY and leaves
+        // reflow to it, which is the safe side.
+        ...(isWindows ? { windowsPty: { backend: 'conpty' as const } } : {}),
+        theme: this.theme
+      })
+      const addon = new FitAddon()
+      term.loadAddon(addon)
+      fit = addon
+      try {
+        term.loadAddon(new WebLinksAddon((_e, uri) => this.openLink(uri, paneId)))
+      } catch {
+        /* links are a nicety */
+      }
     }
     // File paths in the output (src/app.ts:42) open in the editor: the ADE's panes only.
     term.registerLinkProvider({
@@ -473,7 +502,10 @@ class TerminalRegistry {
       }
     })
     term.open(wrapper)
-    term.textarea?.addEventListener('focus', () => {
+    // The theme may have changed while a Ghostty terminal was being made.
+    if (ghostty && term.options.theme !== this.theme) term.options.theme = this.theme
+    // xterm takes the keyboard in its textarea, Ghostty in the wrapper: either is focus inside it.
+    wrapper.addEventListener('focusin', () => {
       this.focusedPane = paneId
     })
     const scene = document.createElement('canvas')
@@ -483,6 +515,7 @@ class TerminalRegistry {
 
     const rt: Runtime = {
       term,
+      ghostty: ghostty ?? null,
       fit,
       wrapper,
       host: null,
@@ -631,7 +664,8 @@ class TerminalRegistry {
     // Glass panes draw with xterm's DOM renderer: the GPU one paints dimmed
     // text (SGR 2, which CLI agents use constantly) over an opaque block of
     // the background, a solid strip on a pane the wallpaper shows through.
-    if (rt.gpuBlocked || rt.webgl || this.look.theme.glass) return
+    // Ghostty draws on its own canvas, and holds no WebGL context.
+    if (rt.ghostty || rt.gpuBlocked || rt.webgl || this.look.theme.glass) return
     try {
       const addon = new WebglAddon()
       addon.onContextLoss(() => {
@@ -669,6 +703,11 @@ class TerminalRegistry {
 
   /** Shows a pane in `host`, starting its shell the first time. */
   attach(paneId: string, host: HTMLElement, launch: Launch): void {
+    // A new pane on the Ghostty engine: its terminal is made first, then shown.
+    if (!this.panes.has(paneId) && !this.ghosttyFailed && useApp.getState().settings?.ade.engine === 'ghostty') {
+      this.makeGhostty(paneId, host, launch)
+      return
+    }
     const rt = this.ensure(paneId)
     if (rt.host !== host) {
       rt.host = host
@@ -679,6 +718,8 @@ class TerminalRegistry {
       rt.observer = new ResizeObserver(() => this.scheduleFit(paneId))
       rt.observer.observe(host)
     }
+    // Ghostty draws nothing while off screen: all of it, now it's back.
+    rt.ghostty?.refresh()
     this.showScene(paneId, rt)
     // Two frames: one for layout, one for the font metrics xterm measures.
     requestAnimationFrame(() =>
@@ -689,8 +730,48 @@ class TerminalRegistry {
     )
   }
 
+  /**
+   * Makes a pane's Ghostty terminal (which loads the engine the first time),
+   * then shows it where it was last asked to be. Should the engine not load
+   * in this window, every pane from then on gets xterm instead.
+   */
+  private makeGhostty(paneId: string, host: HTMLElement, launch: Launch): void {
+    const waiting = this.making.get(paneId)
+    this.making.set(paneId, { host, launch })
+    if (waiting) return
+    if (!this.theme) this.theme = xtermTheme(this.look)
+    const shown = (): void => {
+      const want = this.making.get(paneId)
+      this.making.delete(paneId)
+      if (want?.host) this.attach(paneId, want.host, want.launch)
+    }
+    const failed = (error: unknown): void => {
+      console.warn('[terminals] The Ghostty engine did not start; terminals use xterm.', error)
+      this.ghosttyFailed = true
+      shown()
+    }
+    GhosttyTerm.create({ fontFamily: FONT_FAMILY, fontSize: FONT_SIZE, theme: this.theme, openUrl: (uri) => this.openLink(uri, paneId) }).then((made) => {
+      // Closed while it was being made.
+      if (!this.making.has(paneId)) {
+        made.dispose()
+        return
+      }
+      try {
+        this.ensure(paneId, made)
+      } catch (error) {
+        made.dispose()
+        failed(error)
+        return
+      }
+      shown()
+    }, failed)
+  }
+
   /** Takes a pane off screen. The terminal, its scrollback and its shell carry on. */
   detach(paneId: string, host: HTMLElement | null): void {
+    // Not shown yet (its Ghostty terminal is being made): it isn't to be, unless asked again.
+    const waiting = this.making.get(paneId)
+    if (waiting && (!host || waiting.host === host)) waiting.host = null
     const rt = this.panes.get(paneId)
     if (!rt || (host && rt.host !== host)) return
     rt.observer?.disconnect()
@@ -1068,8 +1149,8 @@ class TerminalRegistry {
     find.watch.dispose()
     if (find.timer !== null) window.clearTimeout(find.timer)
     rt.find = null
-    // On the alternate screen the match on show was a selection.
-    if (rt.term.buffer.active.type === 'alternate') rt.term.clearSelection()
+    // On the alternate screen, and on Ghostty, the match on show was a selection.
+    if (rt.term.buffer.active.type === 'alternate' || rt.ghostty) rt.term.clearSelection()
   }
 
   /** New output moves the matches and adds some: searched again once it pauses, without moving the view. */
@@ -1098,10 +1179,12 @@ class TerminalRegistry {
     if (!find) return
     const buffer = rt.term.buffer.active
     const current = find.matches[find.index]
-    if (buffer.type === 'alternate') {
-      // The alternate screen takes no decorations: the match on show is selected instead.
-      if (current) rt.term.select(current.segments[0].col, current.segments[0].row, current.segments.reduce((sum, s) => sum + s.width, 0))
-      else rt.term.clearSelection()
+    if (buffer.type === 'alternate' || rt.ghostty) {
+      // The alternate screen takes no decorations, nor does the Ghostty engine: the match on show is selected instead.
+      if (current) {
+        if (reveal) this.revealRow(rt, current.row)
+        rt.term.select(current.segments[0].col, current.segments[0].row, current.segments.reduce((sum, s) => sum + s.width, 0))
+      } else rt.term.clearSelection()
       return
     }
     // A marker for every match of a log of a hundred thousand lines is too many: the ones around the current.
@@ -1126,16 +1209,22 @@ class TerminalRegistry {
     }
     for (const match of near) if (match !== current) mark(match, false)
     if (current) mark(current, true)
-    if (reveal && current) {
-      const top = buffer.viewportY
-      if (current.row < top || current.row >= top + rt.term.rows) rt.term.scrollToLine(Math.max(0, current.row - Math.floor(rt.term.rows / 2)))
-    }
+    if (reveal && current) this.revealRow(rt, current.row)
+  }
+
+  /** Scrolls buffer row `row` into the middle of the view, unless it's in view already. */
+  private revealRow(rt: Runtime, row: number): void {
+    const buffer = rt.term.buffer.active
+    if (buffer.type === 'alternate') return
+    const top = buffer.viewportY
+    if (row < top || row >= top + rt.term.rows) rt.term.scrollToLine(Math.max(0, row - Math.floor(rt.term.rows / 2)))
   }
 
   /** Closes a pane for good: the shell, the terminal and its history. */
   dispose(paneId: string): void {
     const rt = this.panes.get(paneId)
     this.typed.delete(paneId)
+    this.making.delete(paneId)
     window.api.terminals.kill(paneId)
     if (this.focusedPane === paneId) this.focusedPane = null
     if (this.servers.some((s) => s.paneId === paneId)) {

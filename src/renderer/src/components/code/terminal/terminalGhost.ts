@@ -69,8 +69,9 @@ export class TerminalGhost {
     wrapper.append(this.el)
     // The cursor moves once the CLI echoes what was typed: the words follow it.
     this.subs.push(term.onCursorMove(() => this.place()), term.onScroll(() => this.place()), term.onResize(() => this.place()), term.onRender(() => this.place()))
-    term.textarea?.addEventListener('focus', this.onFocus)
-    term.textarea?.addEventListener('blur', this.onFocus)
+    // On the wrapper: xterm takes the keyboard in its textarea, Ghostty in the wrapper itself (ghostty.ts).
+    wrapper.addEventListener('focusin', this.onFocus)
+    wrapper.addEventListener('focusout', this.onFocus)
   }
 
   /** What Tab would type now; null when nothing shows. */
@@ -137,7 +138,7 @@ export class TerminalGhost {
     const line = this.line
     const rest = held && line !== null && line.startsWith(held.base) ? consumePrediction(held.text, line.slice(held.base.length)) : null
     const buffer = this.term.buffer.active
-    const focused = document.activeElement === this.term.textarea
+    const focused = this.wrapper.contains(document.activeElement)
     if (!rest || !line || !focused || buffer.viewportY !== buffer.baseY) return this.hide()
 
     const spot = locate(this.term, line)
@@ -151,7 +152,8 @@ export class TerminalGhost {
     const fitted = fit(rest, room)
     if (!fitted) return this.hide()
 
-    const screen = this.wrapper.querySelector<HTMLElement>('.xterm-screen')
+    // The grid of cells: xterm's screen, or Ghostty's canvas.
+    const screen = this.wrapper.querySelector<HTMLElement>('.xterm-screen, .term-ghostty-screen')
     if (!screen || !this.term.cols || !this.term.rows) return this.hide()
     const cellW = screen.clientWidth / this.term.cols
     const cellH = screen.clientHeight / this.term.rows
@@ -190,8 +192,8 @@ export class TerminalGhost {
     this.clear()
     void window.api.predict.cancel(`ade:${this.paneId}`).catch(() => undefined)
     for (const sub of this.subs) sub.dispose()
-    this.term.textarea?.removeEventListener('focus', this.onFocus)
-    this.term.textarea?.removeEventListener('blur', this.onFocus)
+    this.wrapper.removeEventListener('focusin', this.onFocus)
+    this.wrapper.removeEventListener('focusout', this.onFocus)
     this.el.remove()
   }
 }

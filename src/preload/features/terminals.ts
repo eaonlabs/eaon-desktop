@@ -27,6 +27,8 @@ export const terminalsApi = {
   agents: (): Promise<TerminalAgent[]> => ipcRenderer.invoke('terminal:agents'),
   /** Starts (or reattaches to) the shell behind a pane. */
   spawn: (req: TerminalSpawnRequest): Promise<TerminalSpawnResult> => ipcRenderer.invoke('terminal:spawn', req),
+  /** The Ghostty engine's WebAssembly, for panes drawn with it (Settings → ADE → Engine). */
+  ghosttyEngine: (): Promise<Uint8Array<ArrayBuffer>> => ipcRenderer.invoke('terminal:ghostty-engine'),
   write: (paneId: string, data: string): void => ipcRenderer.send('terminal:write', paneId, data),
   resize: (paneId: string, cols: number, rows: number): void => ipcRenderer.send('terminal:resize', paneId, cols, rows),
   kill: (paneId: string): void => ipcRenderer.send('terminal:kill', paneId),

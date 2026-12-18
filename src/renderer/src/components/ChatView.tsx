@@ -361,7 +361,7 @@ function Conversation({ chat }: { chat: Chat }): JSX.Element {
     const onKey = (event: KeyboardEvent): void => {
       if (!isKey('find-chat', event)) return
       const target = event.target instanceof Element ? event.target : null
-      if (target?.closest('.browser, .term-pane, .xterm, .cm-editor, .monaco-editor, .ide')) return
+      if (target?.closest('.browser, .term-pane, .xterm, .term-wrapper, .cm-editor, .monaco-editor, .ide')) return
       if (document.querySelector('[role="dialog"][aria-modal="true"]')) return
       event.preventDefault()
       // A reader looking something up isn't following the reply any more.

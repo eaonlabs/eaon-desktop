@@ -30,7 +30,7 @@ function wantsSheet(event: KeyboardEvent): boolean {
   if (event.key !== '?' || event.metaKey || event.ctrlKey || event.altKey || event.repeat) return false
   const at = document.activeElement
   if (!(at instanceof HTMLElement)) return true
-  if (at.isContentEditable || at.closest('input, textarea, select, .xterm, .cm-editor, [role="dialog"], [role="menu"], [role="listbox"]')) return false
+  if (at.isContentEditable || at.closest('input, textarea, select, .xterm, .term-wrapper, .cm-editor, [role="dialog"], [role="menu"], [role="listbox"]')) return false
   return true
 }
 

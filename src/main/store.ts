@@ -245,6 +245,7 @@ export const defaultSettings: Settings = {
     },
     agentTerminals: true,
     look: 'rounded',
+    engine: 'xterm',
     confirmClose: true,
     agentRow: false
   },
