@@ -2,7 +2,7 @@ import type { JSX } from 'react'
 import { Settings2 } from '../../icons'
 import { useShallow } from 'zustand/react/shallow'
 import { useApp } from '../../../state/store'
-import { Switch } from '../../ui'
+import { Segmented, Switch } from '../../ui'
 
 /**
  * The top of Settings → Usage: its two views, Token usage (this page) and
@@ -11,9 +11,9 @@ import { Switch } from '../../ui'
  * limits).
  */
 
-const TABS = [
-  { page: 'usage', label: 'Token usage' },
-  { page: 'system', label: 'Machine resources' }
+const TABS: { value: 'usage' | 'system'; label: string }[] = [
+  { value: 'usage', label: 'Token usage' },
+  { value: 'system', label: 'Machine resources' }
 ]
 const RINGS = ['codex', 'claude']
 
@@ -25,20 +25,7 @@ export function UsageTabs({ current }: { current: 'usage' | 'system' }): JSX.Ele
   return (
     <div className="usage-tabs">
       <h1 className="settings__h1 usage-tabs__title">{current === 'usage' ? 'Usage' : 'Machine resources'}</h1>
-      <div className="usage-tabs__list" role="tablist" aria-label="Usage">
-        {TABS.map((tab) => (
-          <button
-            key={tab.page}
-            type="button"
-            role="tab"
-            aria-selected={tab.page === current}
-            className="usage-tabs__tab"
-            onClick={() => setSettingsPage(tab.page)}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      <Segmented className="usage-tabs__list" label="Usage" value={current} options={TABS} onChange={setSettingsPage} />
       <label className="usage-tabs__rings">
         <span>Show plan rings in the sidebar</span>
         <Switch

@@ -38,27 +38,7 @@
   white-space: nowrap;
 }
 .usage-tabs__list {
-  display: flex;
-  gap: 6px;
   margin-right: auto;
-}
-.usage-tabs__tab {
-  height: 28px;
-  padding: 0 12px;
-  border-radius: var(--r-pill);
-  background: transparent;
-  color: var(--text-2);
-  font-size: var(--fs-sm);
-  font-weight: 500;
-  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
-}
-.usage-tabs__tab:hover {
-  color: var(--text);
-  background: var(--hover);
-}
-.usage-tabs__tab[aria-selected='true'] {
-  background: var(--hover-strong);
-  color: var(--text);
 }
 .usage-tabs__rings {
   display: flex;
@@ -651,8 +631,10 @@
 }
 
 /* The header's switches and export at the page's smaller size. */
+.usage-ov__controls .segment {
+  --seg-h: 24px;
+}
 .usage-ov__controls .segment__item {
-  height: 24px;
   padding: 0 9px;
   font-size: var(--fs-xs);
 }
