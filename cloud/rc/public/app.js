@@ -13,6 +13,73 @@
 
 const app = document.getElementById('app')
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
+/** A finger, not a mouse: a phone or a tablet. */
+const coarse = matchMedia('(pointer: coarse)')
+
+// ------------------------------------------------------------------ phones
+
+/**
+ * What's on screen, as CSS variables the app shell sizes itself to. Safari on
+ * iPhone doesn't shrink the page for the keyboard: it slides the visible part
+ * over it, so a composer at the bottom ends up under the keyboard and the
+ * header slides off the top. Sizing the shell to the visible area keeps the
+ * header, the terminal and the composer all in view while typing. Left alone
+ * while pinch-zoomed, so zooming in on small terminal text still works.
+ */
+function trackViewport() {
+  const vv = window.visualViewport
+  if (!vv) return
+  const root = document.documentElement.style
+  let frame = 0
+  const sync = () => {
+    frame = 0
+    if (vv.scale > 1.01) {
+      root.removeProperty('--vv-h')
+      root.removeProperty('--vv-top')
+      return
+    }
+    root.setProperty('--vv-h', `${Math.round(vv.height)}px`)
+    root.setProperty('--vv-top', `${Math.max(0, Math.round(vv.offsetTop))}px`)
+  }
+  const later = () => (frame ||= requestAnimationFrame(sync))
+  vv.addEventListener('resize', later)
+  vv.addEventListener('scroll', later)
+  sync()
+}
+trackViewport()
+// Safari on iPhone only shows :active (the press-down on buttons and keys) once a touch listener exists.
+document.addEventListener('touchstart', () => {}, { passive: true })
+
+/**
+ * Taps that act without taking the focus: the terminal keys and the send
+ * buttons. On a phone, a tap that moves focus closes the keyboard, or opens
+ * it on the terminal, and the page jumps; this keeps the keyboard where it is.
+ * (mousedown, not pointerdown: cancelling pointerdown can swallow the click on iOS.)
+ */
+const keepFocus = { onmousedown: (e) => e.preventDefault() }
+
+/** xterm, loaded the first time a terminal is about to open (it's most of the page's weight). */
+const XTERM = '/vendor/xterm-5.5.0'
+let xtermLoad = null
+function loadXterm() {
+  xtermLoad ??= new Promise((resolve, reject) => {
+    if (window.Terminal) return resolve(window.Terminal)
+    const css = h('link', { rel: 'stylesheet', href: `${XTERM}/xterm.css` })
+    const js = h('script', { src: `${XTERM}/xterm.js` })
+    const loaded = (el) => new Promise((done, fail) => ((el.onload = done), (el.onerror = fail)))
+    Promise.all([loaded(css), loaded(js)]).then(
+      () => resolve(window.Terminal),
+      () => {
+        xtermLoad = null
+        reject(new Error('Couldn’t load the terminal. Check your connection.'))
+      }
+    )
+    // Before app.css, so the app's own terminal styles still win.
+    document.head.insertBefore(css, document.querySelector('link[href="/app.css"]'))
+    document.head.append(js)
+  })
+  return xtermLoad
+}
 
 // ------------------------------------------------------------------ helpers
 
@@ -263,12 +330,23 @@ function face(worker, size = 28) {
     s('circle', { cx: 50, cy: 50, r: 50, fill: color }),
     s(
       'g',
-      { class: 'wf-eyes', style: `--blink-delay:${(-Math.random() * 5).toFixed(2)}s` },
+      { class: 'wf-eyes' },
       ...[33.3, 66.7].map((x, side) => s('g', { transform: `translate(${x} 40)${side ? ' scale(-1 1)' : ''}` }, s('path', { d: EYES[mood], fill: eye })))
     )
   )
 }
 const workerState = (w) => (w.paused ? 'paused' : w.status)
+
+// Faces blink now and then, a few at a time, from one timer. (A looping CSS blink on every face kept
+// Safari redrawing each one sixty times a second for as long as the page was open.)
+setInterval(() => {
+  if (document.hidden || reduceMotion.matches) return
+  for (const eyes of document.querySelectorAll('.wf:not([data-busy]) .wf-eyes:not([data-blink])')) {
+    if (Math.random() > 0.2 || !eyes.getClientRects().length) continue
+    eyes.dataset.blink = ''
+    setTimeout(() => delete eyes.dataset.blink, 400)
+  }
+}, 1000)
 
 // ------------------------------------------------------------------ the relay
 
@@ -305,6 +383,7 @@ class Relay {
 
   connect() {
     if (this.ws && this.ws.readyState <= 1) return
+    clearTimeout(this.retry)
     const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/relay/web`)
     this.ws = ws
     ws.onopen = () => {
@@ -313,15 +392,42 @@ class Relay {
       this.ping = setInterval(() => ws.readyState === 1 && ws.send('ping'), 25_000)
       this.emit()
     }
-    ws.onmessage = (event) => this.receive(event, null)
-    ws.onclose = () => {
-      clearInterval(this.ping)
-      const was = this.connected
-      this.connected = false
-      this.dropPending(null)
-      if (was) this.emit()
-      setTimeout(() => this.connect(), this.backoff)
-      this.backoff = Math.min(this.backoff * 2, 15_000)
+    ws.onmessage = (event) => {
+      ws.heard = Date.now()
+      this.receive(event, null)
+    }
+    ws.onclose = () => this.closed(ws)
+  }
+
+  closed(ws, soon = false) {
+    if (this.ws !== ws) return
+    clearInterval(this.ping)
+    this.ws = null
+    const was = this.connected
+    this.connected = false
+    this.dropPending(null)
+    if (was) this.emit()
+    this.retry = setTimeout(() => this.connect(), soon ? 0 : this.backoff)
+    this.backoff = Math.min(this.backoff * 2, 15_000)
+  }
+
+  /**
+   * The page is in front again: a phone unlocked, Safari brought back, the
+   * network back. iOS kills a page's sockets in the background, sometimes
+   * without a close the page ever hears, so: reconnect now rather than after
+   * the backoff, and make sure a socket that looks open still answers.
+   */
+  wake() {
+    this.backoff = 1000
+    if (!this.ws) this.connect()
+    else if (this.ws.readyState === 1) checkAlive(this.ws, (ws) => this.closed(ws, true))
+    for (const [uid, g] of this.guests) {
+      g.backoff = 1000
+      if (g.ws?.readyState === 1) checkAlive(g.ws, (ws) => g.ws === ws && ws.onclose?.({ code: 1006 }))
+      else if (!g.ws || g.ws.readyState > 1) {
+        clearTimeout(g.timer)
+        this.connectGuest(uid, g.login)
+      }
     }
   }
 
@@ -358,8 +464,13 @@ class Relay {
       g.backoff = 1000
       g.ping = setInterval(() => ws.readyState === 1 && ws.send('ping'), 25_000)
     }
-    ws.onmessage = (event) => this.receive(event, uid)
+    ws.onmessage = (event) => {
+      ws.heard = Date.now()
+      this.receive(event, uid)
+    }
     ws.onclose = (event) => {
+      // A socket already given up on (see wake) closing late: its replacement carries on.
+      if (g.ws !== ws) return
       clearInterval(g.ping)
       g.connected = false
       this.dropPending(uid)
@@ -534,8 +645,29 @@ class Relay {
   }
 }
 
+/** Sends a ping; a socket with no answer a few seconds later is dead, whatever its readyState says. */
+function checkAlive(ws, onDead, ms = 4000) {
+  const asked = Date.now()
+  try {
+    ws.send('ping')
+  } catch {}
+  setTimeout(() => {
+    if (ws.readyState !== 1 || (ws.heard ?? 0) >= asked) return
+    onDead(ws)
+    ws.onclose = ws.onmessage = null
+    try {
+      ws.close()
+    } catch {}
+  }, ms)
+}
+
 const relay = new Relay()
 let me = null
+// Back in front: a phone unlocked, the tab shown again, restored from Safari's back/forward cache, or online again.
+const wakeRelay = () => me && !document.hidden && relay.wake()
+document.addEventListener('visibilitychange', wakeRelay)
+addEventListener('pageshow', (e) => e.persisted && wakeRelay())
+addEventListener('online', wakeRelay)
 
 async function refreshDevices() {
   try {
@@ -711,7 +843,9 @@ function popover(anchor, build, { width, align = 'start' } = {}) {
   const r = anchor.getBoundingClientRect()
   const mh = el.offsetHeight
   const mw = el.offsetWidth
-  const below = r.bottom + 6 + mh <= innerHeight - 8 || r.top < mh + 14
+  // What's visible, not the whole layout: on a phone the keyboard can be covering the bottom.
+  const vh = window.visualViewport && visualViewport.scale <= 1.01 ? visualViewport.height : innerHeight
+  const below = r.bottom + 6 + mh <= vh - 8 || r.top < mh + 14
   const top = below ? r.bottom + 6 : r.top - 6 - mh
   let left = align === 'end' ? r.right - mw : r.left
   left = Math.max(8, Math.min(left, innerWidth - mw - 8))
@@ -732,8 +866,12 @@ function popover(anchor, build, { width, align = 'start' } = {}) {
   }
   setTimeout(() => addEventListener('pointerdown', onDown), 0)
   addEventListener('keydown', onKey)
-  addEventListener('resize', closeMenu)
-  menu = { el, anchor, off: () => (removeEventListener('pointerdown', onDown), removeEventListener('keydown', onKey), removeEventListener('resize', closeMenu)) }
+  // Only a change of width (a turned phone, a resized window) moves the anchor. The height changes as a
+  // phone's keyboard and toolbars come and go, which is exactly when typing into the share box.
+  const openWidth = innerWidth
+  const onResize = () => innerWidth !== openWidth && closeMenu()
+  addEventListener('resize', onResize)
+  menu = { el, anchor, off: () => (removeEventListener('pointerdown', onDown), removeEventListener('keydown', onKey), removeEventListener('resize', onResize)) }
   return closeMenu
 }
 function menuItem({ iconNode, title, desc, hint, check, disabled, onclick }) {
@@ -1434,10 +1572,11 @@ function terminalPage(dev, pane) {
   const keys = h(
     'div',
     { class: 'term-keys', role: 'toolbar', 'aria-label': 'Keys' },
-    KEYS.map(([label, data]) => h('button', { class: 'keycap', type: 'button', text: label, onclick: () => (relay.input(dev, pane, data), term?.focus()) }))
+    // A key goes to the terminal without moving the focus: on a phone the keyboard stays as it was.
+    KEYS.map(([label, data]) => h('button', { class: 'keycap', type: 'button', text: label, ...keepFocus, onclick: () => (relay.input(dev, pane, data), coarse.matches || term?.focus()) }))
   )
-  const line = h('input', { class: 'composer__input', placeholder: 'Type to this terminal, then send', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'send' })
-  const send = h('button', { class: 'send', type: 'submit', 'aria-label': 'Send' }, icon('arrow-up', 16, 2.2))
+  const line = h('input', { class: 'composer__input', placeholder: 'Type to this terminal, then send', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'send' })
+  const send = h('button', { class: 'send', type: 'submit', 'aria-label': 'Send', ...keepFocus }, icon('arrow-up', 16, 2.2))
   const form = h(
     'form',
     {
@@ -1487,10 +1626,9 @@ function terminalPage(dev, pane) {
     const byHeight = Math.floor((screen.clientHeight - 16) / (size.rows * 1.2))
     return Math.max(8, Math.min(32, byWidth, byHeight))
   }
-  const make = () => {
-    if (!window.Terminal) return setTimeout(make, 50)
-    if (!page.isConnected) return
-    term = new window.Terminal({
+  const make = (Terminal) => {
+    if (!page.isConnected || term) return
+    term = new Terminal({
       cols: size.cols,
       rows: size.rows,
       fontSize: fontFor(),
@@ -1537,15 +1675,26 @@ function terminalPage(dev, pane) {
         }
       })
     )
-    const onResize = () => (term.options.fontSize = fontFor())
-    addEventListener('resize', onResize)
+    // The text scales with the space the terminal has: the window, the sidebar, full screen, a phone's keyboard.
+    let frame = 0
+    const fit = () => {
+      frame = 0
+      const px = fontFor()
+      if (term && term.options.fontSize !== px) term.options.fontSize = px
+    }
+    const resized = new ResizeObserver(() => (frame ||= requestAnimationFrame(fit)))
+    resized.observe(screen)
     onLeave(() => {
-      removeEventListener('resize', onResize)
+      resized.disconnect()
+      cancelAnimationFrame(frame)
       term.dispose()
       term = null
     })
   }
-  requestAnimationFrame(make)
+  loadXterm().then(
+    (Terminal) => requestAnimationFrame(() => make(Terminal)),
+    (error) => page.isConnected && screen.querySelector('.term-screen__wait')?.replaceChildren(h('span', { text: error.message }))
+  )
   // A pane the computer hasn't started since Eaon opened: start it from here.
   relay
     .request(dev, 'GET', `/ade/panes/${encodeURIComponent(pane)}`)
@@ -1577,7 +1726,7 @@ function workerPage(dev, id) {
   const asks = h('div')
   const thread = h('div', { class: 'thread' })
   const box = h('textarea', { class: 'composer__input', rows: 1, placeholder: 'Message this worker', enterkeyhint: 'send' })
-  const send = h('button', { class: 'send', type: 'submit', 'aria-label': 'Send', disabled: true }, icon('arrow-up', 16, 2.2))
+  const send = h('button', { class: 'send', type: 'submit', 'aria-label': 'Send', disabled: true, ...keepFocus }, icon('arrow-up', 16, 2.2))
   const composer = h('form', { class: 'composer' }, box, send)
   const fit = () => {
     box.style.height = 'auto'
@@ -2551,6 +2700,8 @@ function linkPage(code) {
 
 ;(async () => {
   applyTheme()
+  // Who you are and your computers, asked together: one round trip on a phone's network instead of two.
+  const devices = api('/api/devices').catch(() => null)
   try {
     me = (await api('/api/me')).user
   } catch {
@@ -2558,7 +2709,13 @@ function linkPage(code) {
   }
   if (me) {
     relay.connect()
-    await refreshDevices()
+    const listed = await devices
+    if (listed) {
+      for (const d of listed.devices) relay.devices.set(d.id, d)
+      relay.emit()
+    } else await refreshDevices()
   }
   render()
+  // The terminal's code, fetched while nothing else is, so the first terminal opens at once.
+  if (me) setTimeout(() => loadXterm().catch(() => {}), 1500)
 })()
