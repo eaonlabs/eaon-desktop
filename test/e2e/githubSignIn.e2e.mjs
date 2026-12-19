@@ -68,7 +68,11 @@ scenario('Eaon Lite: a model that asks for GitHub, without the GitHub CLI, signs
       GITHUB_TOKEN: ''
     },
     seed: {
-      'providers.json': { 'eaon-gateway': { enabled: true } },
+      // Eaon Lite as someone who has used it has it: the gateway's last list kept. (A first launch
+      // has only the shipped models until the gateway is first asked, 20 s in: freshness.ts.)
+      'providers.json': {
+        'eaon-gateway': { enabled: true, listed: [{ id: 'starred-only', label: 'Starred Only', providerId: 'eaon-gateway' }], listedAt: Date.now() }
+      },
       'settings.json': { selectedProviderId: 'eaon-gateway', selectedModelId: 'starred-only' }
     }
   })
@@ -90,7 +94,9 @@ scenario('Eaon Lite: a model that asks for GitHub, without the GitHub CLI, signs
     assert.deepEqual(await app.openedUrls(), [`${github.url}/login/device`])
     await s.shot(page, 'github-code')
 
-    // GitHub says yes: the reply is asked for again, with the gateway's pass this time.
+    // GitHub says yes once Eaon has asked and heard "not yet": the reply is asked for again, with the gateway's pass this time.
+    for (const end = Date.now() + 15_000; github.polls.length === 0 && Date.now() < end; ) await new Promise((r) => setTimeout(r, 100))
+    assert.ok(github.polls.length > 0, 'Eaon asks GitHub whether the code was entered')
     github.approve()
     const reply = await waitForReply(page, { text: /through with github/, streaming: false, timeout: 60_000 })
     assert.equal(reply.error, '')
