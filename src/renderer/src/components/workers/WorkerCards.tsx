@@ -46,6 +46,7 @@ import {
 } from '@shared/workerCards'
 import { findWorkerApp, signInTarget, workerApp, workerAppsEnabled, type WorkerApp } from '@shared/workerApps'
 import { MAIN_THREAD } from '@shared/workers'
+import { ConnectAction } from './ConnectAction'
 import { fileUrl } from '../../lib/files'
 import { Modal } from '../ui'
 import { appLogoFor } from '../plugins/PluginLogo'
@@ -761,10 +762,16 @@ function useCardAction(): (action: CardAction) => void {
 export function Actions({ actions, slot = 'actions' }: { actions?: CardAction[]; slot?: string }): JSX.Element | null {
   const act = useCardAction()
   const [done, setDone] = useCardAnswer(slot)
+  const thread = useContext(WorkerThreadContext)
+  const chat = useContext(ChatCardContext)
   if (!actions || actions.length === 0) return null
   return (
     <div className="wcard-actions">
-      {actions.map((action, i) => (
+      {actions.map((action, i) =>
+        // Asking for a plugin: Eaon's own button, worded from what is true now.
+        action.connect ? (
+          <ConnectAction key={i} pluginId={action.connect} thread={thread} chat={chat} />
+        ) : (
         <button
           key={i}
           className="wbtn"
@@ -780,7 +787,8 @@ export function Actions({ actions, slot = 'actions' }: { actions?: CardAction[];
           {action.label}
           {action.url && <ArrowUpRight size={13} strokeWidth={2} className="wbtn__out" />}
         </button>
-      ))}
+        )
+      )}
     </div>
   )
 }

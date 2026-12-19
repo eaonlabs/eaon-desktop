@@ -8,6 +8,7 @@ import {
   capOutput,
   clampOutputToWindow,
   describeErrorBody,
+  errorBodyCode,
   emptyUsage,
   estimateRequestTokens,
   ProviderHttpError,
@@ -393,7 +394,7 @@ export const openaiChatAdapter: Adapter = guardedAdapter({
       if (response.status === 404 && /model/.test(lower)) {
         throw new ProviderHttpError(404, `${describeErrorBody(404, text)} — check the model id, or refresh the model list in Settings → Model providers.`)
       }
-      throw new ProviderHttpError(response.status, describeErrorBody(response.status, text), retryAfterFrom(response.headers))
+      throw new ProviderHttpError(response.status, describeErrorBody(response.status, text), retryAfterFrom(response.headers), errorBodyCode(text))
     }
     if (!response?.ok) throw new Error('The provider rejected the request.')
     if (!response.body) throw new Error('The provider returned an empty response body.')

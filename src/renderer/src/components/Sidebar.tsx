@@ -8,6 +8,7 @@ import { DownloadsButton } from './DownloadsPanel'
 import { WindowTitle } from './WindowTitle'
 import { ModeSwitch, useTabsPlace } from './ModeSwitch'
 import { FadingBody } from './FadingBody'
+import { usePresence } from '../lib/presence'
 import { UsageRings } from './UsageRings'
 import { AdeDock, AdeFind, CodeSidebar } from './code/CodeSidebar'
 import { COMPUTERS_IN_SIDEBAR } from './computers/ComputersPage'
@@ -33,6 +34,11 @@ export function Sidebar(): JSX.Element {
 
   const kind = useWorkspaceKind()
   const tabsPlace = useTabsPlace()
+  // The tabs' row rides out with the panel and goes once it's out of sight
+  // (the slide is --sidebar-slide-dur, 280ms, tokens.css). Dropped the moment
+  // the sidebar closed, it made everything under it jump up a row as the
+  // panel started to move.
+  const tabsRow = usePresence(sidebarOpen, 340)
   // Inert, not only aria-hidden: a hidden sidebar's buttons were still reached
   // by Tab, invisibly. (React 18 has no `inert` prop, so it is set directly.)
   const content = useRef<HTMLDivElement>(null)
@@ -61,9 +67,9 @@ export function Sidebar(): JSX.Element {
       </div>
 
       {/* The tabs, a row of their own under the window controls (unless they're
-          kept in the top bar). Only while the sidebar is open: once it's
-          hidden they're in CollapsedNav. */}
-      {sidebarOpen && tabsPlace === 'sidebar' && <ModeSwitch place="sidebar" />}
+          kept in the top bar). Gone while the sidebar is hidden, so a tab
+          switch (⌘1–⌘3) never lifts a hidden row into its transition. */}
+      {tabsRow.mounted && tabsPlace === 'sidebar' && <ModeSwitch place="sidebar" />}
 
       {/* Each tab's places stay put; its list scrolls under them and fades at its edges.
           Chat's and the ADE's other places are icons along the foot. */}
@@ -80,22 +86,24 @@ export function Sidebar(): JSX.Element {
   )
 }
 
-/** One row of the sidebar's top nav. */
+/** One row of the sidebar's top nav. `quiet`: a place to go, drawn a step back from the action over it and the list under it. */
 export function NavItem({
   icon,
   label,
   active,
+  quiet,
   onClick,
   trail
 }: {
   icon: ReactNode
   label: string
   active?: boolean
+  quiet?: boolean
   onClick: () => void
   trail?: ReactNode
 }): JSX.Element {
   return (
-    <button className="nav-item" data-active={active || undefined} onClick={onClick}>
+    <button className="nav-item" data-active={active || undefined} data-quiet={quiet || undefined} onClick={onClick}>
       <span className="nav-item__icon">{icon}</span>
       <span className="nav-item__label">{label}</span>
       {trail}
@@ -161,21 +169,24 @@ function ChatMenu(): JSX.Element {
   const { on: tradingOn } = useTradingOn()
   return (
     <>
+      {/* New chat leads; the places under it are drawn a step back, so the list reads first. */}
       <NavItem icon={<SquarePen {...ICON} />} label="New chat" onClick={() => newChat()} />
       <NavItem
         icon={<Boxes {...ICON} />}
         label="Models"
+        quiet
         active={view === 'models'}
         onClick={() => {
           setView('models')
           setModelsRepo(null)
         }}
       />
-      <NavItem icon={<LibraryBig {...ICON} />} label="Library" active={view === 'library'} onClick={() => setView('library')} />
-      {tradingOn && <NavItem icon={<CandlestickChart {...ICON} />} label="Trading" active={view === 'trading'} onClick={() => setView('trading')} />}
+      <NavItem icon={<LibraryBig {...ICON} />} label="Library" quiet active={view === 'library'} onClick={() => setView('library')} />
+      {tradingOn && <NavItem icon={<CandlestickChart {...ICON} />} label="Trading" quiet active={view === 'trading'} onClick={() => setView('trading')} />}
       <NavItem
         icon={<AtSign {...ICON} />}
         label="Plugins"
+        quiet
         active={view === 'plugins' || view === 'integrations'}
         onClick={() => setView('plugins')}
       />
@@ -350,7 +361,7 @@ function ChatThreads(): JSX.Element {
           })}
         </div>
       )}
-      <LooseChats loose={threads.loose} divided={threads.rows.length > 0} searching={searching} />
+      <LooseChats loose={threads.loose} divided={threads.rows.length > 0} alone={threads.rows.length === 0} searching={searching} />
       {editing && <ProjectDialog project={editing} onClose={() => setEditing(null)} />}
     </>
   )
@@ -470,10 +481,11 @@ function ChatTree(): JSX.Element {
     for (const id of holding.slice(0, 3)) useChatSidebar.getState().setProjectOpen(id, true)
   }, [loose.length, projectChatIds.length])
 
+  const anyProjects = useApp((s) => s.visibleProjects().length > 0)
   return (
     <>
       <Projects />
-      <LooseChats loose={loose} divided />
+      <LooseChats loose={loose} divided={anyProjects} alone={!anyProjects} />
     </>
   )
 }
@@ -483,7 +495,18 @@ function ChatTree(): JSX.Element {
  * the title, and a mark at the end while it replies, failed, has a new
  * reply, or is pinned. Under the projects in either view.
  */
-function LooseChats({ loose, divided, searching = false }: { loose: ChatListItem[]; divided: boolean; searching?: boolean }): JSX.Element | null {
+function LooseChats({
+  loose,
+  divided,
+  alone = false,
+  searching = false
+}: {
+  loose: ChatListItem[]
+  divided: boolean
+  /** Nothing is listed above it (no projects, no project chats): with none of its own, the list is empty. */
+  alone?: boolean
+  searching?: boolean
+}): JSX.Element | null {
   const { view, activeChatId, runs, newChat } = useApp(
     useShallow((s) => ({
       view: s.view,
@@ -502,8 +525,9 @@ function LooseChats({ loose, divided, searching = false }: { loose: ChatListItem
     if (activeLoose && activeLoose !== shownActive.current) setFolded(false)
     shownActive.current = activeLoose
   }, [activeLoose, setFolded])
-  // A search that finds none of them leaves the heading out.
-  if (searching && loose.length === 0) return null
+  // None of them: no heading over nothing. A search that finds none leaves
+  // it out; an empty list says so once, quietly, in place of the whole list.
+  if (loose.length === 0) return alone && !searching ? <div className="sidebar__empty sidebar__empty--start">Your chats will show up here</div> : null
   // What a search finds shows even in a folded section.
   const open = !folded || searching
 
@@ -517,19 +541,9 @@ function LooseChats({ loose, divided, searching = false }: { loose: ChatListItem
       </SidebarHead>
       {open && (
         <div id="sidebar-chats">
-          {loose.length === 0 ? (
-            <div className="sidebar__empty">No chats</div>
-          ) : (
-            loose.map((chat, index) => (
-              <ChatRow
-                key={chat.id}
-                chat={chat}
-                index={index}
-                active={chat.id === activeChatId && view === 'chat'}
-                streaming={chat.id in runs}
-              />
-            ))
-          )}
+          {loose.map((chat, index) => (
+            <ChatRow key={chat.id} chat={chat} index={index} active={chat.id === activeChatId && view === 'chat'} streaming={chat.id in runs} />
+          ))}
         </div>
       )}
     </>
@@ -630,7 +644,7 @@ function ChatSortButton(): JSX.Element {
  * expands to its chats; its menu starts a chat in it, edits its name,
  * folder and instructions, shows the folder, or deletes it.
  */
-function Projects(): JSX.Element {
+function Projects(): JSX.Element | null {
   const sort = useChatSidebar((s) => s.projectSort)
   // Ids, not projects: a reply finishing moves a project only when the order really changes.
   const order = useApp(useShallow((s) => sortProjects(s.visibleProjects(), s.chats, sort).map((p) => p.id)))
@@ -646,6 +660,9 @@ function Projects(): JSX.Element {
     const app = useApp.getState()
     app.newChat(app.projectForFolder(folder).id)
   }
+  // None yet: no heading over nothing. A project starts from the search row's
+  // folder button, or from Work in a project under the message box.
+  if (projects.length === 0 && !editing) return null
   return (
     <>
       <SidebarHead label="Projects">
@@ -667,11 +684,9 @@ function Projects(): JSX.Element {
         </button>
       </SidebarHead>
       <FolderMenu anchor={addAnchor} open={adding.open} onClose={adding.close} onChoose={start} />
-      {projects.length === 0 ? (
-        <div className="sidebar__empty">No projects</div>
-      ) : (
-        projects.map((project) => <ProjectRow key={project.id} project={project} onEdit={() => setEditing(project)} />)
-      )}
+      {projects.map((project) => (
+        <ProjectRow key={project.id} project={project} onEdit={() => setEditing(project)} />
+      ))}
       {editing && <ProjectDialog project={editing} onClose={() => setEditing(null)} />}
     </>
   )
@@ -752,7 +767,8 @@ function ProjectRow({ project, onEdit }: { project: Project; onEdit: () => void 
         <span className="nav-item__label" title={project.folder ?? 'No folder yet: Edit project to choose the one its chats code in'}>
           {project.name}
         </span>
-        <ChevronRight size={13} strokeWidth={2} className="nav-item__chevron" data-open={open || undefined} />
+        {/* Only on a folded project, which has chats out of sight; an open one shows them under it. */}
+        {!open && <ChevronRight size={13} strokeWidth={2} className="nav-item__chevron" />}
         <button
           className="nav-item__action"
           aria-label={`New chat in ${project.name}`}
@@ -768,8 +784,8 @@ function ProjectRow({ project, onEdit }: { project: Project; onEdit: () => void 
       {open && (
         <div className="nav-group">
           {inProject.length === 0 ? (
-            <button className="nav-item nav-item--sub nav-item--muted" onClick={() => newChat(project.id)}>
-              <span className="nav-item__label">Start a session in this project</span>
+            <button className="nav-item nav-item--sub nav-item--muted" title="Start a chat in this project" onClick={() => newChat(project.id)}>
+              <span className="nav-item__label">New chat</span>
             </button>
           ) : (
             inProject.map((chat, index) => (

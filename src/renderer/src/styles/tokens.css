@@ -12,6 +12,14 @@
   --sidebar-w: 252px;
   /* The sidebar floats as a rounded panel; this is the gutter around it. */
   --sidebar-gap: 8px;
+  /* Hiding and showing it: the panel's slide, and everything that moves
+     with it (the top bars' left side, the ADE's gutter), on one clock. A
+     gentle start and an even landing: on --ease, 240ms, most of the 252px
+     went by in the first 60ms, about 70px a frame, which read as a jump.
+     This peaks at about half that. Keep the hold in Sidebar.tsx
+     (usePresence) longer than the duration. */
+  --sidebar-slide-dur: 280ms;
+  --sidebar-slide-ease: cubic-bezier(0.25, 0.1, 0.25, 1);
   --r-panel: 14px;
   /* Space the native window controls occupy over the page, per edge. Every
      draggable header derives its padding from these rather than hardcoding a

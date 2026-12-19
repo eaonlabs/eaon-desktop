@@ -1,7 +1,8 @@
 import type { Provider } from '@shared/types'
 import type { Credentials } from '../adapters/types'
 import type { OAuthFlow } from './index'
-import { abortableSleep, singleFlight, tokenStore } from './shared'
+import { githubDeviceToken } from './githubDevice'
+import { singleFlight, tokenStore } from './shared'
 import { providerFetch } from '../safeFetch'
 import { redactSecrets } from '../redact'
 
@@ -21,16 +22,10 @@ import { redactSecrets } from '../redact'
 // The public VS Code Copilot Chat client id, base64 as in Eaon Code.
 const CLIENT_ID = Buffer.from('SXYxLmI1MDdhMDhjODdlY2ZlOTg=', 'base64').toString('utf8')
 const DOMAIN = 'github.com'
-const DEVICE_CODE_URL = `https://${DOMAIN}/login/device/code`
-const ACCESS_TOKEN_URL = `https://${DOMAIN}/login/oauth/access_token`
 const COPILOT_TOKEN_URL = `https://api.${DOMAIN}/copilot_internal/v2/token`
 const USER_URL = `https://api.${DOMAIN}/user`
 const DEFAULT_BASE = 'https://api.individual.githubcopilot.com'
 const REFRESH_MARGIN_MS = 60_000
-/** Each sign-in request on its own; a hung one must not use up the code's 15 minutes. */
-const REQUEST_TIMEOUT_MS = 15_000
-/** The most extra wait between polls while GitHub can't be reached. */
-const MAX_BACKOFF_MS = 30_000
 
 /** Headers Copilot requires on every call; also sent as the provider's own headers. */
 export const COPILOT_HEADERS: Record<string, string> = {
@@ -123,71 +118,14 @@ export const copilotFlow: OAuthFlow = {
   id: 'github-copilot',
 
   async signIn(onPrompt, signal) {
-    const deviceResponse = await providerFetch(DEVICE_CODE_URL, {
-      method: 'POST',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': COPILOT_HEADERS['User-Agent'] },
-      body: new URLSearchParams({ client_id: CLIENT_ID, scope: 'read:user' }),
-      signal: AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)])
+    const github = await githubDeviceToken({
+      clientId: CLIENT_ID,
+      scope: 'read:user',
+      userAgent: COPILOT_HEADERS['User-Agent'],
+      message: 'Enter this code on GitHub to connect Copilot.',
+      onPrompt,
+      signal
     })
-    if (!deviceResponse.ok) throw new Error(`GitHub did not start the sign-in (${deviceResponse.status}).`)
-    const device = (await deviceResponse.json()) as {
-      device_code?: string
-      user_code?: string
-      verification_uri?: string
-      interval?: number
-      expires_in?: number
-    }
-    if (!device.device_code || !device.user_code || !device.verification_uri) throw new Error('GitHub returned an unexpected device-code response.')
-    // Only ever send the user to an http(s) page.
-    const verification = new URL(device.verification_uri)
-    if (verification.protocol !== 'https:' && verification.protocol !== 'http:') throw new Error('GitHub returned an unexpected verification page.')
-
-    onPrompt({ url: verification.href, code: device.user_code, message: 'Enter this code on GitHub to connect Copilot.' })
-
-    // RFC 8628: poll no faster than `interval` (default 5s); `slow_down` adds 5s.
-    let interval = Math.max(1, device.interval ?? 5) * 1000
-    const deadline = Date.now() + (device.expires_in ?? 900) * 1000
-    let github: string | null = null
-    // Extra wait after a poll that got no proper answer, doubling to a cap.
-    let backoff = 0
-    while (!github) {
-      if (Date.now() > deadline) throw new Error('The GitHub code expired before it was entered. Try again.')
-      await abortableSleep(interval + backoff, signal)
-      let response: Response
-      let body: { access_token?: string; error?: string; error_description?: string; interval?: number }
-      try {
-        response = await providerFetch(ACCESS_TOKEN_URL, {
-          method: 'POST',
-          headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': COPILOT_HEADERS['User-Agent'] },
-          body: new URLSearchParams({
-            client_id: CLIENT_ID,
-            device_code: device.device_code,
-            grant_type: 'urn:ietf:params:oauth:grant-type:device_code'
-          }),
-          signal: AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)])
-        })
-        body = (await response.json().catch(() => ({}))) as typeof body
-      } catch (error) {
-        if (signal.aborted) throw error
-        // Wi-Fi that drops for a moment, or a request that hung: the user may
-        // still be typing the code, so keep polling until it expires.
-        backoff = Math.min(MAX_BACKOFF_MS, backoff ? backoff * 2 : interval)
-        continue
-      }
-      // A 5xx, a rate limit or a proxy's or Wi-Fi page's HTML says nothing
-      // about the sign-in itself; only GitHub's own answer ends it.
-      if (!body.access_token && !body.error) {
-        backoff = Math.min(MAX_BACKOFF_MS, backoff ? backoff * 2 : interval)
-        continue
-      }
-      backoff = 0
-      if (body.access_token) github = body.access_token
-      else if (body.error === 'authorization_pending') continue
-      else if (body.error === 'slow_down') interval = body.interval ? body.interval * 1000 : interval + 5000
-      else if (body.error === 'access_denied') throw new Error('The GitHub sign-in was declined.')
-      else if (body.error === 'expired_token') throw new Error('The GitHub code expired before it was entered. Try again.')
-      else throw new Error(`GitHub sign-in failed: ${body.error_description ?? body.error ?? response.status}`)
-    }
 
     const copilot = await exchangeCopilotToken(github, signal)
     let login: string | undefined

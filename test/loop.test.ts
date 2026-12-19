@@ -1044,3 +1044,81 @@ test('a step limit picked in Settings still stops the reply there, and says wher
   assert.equal(requests.length, 5)
   assert.match(outcome.text, /Stopped after 5 tool rounds\. Say "continue" to keep going, or raise the limit in Settings → Code index\._$/)
 })
+
+test('what reaches the agent mid-turn rides on the step’s last result, and a reply about to end goes on to read it', async () => {
+  const porto = { text: '[From the user] [Answer to "Which city?"] Porto', note: 'You answered "Which city?": Porto' }
+  const friday = { text: '[From the user] [Answer to "Which day?"] Friday', note: 'You answered "Which day?": Friday' }
+  const arrivals = [[porto], [friday]]
+  const { server, requests } = await setup((_body, i) =>
+    i === 0 ? toolCall('update_plan', { steps: [{ text: 'book it', status: 'in_progress' }] }) : i === 1 ? say('Booking Porto.') : say('Porto, on Friday.')
+  )
+  const events: StreamEvent[] = []
+  const outcome = await runAgent(request(), (e) => events.push(e), { incoming: () => arrivals.shift() ?? [] })
+  server.close()
+  const sent = requests as unknown as Body[]
+  assert.equal(sent.length, 3, 'one more step, not a turn of its own')
+  // After the tools ran: on the last result, marked as not part of it.
+  const toolMessage = sent[1].messages.findLast((m) => m.role === 'tool')
+  assert.match(String(toolMessage?.content), /\[This reached you while you worked; it is not part of the result above\]\n\[From the user\] \[Answer to "Which city\?"\] Porto/)
+  // About to stop: it reads what came instead, then answers.
+  assert.deepEqual(sent[2].messages.at(-1), { role: 'user', content: friday.text })
+  assert.equal(outcome.answer, 'Porto, on Friday.')
+  const notices = events.filter((e): e is Extract<StreamEvent, { type: 'notice' }> => e.type === 'notice').map((e) => e.text)
+  assert.deepEqual(notices, [porto.note, friday.note], 'each arrival is said in the reply')
+  assert.equal(arrivals.length, 0)
+})
+
+test('a message the user sends mid-turn is read at the next step, after the last tool result', async () => {
+  const req = request()
+  writeFileSync(join(req.cwd!, 'fence.txt'), 'paint: red')
+  const incoming: { text: string }[] = []
+  const { server, requests } = await setup((_b, i) => {
+    if (i === 0) {
+      // The user writes while the model is answering with its call.
+      incoming.push({ text: '[The user sent this while you were working] make it blue' })
+      return toolCall('read_file', { path: 'fence.txt' })
+    }
+    return say('Blue it is.')
+  })
+  const outcome = await runAgent(req, () => {}, { incoming: () => incoming.splice(0) })
+  server.close()
+  assert.equal(outcome.error, undefined)
+  assert.equal(requests.length, 2, 'read in the same turn, with no request of its own')
+  const last = (requests[1] as unknown as Body).messages.at(-1)
+  assert.equal(last?.role, 'tool')
+  assert.match(JSON.stringify(last?.content), /paint: red[\s\S]*make it blue/, 'after what the tool returned')
+  assert.equal(outcome.answer, 'Blue it is.')
+})
+
+test('a message sent while the reply writes its last words keeps the reply going', async () => {
+  const incoming: { text: string }[] = []
+  const { server, requests } = await setup((_b, i) => {
+    if (i === 0) {
+      incoming.push({ text: 'also, say hi to Sam' })
+      return say('Done.')
+    }
+    return say('Hi Sam!')
+  })
+  const outcome = await runAgent(request(), () => {}, { incoming: () => incoming.splice(0) })
+  server.close()
+  assert.equal(requests.length, 2)
+  const last = (requests[1] as unknown as Body).messages.at(-1)
+  assert.equal(last?.role, 'user')
+  assert.match(JSON.stringify(last?.content), /also, say hi to Sam/)
+  assert.equal(outcome.answer, 'Hi Sam!')
+})
+
+test('with nothing sent mid-turn, the turn asks and ends as it always has', async () => {
+  let asked = 0
+  const { server, requests } = await setup(() => say('Done.'))
+  const outcome = await runAgent(request(), () => {}, {
+    incoming: () => {
+      asked++
+      return []
+    }
+  })
+  server.close()
+  assert.equal(requests.length, 1)
+  assert.equal(asked, 1, 'asked once, before it would end')
+  assert.equal(outcome.answer, 'Done.')
+})

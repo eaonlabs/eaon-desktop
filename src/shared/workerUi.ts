@@ -22,6 +22,7 @@
  * renderer read it through `normalizeUi`, which drops what it doesn't know.
  */
 
+import { pluginNamed, pluginsLike } from './mcpCatalog'
 import { cardActions, structured, type CardAction } from './workerCards'
 
 export type UiTone = 'up' | 'down' | 'neutral' | 'good' | 'warn' | 'bad' | 'info'
@@ -93,9 +94,13 @@ export interface WorkerUi {
   title?: string
   subtitle?: string
   icon?: UiIcon
+  /** A plugin the card is about (a catalog id): its logo heads the card, drawn by Eaon from its own set. */
+  app?: string
   /** A pill at the header's end: "Delayed", "Passing", "Live". */
   status?: { label: string; tone?: UiTone }
   blocks: UiBlock[]
+  /** The card's buttons, under its blocks; a card that is only a header and one button has it at the header's end. */
+  actions?: CardAction[]
 }
 
 export const UI_BLOCK_TYPES: UiBlockType[] = ['heading', 'metric', 'text', 'stats', 'fields', 'route', 'chart', 'stock', 'table', 'list', 'progress', 'badges', 'tabs', 'buttons', 'divider']
@@ -157,6 +162,13 @@ function series(value: unknown): UiSeries[] {
     .filter((s): s is UiSeries => s !== null)
 }
 
+/** "Gate: B31" as {label: "Gate", value: "B31"}: the short way to give a field or a figure. */
+const labelled = (value: unknown): Raw | null => {
+  if (typeof value !== 'string') return obj(value)
+  const at = value.indexOf(': ')
+  return at > 0 ? { label: value.slice(0, at), value: value.slice(at + 2) } : null
+}
+
 /** "+2.4%" reads as up and "−3" as down, when no tone is given. */
 const signTone = (change: string | undefined): UiTone | undefined =>
   change?.startsWith('-') || change?.startsWith('−') ? 'down' : change?.startsWith('+') ? 'up' : undefined
@@ -179,8 +191,10 @@ export function cardId(value: unknown): string | undefined {
 
 /** One block, or why it can't be drawn. Tabs hold blocks of their own, one level deep. */
 function block(raw: unknown, depth: number): UiBlock | string {
+  // A bare string is a paragraph.
+  if (typeof raw === 'string') return raw.trim() ? { type: 'text', text: text(raw, MAX_TEXT) } : 'an empty text block'
   const b = obj(raw)
-  if (!b) return 'a block is an object with a type'
+  if (!b) return 'a block is an object with a type, or a string of text'
   const type = text(b.type, 20) as UiBlockType
   switch (type) {
     case 'heading': {
@@ -202,7 +216,7 @@ function block(raw: unknown, depth: number): UiBlock | string {
     case 'fields': {
       const items = list(b.items ?? b.fields, MAX_ITEMS)
         .map((i) => {
-          const o = obj(i)
+          const o = labelled(i)
           const label = text(o?.label, 40)
           const value = text(o?.value, 60)
           if (!o || !label || !value) return null
@@ -224,7 +238,7 @@ function block(raw: unknown, depth: number): UiBlock | string {
     case 'stats': {
       const items = list(b.items ?? b.stats, MAX_ITEMS)
         .map((i) => {
-          const o = obj(i)
+          const o = labelled(i)
           const label = text(o?.label, 40)
           const value = text(o?.value, 40)
           if (!o || !label || !value) return null
@@ -313,7 +327,7 @@ function block(raw: unknown, depth: number): UiBlock | string {
     }
     case 'buttons': {
       const actions = cardActions(b.actions ?? b.buttons)
-      return actions ? { type, actions } : 'buttons needs actions: [{label, reply | url}]'
+      return actions ? { type, actions } : 'buttons needs actions: ["a reply"], {label, url} or {connect: "a plugin"}'
     }
     case 'divider':
       return b.style === 'ticket' ? { type, style: 'ticket' } : { type }
@@ -327,19 +341,36 @@ function block(raw: unknown, depth: number): UiBlock | string {
  * but the reasons come back to the tool so the worker can mend them, and a
  * card with nothing left is refused.
  */
+/** The plugins a card's buttons ask for that Eaon doesn't have, each with what it might have meant. */
+function unknownPlugins(raw: Raw): string[] {
+  const asked: unknown[] = [...list(raw.actions, MAX_ITEMS), ...list(raw.blocks, MAX_BLOCKS).flatMap((b) => list(obj(b)?.actions ?? obj(b)?.buttons, MAX_ITEMS))]
+  return asked
+    .map((a) => obj(a)?.connect)
+    .filter((name) => name !== undefined && !pluginNamed(text(name, 60)))
+    .map((name) => {
+      const like = pluginsLike(text(name, 60))
+      return `no plugin called "${text(name, 60)}"${like.length ? ` (did you mean ${like.join(', ')}?)` : ''}`
+    })
+}
+
 export function normalizeUi(input: unknown): { ui: WorkerUi; skipped: string[] } | { error: string } {
   const raw = obj(input)
   if (!raw) return { error: 'Give the card as an object with blocks.' }
   const blocks: UiBlock[] = []
-  const skipped: string[] = []
+  const skipped: string[] = unknownPlugins(raw)
   list(raw.blocks, MAX_BLOCKS).forEach((b, i) => {
     const made = block(b, 0)
     if (typeof made === 'string') skipped.push(`block ${i + 1}: ${made}`)
     else blocks.push(made)
   })
-  if (!blocks.length) return { error: skipped.length ? `Nothing on the card could be drawn: ${skipped.join('; ')}.` : 'Give the card some blocks.' }
   const title = optional(raw.title, 80)
   const subtitle = optional(raw.subtitle, 120)
+  const app = typeof raw.app === 'string' ? pluginNamed(raw.app)?.id : undefined
+  if (typeof raw.app === 'string' && !app) skipped.push(`app: no plugin called "${text(raw.app, 60)}"`)
+  const actions = cardActions(raw.actions)
+  // A header and its buttons are a card too: "GitHub · Nova can't reach this repository [Connect]".
+  if (!blocks.length && !(actions && (title || subtitle || app)))
+    return { error: skipped.length ? `Nothing on the card could be drawn: ${skipped.join('; ')}.` : 'Give the card some blocks, or a title and actions.' }
   const id = cardId(raw.id)
   const icon = (UI_ICONS as readonly string[]).includes(raw.icon as string) ? (raw.icon as UiIcon) : undefined
   const statusRaw = typeof raw.status === 'string' ? { label: raw.status } : obj(raw.status)
@@ -351,8 +382,10 @@ export function normalizeUi(input: unknown): { ui: WorkerUi; skipped: string[] }
       ...(title ? { title } : {}),
       ...(subtitle ? { subtitle } : {}),
       ...(icon ? { icon } : {}),
+      ...(app ? { app } : {}),
       ...(statusLabel ? { status: { label: statusLabel, ...(statusTone ? { tone: statusTone } : {}) } } : {}),
-      blocks
+      blocks,
+      ...(actions ? { actions } : {})
     },
     skipped
   }
@@ -361,7 +394,7 @@ export function normalizeUi(input: unknown): { ui: WorkerUi; skipped: string[] }
 /** A short line for the tool's answer and the thread's preview: what the card shows. */
 export function uiSummary(ui: WorkerUi): string {
   const stock = ui.blocks.find((b): b is Extract<UiBlock, { type: 'stock' }> => b.type === 'stock')
-  return ui.title ?? (stock ? `${stock.symbol}` : 'a card')
+  return ui.title ?? (stock ? `${stock.symbol}` : ui.app ? `a ${pluginNamed(ui.app)?.displayName ?? ui.app} card` : 'a card')
 }
 
 /**

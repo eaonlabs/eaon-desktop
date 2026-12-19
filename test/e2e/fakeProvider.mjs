@@ -18,7 +18,7 @@ const MODEL_RESPONSE_BASE = { object: 'chat.completion.chunk', created: 0 }
  * @typedef {{ kind: 'text', chunks: string[], delayMs: number, usage?: { input: number, output: number } }
  *   | { kind: 'hold', first: string, label: string }
  *   | { kind: 'tool', name: string, args: Record<string, unknown>, text: string }
- *   | { kind: 'status', status: number, message: string, headers: Record<string, string> }
+ *   | { kind: 'status', status: number, message: string, headers: Record<string, string>, code?: string }
  *   | { kind: 'malformed' }
  *   | { kind: 'drop', first: string }
  *   | { kind: 'hang' }} Reply
@@ -35,7 +35,8 @@ const MODEL_RESPONSE_BASE = { object: 'chat.completion.chunk', created: 0 }
  *   system: string,
  *   tools: string[],
  *   toolResultsSinceUser: number,
- *   worker: string | null
+ *   worker: string | null,
+ *   githubPass: string
  * }} ChatRequest
  */
 
@@ -57,9 +58,11 @@ export const reply = {
   tool: (name, args, text = '') => /** @type {Reply} */ ({ kind: 'tool', name, args, text }),
   /**
    * An HTTP error with an OpenAI-style JSON body. Pass `retry-after-ms` in
-   * `headers` to keep Eaon's backoff for 429 and 5xx short in a test.
+   * `headers` to keep Eaon's backoff for 429 and 5xx short in a test. `code`
+   * is the error's code, as Eaon's gateway names its refusals
+   * (`github_required`); the status number without one.
    */
-  status: (status, message = 'fake error', headers = {}) => /** @type {Reply} */ ({ kind: 'status', status, message, headers }),
+  status: (status, message = 'fake error', headers = {}, code = undefined) => /** @type {Reply} */ ({ kind: 'status', status, message, headers, ...(code ? { code } : {}) }),
   /** A 200 event stream whose events are not JSON, then the end. */
   malformed: () => /** @type {Reply} */ ({ kind: 'malformed' }),
   /** Some text, then the socket is destroyed without a finish. */
@@ -82,8 +85,8 @@ function contentText(content) {
   return ''
 }
 
-/** @param {any} body @param {number} index @returns {ChatRequest} */
-function describe(body, index) {
+/** @param {any} body @param {number} index @param {string} [githubPass] the X-Eaon-GitHub pass the request carried @returns {ChatRequest} */
+function describe(body, index, githubPass = '') {
   const messages = Array.isArray(body?.messages) ? body.messages : []
   const system = messages.filter((m) => m.role === 'system' || m.role === 'developer').map((m) => contentText(m.content)).join('\n')
   let lastUserIndex = -1
@@ -97,7 +100,7 @@ function describe(body, index) {
   const toolResultsSinceUser = messages.slice(lastUserIndex + 1).filter((m) => m.role === 'tool').length
   const worker = /You are ([\w-]+), one of the user's Eaon Workers/.exec(system)?.[1] ?? null
   const tools = Array.isArray(body?.tools) ? body.tools.map((t) => t?.function?.name ?? t?.name).filter(Boolean) : []
-  return { index, body, model: String(body?.model ?? ''), messages, lastUser, system, tools, toolResultsSinceUser, worker }
+  return { index, body, model: String(body?.model ?? ''), messages, lastUser, system, tools, toolResultsSinceUser, worker, githubPass }
 }
 
 /**
@@ -143,6 +146,11 @@ export async function startFakeProvider({ models = ['fake-model'] } = {}) {
   /** Event codes it accepts, as Eaon's gateway would (Eaon Event): the code, and what it gives. */
   /** @type {Map<string, { name: string, endsAt: number, limits: { requestsPerDay: number, tokensPerDay: number, requestsPerMinute: number } }>} */
   const codes = new Map()
+  /** GitHub tokens its sign-in accepts (Eaon Lite's models that ask for GitHub), and the tokens it was sent. */
+  /** @type {Map<string, { login: string, pass: string }>} */
+  const githubAccounts = new Map()
+  /** @type {string[]} */
+  const githubLinks = []
 
   const chunk = (model, delta, finish = null) =>
     `data: ${JSON.stringify({ ...MODEL_RESPONSE_BASE, id: 'fake', model, choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`
@@ -169,6 +177,26 @@ export async function startFakeProvider({ models = ['fake-model'] } = {}) {
       res.end(JSON.stringify(code ? { code } : { error: { message: "That code isn't valid. Check it and try again.", code: 'invalid_code' } }))
       return
     }
+    // The gateway's GitHub sign-in (openai-gateway/github.js): a token it was told to accept gets a pass.
+    if (req.method === 'POST' && /\/eaon\/github\/?$/.test(req.url ?? '')) {
+      let token = ''
+      try {
+        token = String(JSON.parse(Buffer.concat(parts).toString() || '{}').token ?? '')
+      } catch {
+        token = ''
+      }
+      githubLinks.push(token)
+      const account = githubAccounts.get(token)
+      res.writeHead(account ? 200 : 401, { 'Content-Type': 'application/json' })
+      res.end(
+        JSON.stringify(
+          account
+            ? { pass: account.pass, expires_at: Math.floor(Date.now() / 1000) + 86_400, github: { id: 1, login: account.login }, starred: {} }
+            : { error: { message: "GitHub didn't accept this sign-in.", code: 'github_token_invalid' } }
+        )
+      )
+      return
+    }
     if (req.method !== 'POST' || !/\/chat\/completions\/?$/.test(req.url ?? '')) {
       res.writeHead(404, { 'Content-Type': 'application/json' })
       res.end(JSON.stringify({ error: { message: `The fake provider has no ${req.method} ${req.url}` } }))
@@ -180,7 +208,7 @@ export async function startFakeProvider({ models = ['fake-model'] } = {}) {
     } catch {
       body = {}
     }
-    const request = describe(body, chats.length)
+    const request = describe(body, chats.length, String(req.headers['x-eaon-github'] ?? ''))
     const naming = request.system.startsWith('You name conversations')
     if (naming) titles.push(request)
     else {
@@ -197,7 +225,7 @@ export async function startFakeProvider({ models = ['fake-model'] } = {}) {
     switch (answer.kind) {
       case 'status': {
         res.writeHead(answer.status, { 'Content-Type': 'application/json', ...answer.headers })
-        res.end(JSON.stringify({ error: { message: answer.message, type: 'fake_error', code: answer.status } }))
+        res.end(JSON.stringify({ error: { message: answer.message, type: 'fake_error', code: answer.code ?? answer.status } }))
         return
       }
       case 'hang':
@@ -315,6 +343,12 @@ export async function startFakeProvider({ models = ['fake-model'] } = {}) {
     addCode(token, code) {
       codes.set(token, code)
     },
+    /** A GitHub token its sign-in (/eaon/github) takes, and the pass it answers with; the route sees the pass as `githubPass`. */
+    acceptGithub(token, account) {
+      githubAccounts.set(token, account)
+    },
+    /** Every token sent to its GitHub sign-in, oldest first. */
+    githubLinks,
     /**
      * Resolves with the next held stream that matches (one already open counts).
      * @param {(stream: HeldStream) => boolean} [match]

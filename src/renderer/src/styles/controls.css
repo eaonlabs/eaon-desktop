@@ -433,27 +433,88 @@
 
 /* ---------------- Segmented control ---------------- */
 
+/* One look for every switch of a few choices, the sidebar's tabs' (app.css
+   .mode-switch): a sunken track, and the chosen option raised in it as a
+   pill that slides to a new choice (Segmented, ui.tsx). The pill's corners
+   sit inside the track's at an even gap, so the two read as one shape.
+   A page sizes it with the variables (a taller one, or round ends) rather
+   than drawing a track of its own. */
 .segment {
+  --seg-h: 26px;
+  --seg-pad: 2px;
+  --seg-r: 7px;
+  --seg-track: var(--hover);
+  --seg-edge: var(--border-soft);
+  --seg-thumb: var(--surface-3);
+  --seg-thumb-shadow:
+    var(--edge-light),
+    0 0 0 0.5px var(--border-strong),
+    0 1px 2px color-mix(in srgb, var(--shadow-ink) 24%, transparent),
+    0 2px 6px -2px color-mix(in srgb, var(--shadow-ink) 20%, transparent);
+  position: relative;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
-  gap: 2px;
   flex: none;
+  padding: var(--seg-pad);
+  border-radius: calc(var(--seg-r) + var(--seg-pad));
+  background: var(--seg-track);
+  box-shadow: inset 0 0 0 0.5px var(--seg-edge);
+}
+/* Dark's chosen option is a step up from the theme's raised surface, so it lifts off the track. */
+:where([data-theme='dark']) .segment {
+  --seg-thumb: var(--surface-4);
+}
+.segment__thumb {
+  position: absolute;
+  z-index: -1;
+  top: var(--seg-pad);
+  left: 0;
+  width: var(--thumb-w, 0px);
+  height: var(--seg-h);
+  border-radius: var(--seg-r);
+  background: var(--seg-thumb);
+  box-shadow: var(--seg-thumb-shadow);
+  transform: translateX(var(--thumb-x, 0px));
+  pointer-events: none;
+}
+.segment:not([data-thumb]) .segment__thumb {
+  display: none;
+}
+.segment[data-settled] .segment__thumb {
+  transition:
+    transform 280ms var(--ease),
+    width 280ms var(--ease);
 }
 .segment__item {
-  height: 26px;
-  padding: 0 11px;
-  border-radius: var(--r-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--seg-h);
+  padding: 0 12px;
+  border-radius: var(--seg-r);
   font-size: var(--fs-sm);
+  font-weight: 500;
   color: var(--text-3);
   white-space: nowrap;
-  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+  transition: color var(--dur) var(--ease);
 }
 .segment__item:hover {
   color: var(--text-2);
 }
 .segment__item[data-active='true'] {
-  background: var(--surface-3);
   color: var(--text);
+}
+.segment__item:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+  border-radius: var(--seg-r);
+}
+/* Before the pill is measured (or while the row is hidden), the chosen option is lit on its own. */
+.segment:not([data-thumb]) .segment__item[data-active='true'] {
+  background: var(--seg-thumb);
+  box-shadow: var(--seg-thumb-shadow);
 }
 
 /* ---------------- Select ---------------- */

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { glassMaps } from '../src/renderer/src/components/seeThrough/liquidGlass'
+import { channel, glassMaps, lensOf } from '../src/renderer/src/components/seeThrough/liquidGlass'
 import { GLASS_DEFAULT, liquidFactors } from '@shared/glass'
 import { repairSettings } from '../src/main/storeRepair'
 
@@ -89,6 +89,66 @@ test('a weaker setting pulls less; a stronger one, or Crystal, widens the lens; 
       assert.ok(from > last - 0.75, `no fold at ${x}px`)
       last = from
     }
+  }
+})
+
+/** The maps worked out a pixel at a time, every pixel, as they first were: what the quick way must match exactly. */
+function mapsOneByOne(w: number, h: number, r: number, strength = 1, widen = 1): { bend: Uint8ClampedArray; rim: Uint8ClampedArray } {
+  const { band, most, scale, curve } = lensOf(w, h, strength, widen)
+  const bend = new Uint8ClampedArray(w * h * 4)
+  const rim = new Uint8ClampedArray(w * h * 4)
+  const innerX = w / 2 - r
+  const innerY = h / 2 - r
+  for (let y = 0; y < h; y++) {
+    const py = y + 0.5 - h / 2
+    const qy = Math.abs(py) - innerY
+    for (let x = 0; x < w; x++) {
+      const px = x + 0.5 - w / 2
+      const qx = Math.abs(px) - innerX
+      const outside = Math.hypot(Math.max(qx, 0), Math.max(qy, 0))
+      const depth = -(outside + Math.min(Math.max(qx, qy), 0) - r)
+      let nx = 0
+      let ny = 0
+      if (qx > 0 && qy > 0) {
+        const length = Math.hypot(qx, qy) || 1
+        nx = (qx / length) * Math.sign(px)
+        ny = (qy / length) * Math.sign(py)
+      } else if (qx > qy) nx = Math.sign(px)
+      else ny = Math.sign(py)
+      const t = depth <= 0 ? 1 : Math.max(0, 1 - depth / band)
+      const pull = most * t ** curve
+      const i = (y * w + x) * 4
+      bend[i] = channel(-nx * pull, scale)
+      bend[i + 1] = channel(-ny * pull, scale)
+      bend[i + 2] = 128
+      bend[i + 3] = 255
+      rim[i] = rim[i + 1] = rim[i + 2] = Math.round(255 * t ** 1.2)
+      rim[i + 3] = 255
+    }
+  }
+  return { bend, rim }
+}
+
+test('the maps are drawn the quick way (the edge alone, by depth) and come out exactly as worked out a pixel at a time', () => {
+  let seed = 11
+  const random = (): number => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648
+  const shapes: [number, number, number, number, number][] = [
+    [200, 100, 20, 1, 1],
+    [21, 33, 10, 1, 1],
+    [640, 36, 18, 2, 1.6],
+    [37, 37, 0, 0.25, 1.1],
+    [96, 32, 16, 1, 1]
+  ]
+  for (let n = 0; n < 60; n++) {
+    const w = 20 + Math.floor(random() * 500)
+    const h = 20 + Math.floor(random() * (n % 2 ? 80 : 300))
+    shapes.push([w, h, Math.round(Math.min(random() * 70, w / 2, h / 2)), [0.25, 1, 2][n % 3], [1, 1.1, 1.6][n % 3]])
+  }
+  for (const [w, h, r, strength, widen] of shapes) {
+    const quick = glassMaps(w, h, r, strength, widen)
+    const slow = mapsOneByOne(w, h, r, strength, widen)
+    assert.ok(Buffer.from(quick.bend.buffer).equals(Buffer.from(slow.bend.buffer)), `bend ${w}x${h} r${r} at ${strength}, ${widen}`)
+    assert.ok(Buffer.from(quick.rim.buffer).equals(Buffer.from(slow.rim.buffer)), `rim ${w}x${h} r${r} at ${strength}, ${widen}`)
   }
 })
 

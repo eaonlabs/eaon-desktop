@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import type { ChatMessage, GoalState, Provider, Settings, StreamEvent, StreamRequest, TokenUsage } from '@shared/types'
 import { clampEffort } from '@shared/effort'
-import { MAIN_THREAD, threadKey, type Worker, type WorkerMail, type WorkerRoutine, clipWords, type WorkerThread } from '@shared/workers'
+import { MAIN_THREAD, MID_TURN_NOTE, threadKey, type Worker, type WorkerMail, type WorkerRoutine, clipWords, type WorkerThread } from '@shared/workers'
 import { CHANNEL_LABEL, type GuestAccess } from '@shared/channels'
 import { handoffNote } from '@shared/chatHandoff'
-import type { RunOptions, RunOutcome } from '../../agent/loop'
+import type { Arrival, RunOptions, RunOutcome } from '../../agent/loop'
 import type { ToolGate, TurnOrigin } from '../../agent/policy'
 import type { EngineApprovalRequest, EngineTurnInput, EngineTurnResult } from '../../engines/types'
 import { ENGINE_LABEL } from '@shared/engines'
@@ -59,6 +59,31 @@ function mailHeader(mail: WorkerMail): string {
   return mail.goal ? '[From the user, set as your goal]' : '[From the user]'
 }
 
+/** A question's short id, as the worker sees it (and passes to ask_user's withdraw). */
+export const askRef = (ask: { id: string }): string => ask.id.replace(/-/g, '').slice(0, 8)
+
+/** One open question, as "[Still open]" and an arriving answer list it. */
+const openAsk = (ask: { id: string; question: string }): string =>
+  `your question to the user (id ${askRef(ask)}), not answered yet: "${ask.question.length > 100 ? `${ask.question.slice(0, 99)}…` : ask.question}"`
+
+/** A question the user dismissed without answering, as the worker is told it. */
+export const dismissedAsk = (question: string): string =>
+  `[Closed] The user dismissed your question "${question.length > 100 ? `${question.slice(0, 99)}…` : question}" without answering. Don't wait for an answer, and don't ask it again unless something changes.`
+
+/**
+ * An answer reaching a worker in the middle of a turn: what its model reads
+ * (the question it answers and, for an approval, the decision, as a turn's
+ * opening message gives it: answerLine), then its other questions still
+ * waiting, which the answer may have made moot.
+ */
+export function arrivedAnswer(mail: WorkerMail, stillOpen: { id: string; question: string }[]): string {
+  const lines = [`${mailHeader(mail)} ${mail.answer ? answerLine(mail) : mail.text.trim()}`]
+  if (stillOpen.length > 0) {
+    lines.push(`[Still open] ${stillOpen.map(openAsk).join('; ')}. If this answer makes any of them moot, withdraw it (ask_user with withdraw: its id).`)
+  }
+  return lines.join('\n')
+}
+
 /**
  * The user message a turn starts with. The model reads one combined text; the
  * transcript keeps the pieces (`mail`, `heartbeat`) so it can show each as its
@@ -81,7 +106,12 @@ export function buildTurnMessage(
    * put to the user with no answer yet. Restated every turn so compaction
    * can't make the worker forget it is waiting.
    */
-  open: { delegations: { id: string; to: string; objective: string; state: string }[]; asks: string[] } | null = null,
+  open: {
+    delegations: { id: string; to: string; objective: string; state: string }[]
+    asks: { id: string; question: string }[]
+    /** Questions the user dismissed without answering since this thread last ran. */
+    dismissed?: string[]
+  } | null = null,
   /** That goal's end time, for one the user gave hours to. */
   goalUntil: number | null = null
 ): ChatMessage {
@@ -106,10 +136,12 @@ export function buildTurnMessage(
   if (open && (open.delegations.length > 0 || open.asks.length > 0)) {
     const parts = [
       ...open.delegations.map((d) => `waiting on ${d.to} for ${d.id} ("${d.objective.length > 100 ? `${d.objective.slice(0, 99)}…` : d.objective}", ${d.state})`),
-      ...open.asks.map((q) => `your question to the user, not answered yet: "${q.length > 100 ? `${q.slice(0, 99)}…` : q}"`)
+      ...open.asks.map(openAsk)
     ]
-    lines.push(`[Still open] ${parts.join('; ')}. Don't redo these; their answers arrive as mail.`)
+    const withdraw = open.asks.length > 0 ? ' Withdraw a question that no longer applies (ask_user with withdraw: its id).' : ''
+    lines.push(`[Still open] ${parts.join('; ')}. Don't redo these; an answer reaches you as soon as it comes, even mid-task.${withdraw}`)
   }
+  for (const question of open?.dismissed ?? []) lines.push(dismissedAsk(question))
   if (goal) {
     const left = goalUntil ? ` You have until ${new Date(goalUntil).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })} (${remaining(goalUntil - now)} left).` : ''
     lines.push(
@@ -222,6 +254,8 @@ export interface TurnInput {
   runEngineTurn?: RunEngineTurn
   /** Each tool as it is about to run, and whether it changes anything (RunOptions.onToolRun). */
   onToolRun?: (name: string, mutating: boolean) => void
+  /** Answers the user gave while this turn runs (RunOptions.incoming); Eaon's own loop only. */
+  incoming?: () => Arrival[]
   /** Every event, after it has been applied to the thread. */
   onEvent: (event: StreamEvent) => void
   /** Whether the user approved this exact call ahead of time (an answered ask_user); spends the approval. */
@@ -238,6 +272,36 @@ export interface TurnInput {
    * going until goal_complete, goal_blocked, a sleep or its limits.
    */
   goal?: GoalState | null
+  /**
+   * The user's messages to this thread that came in while the turn runs,
+   * taken from its inbox to be read at the turn's next step (Eaon's own loop;
+   * RunOptions.incoming). [] when none have.
+   */
+  takeMail?: () => WorkerMail[]
+  /**
+   * The reply was split around messages read mid-turn: `user` holds them,
+   * after `done`, and the rest of the reply goes into `next`. All three are
+   * in the thread already.
+   */
+  onSplit?: (done: ChatMessage, user: ChatMessage, next: ChatMessage) => void
+}
+
+/**
+ * Messages read mid-turn, as the thread keeps them: a turn's message
+ * (buildTurnMessage) under MID_TURN_NOTE, so the next turn's history reads
+ * as the model read them.
+ */
+export function midTurnMessage(mail: WorkerMail[], now: number): ChatMessage {
+  const user = buildTurnMessage(mail, null, now)
+  const text = user.parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('\n')
+  return { ...user, parts: [{ type: 'text', text: `${MID_TURN_NOTE}\n${text}` }] }
+}
+
+/** How messages read mid-turn reach the model within the turn: their text, and the files attached by path (a tool's result can't carry a picture). */
+export function midTurnText(user: ChatMessage, mail: WorkerMail[]): string {
+  const said = user.parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('\n')
+  const files = mail.flatMap((m) => m.files ?? [])
+  return `${said}${files.length > 0 ? `\nFiles they attached: ${files.join(', ')}` : ''}`
 }
 
 export interface TurnOutcome {
@@ -393,6 +457,29 @@ export async function runWorkerTurn(input: TurnInput): Promise<TurnOutcome> {
   const stallMs = input.stallMs ?? STALL_MS
   const dog = watchdog(input.signal, stallMs)
 
+  // Where the reply goes now. A message read mid-turn takes its place in the
+  // thread where it was read, and the rest of the reply follows it as a part
+  // of its own, so the thread (and the next turn's history) reads in order.
+  let reply = assistant
+  const messages = input.takeMail
+    ? (): Arrival[] => {
+        const mail = input.takeMail!()
+        if (mail.length === 0) return []
+        const now = Date.now()
+        const user = midTurnMessage(mail, now)
+        const next: ChatMessage = { id: randomUUID(), role: 'assistant', parts: [], createdAt: now + 1, ...(reply.model ? { model: reply.model } : {}) }
+        const done = reply
+        thread.messages.push(user, next)
+        reply = next
+        input.onSplit?.(done, user, next)
+        // It shows in the thread as the user's own message, so the reply needs no note for it.
+        return [{ text: midTurnText(user, mail) }]
+      }
+    : undefined
+  // One hook for the loop: answers and dismissals (input.incoming), then the user's plain messages.
+  const incoming =
+    input.incoming || messages ? (): Arrival[] => [...(input.incoming?.() ?? []), ...(messages?.() ?? [])] : undefined
+
   let outcome: RunOutcome
   try {
     outcome = input.signal.aborted
@@ -401,10 +488,13 @@ export async function runWorkerTurn(input: TurnInput): Promise<TurnOutcome> {
           request,
           (event) => {
             dog.alive()
-            applyStreamEvent(thread, event)
-            input.onEvent(event)
+            // The loop writes the whole turn to one id; after a split, the rest goes to the newest part.
+            const routed = reply !== assistant && event.messageId === assistant.id ? ({ ...event, messageId: reply.id } as StreamEvent) : event
+            applyStreamEvent(thread, routed)
+            input.onEvent(routed)
           },
           {
+            ...(incoming ? { incoming } : {}),
             signal: dog.signal,
             unattended: access,
             ...(input.allowOnce ? { allowOnce: input.allowOnce } : {}),
@@ -424,7 +514,7 @@ export async function runWorkerTurn(input: TurnInput): Promise<TurnOutcome> {
   }
 
   const error = outcome.error ?? (dog.stalled() ? stallError(stallMs) : undefined)
-  if (error && !assistant.error) assistant.error = error
+  if (error && !reply.error) reply.error = error
   const cancelled = !error && (input.signal.aborted || outcome.cancelled === true)
   return {
     text: outcome.text,

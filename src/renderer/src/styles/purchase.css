@@ -86,21 +86,13 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Segmented controls sit on the dialog's own surface, so they get a track. */
+/* Segmented controls fill the dialog's width, in equal parts. */
 .purchase .segment {
   display: flex;
-  padding: 2px;
-  border-radius: calc(var(--r-sm) + 2px);
-  background: var(--sunken);
-  border: 1px solid var(--border);
 }
 .purchase .segment__item {
   flex: 1;
   padding: 0 8px;
-}
-.purchase .segment__item[data-active='true'] {
-  background: var(--surface-4);
-  box-shadow: 0 1px 2px var(--shadow-ink, rgba(0, 0, 0, 0.12));
 }
 
 /* ---- When: the calendar beside the day's details ---- */

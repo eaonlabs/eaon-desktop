@@ -48,6 +48,8 @@ interface Row {
   providers?: { context_length?: number; supports_tools?: boolean }[]
   /** Mistral: the date a model is retired, or null. */
   deprecation?: string | null
+  /** Eaon's gateway: the reasoning levels its owner turned on for the model (gateway.eaon.dev → Models → Reasoning). */
+  eaon_reasoning?: { levels?: unknown; default?: unknown }
 }
 
 const CHAT_TYPES = /^(language|chat|llm|text|code|text-generation|model)$/i
@@ -116,6 +118,9 @@ export function parseListing(body: unknown, providerId: string, vendor: Vendor):
     let efforts: ModelInfo['efforts']
     if (vendor === 'openrouter' && row.supported_parameters) efforts = reasoning ? OPENAI_EFFORTS : []
     else if (tags?.includes('reasoning_effort')) efforts = OPENAI_EFFORTS
+    // Eaon's gateway says which levels each model offers; the menu shows those and no others.
+    const offered = eaon && Array.isArray(row.eaon_reasoning?.levels) ? (row.eaon_reasoning.levels as unknown[]) : null
+    if (offered) efforts = orderEfforts(offered.flatMap((wire) => (typeof wire === 'string' && EFFORT_FROM_WIRE[wire] ? [EFFORT_FROM_WIRE[wire]] : [])))
 
     out.push({
       id,
@@ -126,7 +131,7 @@ export function parseListing(body: unknown, providerId: string, vendor: Vendor):
       ...(maxOutput && (!contextWindow || maxOutput <= contextWindow) ? { maxOutput } : {}),
       ...(inputs?.includes('image') || tags?.includes('vision') || row.capabilities?.vision ? { vision: true } : inputs ? { vision: false } : {}),
       ...(tools !== undefined ? { tools } : {}),
-      ...(reasoning ? { reasoning } : {}),
+      ...(reasoning || efforts?.some((level) => level !== 'none') ? { reasoning: true } : {}),
       ...(efforts ? { efforts } : {}),
       ...(row.deprecation ? { stage: 'deprecated' as const } : {})
     })

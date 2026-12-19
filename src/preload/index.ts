@@ -82,6 +82,7 @@ import { rcApi } from './features/rc'
 import { awakeApi } from './features/awake'
 import { controlApi } from './features/control'
 import { starApi } from './features/star'
+import { githubAccountApi } from './features/githubAccount'
 import { freeCreditsApi } from './features/freeCredits'
 import { cliAccountsApi } from './features/cliAccounts'
 import { enterpriseApi } from './features/enterprise'
@@ -420,6 +421,7 @@ const fullApi = {
   awake: awakeApi,
   control: controlApi,
   star: starApi,
+  githubAccount: githubAccountApi,
   freeCredits: freeCreditsApi,
   cliAccounts: cliAccountsApi,
   enterprise: enterpriseApi,

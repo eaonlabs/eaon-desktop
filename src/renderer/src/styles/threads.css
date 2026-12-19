@@ -454,6 +454,17 @@ body[data-reduce-motion='on'] .thread-status__ring {
 .sidebar__menu:not([data-kind='code']) .side-find {
   margin: 8px 0 4px;
 }
+/* Chat's view menu and New project come up with the pointer on the search
+   row, while it has the keyboard, and while one's menu is open; otherwise
+   the row is just Search. (Opacity keeps them in the tab order.) */
+.sidebar__menu:not([data-kind='code']) .side-find__tools {
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease);
+}
+.sidebar__menu:not([data-kind='code']) .side-find:is(:hover, :focus-within) .side-find__tools,
+.sidebar__menu:not([data-kind='code']) .side-find__tools:has([data-open]) {
+  opacity: 1;
+}
 
 /* ---------------- Foot ---------------- */
 

@@ -18,7 +18,7 @@ import { ModelSelect } from '../composer/ModelSelect'
 import { ENGINE_LABEL } from '@shared/engines'
 import { fileName, fileUrl, isImagePath } from '../../lib/files'
 import { mcpCatalogEntry } from '@shared/mcpCatalog'
-import { GOAL_MAX_TURNS, MAIN_THREAD, mentionedWorkers, threadKey, WORKER_ACCESS, type Worker, type WorkerAccess } from '@shared/workers'
+import { GOAL_MAX_TURNS, MAIN_THREAD, mentionedWorkers, readsMidTurnOn, threadKey, WORKER_ACCESS, type Worker, type WorkerAccess } from '@shared/workers'
 import { conversationLines, learnSent, usePrediction } from '../predict/usePrediction'
 import { GhostText } from '../predict/GhostText'
 import type { McpServer } from '@shared/types'
@@ -43,7 +43,8 @@ const WORKER_GOAL_SPANS = [60, 180, 480, 720]
  * makes sense for a worker — making the message its goal, plugins, its
  * browser, computer use and how much it may do alone. Swarm is left out on
  * purpose: workers already split work between themselves. While it is busy,
- * messages queue and arrive with its next turn.
+ * a message is read at its next step, without stopping what it's doing (on
+ * Eaon's own engine; on Codex or Claude Code it waits for the next turn).
  *
  * "@" mentions colleagues (they get their own copy of the message, see
  * engine.send), plugins and tools; "/" runs the + menu's commands.
@@ -420,7 +421,13 @@ export function WorkerComposer({ worker, threadId = MAIN_THREAD }: { worker: Wor
               disabled={sending}
               onClick={() => void submit()}
               aria-label="Send"
-              title={working ? `Send — ${worker.name} reads it when it finishes` : 'Send'}
+              title={
+                !working
+                  ? 'Send'
+                  : readsMidTurnOn(worker.engine) && !goalArmed
+                    ? `Send — ${worker.name} reads it at its next step, without stopping`
+                    : `Send — ${worker.name} reads it when it finishes`
+              }
             >
               <ArrowUp size={17} strokeWidth={2.2} />
             </button>

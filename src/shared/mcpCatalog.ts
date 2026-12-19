@@ -517,3 +517,18 @@ export const BROKER_PLUGINS = (): McpCatalogEntry[] => MCP_CATALOG.filter((e) =>
 export function mcpCatalogEntry(id: string): McpCatalogEntry | undefined {
   return MCP_CATALOG.find((e) => e.id === id);
 }
+
+const squash = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** A plugin as an agent names it: its id ("google-drive") or its name, any case or spacing ("Google Drive", "googledrive"). */
+export function pluginNamed(name: string): McpCatalogEntry | undefined {
+  const want = squash(name);
+  if (!want) return undefined;
+  return MCP_CATALOG.find((e) => e.id === name) ?? MCP_CATALOG.find((e) => squash(e.id) === want || squash(e.displayName) === want);
+}
+
+/** Up to `max` plugins whose name holds what was asked for, for an error that says what there is. */
+export function pluginsLike(name: string, max = 4): string[] {
+  const want = squash(name);
+  return want ? MCP_CATALOG.filter((e) => squash(e.displayName).includes(want) || want.includes(squash(e.id))).slice(0, max).map((e) => e.id) : [];
+}

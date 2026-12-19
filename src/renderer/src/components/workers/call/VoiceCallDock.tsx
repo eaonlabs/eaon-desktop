@@ -44,8 +44,8 @@ export function VoiceCallDock(): JSX.Element | null {
   }, [call.panel])
 
   if (call.phase === 'idle') {
-    // A call from the ADE shows its own trouble in its own card (code/call/IdeCall.tsx).
-    if (!call.startError || call.startError.cwd) return null
+    // A call from a chat shows its own trouble in its own card (call/ChatCall.tsx).
+    if (!call.startError || call.startError.chatId) return null
     return <StartError message={call.startError.message} needsKey={call.startError.needsKey} />
   }
   if (!worker) return null

@@ -8,6 +8,7 @@ import { adeKeyAction } from '@shared/adeKeys'
 import { feedInput, type LineState } from './input'
 import { TerminalGhost } from './terminalGhost'
 import { GhosttyTerm } from './ghostty'
+import { Backlog } from './backlog'
 import { learnSent } from '../../predict/usePrediction'
 import { noteOutput, quietActivity, wentQuiet, type Activity } from '@shared/terminalActivity'
 import { keepMatch, readRow, readRows, searchRows, stepIndex, type SearchMatch, type SearchOptions, type SearchRow } from '@shared/terminalSearch'
@@ -98,6 +99,10 @@ interface Runtime {
   find: Find | null
   /** Predictive text at an agent's prompt (terminalGhost.ts). */
   ghost: TerminalGhost | null
+  /** Output the terminal hasn't parsed yet, and what is kept back while it is too far behind (backlog.ts). */
+  backlog: Backlog
+  /** Output was dropped while the pane was off screen: its program repaints once it is shown. */
+  repaint: boolean
 }
 
 /** A search of a pane's output (the find bar): what it looks for, what it found, and what marks the matches on screen. */
@@ -362,7 +367,7 @@ class TerminalRegistry {
     window.api.terminals.onData(({ paneId, data }) => {
       const rt = this.panes.get(paneId)
       if (!rt) return
-      rt.term.write(data)
+      this.feed(paneId, rt, data)
       if (data.includes('://')) this.noteServers(paneId, data)
       const now = Date.now()
       rt.lastData = now
@@ -375,7 +380,7 @@ class TerminalRegistry {
       if (!rt || requested) return
       rt.exitCode = exitCode
       rt.spawned = false
-      rt.term.write(`\r\n\x1b[2m[process exited${exitCode ? ` with code ${exitCode}` : ''}]\x1b[0m\r\n`)
+      this.feed(paneId, rt, `\r\n\x1b[2m[process exited${exitCode ? ` with code ${exitCode}` : ''}]\x1b[0m\r\n`)
       this.setStatus(rt, 'exited')
     })
     // Output going quiet is how a pane turns from working to idle.
@@ -390,6 +395,35 @@ class TerminalRegistry {
         }
       }
     }, 500)
+  }
+
+  /**
+   * Gives output to a pane's terminal, unless the terminal is too far behind
+   * (a window in the background parses a slice a minute): then only the
+   * newest is kept, and drawn once the terminal has caught up (backlog.ts).
+   */
+  private feed(paneId: string, rt: Runtime, data: string): void {
+    if (!rt.backlog.take(data)) return
+    rt.term.write(data, () => {
+      const kept = rt.backlog.parsed(data.length)
+      if (!kept || this.panes.get(paneId) !== rt) return
+      this.feed(paneId, rt, kept.data)
+      if (kept.dropped) this.repaint(paneId, rt)
+    })
+  }
+
+  /**
+   * Asks the program in a pane to draw its screen again, as after a reload: a
+   * resize one row short, then back. Off screen, it waits until the pane is shown.
+   */
+  private repaint(paneId: string, rt: Runtime): void {
+    rt.repaint = !rt.host
+    if (!rt.host || !rt.spawned || rt.term.rows <= 6) return
+    rt.activity.poked = Date.now()
+    window.api.terminals.resize(paneId, rt.term.cols, rt.term.rows - 1)
+    rt.sentCols = rt.sentRows = 0
+    // Apart, so the program sees two sizes and not just the one it had.
+    window.setTimeout(() => this.fit(paneId), 150)
   }
 
   private setStatus(rt: Runtime, status: PaneStatus): void {
@@ -541,7 +575,9 @@ class TerminalRegistry {
       workingSince: 0,
       finishPending: false,
       find: null,
-      ghost: null
+      ghost: null,
+      backlog: new Backlog(),
+      repaint: false
     }
     rt.ghost = new TerminalGhost(paneId, term, wrapper, {
       enabled: () => useApp.getState().settings?.predict?.enabled ?? false,
@@ -726,6 +762,7 @@ class TerminalRegistry {
       requestAnimationFrame(() => {
         this.fit(paneId)
         if (!rt.spawned) void this.spawn(paneId, launch)
+        else if (rt.repaint) this.repaint(paneId, rt)
       })
     )
   }

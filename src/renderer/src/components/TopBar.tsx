@@ -33,7 +33,7 @@ export function TopBar({
   return (
     <div className={`${variant} topbar ${className ?? ''}`} data-collapsed={!sidebarOpen || undefined} data-tabs={tabsPlace === 'top' || undefined}>
       <div className="topbar__side topbar__side--left">
-        {!sidebarOpen && <CollapsedNav />}
+        <CollapsedNav shown={!sidebarOpen} />
         {left}
       </div>
       {tabsPlace === 'top' && <ModeSwitch place="top" />}

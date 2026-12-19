@@ -125,6 +125,28 @@ test('listing: Copilot keeps only picker-enabled tool models, with their limits'
   assert.deepEqual(models, [{ id: 'gpt-5.5', label: 'GPT-5.5', providerId: 'github-copilot', tools: true, contextWindow: 400_000, maxOutput: 128_000, vision: true }])
 })
 
+test('listing: Eaon’s gateway says which reasoning levels each model offers, and the menu shows only those', () => {
+  const rows = parseListing(
+    {
+      data: [
+        { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5', eaon_reasoning: { levels: ['low', 'medium', 'xhigh', 'turbo'], default: 'medium' } },
+        { id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5', eaon_reasoning: { levels: [] } },
+        { id: 'claude-opus-5-5', name: 'Claude Opus 5.5' }
+      ]
+    },
+    'eaon-gateway',
+    'other'
+  )
+  const by = Object.fromEntries(rows.map((m) => [m.id, m]))
+  // Wire names in Eaon's own levels, in order; one it doesn't know is left out.
+  assert.deepEqual(by['claude-sonnet-5-5'].efforts, ['light', 'medium', 'extra-high'])
+  assert.equal(by['claude-sonnet-5-5'].reasoning, true)
+  assert.deepEqual(by['claude-haiku-5-5'].efforts, [], 'no levels on: no effort menu')
+  assert.equal(by['claude-opus-5-5'].efforts, undefined, 'none set: the catalog decides')
+  // Another provider's field of that name means nothing.
+  assert.equal(parseListing({ data: [{ id: 'gpt-5.5', eaon_reasoning: { levels: ['low'] } }] }, 'openai', 'openai')[0].efforts, undefined)
+})
+
 test('non-chat ids are filtered out of refreshed lists', () => {
   for (const id of ['text-embedding-3-large', 'gpt-image-1', 'whisper-1', 'tts-1', 'mistral-ocr-latest', 'meta-llama/Llama-Guard-4-12B', 'black-forest-labs/flux-1.1-pro', 'BAAI/bge-m3']) {
     assert.equal(isChatModelId(id), false, id)

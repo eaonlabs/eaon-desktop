@@ -24,7 +24,11 @@
   border-radius: var(--r-panel);
   box-shadow: var(--edge-light);
   overflow: hidden;
-  transition: background var(--dur) var(--ease);
+  /* The left gutter hands over from the sidebar's to its own on the
+     sidebar's curve and clock (app.css .sidebar), so the gap stays 8px the
+     whole way instead of the stage stepping right as the sidebar starts to
+     close. */
+  transition: background var(--dur) var(--ease), margin-left var(--sidebar-slide-dur) var(--sidebar-slide-ease);
 }
 /* With the sidebar hidden there's no gutter of its to the left. */
 .sidebar[data-open='false'] ~ .main .code-stage[data-look='squared'] {

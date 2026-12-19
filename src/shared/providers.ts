@@ -206,6 +206,8 @@ export type ProviderAction =
   | 'retry'
   /** Star Eaon on GitHub (through the GitHub CLI, or on its page), then try again: a gateway model that asks for it. */
   | 'star-repo'
+  /** Sign in to GitHub with Eaon's own sign-in, then try again: a gateway model that asks who you are on GitHub. */
+  | 'github-sign-in'
 
 export interface ProviderIssue {
   kind: ProviderErrorKind

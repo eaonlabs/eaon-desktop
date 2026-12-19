@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useApp } from '../../../state/store'
-import { Card, Details, Section, Select } from '../../ui'
+import { Card, Details, Section, Segmented, Select } from '../../ui'
 import { normalizeRules, parseRuleText, ruleProblem, type CommandRules as Rules, type RuleList } from '@shared/commandRules'
 
 /**
@@ -41,15 +41,22 @@ function RuleEditor({ rules, onSave }: { rules: Rules; onSave: (next: Rules) => 
 
   return (
     <>
-      <div className="rules__tabs" role="tablist" aria-label="Rule list">
-        {LISTS.map(({ list, title }) => (
-          <button key={list} type="button" role="tab" aria-selected={list === open} data-kind={list} className="rules__tab" onClick={() => setOpen(list)}>
-            <span className="rules__dot" aria-hidden />
-            {title}
-            <span className="rules__count">{parseRuleText(text[list]).length}</span>
-          </button>
-        ))}
-      </div>
+      <Segmented
+        className="rules__tabs"
+        label="Rule list"
+        value={open}
+        onChange={setOpen}
+        options={LISTS.map(({ list, title }) => ({
+          value: list,
+          label: (
+            <>
+              <span className="rules__dot" data-kind={list} aria-hidden />
+              {title}
+              <span className="rules__count">{parseRuleText(text[list]).length}</span>
+            </>
+          )
+        }))}
+      />
       <div className="rules__body" role="tabpanel">
         <p className="rules__what">{current.what}</p>
         <textarea
@@ -114,14 +121,15 @@ export function CommandRules(): JSX.Element {
           </div>
           {folders.length > 0 && (
             <div className="rules__scope">
-              <div className="rules__tabs" role="tablist" aria-label="Rules apply to">
-                <button type="button" role="tab" className="rules__tab" aria-selected={!onProject} onClick={() => setScope('all')}>
-                  Every project
-                </button>
-                <button type="button" role="tab" className="rules__tab" aria-selected={onProject} onClick={() => setScope('project')}>
-                  One project
-                </button>
-              </div>
+              <Segmented
+                label="Rules apply to"
+                value={onProject ? 'project' : 'all'}
+                onChange={setScope}
+                options={[
+                  { value: 'all', label: 'Every project' },
+                  { value: 'project', label: 'One project' }
+                ]}
+              />
               {onProject && <Select<string> label="Project" value={chosen} options={folders} onChange={setFolder} width={180} />}
             </div>
           )}
