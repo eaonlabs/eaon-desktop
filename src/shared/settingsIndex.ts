@@ -19,6 +19,8 @@ export interface SettingsRowEntry {
   description: string
   /** The heading it sits under on the page. */
   section: string
+  /** Drawn only on macOS (`isMac &&` on its page), so search lists it only there. */
+  macOnly?: true
 }
 
 export const SETTINGS_PAGES: SettingsPageEntry[] = [
@@ -108,7 +110,7 @@ export const SETTINGS_ROWS: SettingsRowEntry[] = [
   { page: "appearance", title: "UI font size", description: "Adjust the base size used for the app UI", section: "Preferences" },
   { page: "appearance", title: "Text weight", description: "How heavy text looks across the app", section: "Preferences" },
   { page: "appearance", title: "Reasoning slider", description: "How the model menu’s reasoning track looks", section: "Preferences" },
-  { page: "appearance", title: "Font smoothing", description: "Use native macOS font anti-aliasing", section: "Preferences" },
+  { page: "appearance", title: "Font smoothing", description: "Use native macOS font anti-aliasing", section: "Preferences", macOnly: true },
   { page: "appearance", title: "See-through", description: "Show a wallpaper through the window, with the panels as frosted glass over it", section: "Window" },
   { page: "appearance", title: "Wallpaper", description: "A video of your own, filling the screen A picture of your own, filling the screen One of Eaon’s, drawn live: a scene made of characters on tiles, moving gently. Light or dark to go with the theme One of Eaon’s, in its light or dark version to go with the theme Your desktop’s picture can’t be found or read, so Eaon’s stands in. If an app draws your desktop, like a live wallpaper, choose Custom and pick its picture or video Your desktop’s wallpaper, lined up with the screen", section: "Window" },
   { page: "appearance", title: "Play the video", description: "Muted, on a loop. It holds still while Eaon is hidden, and with Reduce motion on", section: "Window" },
@@ -120,7 +122,7 @@ export const SETTINGS_ROWS: SettingsRowEntry[] = [
   { page: "appearance", title: "Style", description: "", section: "Window" },
   { page: "appearance", title: "Blur", description: "How soft the page gets behind menus, popovers and frosted panels", section: "Glass" },
   { page: "appearance", title: "Transparency", description: "Solid while your system’s Reduce transparency is on With little blur, glass stays nearly solid so the page’s text never shows through sharp How much of the page shows through them. Lower is easier to read", section: "Glass" },
-  { page: "appearance", title: "Translucent sidebar", description: "Blur the desktop through the sidebar", section: "Glass" },
+  { page: "appearance", title: "Translucent sidebar", description: "Blur the desktop through the sidebar", section: "Glass", macOnly: true },
   { page: "appearance", title: "Liquid glass", description: "Off: with See-through, cards, panels and controls are plain frosted glass With See-through on, how strongly the edges of cards, panels and controls curve the picture behind them, like thick glass, and how bright the light on them is. 0 turns it off", section: "Glass" },
   { page: "appearance", title: "Liquid look", description: "", section: "Glass" },
   { page: "appearance", title: "Default glass", description: "Blur, transparency and liquid glass as Eaon comes", section: "Glass" },

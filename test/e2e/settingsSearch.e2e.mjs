@@ -3,7 +3,8 @@
  * (or the words in its description) lists it under the pages found, with the
  * page and heading it is on, and picking it opens that page with the setting
  * scrolled into view and lit up. One in a folded section (General's Advanced
- * agent controls) is found by opening the fold.
+ * agent controls) is found by opening the fold. A macOS-only setting (Font
+ * smoothing) is found only on macOS, the one place it is on the page.
  */
 import assert from 'node:assert/strict'
 import { openSettings, scenario } from './fixtures.mjs'
@@ -26,18 +27,23 @@ scenario('Settings search finds a single setting and takes you to it', { timeout
   await openSettings(page, 'General')
 
   // A setting's name: listed under Settings, with where it is; Enter opens the first result.
-  await search(page, 'smoothing')
-  const hit = await page.find('.settings__hit', { text: /Font smoothing/ })
-  assert.ok(hit, 'Font smoothing is listed')
+  await search(page, 'slider')
+  const hit = await page.find('.settings__hit', { text: /Reasoning slider/ })
+  assert.ok(hit, 'Reasoning slider is listed')
   assert.equal(await page.eval(() => document.querySelector('.settings__hit .settings__hit-where')?.textContent?.trim()), 'Appearance · Preferences')
-  assert.equal(await page.eval(() => document.querySelector('.settings__hit mark')?.textContent), 'smoothing', 'the word searched for is marked')
-  await s.shot(page, 'search-smoothing')
+  assert.equal(await page.eval(() => document.querySelector('.settings__hit mark')?.textContent), 'slider', 'the word searched for is marked')
+  await s.shot(page, 'search-slider')
   await page.press('Enter')
   await page.waitFor(() => document.querySelector('.settings__h1')?.textContent?.trim() === 'Appearance', { message: 'Appearance opened' })
-  await page.waitFor(() => document.querySelector('.settings__body .row[data-found] .row__title')?.textContent?.trim() === 'Font smoothing', { message: 'Font smoothing lit' })
+  await page.waitFor(() => document.querySelector('.settings__body .row[data-found] .row__title')?.textContent?.trim() === 'Reasoning slider', { message: 'Reasoning slider lit' })
   // The scroll is smooth; give it time to land.
-  await page.waitFor(onScreen, { args: ['Font smoothing'], message: 'Font smoothing on screen' })
-  await s.shot(page, 'font-smoothing-lit')
+  await page.waitFor(onScreen, { args: ['Reasoning slider'], message: 'Reasoning slider on screen' })
+  await s.shot(page, 'reasoning-slider-lit')
+
+  // Font smoothing is drawn only on macOS, so only there does a search find it.
+  await search(page, 'smoothing')
+  if (process.platform === 'darwin') await page.find('.settings__hit', { text: /Font smoothing/ })
+  else await page.find('.settings__no-match')
 
   // A setting far down a long page, in a section that starts folded.
   await search(page, 'sandbox')
@@ -53,7 +59,7 @@ scenario('Settings search finds a single setting and takes you to it', { timeout
   // A page's name lists the page, not each of its settings; nothing found says so.
   await search(page, 'appearance')
   await page.find('.settings__nav .nav-item', { text: /^Appearance$/ })
-  assert.ok(!(await page.eval(() => [...document.querySelectorAll('.settings__hit')].some((el) => /Font smoothing/.test(el.textContent ?? '')))))
+  assert.ok(!(await page.eval(() => [...document.querySelectorAll('.settings__hit')].some((el) => /Reasoning slider/.test(el.textContent ?? '')))))
   await search(page, 'zzqx')
   await page.find('.settings__no-match')
 

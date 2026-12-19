@@ -27,6 +27,7 @@ import { AudioLines, Brain, Cloud, Network } from '../icons'
 import { useShallow } from 'zustand/react/shallow'
 import { useApp, useIsWork } from '../../state/store'
 import { THEMES } from '../../lib/themes'
+import { isMac } from '../../lib/platform'
 import { SearchField } from '../ui'
 import { SignInPrompt } from '../account/ToknAccount'
 import { ErrorBoundary } from '../ErrorBoundary'
@@ -291,9 +292,10 @@ export function SettingsShell(): JSX.Element {
   }, [query, visibleNav])
 
   // Single settings a search finds, listed under the pages it found (shared/settingsSearch.ts).
+  // A macOS-only setting isn't on the page elsewhere, so it isn't found there either.
   const hits = useMemo(() => {
     const label = new Map(visibleNav.map((entry) => [entry.id, entry.label]))
-    return findSettings(query, SETTINGS_ROWS, (page) => label.get(page))
+    return findSettings(query, isMac ? SETTINGS_ROWS : SETTINGS_ROWS.filter((row) => !row.macOnly), (page) => label.get(page))
   }, [query, visibleNav])
 
   // A setting picked from them: its page opens, and the setting is brought into view there (revealSetting.ts).
