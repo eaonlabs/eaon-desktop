@@ -63,8 +63,8 @@ and small change requests before it's merged.
 
 ## Licence
 
-Eaon is under the [Apache License 2.0](LICENSE.md). Anything you contribute is under the same
-licence, as section 5 of the licence says.
+Eaon is under the [MIT + No Claude License (MITNC-1.0)](LICENSE.md). Anything you contribute is
+under the same licence.
 
 ## Code of conduct
 

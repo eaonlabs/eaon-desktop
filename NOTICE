@@ -1,16 +1,19 @@
 Eaon
 Copyright (c) 2026 The Eaon Authors.
 
-This product is licensed under the Apache License, Version 2.0.
+This product is licensed under the MIT + No Claude License (MITNC-1.0).
 See the LICENSE.md file for the full license text.
 
-You may use, study, modify, and redistribute it, in open or closed-source
-products, as long as you include the license, keep the existing copyright
-and attribution notices (this file's among them), and mark the files you
-changed. The license doesn't grant use of the Eaon name or logo.
+Anyone except Anthropic, PBC, its affiliates, and the products and systems
+they run (the Excluded Parties that LICENSE.md defines) may use, study,
+modify, and redistribute it, in open or closed-source products, as long as
+you include the license, its Section 2 (No Claude exclusion) among it, and
+keep the existing copyright and attribution notices (this file's among
+them). The Excluded Parties get no rights to it at all. The license doesn't
+grant use of the Eaon name or logo.
 
 Contributions are welcome. Unless you say otherwise, what you submit is
-under the Apache License 2.0, as its section 5 says. By submitting a
+under the MIT + No Claude License (MITNC-1.0). By submitting a
 contribution, you certify it under the Developer Certificate of Origin
 (https://developercertificate.org).
 
