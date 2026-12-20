@@ -195,8 +195,8 @@ export function StarCard({ intro = false, onClosed }: { intro?: boolean; onClose
             ? 'Your star is on the repository. It helps other developers find Eaon.'
             : 'The repository is open in your browser. Press ★ there to star it.'
           : intro
-            ? 'Eaon is free and open source. If you can, star it on GitHub; it helps other developers find it.'
-            : 'Eaon is open source. If it helped today, a GitHub star helps other developers find it.'}
+            ? 'Eaon is free, and its source is on GitHub. If you can, star it there; it helps other developers find it.'
+            : 'Eaon’s source is on GitHub. If it helped today, a star there helps other developers find it.'}
       </p>
       {!result && (
         <div className="star-card__actions">

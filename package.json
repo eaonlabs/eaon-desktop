@@ -8,7 +8,7 @@
     "eaon": "bin/eaon.mjs"
   },
   "author": "Eaon",
-  "license": "Apache-2.0",
+  "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",
   "repository": {
     "type": "git",
