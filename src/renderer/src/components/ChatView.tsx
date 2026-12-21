@@ -78,7 +78,7 @@ import { CHANNEL_LABEL } from '@shared/channels'
 import { answerOf, type WorkerMail } from '@shared/workers'
 import { AnswerMail } from './workers/AnswerMail'
 import { CallRecord } from './workers/call/CallRecord'
-import { ChatCallHeader, ChatCallPill } from './call/ChatCall'
+import { ChatCallHeader, ChatCallStart } from './call/ChatCall'
 import { datedError, WorkerErrorActions } from './workers/WorkerErrorActions'
 import { fileUrl, isImagePath, isVideoPath } from '../lib/files'
 import { CLIPBOARD_FAILED, copyText } from '../lib/clipboard'
@@ -220,8 +220,8 @@ function Home(): JSX.Element {
         left={isWork ? <TemporaryLabel /> : null}
         right={
           <div className="chat-header__actions">
-            {/* A call from a chat carries on here: its pill, with the header's icons. */}
-            <ChatCallPill inline />
+            {/* A voice call from here rings a new chat; one already on carries on here as its pill (call/ChatCall.tsx). */}
+            <ChatCallStart />
             {/* A temporary chat can't be in a project: its switch is on the start page of a chat in none. */}
             {isWork && !coding && <TemporaryToggle />}
             {isWork ? <PanelToggles over /> : !browserOpen && <BrowserToggle onClick={() => toggleBrowser()} />}

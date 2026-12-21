@@ -87,8 +87,12 @@ const BAND_MIN = 10
 const BAND_MAX = 24
 const CURVE = 2.2
 const SAFE = 0.8
-/** Across the band the bent picture is only softened, so the lens shows; further in it is frosted, by kind, times Appearance → Glass's blur. */
-const RIM_BLUR = 2
+/**
+ * Across the band the bent picture is only softened, so the lens shows; further in it is frosted, by kind,
+ * times Appearance → Glass's blur. What floats (menus, dialogs) is read rather than looked through, and
+ * usually floats over text: its rim is softened further, or the page's words ran bent along its top edge.
+ */
+const RIM_BLUR: Record<LiquidKind, number> = { card: 2, panel: 2, control: 2, float: 6 }
 const FROST: Record<LiquidKind, number> = { card: 24, panel: 36, control: 20, float: 48 }
 /** What each look does to the frost in the middle and to the width of the lens. */
 const LOOKS: Record<LiquidLook, { frost: number; band: number }> = {
@@ -335,12 +339,20 @@ export function startLiquidGlass(root: HTMLElement = document.body): () => void 
     const merge = step('feMerge', {})
     merge.append(step('feMergeNode', { in: 'frost' }), step('feMergeNode', { in: 'rim' }))
     // The picture bent at the rim; frosted in the middle and only softened at the rim, as the rim map says.
+    //
+    // The frost is made opaque again after its blur. The filter sees nothing past the surface's own box,
+    // so the blur takes in clear from beyond its edges: a 48px frost on a menu 142px tall came out a
+    // third clear in its middle and more at its edges. Chromium lays a backdrop filter's result over
+    // the page rather than in its place, so the page showed through it sharp: the words behind a menu
+    // ran under its rows. feColorMatrix works on colour before alpha is applied, so alpha 1 keeps the
+    // average of what was inside the box, the frost a blur with no edges would give.
     filter.append(
       step('feImage', { href: maps.bend, preserveAspectRatio: 'none', result: 'map' }),
       step('feImage', { href: maps.rim, preserveAspectRatio: 'none', result: 'rimMap' }),
       step('feDisplacementMap', { in: 'SourceGraphic', in2: 'map', scale: `${maps.scale}`, xChannelSelector: 'R', yChannelSelector: 'G', result: 'bent' }),
-      step('feGaussianBlur', { in: 'bent', stdDeviation: `${FROST[kind] * look.frost * settings.blur}`, result: 'frost' }),
-      step('feGaussianBlur', { in: 'bent', stdDeviation: `${RIM_BLUR}`, result: 'soft' }),
+      step('feGaussianBlur', { in: 'bent', stdDeviation: `${FROST[kind] * look.frost * settings.blur}`, result: 'blurred' }),
+      step('feColorMatrix', { in: 'blurred', type: 'matrix', values: '1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 0 1', result: 'frost' }),
+      step('feGaussianBlur', { in: 'bent', stdDeviation: `${RIM_BLUR[kind]}`, result: 'soft' }),
       step('feColorMatrix', { in: 'rimMap', type: 'matrix', values: '0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1 0 0 0 0', result: 'edge' }),
       step('feComposite', { in: 'soft', in2: 'edge', operator: 'in', result: 'rim' }),
       merge

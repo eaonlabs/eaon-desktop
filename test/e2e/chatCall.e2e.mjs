@@ -12,7 +12,7 @@
  * call of its own.
  */
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { WebSocketServer } from 'ws'
@@ -236,5 +236,89 @@ scenario('a voice call from a chat: ring it from the header, send a message into
   } finally {
     await voice.close()
     rmSync(scratch, { recursive: true, force: true })
+  }
+})
+
+scenario('a voice call from the start page: it rings a new chat that is named by what is said, and one hung up before anything was said goes again, a project’s too', { timeout: 150_000 }, async (s) => {
+  const voice = fakeRealtime()
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  const fake = await s.fake()
+  const app = await s.launch({
+    env: { EAON_VOICE_REALTIME_URL: voice.url() },
+    args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--no-sandbox']
+  })
+  /** The chats saved, by title. */
+  const saved = () => page.eval(async () => (await window.api.chats.get()).map((c) => c.title))
+  const page = app.page
+  try {
+    await app.main(() => {
+      const { ipcMain } = require('electron')
+      ipcMain.removeHandler('voice:microphone')
+      ipcMain.handle('voice:microphone', () => 'granted')
+    })
+    await page.eval(() => window.api.keys.set('xai', 'xai-test-key'))
+    await useFakeModel(page, fake)
+
+    // The start page has the call button, beside its other icons.
+    await page.find('.home')
+    await page.find('.chat-header__actions .chat-call-btn')
+    await s.shot(page, 'start-page-call-button')
+
+    // Ring: a chat opens for the call, with the card dropped from its header.
+    await page.click('.chat-header__actions .chat-call-btn')
+    await page.find('.chat-header__title', { text: 'Voice call' })
+    await page.find('.chat-call .chat-call__head strong', { text: 'Voice call' })
+    await page.find('.chat-call .chat-call__empty')
+    const setup = await heard(voice, (e) => e.type === 'session.update', 'the voice to be set up', 30_000)
+    assert.match(setup.session.instructions, /in the chat "Voice call"/)
+    await page.find('.chat-call .chat-call__state[data-tone="listening"]', { timeout: 20_000 })
+    await s.shot(page, 'start-page-call-open')
+
+    // What the voice sends is the chat's first message, and names it.
+    fake.route(() => reply.text('Started a to-do list app.', { delayMs: 120 }))
+    voice.tool('start_task', { task: 'Make a to-do list app' })
+    await waitForReply(page, { text: 'Started a to-do list app', streaming: false, timeout: 30_000 })
+    assert.equal(fake.chats.at(-1)?.lastUser, 'Make a to-do list app')
+    await page.find('.chat-header__title', { text: 'Make a to-do list app' })
+    await page.find('.chat-call .chat-call__head strong', { text: 'Make a to-do list app' })
+
+    // Hung up, the chat stays: something was said in it.
+    await page.click('.chat-call .chat-call__btn--end')
+    await page.waitFor(() => !document.querySelector('.chat-call'), { message: 'the card to fold away' })
+    await page.waitFor(() => !document.querySelector('.chat-header__actions .chat-call-btn')?.hasAttribute('data-live'), { message: 'the call to end' })
+    await page.find('.chat-header__title', { text: 'Make a to-do list app' })
+    await s.shot(page, 'start-page-call-kept')
+
+    // A project's start page has it too; hung up before anything was said, the chat goes and the project's start page is back.
+    const folder = join(realpathSync(s.homeDir), 'projects', 'shop')
+    mkdirSync(folder, { recursive: true })
+    await page.eval(async (folder) => {
+      const workspaceId = (await window.api.workspaces.get()).find((w) => w.kind === 'chat')?.id
+      await window.api.projects.save([...(await window.api.projects.get()), { id: 'proj-shop', workspaceId, name: 'shop', instructions: '', createdAt: 1, folder }])
+    }, folder)
+    await page.reload()
+    await page.waitFor(() => Boolean(document.querySelector('.sidebar [aria-label="New chat in shop"]')), { timeout: 20_000, message: 'the project in the sidebar' })
+    await page.eval(() => document.querySelector('.sidebar [aria-label="New chat in shop"]').click())
+    await page.find('.home__title', { text: 'shop' })
+    await page.click('.chat-header__actions .chat-call-btn')
+    await page.find('.chat-header__project', { text: 'shop' })
+    await page.find('.chat-header__title', { text: 'Voice call' })
+    await page.find('.chat-call .chat-call__btn--end', { timeout: 20_000 })
+    await s.shot(page, 'project-start-page-call')
+    await page.click('.chat-call .chat-call__btn--end')
+    await page.find('.home__title', { text: 'shop', timeout: 10_000 })
+    await page.find('.chat-header__actions .chat-call-btn')
+    assert.equal(await page.eval(() => [...document.querySelectorAll('.sidebar *')].some((el) => el.children.length === 0 && el.textContent?.trim() === 'Voice call')), false, 'not in the sidebar')
+    await within(
+      (async () => {
+        while ((await saved()).includes('Voice call')) await new Promise((r) => setTimeout(r, 150))
+      })(),
+      10_000,
+      'the unused chat to be gone from the saved chats'
+    )
+    assert.deepEqual(await saved(), ['Make a to-do list app'])
+    await s.shot(page, 'project-start-page-after')
+  } finally {
+    await voice.close()
   }
 })

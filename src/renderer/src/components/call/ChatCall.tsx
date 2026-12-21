@@ -36,12 +36,89 @@ export function ChatCallHeader({ chatId }: { chatId: string }): JSX.Element | nu
   return elsewhere ? <ChatCallPill inline /> : <ChatCallButton chatId={chatId} />
 }
 
+/** The chat a start page's call just started: its header's card opens as it comes up. */
+let openOnArrival: string | null = null
+
+/**
+ * A start page's call: the same button, ringing a chat started for it. The
+ * chat opens with the card dropped from its header, and what is said goes
+ * into it like any call's; hung up before anything was said, the chat goes
+ * and the start page is back. While a call is on, its pill.
+ */
+export function ChatCallStart(): JSX.Element {
+  const onCall = useCall((s) => s.phase !== 'idle' && s.chatId !== null)
+  if (onCall) return <ChatCallPill inline />
+  return (
+    <button
+      type="button"
+      className="dock-tool chat-call-btn"
+      aria-label="Voice call"
+      title="Talk to a new chat: say what you want, and hear the replies"
+      onClick={() => void ringNewChat()}
+    >
+      <CallMark live={false} />
+    </button>
+  )
+}
+
+async function ringNewChat(): Promise<void> {
+  const app = useApp.getState()
+  const temporary = app.pendingTemporary
+  const chatId = app.startEmptyChat('Voice call')
+  if (!chatId) return
+  openOnArrival = chatId
+  const ringing = useCall.getState().startChat(chatId)
+  dropIfUnused(chatId, temporary)
+  await ringing
+}
+
+/**
+ * A chat started for a call that ends with nothing said in it is removed,
+ * and the start page it came from is back (temporary again if it was). It
+ * stays while the call is on or the card says why it couldn't go on, and
+ * for good once it has a message. Checked a moment after each change, so
+ * "Call again" (the trouble cleared, then a new ring) doesn't drop it in between.
+ */
+function dropIfUnused(chatId: string, temporary: boolean): void {
+  let seen = false
+  let timer: ReturnType<typeof setTimeout> | null = null
+  const stop = (): void => {
+    offCall()
+    offApp()
+    if (timer) clearTimeout(timer)
+  }
+  const check = (): void => {
+    timer = null
+    const app = useApp.getState()
+    const chat = app.chats.find((c) => c.id === chatId)
+    if (!chat || chat.messages.length > 0) return stop()
+    const call = useCall.getState()
+    const busy = (call.phase !== 'idle' && call.chatId === chatId) || call.startError?.chatId === chatId
+    if (busy) seen = true
+    if (busy || !seen) return
+    stop()
+    const here = app.activeChatId === chatId && app.view === 'chat'
+    app.deleteChat(chatId)
+    if (here && temporary) app.setPendingTemporary(true)
+  }
+  const later = (): void => {
+    if (!timer) timer = setTimeout(check, 0)
+  }
+  const offCall = useCall.subscribe(later)
+  const offApp = useApp.subscribe(later)
+  check()
+}
+
 function ChatCallButton({ chatId }: { chatId: string }): JSX.Element {
   const call = useCall(useShallow((s) => ({ phase: s.phase, chatId: s.chatId, failed: s.startError?.chatId ?? null })))
   const onCall = call.phase !== 'idle' && call.chatId === chatId
   const failedHere = call.failed === chatId
-  const [open, setOpen] = useState(false)
+  // Rung from the start page: the card is open as the chat comes up.
+  const [open, setOpen] = useState(() => openOnArrival === chatId)
   const ref = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (openOnArrival === chatId) openOnArrival = null
+  }, [chatId])
 
   // A call that drops (or never connects) says why in the card.
   useEffect(() => {
