@@ -54,6 +54,12 @@ scenario('liquid glass: see-through’s cards bend the picture at their rims, sh
 
   await openSettings(page, 'Usage')
   await page.waitFor(() => document.querySelectorAll('[data-liquid]').length > 0, { timeout: 15_000, message: 'the cards on Usage to turn to glass' })
+  // A size not drawn before turns liquid once its maps are drawn, off to the
+  // side, a moment after the card shows (frosted until then).
+  await page.waitFor(() => [...document.querySelectorAll('.usage-plan')].every((el) => el.hasAttribute('data-liquid')), {
+    timeout: 15_000,
+    message: 'the accounts’ cards to turn to glass'
+  })
   // The page may still be swapping its cards for the loaded ones: the filters of
   // the ones it took away are let go on the next frame, so wait for that.
   await page.waitFor(

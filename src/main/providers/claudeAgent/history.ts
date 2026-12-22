@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { NeutralMessage } from '../adapters/types'
 import { transcriptText } from '../../agent/context'
+import { MID_TURN_NOTE } from '@shared/workers'
 
 /**
  * How a conversation in Eaon lines up with Claude's session of it.
@@ -32,6 +33,11 @@ export function fingerprint(messages: NeutralMessage[]): string[] {
     if (message.role === 'user') {
       // Stand-ins Eaon adds, not words anyone typed.
       if (message.text === '(continuing the conversation)') continue
+      // A message a worker read mid-turn reached Claude within that turn, with a
+      // tool's result or as the loop's next message, as its nudges do: never as
+      // a turn of the session's own. Keyed, it would end the session at the next
+      // turn and send the whole conversation again.
+      if (message.text.startsWith(MID_TURN_NOTE)) continue
       keys.push(userKey(message.text))
     } else if (message.role === 'assistant') {
       for (const call of message.calls) keys.push(`c:${call.id}`)

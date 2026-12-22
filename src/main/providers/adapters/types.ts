@@ -155,10 +155,23 @@ export class ProviderHttpError extends Error {
   constructor(
     readonly status: number,
     message: string,
-    readonly retryAfterMs?: number
+    readonly retryAfterMs?: number,
+    /** The error body's own code (`"code": "github_required"`), which the message leaves out. */
+    readonly bodyCode?: string
   ) {
     super(message)
     this.name = 'ProviderHttpError'
+  }
+}
+
+/** The `code` an OpenAI-style error body gives (`{"error":{"code":"github_required"}}`), when it is a word. */
+export function errorBodyCode(text: string): string | undefined {
+  try {
+    const body = JSON.parse(text) as { error?: { code?: unknown } | string }
+    const code = typeof body.error === 'object' ? body.error?.code : undefined
+    return typeof code === 'string' && /^[\w.-]{1,64}$/.test(code) ? code : undefined
+  } catch {
+    return undefined
   }
 }
 

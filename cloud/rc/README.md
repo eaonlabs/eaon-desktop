@@ -79,6 +79,19 @@ wrangler dev --local-upstream localhost:8787
 `rc.eaon.dev` and every POST is refused as cross-site. Point Eaon at it with
 `EAON_RC_URL=http://localhost:8787`.
 
+**xterm** is served from this site, not a CDN: `public/vendor/xterm-5.5.0/` holds
+`lib/xterm.js` and `css/xterm.css` from the npm package `@xterm/xterm@5.5.0`,
+unchanged. `/vendor/*` is cached for a year (`public/_headers`), so an upgrade
+goes in a new versioned folder, with `XTERM` in `app.js` pointed at it. The app
+loads it only when a terminal is about to open.
+
+**Phones** (Safari on iPhone especially): fields are 16px on touch screens, or
+Safari zooms into them; the shell is sized to the visible viewport
+(`--vv-h`/`--vv-top`, set from `visualViewport`), so the keyboard never hides
+the composer; terminal keys and send buttons don't take the focus, so the
+keyboard stays put; and coming back to the tab checks the relay socket answers,
+because iOS can leave a dead one looking open.
+
 The end-to-end test (`npm run test:e2e -- rc.e2e` from the repo root) starts
 wrangler dev itself and drives linking, sessions, a live terminal, a new pane and
 Workers against a real Eaon build.

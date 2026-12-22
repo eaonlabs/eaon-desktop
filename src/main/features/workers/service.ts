@@ -747,6 +747,8 @@ export function createWorkersService(ctx: FeatureContext, overrides: WorkersOver
     ipcMain.handle('workers:answer', (_e, id: string, askId: string, answer: { text?: string; approved?: boolean }) =>
       engine.answer(id, askId, { text: typeof answer?.text === 'string' ? answer.text : undefined, approved: answer?.approved === true })
     )
+    // The user putting a question away unanswered: the worker stops waiting on it.
+    ipcMain.handle('workers:dismiss', (_e, id: string, askId: string) => engine.dismiss(id, askId))
     // Group chats.
     ipcMain.handle('workers:rooms', () => engine.rooms())
     ipcMain.handle('workers:room-posts', (_e, roomId: string) => engine.roomPosts(roomId))

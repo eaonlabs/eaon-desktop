@@ -596,13 +596,9 @@ body[data-platform='linux'] .browser__tabs {
 /* The tabs fill the column, in equal thirds. */
 .pr-pane__head .segment {
   display: flex;
-  padding: 2px;
-  border-radius: var(--r-md);
-  background: var(--surface-1);
 }
 .pr-pane__head .segment__item {
   flex: 1;
-  height: 26px;
 }
 .pr-search {
   display: flex;

@@ -7,7 +7,7 @@ import { Notification } from 'electron'
 import type { RunOptions, RunOutcome } from '../src/main/agent/loop'
 import { store } from '../src/main/store'
 import { createWorkersService, type WorkersOverrides, type WorkersService } from '../src/main/features/workers/service'
-import { engineApproval, resolveWorkerModel, type RunAgent, type RunEngineTurn } from '../src/main/features/workers/runner'
+import { askRef, engineApproval, resolveWorkerModel, type RunAgent, type RunEngineTurn } from '../src/main/features/workers/runner'
 import type { FeatureContext } from '../src/main/features/types'
 import type { EngineTurnInput } from '../src/main/engines/types'
 import {
@@ -708,7 +708,7 @@ test('open delegations and unanswered questions are restated every turn, so a su
   await until(() => !!agent.of('Nova'))
   const text = lastUserText(agent.of('Nova')!.request)
   assert.match(text, /\[Still open\] waiting on Vega for task_\w+ \("Collect the survey results", assigned\)/)
-  assert.match(text, /your question to the user, not answered yet: "Which region first\?"/)
+  assert.match(text, /your question to the user \(id [0-9a-f]{8}\), not answered yet: "Which region first\?"/)
   agent.of('Nova')!.release()
 })
 
@@ -975,4 +975,98 @@ test('a worker’s own banners are held back only while its page is on screen', 
   invoke('workers:viewing', null)
   service.engine.ask(nova.id, { question: 'And which time?' })
   assert.equal(Notification.shown.length, 1)
+})
+
+test('an answer reaches a running turn at its next step, not a turn of its own, and says which questions are still open', async () => {
+  const agent = heldAgent()
+  const { engine } = start(agent.runAgent)
+  const nova = engine.save(draft('Nova'))
+  engine.send(nova.id, 'Make the launch video')
+  await until(() => !!agent.of('Nova'))
+  const run = agent.of('Nova')!
+  const city = engine.ask(nova.id, { question: 'Which city?' })
+  const style = engine.ask(nova.id, { question: 'Recreate the sessions, or record the screen?' })
+  engine.answer(nova.id, city.id, { text: 'Porto' })
+  // Saved where it can't be lost, and shown as the answer to its question until the turn reads it.
+  const waiting = engine.list()[0].inbox
+  assert.equal(waiting.length, 1)
+  assert.deepEqual(waiting[0].answer, { question: 'Which city?' })
+  assert.equal(waiting[0].text, 'Porto', 'the answer alone, not "[Answer to …]"')
+
+  // The running loop's next step takes it.
+  const arrived = run.options.incoming!()
+  assert.equal(arrived.length, 1)
+  assert.match(arrived[0].text, /^\[From the user\] \[Answer to "Which city\?"\] Porto/)
+  assert.match(arrived[0].text, new RegExp(`\\[Still open\\] your question to the user \\(id ${askRef(style)}\\), not answered yet: "Recreate the sessions, or record the screen\\?"\\. If this answer makes any of them moot, withdraw it`))
+  assert.equal(arrived[0].note, 'You answered "Which city?": Porto')
+  assert.equal(engine.list()[0].inbox.length, 0, 'taken out of the inbox')
+  assert.deepEqual(run.options.incoming!(), [], 'and only once')
+
+  run.release('Porto it is.')
+  await until(() => !engine.isRunning(nova.id))
+  await engine.whenIdle()
+  assert.equal(agent.requests.length, 1, 'no turn of its own afterwards')
+})
+
+test('an answer the running turn never got to wakes the next turn, shown as the answered question', async () => {
+  const agent = heldAgent()
+  const { engine } = start(agent.runAgent)
+  const nova = engine.save(draft('Nova'))
+  engine.send(nova.id, 'Plan the trip')
+  await until(() => !!agent.of('Nova'))
+  const ask = engine.ask(nova.id, { question: 'Which city?' })
+  engine.answer(nova.id, ask.id, { text: 'Porto' })
+  agent.of('Nova')!.release('Planned what I could.')
+  await until(() => agent.requests.length === 2)
+  assert.match(lastUserText(agent.requests[1]), /\[From the user\] \[Answer to "Which city\?"\] Porto/)
+  const turn = engine.getThread(nova.id).messages.filter((m) => m.role === 'user').at(-1)!
+  assert.deepEqual(turn.mail?.[0].answer, { question: 'Which city?' })
+  agent.of('Nova')!.release()
+})
+
+test('a worker withdraws a question that no longer applies; [Still open] gives each its id', async () => {
+  const agent = heldAgent()
+  const { engine } = start(agent.runAgent)
+  const nova = engine.save(draft('Nova'))
+  const stale = engine.ask(nova.id, { question: 'Recreate the sessions?' })
+  const live = engine.ask(nova.id, { question: 'Which track?' })
+  assert.throws(() => engine.withdraw(nova.id, 'zzzz'), new RegExp(`No open question with id "zzzz"\\. Your open questions: ${askRef(stale)} .*${askRef(live)}`))
+  assert.match(engine.withdraw(nova.id, askRef(stale)), /^Withdrawn: "Recreate the sessions\?"/)
+  assert.deepEqual(engine.list()[0].asks.map((a) => a.question), ['Which track?'], 'off the user’s screen')
+  engine.send(nova.id, 'Carry on')
+  await until(() => !!agent.of('Nova'))
+  const text = lastUserText(agent.of('Nova')!.request)
+  assert.match(text, new RegExp(`\\[Still open\\] your question to the user \\(id ${askRef(live)}\\), not answered yet: "Which track\\?"`))
+  assert.match(text, /Withdraw a question that no longer applies \(ask_user with withdraw: its id\)\./)
+  assert.doesNotMatch(text, /Recreate the sessions/)
+  agent.of('Nova')!.release()
+})
+
+test('dismissing a question takes it away without waking the worker; it is told once, mid-turn or at its next turn', async () => {
+  const agent = heldAgent()
+  const { engine } = start(agent.runAgent)
+  const nova = engine.save(draft('Nova'))
+  const first = engine.ask(nova.id, { question: 'Recreate the sessions?' })
+  engine.dismiss(nova.id, first.id)
+  assert.equal(engine.list()[0].asks.length, 0)
+  assert.throws(() => engine.dismiss(nova.id, first.id), /already answered/)
+  await engine.whenIdle()
+  assert.equal(agent.requests.length, 0, 'a dismissal does not wake it')
+
+  engine.send(nova.id, 'Carry on')
+  await until(() => !!agent.of('Nova'))
+  assert.match(lastUserText(agent.of('Nova')!.request), /\[Closed\] The user dismissed your question "Recreate the sessions\?" without answering\./)
+  // While it runs: the next step hears of it.
+  const second = engine.ask(nova.id, { question: 'Record the screen?' })
+  engine.dismiss(nova.id, second.id)
+  const arrived = agent.of('Nova')!.options.incoming!()
+  assert.equal(arrived.length, 1)
+  assert.match(arrived[0].text, /^\[Closed\] The user dismissed your question "Record the screen\?"/)
+  assert.equal(engine.list()[0].dismissedAsks, undefined, 'told once')
+  agent.of('Nova')!.release()
+  await until(() => !engine.isRunning(nova.id))
+  engine.send(nova.id, 'And now?')
+  await until(() => agent.requests.length === 2 && !!agent.of('Nova'))
+  assert.doesNotMatch(lastUserText(agent.of('Nova')!.request), /\[Closed\]/, 'not told again')
+  agent.of('Nova')!.release()
 })

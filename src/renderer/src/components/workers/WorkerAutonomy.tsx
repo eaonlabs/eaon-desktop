@@ -69,15 +69,20 @@ export function WorkerAsks({ worker }: { worker: Worker }): JSX.Element | null {
  * Sends the answer once (`busy` covers the round trip so a double click can't answer twice), and says why when it couldn't.
  * Exported for the Inbox's cards (agentUi/AgentInbox), so a question answered there goes the same way as here.
  */
-export function useAnswer(worker: Worker, ask: WorkerAsk): [boolean, (value: { text?: string; approved?: boolean }) => Promise<void>, string | null] {
+export function useAnswer(
+  worker: Worker,
+  ask: WorkerAsk
+): [boolean, (value: { text?: string; approved?: boolean }) => Promise<void>, string | null, () => Promise<void>] {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const answer = async (value: { text?: string; approved?: boolean }): Promise<void> => {
+  /** An answer, or `null` to dismiss the question unanswered. */
+  const send = async (value: { text?: string; approved?: boolean } | null): Promise<void> => {
     if (busy) return
     setBusy(true)
     setError(null)
     try {
-      await window.api.workers.answer(worker.id, ask.id, value)
+      if (value) await window.api.workers.answer(worker.id, ask.id, value)
+      else await window.api.workers.dismiss(worker.id, ask.id)
     } catch (failure) {
       // Answered somewhere else first (another window, a chat app): the card goes away on its own; say why meanwhile.
       const message = failure instanceof Error ? failure.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(failure)
@@ -86,7 +91,7 @@ export function useAnswer(worker: Worker, ask: WorkerAsk): [boolean, (value: { t
       setBusy(false)
     }
   }
-  return [busy, answer, error]
+  return [busy, (value) => send(value), error, () => send(null)]
 }
 
 const LETTERS = 'ABCDEFGH'
@@ -98,7 +103,7 @@ const LETTERS = 'ABCDEFGH'
  * choice's letter picks it too.
  */
 function AskQuestion({ worker, ask }: { worker: Worker; ask: WorkerAsk }): JSX.Element {
-  const [busy, answer, error] = useAnswer(worker, ask)
+  const [busy, answer, error, dismiss] = useAnswer(worker, ask)
   const options = ask.options ?? []
   const multiple = Boolean(ask.multiple) && options.length > 1
   const [picked, setPicked] = useState<number[]>([])
@@ -141,6 +146,17 @@ function AskQuestion({ worker, ask }: { worker: Worker; ask: WorkerAsk }): JSX.E
       }}
     >
       <header className="ask-card__head">
+        {/* No longer worth answering: put it away, and the worker stops waiting on it. */}
+        <button
+          type="button"
+          className="ask-card__dismiss"
+          disabled={busy}
+          onClick={() => void dismiss()}
+          aria-label="Dismiss this question"
+          title={`Dismiss: ${worker.name} stops waiting for an answer`}
+        >
+          <X size={14} strokeWidth={2.2} />
+        </button>
         {/* Written by the model, so it gets the same Markdown as the thread. */}
         <div id={titleId} className="ask-card__title" title={`${worker.name} asked ${relativeTime(ask.at)}`}>
           <Markdown text={ask.question} />

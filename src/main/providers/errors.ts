@@ -5,6 +5,7 @@ import { redactSecrets } from './redact'
 import { RedirectRefusedError } from './safeFetch'
 import { goesToEaonGateway, hideEaonAddress } from '../eaonAddress'
 import { signsGatewayRequests } from '../gatewaySignature'
+import { githubSignInAvailable } from '../githubAccount'
 import { FREE_PROVIDER_ID } from '@shared/freeCredits'
 
 /**
@@ -59,6 +60,8 @@ interface Facts {
   text: string
   /** The first error code found on the error or its causes. */
   code: string | undefined
+  /** The code the provider's error body gave (ProviderHttpError), which its message leaves out. */
+  bodyCode: string | undefined
   name: string | undefined
   retryAfterMs: number | undefined
 }
@@ -67,13 +70,15 @@ function facts(error: unknown): Facts {
   const e = error as { status?: unknown; message?: unknown; name?: unknown; code?: unknown; cause?: unknown; retryAfterMs?: unknown; error?: unknown } | null
   const messages: string[] = []
   let code: string | undefined
+  let bodyCode: string | undefined
   let name: string | undefined
   let cursor: unknown = error
   for (let depth = 0; cursor && depth < 4; depth++) {
-    const c = cursor as { message?: unknown; code?: unknown; name?: unknown; cause?: unknown }
+    const c = cursor as { message?: unknown; code?: unknown; bodyCode?: unknown; name?: unknown; cause?: unknown }
     if (typeof c.message === 'string') messages.push(c.message)
     else if (typeof cursor === 'string') messages.push(cursor)
     if (!code && typeof c.code === 'string') code = c.code
+    if (!bodyCode && typeof c.bodyCode === 'string') bodyCode = c.bodyCode
     if (!name && typeof c.name === 'string' && c.name !== 'Error') name = c.name
     cursor = c.cause
   }
@@ -86,7 +91,14 @@ function facts(error: unknown): Facts {
     const lead = /^(?:Error:\s*)?(\d{3})\b/.exec(text)
     if (lead) status = Number(lead[1])
   }
-  return { status, text, code, name, retryAfterMs: typeof e?.retryAfterMs === 'number' ? e.retryAfterMs : retryAfterOf((error as { headers?: unknown } | null)?.headers) }
+  return {
+    status,
+    text,
+    code,
+    bodyCode,
+    name,
+    retryAfterMs: typeof e?.retryAfterMs === 'number' ? e.retryAfterMs : retryAfterOf((error as { headers?: unknown } | null)?.headers)
+  }
 }
 
 /** The SDK's errors keep the response headers (a `Headers`, or a plain record in older versions). */
@@ -257,16 +269,21 @@ export function classifyProviderError(error: unknown, provider: ProviderLike, co
   }
 
   // A model on the gateway that asks who you are on GitHub (gatewayGithub.ts
-  // has already tried a sign-in by now): a star to give, a GitHub CLI to sign
-  // in, an account too new, or one the gateway's owner blocked. Its words name
-  // the model and the repository.
+  // has already tried a sign-in by now): a star to give, a GitHub sign-in
+  // (Eaon's own, githubAccount.ts, or else the GitHub CLI), an account too new,
+  // or one the gateway's owner blocked. Its words name the model and the
+  // repository; its code (kept apart from them by the adapter) names which.
   if (goesToEaonGateway(provider)) {
     const said = gatewayReason(text)
-    if (/star_required/.test(text)) return issue(provider, 'other', said || `This ${name} model is for people who starred Eaon on GitHub. Star it, then try again.`, 'star-repo', f)
-    if (/github_required/.test(text)) return issue(provider, 'other', `This ${name} model needs your GitHub account. Sign in to GitHub on this computer with the GitHub CLI (gh auth login), then try again.`, 'retry', f)
-    if (/github_account_too_new/.test(text)) return issue(provider, 'other', `${said || `This ${name} model needs an older GitHub account.`} Choose another model for now.`, 'choose-model', f)
-    if (/github_blocked/.test(text)) return issue(provider, 'insufficient-scope', `Your GitHub account can’t use ${name}. Choose another model.`, 'choose-model', f)
-    if (/model_daily_limit/.test(text)) {
+    const wants = f.bodyCode ? `${f.bodyCode} ${text}` : text
+    if (/star_required/.test(wants)) return issue(provider, 'other', said || `This ${name} model is for people who starred Eaon on GitHub. Star it, then try again.`, 'star-repo', f)
+    if (/github_required/.test(wants))
+      return githubSignInAvailable()
+        ? issue(provider, 'other', `This ${name} model needs your GitHub account. Sign in with GitHub, then try again.`, 'github-sign-in', f)
+        : issue(provider, 'other', `This ${name} model needs your GitHub account. Sign in to GitHub on this computer with the GitHub CLI (gh auth login), then try again.`, 'retry', f)
+    if (/github_account_too_new/.test(wants)) return issue(provider, 'other', `${said || `This ${name} model needs an older GitHub account.`} Choose another model for now.`, 'choose-model', f)
+    if (/github_blocked/.test(wants)) return issue(provider, 'insufficient-scope', `Your GitHub account can’t use ${name}. Choose another model.`, 'choose-model', f)
+    if (/model_daily_limit/.test(wants)) {
       const wait = f.retryAfterMs
       return issue(provider, 'rate-limit', `${said || `You’ve used today’s requests for this ${name} model.`} Choose another model to keep going.`, 'choose-model', f, wait ? { retryAfterMs: wait } : {})
     }

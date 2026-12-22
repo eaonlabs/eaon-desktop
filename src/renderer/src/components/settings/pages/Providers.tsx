@@ -34,7 +34,8 @@ import '../../../styles/providers.css'
 import { openInAde } from '../../code/terminal/terminalStore'
 import { LinkAccounts } from '../../LinkAccounts'
 import { matchesSearch } from '@shared/searchWords'
-import { formatAllowance, formatEndDay, FREE_PROVIDER_ID, type FreeCreditsStatus } from '@shared/freeCredits'
+import { formatAllowance, formatEndDay, FREE_PROVIDER_ID, GATEWAY_PROVIDER_ID, type FreeCreditsStatus } from '@shared/freeCredits'
+import { GithubSignInProgress, useGithubAccount } from '../../GithubSignIn'
 import { SpeechMark, SpeechToTextDetail } from './SpeechToText'
 import { TextToSpeechDetail, TtsMark } from './TextToSpeech'
 import { SPEECH_SETTINGS } from '../../../lib/localSpeech'
@@ -485,6 +486,7 @@ function ProviderDetail({
       {provider.local && provider.id !== LOCAL_MODEL_PROVIDER && <LocalUrlSection provider={provider} />}
       {!provider.builtIn && <CustomConnectionSection provider={provider} />}
       {provider.id === FREE_PROVIDER_ID && <EventCodeSection />}
+      {(provider.id === GATEWAY_PROVIDER_ID || provider.id === FREE_PROVIDER_ID) && <GithubSection />}
       {/* A custom provider on the local network works without a key, and can still be given one. */}
       {provider.auth !== 'oauth' && (provider.auth !== 'none' || !provider.builtIn) && !provider.local && (
         <KeySection provider={provider} meta={meta} auth={auth} onStatus={setStatus} status={status} />
@@ -664,6 +666,56 @@ function AttentionBanner({ provider }: { provider: Provider }): JSX.Element | nu
 }
 
 /** Sign in with ChatGPT / GitHub, the device code while it runs, and the signed-in account. */
+/**
+ * Eaon Lite's and Eaon Event's GitHub sign-in: some of their models are only
+ * for people signed in to GitHub, or who starred Eaon. The GitHub CLI's
+ * account is used when there is one; this is for people without it. Hidden
+ * in a copy of Eaon that can't sign in to GitHub itself.
+ */
+function GithubSection(): JSX.Element | null {
+  const status = useGithubAccount()
+  if (!status?.available) return null
+  return (
+    <div className="provider-detail__section">
+      <div className="provider-detail__section-title">GitHub</div>
+      {status.signedIn && status.state !== 'pending' ? (
+        <div className="provider-account">
+          <span className="provider-account__dot" aria-hidden="true" />
+          <span className="provider-account__text">
+            <span className="provider-account__label">Signed in to GitHub</span>
+            {status.login && <span className="provider-account__sub">@{status.login}</span>}
+          </span>
+          <button className="btn btn--provider-ghost" onClick={() => void window.api.githubAccount.signOut()}>
+            Sign out
+          </button>
+        </div>
+      ) : (
+        <>
+          <p className="provider-detail__section-desc">
+            Some models are only for people signed in to GitHub, or who starred Eaon there. Eaon uses the GitHub CLI’s account when you have one. Without it, sign in
+            here: Eaon can only read who you are and what you starred.
+          </p>
+          {status.state === 'pending' ? (
+            <GithubSignInProgress status={status} />
+          ) : (
+            <div className="provider-actions" style={{ marginTop: 0 }}>
+              <button className="btn btn--provider" onClick={() => void window.api.githubAccount.signIn()}>
+                Sign in with GitHub
+              </button>
+            </div>
+          )}
+        </>
+      )}
+      {status.state === 'error' && status.error && (
+        <div className="provider-status" data-tone="error">
+          <TriangleAlert size={14} strokeWidth={1.9} />
+          {status.error}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function AccountSection({
   provider,
   meta,

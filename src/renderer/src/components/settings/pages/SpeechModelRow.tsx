@@ -47,7 +47,7 @@ export function SpeechModelRow(): JSX.Element {
         `None yet. ${model.label} runs on this computer, so what you say never leaves it (${megabytes(model.bytes)}, once).`
       )
     ) : (
-      'None yet. Add an OpenAI or Groq key, or pick another model.'
+      'None yet. Add an OpenAI, Groq or xAI key, or pick another model.'
     )
   ) : (
     '\u00a0'

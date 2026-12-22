@@ -245,6 +245,21 @@ export function timeLeft(until: number, now = Date.now()): string {
 
 /* ---------------------------------------------------------------- the loop */
 
+/**
+ * Something that reached a running agent (`RunOptions.incoming`): what the
+ * model reads, and the line the reply shows for it. A message the thread
+ * shows on its own (one the user sent mid-turn) needs no line.
+ */
+export interface Arrival {
+  text: string
+  note?: string
+}
+
+/** How arrivals read to the model when they ride on a tool's result: plainly not part of that result. */
+export function arrivalText(arrived: Arrival[]): string {
+  return `[This reached you while you worked; it is not part of the result above]\n${arrived.map((a) => a.text).join('\n')}`
+}
+
 export interface LoopParams {
   request: StreamRequest
   provider: Provider
@@ -273,6 +288,8 @@ export interface LoopParams {
   allowOnce?: (tool: string, input: Record<string, unknown>) => boolean
   /** See `RunOptions.onToolRun`. */
   onToolRun?: (name: string, mutating: boolean) => void
+  /** See `RunOptions.incoming`. */
+  incoming?: () => Arrival[]
   /** See `RunOptions.toolGate`. */
   toolGate?: ToolGate
   /** See `RunOptions.origin`. */
@@ -707,6 +724,17 @@ export async function runLoop(params: LoopParams): Promise<LoopOutcome> {
     }
     messages.push({ role: 'assistant', text: result.text, calls: result.calls, ...(result.replay ? { replay: result.replay } : {}) })
 
+    // About to stop, but the user answered something meanwhile: it acts on
+    // that now rather than in a turn of its own after this one.
+    if (result.calls.length === 0 && params.depth === 0 && !signal.aborted) {
+      const arrived = params.incoming?.() ?? []
+      if (arrived.length > 0) {
+        for (const a of arrived) if (a.note) note(a.note)
+        messages.push({ role: 'user', text: arrived.map((a) => a.text).join('\n') })
+        continue
+      }
+    }
+
     // The other stall: a Work reply that ends by announcing what it will do
     // ("Steps: 1. Create…", "I'll now write the file") and then stops. Once
     // per turn, and only when the reply is not a question for the user.
@@ -787,6 +815,16 @@ export async function runLoop(params: LoopParams): Promise<LoopOutcome> {
         const last = results[results.length - 1]
         results[results.length - 1] = { ...last, output: last.output + checked.text }
         note(checked.failed ? 'The checks found problems in the edits; the agent is fixing them.' : 'The checks pass now.')
+      }
+    }
+    // The user answered a question while these tools ran: it rides on the
+    // last result, so the agent reads it before its next step.
+    if (params.depth === 0 && results.length > 0) {
+      const arrived = params.incoming?.() ?? []
+      if (arrived.length > 0) {
+        for (const a of arrived) if (a.note) note(a.note)
+        const last = results[results.length - 1]
+        results[results.length - 1] = { ...last, output: `${last.output}\n\n${arrivalText(arrived)}` }
       }
     }
     messages.push({ role: 'tool', results })
@@ -910,6 +948,14 @@ export interface RunOptions {
    * so a run cut off by a crash is never replayed if it may already have acted.
    */
   onToolRun?: (name: string, mutating: boolean) => void
+  /**
+   * What reached the agent while it worked and shouldn't wait for the next
+   * turn: a worker's question the user just answered. Read after each step's
+   * tools run, riding on that step's last result, and once more before the
+   * turn would end, so the agent acts on it in this turn. Whatever it takes
+   * is gone from the caller's side; the top-level agent only.
+   */
+  incoming?: () => Arrival[]
   /**
    * Refuses a tool call outright, whatever it is: a reason for the model, or
    * null to let the usual rules decide. A worker answering a guest in a chat
@@ -1103,6 +1149,7 @@ async function runOwnLoop(request: StreamRequest, emit: (event: StreamEvent) => 
       unattended: options.unattended,
       allowOnce: options.allowOnce,
       onToolRun: options.onToolRun,
+      incoming: options.incoming,
       toolGate: options.toolGate,
       origin: options.origin,
       onText: (delta: string) => {

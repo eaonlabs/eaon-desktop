@@ -37,8 +37,9 @@ export function VoicePage(): JSX.Element {
   return (
     <div className="voice-settings" style={{ '--call-color': 'var(--accent)' } as CSSProperties}>
       <PageHeader title="Voice" lede={<>
-        Talk to your workers out loud and hear them answer in their own voice. Press <AudioLines size={13} strokeWidth={2.2} className="voice-settings__inline" /> next to a
-        worker’s message box to start a voice chat. Anything you ask it to do goes to the worker, which does it while you talk.
+        Talk to your workers and chats out loud. Press <AudioLines size={13} strokeWidth={2.2} className="voice-settings__inline" /> next to a
+        worker’s message box, or at the top of a chat, to start a voice call. A worker answers in its own voice and does what you ask while you talk. A chat gets
+        what you ask as a message, and you hear its reply.
       </>} />
 
       <Section label="Voice API">

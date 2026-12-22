@@ -4,9 +4,11 @@
  * OpenAI's `POST /audio/transcriptions`, multipart, with `file` and `model` —
  * so any custom or local provider that speaks it (a whisper.cpp or
  * faster-whisper server, say) works too, with a model from its own list.
+ * xAI's own `POST /v1/stt` reads the same form at its own address and
+ * answers with the same `{ text }`.
  *
  * Settings → Model providers → Speech to text picks one; with none picked,
- * dictation uses the first of OpenAI and Groq that has a key.
+ * dictation uses the first of OpenAI, Groq and xAI that has a key.
  */
 
 export interface SpeechProvider {
@@ -15,6 +17,8 @@ export interface SpeechProvider {
   models: { id: string; label: string }[]
   /** The transcription endpoint, when it isn't the provider's base URL + /audio/transcriptions. */
   url?: string
+  /** The form carries `model` and `file` alone, without OpenAI's `response_format` (xAI's /v1/stt lists no such field). */
+  bare?: boolean
 }
 
 export const SPEECH_PROVIDERS: SpeechProvider[] = [
@@ -34,6 +38,12 @@ export const SPEECH_PROVIDERS: SpeechProvider[] = [
       { id: 'whisper-large-v3-turbo', label: 'Whisper Large v3 Turbo' },
       { id: 'whisper-large-v3', label: 'Whisper Large v3' }
     ]
+  },
+  {
+    providerId: 'xai',
+    url: 'https://api.x.ai/v1/stt',
+    bare: true,
+    models: [{ id: 'grok-voice-transcribe-2.0', label: 'Grok Voice Transcribe 2.0' }]
   },
   { providerId: 'mistral', url: 'https://api.mistral.ai/v1/audio/transcriptions', models: [{ id: 'voxtral-mini-latest', label: 'Voxtral Mini' }] },
   { providerId: 'together', url: 'https://api.together.ai/v1/audio/transcriptions', models: [{ id: 'openai/whisper-large-v3', label: 'Whisper Large v3' }] },
@@ -61,7 +71,7 @@ export function canTranscribe(provider: { id: string }): boolean {
 export const looksLikeSpeechModel = (id: string): boolean => /whisper|transcri|speech|\bstt\b|\basr\b|voxtral|parakeet|canary|scribe/i.test(id)
 
 /** Tried in this order when the user hasn't picked one. */
-export const AUTO_SPEECH_PROVIDERS = ['openai', 'groq']
+export const AUTO_SPEECH_PROVIDERS = ['openai', 'groq', 'xai']
 
 export function speechProvider(providerId: string): SpeechProvider | undefined {
   return SPEECH_PROVIDERS.find((p) => p.providerId === providerId)

@@ -82,11 +82,22 @@ const attr = (element, name) => {
   return prop && ts.isJsxAttribute(prop) ? prop.initializer : undefined
 }
 
-/** The rows in one file, with the Section label each sits under. */
+/** `isMac && (…)`: what is drawn only on macOS. */
+const onlyOnMac = (node) =>
+  ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken && node.left.getText() === 'isMac'
+
+/** The rows in one file, with the Section label each sits under, and whether only macOS draws it. */
 function rowsIn(file) {
   const rows = []
   const sections = []
+  let mac = 0
   const visit = (node) => {
+    if (onlyOnMac(node)) {
+      mac++
+      ts.forEachChild(node, visit)
+      mac--
+      return
+    }
     const opening = ts.isJsxElement(node) ? node.openingElement : ts.isJsxSelfClosingElement(node) ? node : null
     const tag = opening?.tagName.getText()
     if (opening && tag === 'Section') {
@@ -101,7 +112,7 @@ function rowsIn(file) {
       if (title) {
         const description = clean(staticText(attr(opening, 'description'), { whole: false }) ?? '')
         const section = [...sections].reverse().find(Boolean) ?? ''
-        rows.push({ title, description, section })
+        rows.push({ title, description, section, ...(mac ? { macOnly: true } : {}) })
       }
     }
     ts.forEachChild(node, visit)
@@ -238,6 +249,8 @@ export interface SettingsRowEntry {
   description: string
   /** The heading it sits under on the page. */
   section: string
+  /** Drawn only on macOS (\`isMac &&\` on its page), so search lists it only there. */
+  macOnly?: true
 }
 
 export const SETTINGS_PAGES: SettingsPageEntry[] = [
@@ -245,7 +258,7 @@ ${pages.map((p) => `  { id: ${q(p.id)}, label: ${q(p.label)}, group: ${q(p.group
 ]
 
 export const SETTINGS_ROWS: SettingsRowEntry[] = [
-${rows.map((r) => `  { page: ${q(r.page)}, title: ${q(r.title)}, description: ${q(r.description)}, section: ${q(r.section)} }`).join(',\n')}
+${rows.map((r) => `  { page: ${q(r.page)}, title: ${q(r.title)}, description: ${q(r.description)}, section: ${q(r.section)}${r.macOnly ? ', macOnly: true' : ''} }`).join(',\n')}
 ]
 `
 }

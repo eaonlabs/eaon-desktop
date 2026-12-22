@@ -1,90 +1,155 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { useShallow } from 'zustand/react/shallow'
-import { AudioLines, Check, CircleAlert, Mic, MicOff, PhoneOff, RotateCcw, Settings } from '../../icons'
-import { formatCallDuration, type CallCrewTerminal } from '@shared/voiceCall'
-import { paneTab, type TerminalAgentId } from '@shared/terminals'
-import { useApp } from '../../../state/store'
-import { useCode } from '../codeStore'
-import { useTerminals, shownTab } from '../terminal/terminalStore'
-import { terminals } from '../terminal/registry'
-import { AgentMark } from '../terminal/TerminalWorkspace'
-import { callAudio, useCall } from '../../workers/call/callStore'
-import { followLevel } from '../../composer/voiceLevel'
-import './ide-call.css'
+import { AudioLines, Check, CircleAlert, Mic, MicOff, PhoneOff, RotateCcw, Settings } from '../icons'
+import { formatCallDuration } from '@shared/voiceCall'
+import { useApp } from '../../state/store'
+import { callAudio, useCall } from '../workers/call/callStore'
+import { followLevel } from '../composer/voiceLevel'
+import './chat-call.css'
 
 /**
- * Voice calls in the ADE: the header's call button rings every terminal in
- * the project at once, the coding agents in them (Claude Code, Codex, …) and
- * plain shells, and a card drops from it with each of them and what it's
- * doing, how long the call has run, a field of dots that rises with whoever
- * is talking, and mute and hang up. The user calls the terminals by name;
- * the voice types what they ask for into that one, opens new terminals with
- * whichever CLI they want (it needs none to start with), and tells them when
- * any of them stops (main: voiceCall/crewCall.ts).
+ * Voice calls from a chat (Chat's conversations, project chats too): the
+ * header's call button rings the chat's agent, and a card drops from it with
+ * the chat, what the call is doing, how long it has run, the last thing the
+ * voice sent into the chat, a field of dots that rises with whoever is
+ * talking, and mute and hang up. What the user wants goes into the chat as a
+ * message and the voice tells them the reply (workers/call/callStore.ts,
+ * main: features/voiceCall.ts).
  *
- * The call carries on when the card closes, and when you leave the ADE: a
- * small pill (IdeCallPill) keeps it in reach until you hang up.
+ * The call carries on when the card closes, and when you leave the chat: a
+ * small pill (ChatCallPill) keeps it in reach until you hang up, in another
+ * chat's header or, off Chat, at the top right.
  */
 
-const folderName = (path: string): string => path.split(/[\\/]/).filter(Boolean).pop() ?? path
-
-/** The terminal a call starts with: the one last typed in, else the first in the tab on screen, else none. */
-function startingPane(cwd: string): string | null {
-  const state = useTerminals.getState()
-  const panes = (state.layout[cwd] ?? []).filter((p) => !p.id.startsWith('guest-'))
-  if (panes.length === 0) return null
-  const focused = terminals.lastFocused()
-  const tab = shownTab(state, cwd)
-  const pane = panes.find((p) => p.id === focused) ?? panes.find((p) => paneTab(p) === tab && !p.minimized && p.agent !== 'shell') ?? panes.find((p) => paneTab(p) === tab && !p.minimized)
-  return pane?.id ?? null
-}
-
-/** The terminal the user is talking to on the call, if any. */
-function useFocused(): CallCrewTerminal | null {
-  return useCall((s) => s.crew.find((t) => t.paneId === s.focus) ?? null)
-}
+/** The chat a call is from, by title. */
+const useChatTitle = (chatId: string | null): string => useApp((s) => (chatId ? (s.chats.find((c) => c.id === chatId)?.title ?? 'Chat') : 'Chat'))
 
 /* ----------------------------------------------------------- the button */
 
-export function IdeCallButton(): JSX.Element | null {
-  const cwd = useCode((s) => s.cwd)
-  const call = useCall(useShallow((s) => ({ phase: s.phase, cwd: s.cwd, failed: s.startError?.cwd ?? null })))
-  const onCall = call.phase !== 'idle' && call.cwd !== null
-  const [open, setOpen] = useState(false)
+/**
+ * A chat header's call: the button that rings this chat, or, while a call is
+ * on with another chat, that call's pill (one call at a time).
+ */
+export function ChatCallHeader({ chatId }: { chatId: string }): JSX.Element | null {
+  const elsewhere = useCall((s) => s.phase !== 'idle' && s.chatId !== null && s.chatId !== chatId)
+  return elsewhere ? <ChatCallPill inline /> : <ChatCallButton chatId={chatId} />
+}
+
+/** The chat a start page's call just started: its header's card opens as it comes up. */
+let openOnArrival: string | null = null
+
+/**
+ * A start page's call: the same button, ringing a chat started for it. The
+ * chat opens with the card dropped from its header, and what is said goes
+ * into it like any call's; hung up before anything was said, the chat goes
+ * and the start page is back. While a call is on, its pill.
+ */
+export function ChatCallStart(): JSX.Element {
+  const onCall = useCall((s) => s.phase !== 'idle' && s.chatId !== null)
+  if (onCall) return <ChatCallPill inline />
+  return (
+    <button
+      type="button"
+      className="dock-tool chat-call-btn"
+      aria-label="Voice call"
+      title="Talk to a new chat: say what you want, and hear the replies"
+      onClick={() => void ringNewChat()}
+    >
+      <CallMark live={false} />
+    </button>
+  )
+}
+
+async function ringNewChat(): Promise<void> {
+  const app = useApp.getState()
+  const temporary = app.pendingTemporary
+  const chatId = app.startEmptyChat('Voice call')
+  if (!chatId) return
+  openOnArrival = chatId
+  const ringing = useCall.getState().startChat(chatId)
+  dropIfUnused(chatId, temporary)
+  await ringing
+}
+
+/**
+ * A chat started for a call that ends with nothing said in it is removed,
+ * and the start page it came from is back (temporary again if it was). It
+ * stays while the call is on or the card says why it couldn't go on, and
+ * for good once it has a message. Checked a moment after each change, so
+ * "Call again" (the trouble cleared, then a new ring) doesn't drop it in between.
+ */
+function dropIfUnused(chatId: string, temporary: boolean): void {
+  let seen = false
+  let timer: ReturnType<typeof setTimeout> | null = null
+  const stop = (): void => {
+    offCall()
+    offApp()
+    if (timer) clearTimeout(timer)
+  }
+  const check = (): void => {
+    timer = null
+    const app = useApp.getState()
+    const chat = app.chats.find((c) => c.id === chatId)
+    if (!chat || chat.messages.length > 0) return stop()
+    const call = useCall.getState()
+    const busy = (call.phase !== 'idle' && call.chatId === chatId) || call.startError?.chatId === chatId
+    if (busy) seen = true
+    if (busy || !seen) return
+    stop()
+    const here = app.activeChatId === chatId && app.view === 'chat'
+    app.deleteChat(chatId)
+    if (here && temporary) app.setPendingTemporary(true)
+  }
+  const later = (): void => {
+    if (!timer) timer = setTimeout(check, 0)
+  }
+  const offCall = useCall.subscribe(later)
+  const offApp = useApp.subscribe(later)
+  check()
+}
+
+function ChatCallButton({ chatId }: { chatId: string }): JSX.Element {
+  const call = useCall(useShallow((s) => ({ phase: s.phase, chatId: s.chatId, failed: s.startError?.chatId ?? null })))
+  const onCall = call.phase !== 'idle' && call.chatId === chatId
+  const failedHere = call.failed === chatId
+  // Rung from the start page: the card is open as the chat comes up.
+  const [open, setOpen] = useState(() => openOnArrival === chatId)
   const ref = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (openOnArrival === chatId) openOnArrival = null
+  }, [chatId])
 
   // A call that drops (or never connects) says why in the card.
   useEffect(() => {
-    if (call.failed) setOpen(true)
-  }, [call.failed])
+    if (failedHere) setOpen(true)
+  }, [failedHere])
 
-  if (!cwd) return null
   const ring = (): void => {
-    if (onCall || call.failed) {
+    if (onCall || failedHere) {
       setOpen(!open)
       return
     }
     setOpen(true)
-    void useCall.getState().startAde(cwd, startingPane(cwd))
+    void useCall.getState().startChat(chatId)
   }
   return (
     <>
       <button
         ref={ref}
         type="button"
-        className="dock-tool ide-call-btn"
+        className="dock-tool chat-call-btn"
         data-live={onCall || undefined}
         data-open={open || undefined}
         aria-label="Voice call"
         aria-expanded={open}
         aria-haspopup="dialog"
-        title={onCall ? 'Voice call: show or hide it' : 'Talk to your terminals: give them work, open new ones, hear when they finish'}
+        title={onCall ? 'Voice call: show or hide it' : 'Talk to this chat: say what you want, and hear the replies'}
         onClick={ring}
       >
         <CallMark live={onCall} />
       </button>
-      <IdeCallCard anchor={ref} open={open} onClose={() => setOpen(false)} />
+      <CallCard anchor={ref} open={open} onClose={() => setOpen(false)} />
     </>
   )
 }
@@ -95,9 +160,9 @@ export function IdeCallButton(): JSX.Element | null {
  */
 function CallMark({ live }: { live: boolean }): JSX.Element {
   return (
-    <span className="ide-call-mark" data-live={live || undefined} aria-hidden="true">
+    <span className="chat-call-mark" data-live={live || undefined} aria-hidden="true">
       {live ? (
-        <span className="ide-call-mark__bars">
+        <span className="chat-call-mark__bars">
           <i />
           <i />
           <i />
@@ -112,7 +177,7 @@ function CallMark({ live }: { live: boolean }): JSX.Element {
 
 /* ------------------------------------------------------------- the card */
 
-function IdeCallCard({ anchor, open, onClose }: { anchor: RefObject<HTMLElement>; open: boolean; onClose: () => void }): JSX.Element | null {
+function CallCard({ anchor, open, onClose }: { anchor: RefObject<HTMLElement>; open: boolean; onClose: () => void }): JSX.Element | null {
   const [mounted, setMounted] = useState(open)
   const [closing, setClosing] = useState(false)
   const [place, setPlace] = useState<CSSProperties>({ top: 0, right: 0, opacity: 0 })
@@ -167,7 +232,7 @@ function IdeCallCard({ anchor, open, onClose }: { anchor: RefObject<HTMLElement>
 
   if (!mounted) return null
   return createPortal(
-    <div ref={card} className="ide-call" data-closing={closing || undefined} style={place} role="dialog" aria-label="Voice call">
+    <div ref={card} className="chat-call" data-closing={closing || undefined} style={place} role="dialog" aria-label="Voice call">
       <CallBody onDone={onClose} />
     </div>,
     document.body
@@ -176,33 +241,33 @@ function IdeCallCard({ anchor, open, onClose }: { anchor: RefObject<HTMLElement>
 
 /** What the card shows: the call, or why it couldn't go on. */
 function CallBody({ onDone }: { onDone: () => void }): JSX.Element | null {
-  const call = useCall(useShallow((s) => ({ phase: s.phase, cwd: s.cwd, startError: s.startError, muted: s.muted, error: s.error })))
-  const onCall = call.phase !== 'idle' && call.cwd !== null
+  const call = useCall(useShallow((s) => ({ phase: s.phase, chatId: s.chatId, startError: s.startError, muted: s.muted, error: s.error })))
+  const onCall = call.phase !== 'idle' && call.chatId !== null
 
   // Hung up: the card folds away once the call is gone.
   const wasOnCall = useRef(onCall)
   useEffect(() => {
-    if (wasOnCall.current && !onCall && !call.startError?.cwd) onDone()
+    if (wasOnCall.current && !onCall && !call.startError?.chatId) onDone()
     wasOnCall.current = onCall
   }, [onCall, call.startError, onDone])
 
-  if (!onCall && call.startError?.cwd) return <CallTrouble cwd={call.startError.cwd} message={call.startError.message} needsKey={call.startError.needsKey} onDone={onDone} />
-  if (!onCall || !call.cwd) return null
+  if (!onCall && call.startError?.chatId) return <CallTrouble chatId={call.startError.chatId} message={call.startError.message} needsKey={call.startError.needsKey} onDone={onDone} />
+  if (!onCall || !call.chatId) return null
   return (
     <>
-      <CallHead cwd={call.cwd} />
-      <CallCrew />
+      <CallHead chatId={call.chatId} />
+      <CallTask />
       <CallField />
       {call.error && (
-        <div className="ide-call__note" role="status">
+        <div className="chat-call__note" role="status">
           <CircleAlert size={13} strokeWidth={2} />
           <span>{call.error}</span>
         </div>
       )}
-      <div className="ide-call__controls">
+      <div className="chat-call__controls">
         <button
           type="button"
-          className="ide-call__btn"
+          className="chat-call__btn"
           data-muted={call.muted || undefined}
           onClick={() => useCall.getState().toggleMute()}
           aria-pressed={call.muted}
@@ -211,7 +276,7 @@ function CallBody({ onDone }: { onDone: () => void }): JSX.Element | null {
         >
           {call.muted ? <MicOff size={21} strokeWidth={1.7} /> : <Mic size={21} strokeWidth={1.7} />}
         </button>
-        <button type="button" className="ide-call__btn ide-call__btn--end" onClick={() => void useCall.getState().end()} aria-label="Hang up" title="Hang up">
+        <button type="button" className="chat-call__btn chat-call__btn--end" onClick={() => void useCall.getState().end()} aria-label="Hang up" title="Hang up">
           <PhoneOff size={22} strokeWidth={1.8} />
         </button>
       </div>
@@ -219,26 +284,27 @@ function CallBody({ onDone }: { onDone: () => void }): JSX.Element | null {
   )
 }
 
-/** The project, what the call is doing and who it's with, and how long it's been on. */
-function CallHead({ cwd }: { cwd: string }): JSX.Element {
+/** The chat, what the call is doing and whether the agent is replying, and how long it's been on. */
+function CallHead({ chatId }: { chatId: string }): JSX.Element {
   const state = useCallState()
   const connectedAt = useCall((s) => s.connectedAt)
   const elapsed = useElapsed(connectedAt)
-  const focused = useFocused()
+  const title = useChatTitle(chatId)
+  const replying = useApp((s) => Boolean(s.runs[chatId]))
   return (
-    <div className="ide-call__head">
-      <span className="ide-call__mark" data-agent={focused?.agent}>
-        {focused ? <AgentMark agent={focused.agent as TerminalAgentId} size={26} /> : <AudioLines size={22} strokeWidth={1.8} />}
+    <div className="chat-call__head">
+      <span className="chat-call__mark">
+        <AudioLines size={22} strokeWidth={1.8} />
       </span>
-      <div className="ide-call__who">
-        <strong>{folderName(cwd)}</strong>
-        <span className="ide-call__state" data-tone={state.tone}>
+      <div className="chat-call__who">
+        <strong title={title}>{title}</strong>
+        <span className="chat-call__state" data-tone={state.tone}>
           <i aria-hidden="true" />
           <span>{state.label}</span>
-          {focused && state.tone !== 'connecting' && <em>· with {focused.name}</em>}
+          {replying && state.tone !== 'connecting' && <em>· it’s replying</em>}
         </span>
       </div>
-      <span className="ide-call__time" data-on={connectedAt > 0 || undefined}>
+      <span className="chat-call__time" data-on={connectedAt > 0 || undefined}>
         {formatCallDuration(elapsed)}
       </span>
     </div>
@@ -246,72 +312,30 @@ function CallHead({ cwd }: { cwd: string }): JSX.Element {
 }
 
 /**
- * Every terminal on the call: what runs in it, its name, and whether it's
- * working, just finished or waiting; the one the user is talking to lit.
- * With none open, a word on what to ask for.
+ * The last thing the voice sent into the chat, and whether the agent is on
+ * it or has replied. Before anything is sent, a word on how the call works.
  */
-function CallCrew(): JSX.Element {
-  const crew = useCall((s) => s.crew)
-  const focus = useCall((s) => s.focus)
-  const finished = useJustFinished(crew)
-  if (crew.length === 0) {
-    return <p className="ide-call__empty">No terminals yet. Ask for Claude Code, Codex or a shell, and say what it should do.</p>
+function CallTask(): JSX.Element {
+  const task = useCall((s) => s.tasks.at(-1) ?? null)
+  if (!task) {
+    return <p className="chat-call__empty">Say what you want done or asked. It goes into this chat as a message, and you’ll hear the reply.</p>
   }
+  const state = task.status === 'started' ? 'working' : task.status
   return (
-    <ul className="ide-call__crew" aria-label="Terminals on the call">
-      {crew.map((t) => {
-        const state = t.status === 'working' ? 'working' : finished.has(t.paneId) ? 'done' : t.status === 'idle' ? 'idle' : 'stopped'
-        return (
-          <li
-            key={t.paneId}
-            className="ide-call__member"
-            data-state={state}
-            data-focus={t.paneId === focus || undefined}
-            title={`${t.name} · ${t.runs}${t.task ? ` · on “${t.task}”` : ''}`}
-          >
-            <span className="ide-call__member-mark">
-              <AgentMark agent={t.agent as TerminalAgentId} size={14} />
-            </span>
-            <span className="ide-call__member-name">{t.name}</span>
-            <span className="ide-call__member-state" aria-label={state === 'working' ? 'working' : state === 'done' ? 'just finished' : undefined}>
-              {state === 'done' ? <Check size={11} strokeWidth={2.6} /> : <i />}
-            </span>
-          </li>
-        )
-      })}
-    </ul>
+    <div className="chat-call__task" data-state={state} title={task.task}>
+      <span className="chat-call__task-state" aria-label={state === 'working' ? 'working on it' : state === 'done' ? 'replied' : 'stopped'}>
+        {state === 'done' ? <Check size={11} strokeWidth={2.6} /> : <i />}
+      </span>
+      <span className="chat-call__task-text">{task.task}</span>
+    </div>
   )
 }
 
-/** Terminals that stopped working in the last few seconds, for a check mark that then fades. */
-function useJustFinished(crew: CallCrewTerminal[]): Set<string> {
-  const was = useRef(new Map<string, string>())
-  const [done, setDone] = useState<Map<string, number>>(new Map())
-  useEffect(() => {
-    const now = Date.now()
-    const next = new Map([...done].filter(([, at]) => now - at < 4000))
-    let changed = next.size !== done.size
-    for (const t of crew) {
-      if (was.current.get(t.paneId) === 'working' && t.status === 'idle') {
-        next.set(t.paneId, now)
-        changed = true
-      }
-      was.current.set(t.paneId, t.status)
-    }
-    if (changed) setDone(next)
-    if (next.size === 0) return
-    const timer = setTimeout(() => setDone((d) => new Map([...d].filter(([, at]) => Date.now() - at < 4000))), 4100)
-    return () => clearTimeout(timer)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [crew])
-  return new Set(done.keys())
-}
-
-/** Why a call from the ADE stopped or never started, with the way on. */
-function CallTrouble({ cwd, message, needsKey, onDone }: { cwd: string; message: string; needsKey: boolean; onDone: () => void }): JSX.Element {
+/** Why a call from a chat stopped or never started, with the way on. */
+function CallTrouble({ chatId, message, needsKey, onDone }: { chatId: string; message: string; needsKey: boolean; onDone: () => void }): JSX.Element {
   const again = (): void => {
     useCall.getState().dismissStartError()
-    void useCall.getState().startAde(cwd, startingPane(cwd))
+    void useCall.getState().startChat(chatId)
   }
   const settings = (): void => {
     useCall.getState().dismissStartError()
@@ -319,31 +343,31 @@ function CallTrouble({ cwd, message, needsKey, onDone }: { cwd: string; message:
     useApp.getState().setSettingsPage('voice')
   }
   return (
-    <div className="ide-call__trouble" role="alert">
-      <div className="ide-call__head">
-        <span className="ide-call__mark ide-call__mark--alert">
+    <div className="chat-call__trouble" role="alert">
+      <div className="chat-call__head">
+        <span className="chat-call__mark chat-call__mark--alert">
           <CircleAlert size={20} strokeWidth={1.9} />
         </span>
-        <div className="ide-call__who">
+        <div className="chat-call__who">
           <strong>The call couldn’t go on</strong>
-          <span className="ide-call__message">{message}</span>
+          <span className="chat-call__message">{message}</span>
         </div>
       </div>
-      <div className="ide-call__actions">
+      <div className="chat-call__actions">
         {needsKey ? (
-          <button type="button" className="ide-call__action" onClick={settings}>
+          <button type="button" className="chat-call__action" onClick={settings}>
             <Settings size={14} strokeWidth={1.9} />
             Voice settings
           </button>
         ) : (
-          <button type="button" className="ide-call__action" onClick={again}>
+          <button type="button" className="chat-call__action" onClick={again}>
             <RotateCcw size={14} strokeWidth={1.9} />
             Call again
           </button>
         )}
         <button
           type="button"
-          className="ide-call__action ide-call__action--quiet"
+          className="chat-call__action chat-call__action--quiet"
           onClick={() => {
             useCall.getState().dismissStartError()
             onDone()
@@ -356,35 +380,35 @@ function CallTrouble({ cwd, message, needsKey, onDone }: { cwd: string; message:
   )
 }
 
-/* -------------------------------------------- the pill, outside the ADE */
+/* -------------------------------------------- the pill, outside the chat */
 
 /**
- * A call from the ADE goes on while you're elsewhere in Eaon: this pill, top
- * right, keeps it in reach (open it, mute, hang up). Shown wherever the
- * ADE's header, which has the call button, isn't.
+ * A call from a chat goes on while you're elsewhere in Eaon: this pill keeps
+ * it in reach (open it, mute, hang up). In another chat's header it sits
+ * where that chat's call button would (`inline`); off Chat, at the top right.
  */
-export function IdeCallPill(): JSX.Element | null {
-  const cwd = useCall((s) => (s.phase !== 'idle' ? s.cwd : null))
+export function ChatCallPill({ inline = false }: { inline?: boolean }): JSX.Element | null {
+  const chatId = useCall((s) => (s.phase !== 'idle' ? s.chatId : null))
   const muted = useCall((s) => s.muted)
   const connectedAt = useCall((s) => s.connectedAt)
   const elapsed = useElapsed(connectedAt)
-  const focused = useFocused()
+  const title = useChatTitle(chatId)
   const state = useCallState()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLButtonElement>(null)
-  if (!cwd) return null
+  if (!chatId) return null
   return (
-    <div className="ide-call-pill" data-tone={state.tone}>
-      <button ref={ref} type="button" className="ide-call-pill__who" onClick={() => setOpen(!open)} aria-expanded={open} title={`Voice call in ${folderName(cwd)}`}>
-        <span className="ide-call-pill__mark">
-          {focused ? <AgentMark agent={focused.agent as TerminalAgentId} size={16} /> : <AudioLines size={14} strokeWidth={1.9} />}
+    <div className="chat-call-pill" data-inline={inline || undefined} data-tone={state.tone}>
+      <button ref={ref} type="button" className="chat-call-pill__who" onClick={() => setOpen(!open)} aria-expanded={open} title={`Voice call with “${title}”`}>
+        <span className="chat-call-pill__mark">
+          <AudioLines size={14} strokeWidth={1.9} />
         </span>
-        <span className="ide-call-pill__dot" aria-hidden="true" />
-        <span className="ide-call-pill__time">{formatCallDuration(elapsed)}</span>
+        <span className="chat-call-pill__dot" aria-hidden="true" />
+        <span className="chat-call-pill__time">{formatCallDuration(elapsed)}</span>
       </button>
       <button
         type="button"
-        className="ide-call-pill__btn"
+        className="chat-call-pill__btn"
         data-muted={muted || undefined}
         onClick={() => useCall.getState().toggleMute()}
         aria-pressed={muted}
@@ -393,10 +417,10 @@ export function IdeCallPill(): JSX.Element | null {
       >
         {muted ? <MicOff size={14} strokeWidth={1.9} /> : <Mic size={14} strokeWidth={1.9} />}
       </button>
-      <button type="button" className="ide-call-pill__btn ide-call-pill__btn--end" onClick={() => void useCall.getState().end()} aria-label="Hang up" title="Hang up">
+      <button type="button" className="chat-call-pill__btn chat-call-pill__btn--end" onClick={() => void useCall.getState().end()} aria-label="Hang up" title="Hang up">
         <PhoneOff size={14} strokeWidth={2} />
       </button>
-      <IdeCallCard anchor={ref} open={open} onClose={() => setOpen(false)} />
+      <CallCard anchor={ref} open={open} onClose={() => setOpen(false)} />
     </div>
   )
 }
@@ -472,7 +496,7 @@ function CallField(): JSX.Element {
     let width = 0
     let height = 0
     let scale = 1
-    // The ridge's edge follows the theme (ide-call.css): light on a dark card, deep ember on a light one.
+    // The ridge's edge follows the theme (chat-call.css): light on a dark card, deep ember on a light one.
     let line = '255, 238, 222'
     const size = (): void => {
       scale = Math.min(2, window.devicePixelRatio || 1)
@@ -480,7 +504,7 @@ function CallField(): JSX.Element {
       height = el.clientHeight
       el.width = Math.round(width * scale)
       el.height = Math.round(height * scale)
-      line = getComputedStyle(el).getPropertyValue('--ide-call-line').trim() || line
+      line = getComputedStyle(el).getPropertyValue('--chat-call-line').trim() || line
     }
     size()
     const resize = new ResizeObserver(size)
@@ -579,5 +603,5 @@ function CallField(): JSX.Element {
       resize.disconnect()
     }
   }, [])
-  return <canvas ref={canvas} className="ide-call__field" aria-hidden="true" />
+  return <canvas ref={canvas} className="chat-call__field" aria-hidden="true" />
 }

@@ -2,7 +2,8 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- resizes-content: Chrome on Android shrinks the page for the keyboard. Safari ignores it; app.js sizes the page to what's visible instead. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" content="#0d0d0d" />
     <title>Eaon Remote</title>
@@ -15,9 +16,8 @@
         document.documentElement.dataset.theme = choice === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : choice
       } catch (e) {}
     </script>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.css" />
+    <!-- xterm (public/vendor) loads when a terminal is about to open, not before the app can start. -->
     <link rel="stylesheet" href="/app.css" />
-    <script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.js" defer></script>
     <script src="/app.js" type="module"></script>
   </head>
   <body>

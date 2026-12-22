@@ -222,7 +222,7 @@ function Setup(): JSX.Element {
         </nav>
         <p className="onboarding__made">
           <EaonSymbol size={12} />
-          Free and open source
+          Free and source available
         </p>
       </footer>
     </div>,

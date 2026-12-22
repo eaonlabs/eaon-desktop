@@ -65,3 +65,78 @@ export function useSkills(version = 0): { skills: SkillInfo[]; loaded: boolean; 
   const reload = useCallback(() => setTick((t) => t + 1), [])
   return { skills, loaded, reload }
 }
+
+const cleanError = (err: unknown): string =>
+  (err instanceof Error ? err.message : String(err)).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
+
+/**
+ * Connect a catalog plugin in place: one click for public servers, the browser
+ * for sign-ins, Composio's sign-in for the apps it covers. Shared by the
+ * catalog's items and a worker's card asking for a plugin (ConnectAction).
+ */
+export function useQuickConnect(entry: McpCatalogEntry): {
+  phase: 'idle' | 'busy' | 'waiting'
+  error: string | null
+  enable: () => Promise<void>
+  signIn: (onNeedsClient: () => void) => Promise<void>
+  viaComposio: () => Promise<void>
+  cancel: () => void
+} {
+  const [phase, setPhase] = useState<'idle' | 'busy' | 'waiting'>('idle')
+  const [error, setError] = useState<string | null>(null)
+  const settle = async (): Promise<void> => {
+    try {
+      await refreshServers()
+    } catch {
+      /* the items keep what they had */
+    } finally {
+      setPhase('idle')
+    }
+  }
+  const enable = async (): Promise<void> => {
+    setError(null)
+    setPhase('busy')
+    try {
+      await window.api.pluginAuth.enable(entry.id)
+    } catch (err) {
+      setError(cleanError(err))
+    } finally {
+      await settle()
+    }
+  }
+  const signIn = async (onNeedsClient: () => void): Promise<void> => {
+    setError(null)
+    setPhase('waiting')
+    try {
+      const result = await window.api.pluginAuth.signIn({ pluginId: entry.id })
+      if (result.needsClientId) onNeedsClient()
+      // Cancelling is a choice, not a failure: nothing to report.
+      else if (!result.ok && !/cancel/i.test(result.error ?? '')) setError(result.error ?? 'Sign-in failed')
+    } catch (err) {
+      const text = cleanError(err)
+      if (!/cancel/i.test(text)) setError(text)
+    } finally {
+      await settle()
+    }
+  }
+  // Through Composio: its sign-in opens in the browser and Eaon waits for it to come back ACTIVE.
+  const [route, setRoute] = useState<'direct' | 'composio'>('direct')
+  const viaComposio = async (): Promise<void> => {
+    setError(null)
+    setRoute('composio')
+    setPhase('waiting')
+    try {
+      const result = await window.api.pluginAuth.connectComposio(entry.id)
+      if (!result.ok && result.status !== 'CANCELLED') {
+        setError(result.status === 'TIMED_OUT' ? 'The sign-in took too long. Try again when you’re ready.' : (result.error ?? 'The sign-in didn’t finish.'))
+      }
+    } catch (err) {
+      setError(cleanError(err))
+    } finally {
+      await settle()
+    }
+  }
+  const cancel = (): void =>
+    void (route === 'composio' ? window.api.pluginAuth.cancelComposio(entry.id) : window.api.pluginAuth.cancelSignIn({ pluginId: entry.id }))
+  return { phase, error, enable, signIn: async (onNeedsClient) => { setRoute('direct'); await signIn(onNeedsClient) }, viaComposio, cancel }
+}

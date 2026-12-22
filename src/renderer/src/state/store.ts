@@ -159,6 +159,13 @@ interface AppState {
   toggleBrowser: (open?: boolean) => void
 
   newChat: (projectId?: string | null) => void
+  /**
+   * Starts the start page's chat with nothing in it yet and opens it, as
+   * sending would (in its project, temporary or not, on the model it showed),
+   * for a voice call from the start page to talk to. Named by its first
+   * message, like any chat. Its id, or null before settings load.
+   */
+  startEmptyChat: (title: string) => string | null
   /** The start page, with the next chat it starts temporary (or not): kept in this window only, gone when it is left. */
   startTemporaryChat: () => void
   setPendingTemporary: (on: boolean) => void
@@ -1204,6 +1211,37 @@ export const useApp = create<AppState>((set, get) => ({
     }))
   },
 
+  startEmptyChat: (title) => {
+    const state = get()
+    const settings = state.settings
+    if (!settings) return null
+    const now = Date.now()
+    let chat: Chat = {
+      id: uid(),
+      workspaceId: settings.activeWorkspaceId,
+      projectId: state.pendingTemporary ? null : state.pendingProjectId,
+      title,
+      messages: [],
+      createdAt: now,
+      updatedAt: now,
+      archived: false,
+      pinned: false,
+      unread: false,
+      modelId: state.defaultModel()?.id ?? null,
+      effort: settings.effort,
+      // The model the start page showed, kept as the chat's own as sending would.
+      modelPick: state.chatPick(null),
+      ...(state.pendingTemporary ? { temporary: true } : {})
+    }
+    // A cloud environment picked on the start page: the first message prepares it, as it does when sending.
+    const place = state.pendingTemporary ? null : pendingPlace(settings, state.projects.find((p) => p.id === state.pendingProjectId) ?? null, now)
+    if (place) chat = { ...chat, place }
+    const made = chat
+    set((s) => ({ chats: [made, ...s.chats], activeChatId: made.id, view: 'chat' as const, pendingTemporary: false }))
+    saveChatsNow()
+    return made.id
+  },
+
   startTemporaryChat: () => {
     get().newChat()
     set({ pendingTemporary: true })
@@ -1360,6 +1398,8 @@ export const useApp = create<AppState>((set, get) => ({
       ? { text: text.trim(), status: 'active' as const, iterations: 0, ...(options.until && options.until > now ? { until: options.until } : {}) }
       : undefined
 
+    // A chat is named by its first message: one started by sending, or one started empty (a call from the start page).
+    const firstTitle = (text.trim() || options.attachments?.[0]?.split(/[\\/]/).pop() || 'New chat').split('\n')[0].slice(0, 60)
     let chat = into
     let chats: Chat[]
     if (!chat) {
@@ -1367,7 +1407,7 @@ export const useApp = create<AppState>((set, get) => ({
         id: uid(),
         workspaceId: settings.activeWorkspaceId,
         projectId: state.pendingTemporary ? null : state.pendingProjectId,
-        title: (text.trim() || options.attachments?.[0]?.split(/[\\/]/).pop() || 'New chat').split('\n')[0].slice(0, 60),
+        title: firstTitle,
         messages: [userMessage, assistantMessage],
         createdAt: now,
         updatedAt: now,
@@ -1390,6 +1430,7 @@ export const useApp = create<AppState>((set, get) => ({
         c.id === target.id
           ? {
               ...c,
+              ...(c.messages.length === 0 ? { title: firstTitle } : {}),
               messages: [...c.messages, userMessage, assistantMessage],
               updatedAt: now,
               ...(c.modelPick === kept ? {} : { modelPick: kept }),

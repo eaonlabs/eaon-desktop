@@ -28,8 +28,8 @@ export function useAdeKeys(): void {
       if (onboardingShowing()) return
       const target = event.target instanceof Element ? event.target : null
       if (target?.closest('[role="dialog"], [aria-modal="true"], [role="listbox"], [role="menu"]')) return
-      // A text field of the app's (a terminal's name, a search box) keeps its own keys; a terminal's is not one.
-      if (target?.closest('input, textarea, [contenteditable="true"]') && !target.closest('.xterm')) return
+      // A text field of the app's (a terminal's name, a search box) keeps its own keys; a terminal's is not one (either engine's, registry.ts).
+      if (target?.closest('input, textarea, [contenteditable="true"]') && !target.closest('.xterm, .term-wrapper')) return
 
       const cwd = useCode.getState().cwd
       const terminalsNow = useTerminals.getState()

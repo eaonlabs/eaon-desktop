@@ -1,13 +1,20 @@
 import { create } from 'zustand'
-import { callSettings, type CallCrewTerminal, type CallEvent, type CallProviderId, type VoiceCallLine } from '@shared/voiceCall'
+import { callSettings, type CallEvent, type CallProviderId, type ChatCallStart, type ChatCallState, type VoiceCallLine } from '@shared/voiceCall'
 import { useApp } from '../../../state/store'
+import { askChat, replyText } from '../../../lib/askChat'
 import { openCallAudio, type CallAudio } from './callAudio'
 
 /**
  * The voice chat in progress, if any: one at a time, kept outside any
  * component so it carries on while the user moves around the app. The pill
- * (VoiceCallDock) reads this; the composer and the side panel start calls
- * and change voices through it.
+ * (VoiceCallDock) reads this for a worker, and the chat's card (call/
+ * ChatCall.tsx) for a chat; the composer, the side panel and a chat's header
+ * start calls and change voices through it.
+ *
+ * On a call from a chat, what the voice hands over is sent into the chat
+ * here (lib/askChat.ts), and its reply goes back to main for the voice to
+ * pass on; main is also kept told whether the chat is replying, for the
+ * voice's check_work.
  */
 
 export type CallPhase = 'idle' | 'starting' | 'live' | 'ending'
@@ -18,21 +25,15 @@ export interface CallTask {
   status: 'started' | 'done' | 'failed'
 }
 
-/** Who a call is with: a worker, or (from the ADE) every terminal in a project. */
-export type CallTarget = { workerId: string; cwd?: undefined; paneId?: undefined } | { cwd: string; paneId: string | null; workerId?: undefined }
+/** Who a call is with: a worker, or a chat's agent (through messages in the chat). */
+export type CallTarget = { workerId: string; chatId?: undefined } | { chatId: string; workerId?: undefined }
 
 interface CallStore {
   phase: CallPhase
   callId: string | null
   workerId: string | null
-  /** On a call from the ADE: the project whose terminals are on it. */
-  cwd: string | null
-  /** On a call from the ADE: the terminal the user was in when they rang, if any. */
-  paneId: string | null
-  /** On a call from the ADE: every terminal in the project and what it's doing. */
-  crew: CallCrewTerminal[]
-  /** On a call from the ADE: the terminal the user is talking to, by id. */
-  focus: string | null
+  /** On a call from a chat: which chat. */
+  chatId: string | null
   providerId: CallProviderId | null
   voice: string | null
   /** When the voice connected; 0 until then. */
@@ -45,10 +46,10 @@ interface CallStore {
   panel: CallPanel
   error: string | null
   /** A failed start (or a call that dropped), for where it was started from to show; the pill isn't up then. */
-  startError: { workerId: string | null; cwd: string | null; message: string; needsKey: boolean } | null
+  startError: { workerId: string | null; chatId: string | null; message: string; needsKey: boolean } | null
   start: (workerId: string) => Promise<void>
-  /** From the ADE: a call with every terminal in the project `cwd`, starting with the one the user is in. */
-  startAde: (cwd: string, paneId: string | null) => Promise<void>
+  /** From a chat: a call with its agent, through messages in the chat. */
+  startChat: (chatId: string) => Promise<void>
   end: () => Promise<void>
   toggleMute: () => void
   setPanel: (panel: CallPanel) => void
@@ -61,6 +62,10 @@ interface CallStore {
 
 let audio: CallAudio | null = null
 let unsubscribe: (() => void) | null = null
+/** On a call from a chat: stops keeping main told what the chat is doing. */
+let unwatchChat: (() => void) | null = null
+/** On a call from a chat: what the voice handed over, sent into the chat one after another. */
+let chatQueue: Promise<unknown> = Promise.resolve()
 let errorTimer: ReturnType<typeof setTimeout> | null = null
 
 /** The audio engine of the live call, for the meter and the face. */
@@ -71,8 +76,61 @@ export function callAudio(): CallAudio | null {
 function release(): void {
   unsubscribe?.()
   unsubscribe = null
+  unwatchChat?.()
+  unwatchChat = null
   audio?.close()
   audio = null
+}
+
+const clip = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text)
+
+/** What main needs to start a call from a chat: its title, its project, and the latest of it for the voice. */
+function chatStart(chatId: string): ChatCallStart | null {
+  const app = useApp.getState()
+  const chat = app.chats.find((c) => c.id === chatId)
+  if (!chat) return null
+  const project = chat.projectId ? (app.projects.find((p) => p.id === chat.projectId)?.name ?? null) : null
+  const recent = chat.messages
+    .slice(-12)
+    .map((m) => {
+      const text = replyText(m)
+      return text ? `${m.role === 'user' ? 'User' : 'Agent'}: ${clip(text, 600)}` : ''
+    })
+    .filter(Boolean)
+    .join('\n')
+  return { chatId, title: chat.title, project, recent: recent.length > 5000 ? recent.slice(-5000) : recent }
+}
+
+/**
+ * Keeps main told whether the chat is replying and what it last said, for
+ * the voice's check_work, and hangs up if the chat is deleted. The reply
+ * being written isn't sent token by token: only replies that are done.
+ */
+function watchChat(callId: string, chatId: string): () => void {
+  let sent = ''
+  let lastId: string | null = null
+  let last = ''
+  const push = (): void => {
+    const s = useApp.getState()
+    const chat = s.chats.find((c) => c.id === chatId)
+    if (!chat) {
+      void useCall.getState().end()
+      return
+    }
+    const running = s.runs[chatId] ?? null
+    const done = chat.messages.findLast((m) => m.role === 'assistant' && m.id !== running)
+    if ((done?.id ?? null) !== lastId) {
+      lastId = done?.id ?? null
+      last = clip(replyText(done), 1500)
+    }
+    const state: ChatCallState = { working: Boolean(running), last }
+    const key = `${state.working}:${lastId}`
+    if (key === sent) return
+    sent = key
+    window.api.call.chatState(callId, state)
+  }
+  push()
+  return useApp.subscribe(push)
 }
 
 /** Saves a call setting, keeping the others. */
@@ -123,8 +181,20 @@ export const useCall = create<CallStore>((set, get) => {
       case 'voice':
         set({ voice: event.voice })
         return
-      case 'crew':
-        set({ crew: event.terminals, focus: event.focus })
+      case 'chat-send': {
+        // The voice handed something over: into the chat it goes (after the reply it's writing, if any), and its reply back to the voice.
+        // One at a time, in the order the voice sent them: two at once would find the chat busy with the other.
+        const { chatId } = state
+        if (!chatId) return
+        const asked = chatQueue.then(() => askChat(chatId, event.text, { wait: true }))
+        chatQueue = asked.catch(() => undefined)
+        void asked
+          .catch((error: unknown) => ({ ok: false as const, error: error instanceof Error ? error.message : String(error) }))
+          .then((answer) => window.api.call.chatReplied(event.callId, event.taskId, answer.ok ? { ok: true, text: answer.text } : { ok: false, text: answer.error }))
+        return
+      }
+      case 'chat-stop':
+        if (state.chatId) useApp.getState().stop(state.chatId)
         return
       case 'hangup':
         // The voice said goodbye; let it finish saying so.
@@ -140,8 +210,8 @@ export const useCall = create<CallStore>((set, get) => {
             callId: null,
             error: null,
             startError:
-              state.workerId || state.cwd
-                ? { workerId: state.workerId, cwd: state.cwd, message: event.message, needsKey: /key/i.test(event.message) }
+              state.workerId || state.chatId
+                ? { workerId: state.workerId, chatId: state.chatId, message: event.message, needsKey: /key/i.test(event.message) }
                 : null
           })
           return
@@ -159,27 +229,28 @@ export const useCall = create<CallStore>((set, get) => {
     }
   }
 
-  /** Rings a worker or the ADE's terminals: the microphone first, then the voice. */
+  /** Rings a worker or a chat: the microphone first, then the voice. */
   const begin = async (target: CallTarget): Promise<void> => {
     const workerId = target.workerId ?? null
-    const cwd = target.cwd ?? null
-    const paneId = target.paneId ?? null
-    const same = (): boolean => get().workerId === workerId && get().cwd === cwd
+    const chatId = target.chatId ?? null
+    const same = (): boolean => get().workerId === workerId && get().chatId === chatId
     if (get().phase !== 'idle') {
       if (same()) return
       await get().end()
     }
     const failed = (message: string, needsKey: boolean): void => {
       release()
-      set({ phase: 'idle', startError: { workerId, cwd, message, needsKey } })
+      set({ phase: 'idle', startError: { workerId, chatId, message, needsKey } })
+    }
+    const chat = chatId ? chatStart(chatId) : null
+    if (chatId && !chat) {
+      failed('That chat is gone.', false)
+      return
     }
     set({
       phase: 'starting',
       workerId,
-      cwd,
-      paneId,
-      crew: [],
-      focus: paneId,
+      chatId,
       callId: null,
       lines: [],
       tasks: [],
@@ -203,7 +274,7 @@ export const useCall = create<CallStore>((set, get) => {
       return
     }
     unsubscribe = window.api.call.onEvent(handle)
-    const result = cwd ? await window.api.call.startAde(cwd, paneId) : await window.api.call.start(workerId!)
+    const result = chat ? await window.api.call.startChat(chat) : await window.api.call.start(workerId!)
     if (!result.ok) {
       failed(result.error, result.reason === 'no-key')
       return
@@ -214,7 +285,8 @@ export const useCall = create<CallStore>((set, get) => {
       return
     }
     callId = result.callId
-    set({ phase: 'live', callId, providerId: result.providerId, voice: result.voice, ...(result.crew ? { crew: result.crew.terminals, focus: result.crew.focus } : {}) })
+    set({ phase: 'live', callId, providerId: result.providerId, voice: result.voice })
+    if (chatId) unwatchChat = watchChat(callId, chatId)
     for (const pcm of pending.splice(0)) window.api.call.audio(callId, pcm)
   }
 
@@ -222,10 +294,7 @@ export const useCall = create<CallStore>((set, get) => {
     phase: 'idle',
     callId: null,
     workerId: null,
-    cwd: null,
-    paneId: null,
-    crew: [],
-    focus: null,
+    chatId: null,
     providerId: null,
     voice: null,
     connectedAt: 0,
@@ -238,7 +307,7 @@ export const useCall = create<CallStore>((set, get) => {
     startError: null,
 
     start: (workerId) => begin({ workerId }),
-    startAde: (cwd, paneId) => begin({ cwd, paneId }),
+    startChat: (chatId) => begin({ chatId }),
 
     end: async () => {
       const { callId, phase } = get()

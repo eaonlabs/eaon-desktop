@@ -154,6 +154,7 @@ export function useHoldToTalk(
 /** Whether focus is in a text field other than `own`: typing there isn't dictation. */
 export function typingElsewhere(own: Element | null): boolean {
   const el = document.activeElement as HTMLElement | null
-  if (!el || el === own || el.classList.contains('xterm-helper-textarea')) return false
+  // A terminal is where dictation goes, not a field of its own: xterm's input, or anything in a Ghostty pane (code/terminal/ghostty.ts).
+  if (!el || el === own || el.classList.contains('xterm-helper-textarea') || el.closest('.term-wrapper')) return false
   return el.isContentEditable || el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT'
 }

@@ -34,6 +34,12 @@ test('the pages and rows people look for are there', () => {
   assert.ok(SETTINGS_ROWS.some((row) => row.page === 'email' && row.title === 'Tell me about new mail'), 'a row on a Workers tab is on that tab’s page')
 })
 
+test('a row only macOS draws (`isMac &&`) is marked, so search elsewhere leaves it out', () => {
+  const mac = SETTINGS_ROWS.filter((row) => row.macOnly).map((row) => row.title)
+  assert.deepEqual(mac.sort(), ['Font smoothing', 'Translucent sidebar'])
+  assert.ok(SETTINGS_ROWS.some((row) => row.title === 'Reasoning slider' && !row.macOnly), 'its neighbour on every platform is not')
+})
+
 test('a title built at run time is left out rather than guessed', () => {
   assert.ok(!SETTINGS_ROWS.some((row) => row.title.includes('${')))
   assert.ok(!SETTINGS_ROWS.some((row) => /^What’s new in /.test(row.title)))

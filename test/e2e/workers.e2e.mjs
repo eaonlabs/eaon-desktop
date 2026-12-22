@@ -125,3 +125,77 @@ scenario('two workers run at the same time; stopping one leaves the other runnin
   await page.waitFor(async () => (await window.api.workers.list()).every((w) => w.status !== 'working'), { message: 'no worker left working' })
   await s.shot(page, 'bo-finished')
 })
+
+scenario('a worker’s question: answered mid-turn it reaches the agent at once, a stale one is dismissed, and an answer shows under its question', { timeout: 150_000 }, async (s) => {
+  const fake = await s.fake()
+  const app = await s.launch()
+  const page = app.page
+  await useFakeModel(page, fake)
+  fake.route((req) => {
+    if (req.worker !== 'Ada') return reply.text('Hello from chat.')
+    const last = req.lastUser
+    if (/\[Answer to "Which track\?"\] levitation/.test(last)) return reply.text('Got your answer mid-turn: levitation it is.')
+    if (/\[Answer to "Ship it today\?"\] Yes/.test(last)) return reply.text('Shipping it today then.')
+    if (/One more question/.test(last)) return req.toolResultsSinceUser === 0 ? reply.tool('ask_user', { question: 'Ship it today?', options: ['Yes', 'No'] }) : reply.text('Waiting on you.')
+    if (req.toolResultsSinceUser === 0) return reply.tool('ask_user', { question: 'Recreate the sessions, or record the screen?', options: ['Recreate them', 'Record the screen'] }, 'Two quick questions. ')
+    if (req.toolResultsSinceUser === 1) return reply.tool('ask_user', { question: 'Which track?' })
+    // Still replying, slowly: long enough to answer while the turn runs.
+    return reply.text('Working on the video meanwhile; this takes a little while to write out.', { delayMs: 1500 })
+  })
+
+  await openWorkersTab(page)
+  await page.click('[aria-label="New worker"]')
+  await page.fill('.worker-create__input[placeholder="Name your worker"]', 'Ada')
+  await page.click('.wc-btn--go', { text: 'Create' })
+  await page.waitFor(() => document.querySelector('.worker-pill__name')?.textContent?.trim() === 'Ada', { message: "the new worker's page" })
+  await page.click('.composer__input')
+  await page.type('Make the launch video')
+  await page.click('.send[aria-label="Send"]')
+
+  // Two questions while it works, each with a way to put it away.
+  await page.waitFor(() => document.querySelectorAll('.ask-card').length === 2, { message: 'two question cards', timeout: 30_000 })
+  assert.equal(await page.eval(() => document.querySelectorAll('.ask-card__dismiss[aria-label="Dismiss this question"]').length), 2)
+  await s.shot(page, 'question-cards')
+  assert.equal((await workerState(page, 'Ada')).status, 'working', 'still replying')
+
+  // Answered while the turn runs: the agent reads it at its next step, in this same turn.
+  const trackCard = '.ask-card:has(.ask-option__input[placeholder="Write an answer…"])'
+  await page.click(`${trackCard} .ask-option__input`)
+  await page.type('levitation')
+  await page.press('Enter')
+  await waitForReply(page, { text: /Got your answer mid-turn: levitation it is\./, streaming: false, timeout: 40_000 })
+  const adaCalls = fake.chats.filter((r) => r.worker === 'Ada')
+  const answered = adaCalls.find((r) => /\[Answer to "Which track\?"\] levitation/.test(r.lastUser))
+  assert.ok(answered, 'the answer reached the model')
+  assert.equal(answered.messages.filter((m) => m.role === 'user').length >= 2, true)
+  const thread = await page.eval(async () => {
+    const ada = (await window.api.workers.list()).find((w) => w.name === 'Ada')
+    return (await window.api.workers.thread(ada.id)).messages.map((m) => m.role)
+  })
+  assert.deepEqual(thread, ['user', 'assistant'], 'one turn: the answer did not wait for a turn of its own')
+  assert.ok(!(await page.eval(() => [...document.querySelectorAll('.msg--user')].some((el) => el.textContent?.includes('[Answer to')))), 'no "[Answer to …]" message')
+  await s.shot(page, 'answered-mid-turn')
+
+  // The other question no longer matters: dismissed, it goes, and nothing wakes.
+  const before = fake.chats.length
+  await page.click('.ask-card__dismiss')
+  await page.waitFor(() => document.querySelectorAll('.ask-card').length === 0, { message: 'the card to go' })
+  assert.equal((await workers(page)).find((w) => w.name === 'Ada').asks.length, 0)
+  await new Promise((r) => setTimeout(r, 1500))
+  assert.equal(fake.chats.length, before, 'a dismissal does not start a turn')
+
+  // Answered while it isn't running: it wakes, and the thread shows the answer under its question.
+  await page.click('.composer__input')
+  await page.type('One more question')
+  await page.click('.send[aria-label="Send"]')
+  await page.waitFor(() => document.querySelectorAll('.ask-card').length === 1, { message: 'the new question', timeout: 30_000 })
+  await page.waitFor(async () => (await window.api.workers.list()).find((w) => w.name === 'Ada')?.status !== 'working', { message: 'Ada to finish its turn' })
+  await page.click('.ask-option', { text: 'Yes' })
+  await waitForReply(page, { text: 'Shipping it today then.', streaming: false, timeout: 30_000 })
+  const shown = await page.eval(() => {
+    const block = [...document.querySelectorAll('.msg-answer')].at(-1)
+    return { question: block?.querySelector('.msg-answer__question')?.textContent ?? '', answer: block?.querySelector('.msg--user')?.textContent ?? '' }
+  })
+  assert.deepEqual(shown, { question: 'Ship it today?', answer: 'Yes' })
+  await s.shot(page, 'answer-under-question')
+})

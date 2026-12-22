@@ -1,4 +1,4 @@
-import { Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, memo, useMemo } from 'react'
+import { Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, memo, useMemo, type ReactNode } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import { useShallow } from 'zustand/react/shallow'
 import {
@@ -78,6 +78,7 @@ import { CHANNEL_LABEL } from '@shared/channels'
 import { answerOf, type WorkerMail } from '@shared/workers'
 import { AnswerMail } from './workers/AnswerMail'
 import { CallRecord } from './workers/call/CallRecord'
+import { ChatCallHeader, ChatCallStart } from './call/ChatCall'
 import { datedError, WorkerErrorActions } from './workers/WorkerErrorActions'
 import { fileUrl, isImagePath, isVideoPath } from '../lib/files'
 import { CLIPBOARD_FAILED, copyText } from '../lib/clipboard'
@@ -219,6 +220,8 @@ function Home(): JSX.Element {
         left={isWork ? <TemporaryLabel /> : null}
         right={
           <div className="chat-header__actions">
+            {/* A voice call from here rings a new chat; one already on carries on here as its pill (call/ChatCall.tsx). */}
+            <ChatCallStart />
             {/* A temporary chat can't be in a project: its switch is on the start page of a chat in none. */}
             {isWork && !coding && <TemporaryToggle />}
             {isWork ? <PanelToggles over /> : !browserOpen && <BrowserToggle onClick={() => toggleBrowser()} />}
@@ -361,7 +364,7 @@ function Conversation({ chat }: { chat: Chat }): JSX.Element {
     const onKey = (event: KeyboardEvent): void => {
       if (!isKey('find-chat', event)) return
       const target = event.target instanceof Element ? event.target : null
-      if (target?.closest('.browser, .term-pane, .xterm, .cm-editor, .monaco-editor, .ide')) return
+      if (target?.closest('.browser, .term-pane, .xterm, .term-wrapper, .cm-editor, .monaco-editor, .ide')) return
       if (document.querySelector('[role="dialog"][aria-modal="true"]')) return
       event.preventDefault()
       // A reader looking something up isn't following the reply any more.
@@ -540,6 +543,8 @@ function Conversation({ chat }: { chat: Chat }): JSX.Element {
         }
         right={
           <div className="chat-header__actions">
+            {/* A voice call with this chat's agent: what's said goes into the chat (call/ChatCall.tsx). */}
+            <ChatCallHeader chatId={chat.id} />
             {isWork && <PanelToggles />}
           </div>
         }

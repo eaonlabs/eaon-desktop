@@ -3,6 +3,7 @@ import { DEFAULT_WATCH_MINUTES, describeWorker, JOB_DEFAULT_HOURS, JOB_MAX_HOURS
 import { isCatastrophicCommand, isReadOnlyCommand, isRiskyCommand } from '../../agent/approvals'
 import type { AgentTool, ToolContext, ToolSource } from '../../agent/tools'
 import { HINT_MOODS, REACTIONS, type TransferWatch, type WorkersEngine } from './engine'
+import { askRef } from './runner'
 import { workerApp, workerAppsEnabled } from '@shared/workerApps'
 
 /**
@@ -433,26 +434,38 @@ export function workersToolSource(engine: WorkersEngine): ToolSource {
   const askUser: AgentTool = {
     name: 'ask_user',
     description:
-      'Ask the user something without stopping — a judgment call, a missing detail, or approval for an action you may not take alone (then pass approve_tool and approve_input: the exact call). Keep working on anything else meanwhile; the answer arrives as mail.',
+      "Ask the user something without stopping — a judgment call, a missing detail, or approval for an action you may not take alone (then pass approve_tool and approve_input: the exact call). Keep working on anything else meanwhile; the answer reaches you as soon as the user gives it, even mid-task. Or pass withdraw (a question's id) to take back one of your open questions that no longer applies.",
     inputSchema: {
       type: 'object',
       properties: {
         question: { type: 'string' },
+        withdraw: {
+          type: 'string',
+          description: "Instead of asking: the id of one of your open questions that no longer applies (the user answered it another way, told you to stop, or the plan changed). It leaves the user's screen."
+        },
         options: { type: 'array', items: { type: 'string' }, description: 'Up to 6 quick answers, shown as lettered choices' },
         multiple: { type: 'boolean', description: 'The user may pick several options ("choose all that apply")' },
         approve_tool: { type: 'string', description: 'For an approval: the name of the tool you want to call, exactly as you call it (e.g. email_send)' },
         approve_input: { type: 'object', description: 'For an approval: its exact input' },
         approve_summary: { type: 'string', description: 'For an approval: what it does, in one line' }
-      },
-      required: ['question']
+      }
     },
     mutating: false,
-    describe: (input) => str(input.question),
+    describe: (input) => (str(input.withdraw) && !str(input.question) ? 'Withdrew a question' : str(input.question)),
     run: async (input, ctx) => {
+      const withdraw = str(input.withdraw)
+      if (withdraw && !str(input.question)) {
+        try {
+          return engine.withdraw(self(ctx), withdraw)
+        } catch (error) {
+          return { text: error instanceof Error ? error.message : String(error), isError: true }
+        }
+      }
+      if (!str(input.question)) return { text: 'Ask a question (question), or take one back (withdraw: its id).', isError: true }
       const tool = str(input.approve_tool)
       const approveInput = input.approve_input && typeof input.approve_input === 'object' ? (input.approve_input as Record<string, unknown>) : null
       if (tool && !approveInput) return { text: 'An approval needs approve_input: the exact input you will call it with.', isError: true }
-      engine.ask(
+      const ask = engine.ask(
         self(ctx),
         {
           question: str(input.question),
@@ -462,9 +475,10 @@ export function workersToolSource(engine: WorkersEngine): ToolSource {
         },
         threadOf(ctx)
       )
+      const ref = askRef(ask)
       return tool
-        ? 'Asked. If the user approves, you may make exactly that call once. Carry on with other work; the answer arrives as mail.'
-        : 'Asked. Carry on with other work; the answer arrives as mail.'
+        ? `Asked (id ${ref}). If the user approves, you may make exactly that call once. Carry on with other work; the answer reaches you as soon as the user gives it.`
+        : `Asked (id ${ref}). Carry on with other work; the answer reaches you as soon as the user gives it. If it stops mattering, withdraw it (ask_user with withdraw: "${ref}").`
     }
   }
 

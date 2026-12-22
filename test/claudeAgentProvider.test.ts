@@ -8,6 +8,7 @@ import { createClaudeAgentAdapter, type ClaudeAgentDeps } from '../src/main/prov
 import { fingerprint, withCheckpoint } from '../src/main/providers/claudeAgent/history'
 import { shortName } from '../src/main/providers/claudeAgent/tools'
 import type { NeutralMessage, ToolSpec, TurnRequest } from '../src/main/providers/adapters/types'
+import { MID_TURN_NOTE } from '@shared/workers'
 
 /**
  * Claude Agent as a provider: Claude running Eaon's own agent through the
@@ -304,6 +305,28 @@ test('history keys: what survives Eaon’s rebuild of a chat, and a checkpoint f
   assert.match(withCheckpoint(live, 'next'), /^<conversation-checkpoint>[\s\S]*USER: Look at this[\s\S]*\n\nnext$/)
   assert.equal(shortName('read_file'), 'read_file')
   assert.ok(shortName('mcp:server/very-long-tool-name-'.repeat(4)).length <= 64 - 'mcp__eaon__'.length)
+})
+
+test('history keys: a message a worker read mid-turn is not a turn of the session’s own, so the session goes on', () => {
+  // As Claude's session holds the turn: the message rode on the tool's result.
+  const session: NeutralMessage[] = [
+    { role: 'user', text: '[From the user] Paint the fence red' },
+    { role: 'assistant', text: 'Looking', calls: [{ id: 'toolu_1', name: 'read_file', input: { path: '/fence.txt' } }] },
+    { role: 'tool', results: [{ id: 'toolu_1', name: 'read_file', output: `red\n\n${MID_TURN_NOTE}\n[From the user] Actually, make it blue` }] },
+    { role: 'assistant', text: 'Blue it is.', calls: [] }
+  ]
+  // As the worker's thread keeps it, rebuilt for the next turn: the message between the two parts of the reply.
+  const rebuilt: NeutralMessage[] = [
+    { role: 'user', text: '[From the user] Paint the fence red' },
+    { role: 'assistant', text: 'Looking', calls: [{ id: 'toolu_1', name: 'read_file', input: {} }] },
+    { role: 'tool', results: [{ id: 'toolu_1', name: 'read_file', output: '[shortened]' }] },
+    { role: 'user', text: `${MID_TURN_NOTE}\n[Fri, Dec 18, 1:30 PM]\n[From the user] Actually, make it blue` },
+    { role: 'assistant', text: 'Blue it is.', calls: [] }
+  ]
+  assert.deepEqual(fingerprint(rebuilt), fingerprint(session))
+  // The same words as a message of its own are still a turn of their own.
+  const typed: NeutralMessage[] = [...rebuilt.slice(0, 3), { role: 'user', text: '[From the user] Actually, make it blue' }, rebuilt[4]]
+  assert.notDeepEqual(fingerprint(typed), fingerprint(session))
 })
 
 test('Stop while Claude is answering ends the step at once, even when Claude Code never says it stopped', async () => {

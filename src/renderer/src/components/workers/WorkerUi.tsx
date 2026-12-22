@@ -64,7 +64,9 @@ import {
   type UiSeries,
   type WorkerUi
 } from '@shared/workerUi'
+import { mcpCatalogEntry } from '@shared/mcpCatalog'
 import { Markdown } from '../agent/Markdown'
+import { PluginLogo } from '../plugins/PluginLogo'
 import { Actions } from './WorkerCards'
 
 /**
@@ -82,10 +84,13 @@ export function UiCard({ input, previous, call }: { input: Record<string, unknow
   if ('error' in result) return null
   // What moved since the version before: its old value struck through.
   const ui = markChanges(result.ui, before && !('error' in before) ? before.ui : null)
+  // A header and one button (an ask for access) is a single row, the button at its end.
+  const inline = ui.blocks.length === 0 && ui.actions?.length === 1
   return (
-    <article ref={card} className="wcard wui" data-kind="ui" data-card-call={call}>
-      <CardHead ui={ui} />
+    <article ref={card} className="wcard wui" data-kind="ui" data-card-call={call} data-inline={inline || undefined}>
+      <CardHead ui={ui} end={inline ? <Actions actions={ui.actions} slot="a" /> : null} />
       <Blocks blocks={ui.blocks} slot="b" />
+      {!inline && <Actions actions={ui.actions} slot="a" />}
     </article>
   )
 }
@@ -124,16 +129,27 @@ const ICON: Record<UiIcon, IconComponent> = {
   code: Code, database: Database, cpu: Cpu, terminal: SquareTerminal, test: FlaskConical
 }
 
-/** The card's header: its icon in a disc, the title with its code beside it, and its status at the end. */
-function CardHead({ ui }: { ui: WorkerUi }): JSX.Element | null {
-  if (!ui.title && !ui.subtitle && !ui.icon && !ui.status) return null
+/**
+ * The card's header: its icon in a disc (or the logo of the app it is about,
+ * from Eaon's own set), the title with its code beside it, and its status at
+ * the end, or the card's one button when that is all it has.
+ */
+function CardHead({ ui, end }: { ui: WorkerUi; end?: JSX.Element | null }): JSX.Element | null {
+  if (!ui.title && !ui.subtitle && !ui.icon && !ui.app && !ui.status && !end) return null
   const Icon = ui.icon ? ICON[ui.icon] : null
+  const app = ui.app ? mcpCatalogEntry(ui.app) : undefined
   return (
     <header className="wui__head">
-      {Icon && (
-        <span className="wui__icon" aria-hidden="true">
-          <Icon size={17} strokeWidth={1.9} />
+      {app ? (
+        <span className="wui__logo">
+          <PluginLogo logo={app.logoAssetName} name={app.displayName} size={24} look="bare" />
         </span>
+      ) : (
+        Icon && (
+          <span className="wui__icon" aria-hidden="true">
+            <Icon size={17} strokeWidth={1.9} />
+          </span>
+        )
       )}
       <span className="wui__names">
         {ui.title && <span className="wcard__title">{ui.title}</span>}
@@ -144,6 +160,7 @@ function CardHead({ ui }: { ui: WorkerUi }): JSX.Element | null {
           {ui.status.label}
         </span>
       )}
+      {end}
     </header>
   )
 }

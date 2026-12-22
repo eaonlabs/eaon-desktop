@@ -7,6 +7,7 @@ import {
   capOutput,
   clampOutputToWindow,
   describeErrorBody,
+  errorBodyCode,
   emptyUsage,
   estimateRequestTokens,
   ProviderHttpError,
@@ -236,7 +237,7 @@ export const openaiResponsesAdapter: Adapter = guardedAdapter({
         // the loop from retrying it as if it were a transient 429.
         if (limit && response.status === 429 && !/rate_limit_exceeded/.test(lower)) throw new Error(limit)
       }
-      throw new ProviderHttpError(response.status, describeErrorBody(response.status, text), retryAfterFrom(response.headers))
+      throw new ProviderHttpError(response.status, describeErrorBody(response.status, text), retryAfterFrom(response.headers), errorBodyCode(text))
     }
     if (!response?.ok) throw new Error('The provider rejected the request.')
     if (!response.body) throw new Error('The provider returned an empty response body.')

@@ -13,6 +13,11 @@
  * surface that changes size moves to the filter for its new one, and a filter
  * nobody uses any more is removed.
  *
+ * The maps are drawn a few at a time and made into pictures off to the side,
+ * never waiting on the GPU, and kept once drawn: a page opening shows its
+ * frosted glass straight away and turns liquid a moment later (at once for
+ * sizes drawn before), rather than standing still while they are drawn.
+ *
  * A surface gets `data-liquid` (its kind) and its filter in `--liquid`; the
  * stylesheet does the rest (seeThrough.css, "liquid glass"). One inside
  * another glass surface is left as it is: a backdrop filter there sees only
@@ -82,8 +87,12 @@ const BAND_MIN = 10
 const BAND_MAX = 24
 const CURVE = 2.2
 const SAFE = 0.8
-/** Across the band the bent picture is only softened, so the lens shows; further in it is frosted, by kind, times Appearance → Glass's blur. */
-const RIM_BLUR = 2
+/**
+ * Across the band the bent picture is only softened, so the lens shows; further in it is frosted, by kind,
+ * times Appearance → Glass's blur. What floats (menus, dialogs) is read rather than looked through, and
+ * usually floats over text: its rim is softened further, or the page's words ran bent along its top edge.
+ */
+const RIM_BLUR: Record<LiquidKind, number> = { card: 2, panel: 2, control: 2, float: 6 }
 const FROST: Record<LiquidKind, number> = { card: 24, panel: 36, control: 20, float: 48 }
 /** What each look does to the frost in the middle and to the width of the lens. */
 const LOOKS: Record<LiquidLook, { frost: number; band: number }> = {
@@ -96,14 +105,85 @@ const MIN_SIDE = 20
 const MAX_SIDE = 4096
 /** Sizes are rounded to this many pixels, so a surface a pixel wider shares its neighbour's filter. */
 const STEP = 2
+/** Maps are drawn for this long at most at a time, so a page opening keeps its frames; the rest wait for the next turn. */
+const DRAW_MS = 6
+/** Drawn maps kept for shapes nothing shows any more, so a page opened again has its glass at once. */
+const KEPT = 48
+
+/** A surface's maps as pictures its filter can show (blob URLs of PNGs), and how far the bend reaches. */
+interface Drawn {
+  bend: string
+  rim: string
+  scale: number
+  /** Filters showing them now: while any are, they are kept. */
+  users: number
+}
 
 interface Lens {
   filter: SVGFilterElement
   users: number
+  maps: Drawn
+}
+
+/**
+ * Maps drawn already, by shape (size, corners, strength and how wide the
+ * lens is), least recently wanted first. Drawing a map and making a picture
+ * of it is the slow part of a surface turning to glass, so they are kept
+ * after the surfaces that wanted them have gone: a page opened again, or a
+ * window back at a size it had, has its glass at once.
+ */
+const drawnMaps = new Map<string, Drawn>()
+
+/** Lets go of the least recently wanted maps nothing shows, past `KEPT`. */
+function forgetMaps(): void {
+  for (const [shape, maps] of drawnMaps) {
+    if (drawnMaps.size <= KEPT) return
+    if (maps.users > 0) continue
+    URL.revokeObjectURL(maps.bend)
+    URL.revokeObjectURL(maps.rim)
+    drawnMaps.delete(shape)
+  }
+}
+
+/**
+ * A map as a picture, by URL. The canvas stays on the CPU and the PNG is made
+ * off to the side (toBlob), so nothing here waits on the GPU: with a canvas of
+ * the GPU's, read back with toDataURL, a page opening stood still for half a
+ * second while the GPU was busy with the glass already on screen.
+ */
+async function pictureOf(w: number, h: number, pixels: Uint8ClampedArray): Promise<string> {
+  const canvas = document.createElement('canvas')
+  canvas.width = w
+  canvas.height = h
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  if (!ctx) throw new Error('no canvas to draw a map on')
+  const image = ctx.createImageData(w, h)
+  image.data.set(pixels)
+  ctx.putImageData(image, 0, 0)
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
+  if (!blob) throw new Error('the map would not make a picture')
+  const url = URL.createObjectURL(blob)
+  // Decoded before a filter shows it, so the filter's first frame has its map rather than none.
+  const decoded = new Image()
+  decoded.src = url
+  await decoded.decode().catch(() => undefined)
+  return url
 }
 
 /** One pixel of the map: how far the picture under it comes from, as the two channels feDisplacementMap reads. */
-const channel = (offset: number, scale: number): number => Math.max(0, Math.min(255, Math.round(255 * (offset / scale + 0.5))))
+export const channel = (offset: number, scale: number): number => Math.max(0, Math.min(255, Math.round(255 * (offset / scale + 0.5))))
+
+/**
+ * The lens of a surface `w` × `h`: how wide its band is, the most it pulls
+ * (at the very edge), the scale feDisplacementMap reads its map at, and how
+ * the pull falls off going in, (1 − d / band)^curve.
+ */
+export function lensOf(w: number, h: number, strength = 1, widen = 1): { band: number; most: number; scale: number; curve: number } {
+  const wider = widen * (0.6 + 0.4 * Math.min(2, Math.max(0, strength)))
+  const band = Math.min(BAND_MAX * wider, Math.max(BAND_MIN * wider, Math.min(w, h) * BAND * wider), Math.min(w, h) / 2)
+  const most = Math.max(0.5, (SAFE * Math.min(1, strength) * band) / CURVE)
+  return { band, most, scale: most * 2, curve: CURVE }
+}
 
 /**
  * The maps of a rounded rectangle `w` × `h` with corners of `r`, for a
@@ -121,45 +201,83 @@ const channel = (offset: number, scale: number): number => Math.max(0, Math.min(
  * whole card and a red and green off the middle moved all of it.
  */
 export function glassMaps(w: number, h: number, r: number, strength = 1, widen = 1): { bend: Uint8ClampedArray; rim: Uint8ClampedArray; scale: number } {
-  const wider = widen * (0.6 + 0.4 * Math.min(2, Math.max(0, strength)))
-  const band = Math.min(BAND_MAX * wider, Math.max(BAND_MIN * wider, Math.min(w, h) * BAND * wider), Math.min(w, h) / 2)
-  const most = Math.max(0.5, (SAFE * Math.min(1, strength) * band) / CURVE)
-  const scale = most * 2
+  const { band, most, scale } = lensOf(w, h, strength, widen)
   const bend = new Uint8ClampedArray(w * h * 4)
   const rim = new Uint8ClampedArray(w * h * 4)
+  // Further in than the band (and the corners' curve) nothing moves and nothing is rim: those
+  // pixels are mid-grey and black, filled in one go, and only a strip round the edge is looked at.
+  new Uint32Array(bend.buffer).fill(STILL)
+  new Uint32Array(rim.buffer).fill(NO_RIM)
+  const strip = Math.min(Math.ceil(Math.max(band, r)) + 1, Math.ceil(w / 2), Math.ceil(h / 2))
   const innerX = w / 2 - r
   const innerY = h / 2 - r
-  for (let y = 0; y < h; y++) {
+  /** How much of the rim a point `depth` in from the edge is: 1 at the edge, 0 from the band in. */
+  const lens = (depth: number): number => (depth <= 0 ? 1 : Math.max(0, 1 - depth / band))
+  const rimOf = (t: number): number => Math.round(255 * t ** 1.2)
+  /** A pixel in a corner, where the edge curves: worked out on its own. */
+  const corner = (x: number, y: number): void => {
     const py = y + 0.5 - h / 2
     const qy = Math.abs(py) - innerY
-    for (let x = 0; x < w; x++) {
-      const px = x + 0.5 - w / 2
-      const qx = Math.abs(px) - innerX
-      // Distance in from the edge of the rounded rectangle, and the edge's outward normal.
-      const outside = Math.hypot(Math.max(qx, 0), Math.max(qy, 0))
-      const depth = -(outside + Math.min(Math.max(qx, qy), 0) - r)
-      let nx = 0
-      let ny = 0
-      if (qx > 0 && qy > 0) {
-        const length = Math.hypot(qx, qy) || 1
-        nx = (qx / length) * Math.sign(px)
-        ny = (qy / length) * Math.sign(py)
-      } else if (qx > qy) nx = Math.sign(px)
-      else ny = Math.sign(py)
-      const t = depth <= 0 ? 1 : Math.max(0, 1 - depth / band)
-      const pull = most * t ** CURVE
-      const i = (y * w + x) * 4
-      bend[i] = channel(-nx * pull, scale)
-      bend[i + 1] = channel(-ny * pull, scale)
-      bend[i + 2] = 128
-      bend[i + 3] = 255
-      const edge = Math.round(255 * t ** 1.2)
-      rim[i] = rim[i + 1] = rim[i + 2] = edge
-      rim[i + 3] = 255
+    const px = x + 0.5 - w / 2
+    const qx = Math.abs(px) - innerX
+    // Distance in from the curved edge, and the edge's outward normal.
+    const outside = Math.hypot(Math.max(qx, 0), Math.max(qy, 0))
+    const depth = -(outside + Math.min(Math.max(qx, qy), 0) - r)
+    const length = Math.hypot(qx, qy) || 1
+    const nx = (qx / length) * Math.sign(px)
+    const ny = (qy / length) * Math.sign(py)
+    const t = lens(depth)
+    const pull = most * t ** CURVE
+    const i = (y * w + x) * 4
+    bend[i] = channel(-nx * pull, scale)
+    bend[i + 1] = channel(-ny * pull, scale)
+    rim[i] = rim[i + 1] = rim[i + 2] = rimOf(t)
+  }
+  // Along a straight edge a pixel k pixels in is k + 0.5 from it, and its values depend on
+  // that alone: pulled in (toward + on the left and top, toward − on the right and bottom).
+  // Worked out once a depth, they are the very numbers working each pixel out on its own gives.
+  const plus = new Uint8ClampedArray(strip)
+  const minus = new Uint8ClampedArray(strip)
+  const rims = new Uint8ClampedArray(strip)
+  for (let k = 0; k < strip; k++) {
+    const t = lens(k + 0.5)
+    const pull = most * t ** CURVE
+    plus[k] = channel(pull, scale)
+    minus[k] = channel(-pull, scale)
+    rims[k] = rimOf(t)
+  }
+  const paint = (x: number, y: number): void => {
+    const kx = Math.min(x, w - 1 - x)
+    const ky = Math.min(y, h - 1 - y)
+    // In a corner's square the edge curves.
+    if (kx < r && ky < r) return corner(x, y)
+    const i = (y * w + x) * 4
+    // Nearer a side than the top or bottom, the pull is across; otherwise up or down. On the
+    // middle line itself, which side's pull is a tie, so it has none.
+    if (kx < ky) {
+      bend[i] = 2 * x + 1 < w ? plus[kx] : 2 * x + 1 > w ? minus[kx] : 128
+      rim[i] = rim[i + 1] = rim[i + 2] = rims[kx]
+    } else {
+      bend[i + 1] = 2 * y + 1 < h ? plus[ky] : 2 * y + 1 > h ? minus[ky] : 128
+      rim[i] = rim[i + 1] = rim[i + 2] = rims[ky]
     }
+  }
+  for (let y = 0; y < h; y++) {
+    if (y < strip || y >= h - strip) {
+      for (let x = 0; x < w; x++) paint(x, y)
+      continue
+    }
+    for (let x = 0; x < strip; x++) paint(x, y)
+    for (let x = Math.max(strip, w - strip); x < w; x++) paint(x, y)
   }
   return { bend, rim, scale }
 }
+
+/** A pixel as one number, whatever order the machine keeps a number's bytes in. */
+const pixelOf = (r: number, g: number, b: number, a: number): number => new Uint32Array(Uint8ClampedArray.of(r, g, b, a).buffer)[0]
+/** The bend map where nothing moves, and the rim map where there is no rim. */
+const STILL = pixelOf(128, 128, 128, 255)
+const NO_RIM = pixelOf(0, 0, 0, 255)
 
 /** What the page says the setting is: Appearance → Glass's blur, and liquid glass's strength and look (App.tsx sets them). */
 function readSettings(): { blur: number; strength: number; look: LiquidLook } {
@@ -185,29 +303,28 @@ export function startLiquidGlass(root: HTMLElement = document.body): () => void 
   document.body.append(svg)
 
   const lenses = new Map<string, Lens>()
+  /** The surfaces looked after, whether or not they are glass yet. */
+  const watched = new Set<HTMLElement>()
+  /** The surfaces that are glass, and their lens. */
   const glassed = new Map<HTMLElement, string>()
+  /** Surfaces waiting for their maps to be drawn: until then they keep the look they had. */
+  const waiting = new Set<HTMLElement>()
+  /** Shapes waiting to be drawn, in the order the page asked for them, and those being made into pictures. */
+  const queue = new Map<string, { w: number; h: number; r: number; strength: number; band: number }>()
+  const asked = new Set<string>()
+  /** Shapes whose maps would not draw: their surfaces stay frosted rather than ask again. */
+  const failed = new Set<string>()
   let settings = readSettings()
   let serial = 0
+  let stopped = false
 
-  const lensFor = (key: string, kind: LiquidKind, w: number, h: number, r: number): string => {
+  const lensFor = (key: string, kind: LiquidKind, maps: Drawn): string => {
     const known = lenses.get(key)
     if (known) {
       known.users++
       return known.filter.id
     }
     const look = LOOKS[settings.look]
-    const maps = glassMaps(w, h, r, settings.strength, look.band)
-    const canvas = document.createElement('canvas')
-    canvas.width = w
-    canvas.height = h
-    const ctx = canvas.getContext('2d')
-    const png = (pixels: Uint8ClampedArray): string => {
-      if (!ctx) return ''
-      const image = ctx.createImageData(w, h)
-      image.data.set(pixels)
-      ctx.putImageData(image, 0, 0)
-      return canvas.toDataURL('image/png')
-    }
     const filter = document.createElementNS(SVG_NS, 'filter')
     filter.id = `liquid-${++serial}`
     // The surface's own box: a backdrop filter is laid over the element it belongs to.
@@ -222,18 +339,27 @@ export function startLiquidGlass(root: HTMLElement = document.body): () => void 
     const merge = step('feMerge', {})
     merge.append(step('feMergeNode', { in: 'frost' }), step('feMergeNode', { in: 'rim' }))
     // The picture bent at the rim; frosted in the middle and only softened at the rim, as the rim map says.
+    //
+    // The frost is made opaque again after its blur. The filter sees nothing past the surface's own box,
+    // so the blur takes in clear from beyond its edges: a 48px frost on a menu 142px tall came out a
+    // third clear in its middle and more at its edges. Chromium lays a backdrop filter's result over
+    // the page rather than in its place, so the page showed through it sharp: the words behind a menu
+    // ran under its rows. feColorMatrix works on colour before alpha is applied, so alpha 1 keeps the
+    // average of what was inside the box, the frost a blur with no edges would give.
     filter.append(
-      step('feImage', { href: png(maps.bend), preserveAspectRatio: 'none', result: 'map' }),
-      step('feImage', { href: png(maps.rim), preserveAspectRatio: 'none', result: 'rimMap' }),
+      step('feImage', { href: maps.bend, preserveAspectRatio: 'none', result: 'map' }),
+      step('feImage', { href: maps.rim, preserveAspectRatio: 'none', result: 'rimMap' }),
       step('feDisplacementMap', { in: 'SourceGraphic', in2: 'map', scale: `${maps.scale}`, xChannelSelector: 'R', yChannelSelector: 'G', result: 'bent' }),
-      step('feGaussianBlur', { in: 'bent', stdDeviation: `${FROST[kind] * look.frost * settings.blur}`, result: 'frost' }),
-      step('feGaussianBlur', { in: 'bent', stdDeviation: `${RIM_BLUR}`, result: 'soft' }),
+      step('feGaussianBlur', { in: 'bent', stdDeviation: `${FROST[kind] * look.frost * settings.blur}`, result: 'blurred' }),
+      step('feColorMatrix', { in: 'blurred', type: 'matrix', values: '1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 0 1', result: 'frost' }),
+      step('feGaussianBlur', { in: 'bent', stdDeviation: `${RIM_BLUR[kind]}`, result: 'soft' }),
       step('feColorMatrix', { in: 'rimMap', type: 'matrix', values: '0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1 0 0 0 0', result: 'edge' }),
       step('feComposite', { in: 'soft', in2: 'edge', operator: 'in', result: 'rim' }),
       merge
     )
     defs.append(filter)
-    lenses.set(key, { filter, users: 1 })
+    maps.users++
+    lenses.set(key, { filter, users: 1, maps })
     return filter.id
   }
 
@@ -241,6 +367,7 @@ export function startLiquidGlass(root: HTMLElement = document.body): () => void 
     const lens = lenses.get(key)
     if (!lens || --lens.users > 0) return
     lens.filter.remove()
+    lens.maps.users--
     lenses.delete(key)
   }
 
@@ -248,25 +375,88 @@ export function startLiquidGlass(root: HTMLElement = document.body): () => void 
     const key = glassed.get(el)
     if (key) release(key)
     glassed.delete(el)
+    waiting.delete(el)
     el.removeAttribute('data-liquid')
     el.style.removeProperty('--liquid')
   }
 
+  /** Draws what is queued, a few milliseconds at a time; each shape's pictures are made off to the side. */
+  let drawing = 0
+  const drawSome = (): void => {
+    drawing = 0
+    const start = performance.now()
+    for (const [shape, s] of queue) {
+      if (performance.now() - start > DRAW_MS) break
+      queue.delete(shape)
+      const maps = glassMaps(s.w, s.h, s.r, s.strength, s.band)
+      void Promise.allSettled([pictureOf(s.w, s.h, maps.bend), pictureOf(s.w, s.h, maps.rim)]).then(([bend, rim]) => {
+        asked.delete(shape)
+        if (bend.status === 'fulfilled' && rim.status === 'fulfilled' && drawnMaps.has(shape)) {
+          // Drawn meanwhile for glass started again (see-through off and on): that copy stands.
+          URL.revokeObjectURL(bend.value)
+          URL.revokeObjectURL(rim.value)
+        } else if (bend.status === 'fulfilled' && rim.status === 'fulfilled') {
+          drawnMaps.set(shape, { bend: bend.value, rim: rim.value, scale: maps.scale, users: 0 })
+        } else {
+          for (const made of [bend, rim]) if (made.status === 'fulfilled') URL.revokeObjectURL(made.value)
+          failed.add(shape)
+        }
+        if (!stopped) {
+          drawn = true
+          later()
+        }
+      })
+    }
+    if (queue.size > 0) drawing = window.setTimeout(drawSome, 0)
+  }
+
+  /** The maps for a shape when they are drawn; when not, they are asked for and the surface waits. */
+  const mapsFor = (shape: string, w: number, h: number, r: number): Drawn | null => {
+    const known = drawnMaps.get(shape)
+    if (known) {
+      // Wanted again: the last to be let go.
+      drawnMaps.delete(shape)
+      drawnMaps.set(shape, known)
+      return known
+    }
+    if (!asked.has(shape) && !failed.has(shape)) {
+      asked.add(shape)
+      queue.set(shape, { w, h, r, strength: settings.strength, band: LOOKS[settings.look].band })
+      if (!drawing) drawing = window.setTimeout(drawSome, 0)
+    }
+    return null
+  }
+
   const kindOf = (el: HTMLElement): LiquidKind | null => KINDS.find((kind) => el.matches(BY_KIND[kind])) ?? null
 
-  /** Gives a surface the filter for its kind, size and the setting now, or takes it away when it has none. */
+  /**
+   * Gives a surface the filter for its kind, size and the setting now, or takes it away when it
+   * has none. A filter whose maps aren't drawn yet is asked for, and the surface keeps the look it
+   * has (frosted, or the filter of its last size, stretched) until they are.
+   */
   const fit = (el: HTMLElement): void => {
     const kind = el.isConnected ? kindOf(el) : null
     const w = Math.round(el.offsetWidth / STEP) * STEP
     const h = Math.round(el.offsetHeight / STEP) * STEP
     if (!kind || settings.strength <= 0 || w < MIN_SIDE || h < MIN_SIDE || w > MAX_SIDE || h > MAX_SIDE) {
-      if (glassed.has(el)) plain(el)
+      plain(el)
       return
     }
     const r = Math.round(Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, w / 2, h / 2))
-    const key = `${kind}:${w}x${h}r${r}:${settings.strength}:${settings.look}:${settings.blur}`
-    if (glassed.get(el) === key) return
-    const id = lensFor(key, kind, w, h, r)
+    const shape = `${w}x${h}r${r}:${settings.strength}:${LOOKS[settings.look].band}`
+    const key = `${kind}:${shape}:${settings.look}:${settings.blur}`
+    if (glassed.get(el) === key) {
+      waiting.delete(el)
+      return
+    }
+    const maps = mapsFor(shape, w, h, r)
+    if (!maps) {
+      if (!failed.has(shape)) waiting.add(el)
+      else waiting.delete(el)
+      return
+    }
+    waiting.delete(el)
+    const id = lensFor(key, kind, maps)
     const old = glassed.get(el)
     if (old) release(old)
     glassed.set(el, key)
@@ -275,34 +465,42 @@ export function startLiquidGlass(root: HTMLElement = document.body): () => void 
   }
 
   const sizes = new ResizeObserver((entries) => {
-    for (const entry of entries) fit(entry.target as HTMLElement)
+    for (const entry of entries) if (watched.has(entry.target as HTMLElement)) fit(entry.target as HTMLElement)
   })
+
+  const unwatch = (el: HTMLElement): void => {
+    watched.delete(el)
+    sizes.unobserve(el)
+    plain(el)
+  }
+
+  /** Whether glass (or glass on its way) or a frosted holder is round this element: then it stays as it is. */
+  const held = (el: HTMLElement): boolean => {
+    for (let up = el.parentElement; up; up = up.parentElement) if (glassed.has(up) || waiting.has(up)) return true
+    return Boolean(el.parentElement?.closest(HOLDING))
+  }
 
   const scan = (): void => {
     // The setting moved: every surface takes a filter for the new one.
     const now = readSettings()
     if (now.blur !== settings.blur || now.strength !== settings.strength || now.look !== settings.look) {
       settings = now
-      for (const el of [...glassed.keys()]) fit(el)
+      for (const el of [...watched]) fit(el)
     }
     const present = settings.strength > 0 ? [...root.querySelectorAll<HTMLElement>(ALL)] : []
     const keep = new Set(present)
-    for (const el of [...glassed.keys()]) {
+    for (const el of [...watched]) {
       if (keep.has(el) && el.isConnected) continue
-      sizes.unobserve(el)
-      plain(el)
+      unwatch(el)
     }
-    // In page order, so an outer surface is glass before what is inside it is looked at.
+    // In page order, so an outer surface is glass (or waiting to be) before what is inside it is looked at.
     for (const el of present) {
-      const inside = el.parentElement?.closest(HOLDING)
-      if (inside) {
-        if (glassed.has(el)) {
-          sizes.unobserve(el)
-          plain(el)
-        }
+      if (held(el)) {
+        if (watched.has(el)) unwatch(el)
         continue
       }
-      if (glassed.has(el)) continue
+      if (watched.has(el)) continue
+      watched.add(el)
       sizes.observe(el)
       fit(el)
     }
@@ -310,10 +508,17 @@ export function startLiquidGlass(root: HTMLElement = document.body): () => void 
 
   // Pages change what is on screen often (a reply streaming in, a menu opening), so the look is taken once a frame at most.
   let pending = 0
+  /** Maps came in: the surfaces waiting for them turn to glass. */
+  let drawn = false
   const later = (): void => {
     if (pending) return
     pending = requestAnimationFrame(() => {
       pending = 0
+      if (drawn) {
+        drawn = false
+        for (const el of [...waiting]) fit(el)
+        forgetMaps()
+      }
       scan()
     })
   }
@@ -326,11 +531,15 @@ export function startLiquidGlass(root: HTMLElement = document.body): () => void 
   scan()
 
   return () => {
+    stopped = true
     changes.disconnect()
     setting.disconnect()
     sizes.disconnect()
     if (pending) cancelAnimationFrame(pending)
-    for (const el of [...glassed.keys()]) plain(el)
+    if (drawing) window.clearTimeout(drawing)
+    queue.clear()
+    for (const el of [...watched]) plain(el)
+    watched.clear()
     svg.remove()
   }
 }

@@ -25,6 +25,20 @@ const katexWoff2Only = (): Plugin => ({
   }
 })
 
+/**
+ * ghostty-web carries its WebAssembly a second time, as ~560 KB of base64
+ * for its own loader. The ADE's Ghostty engine compiles the copy main hands
+ * it (code/terminal/ghostty.ts), so that one is cut from the bundle.
+ */
+const ghosttyWithoutInlineWasm = (): Plugin => ({
+  name: 'ghostty-without-inline-wasm',
+  enforce: 'pre',
+  transform(code, id) {
+    if (!id.split('?')[0].endsWith('ghostty-web/dist/ghostty-web.js')) return null
+    return code.replace(/data:application\/wasm;base64,[A-Za-z0-9+/=]+/, 'data:application/wasm;base64,')
+  }
+})
+
 export default defineConfig(({ command }) => ({
   main: {
     plugins: [externalizeDepsPlugin()],
@@ -57,6 +71,6 @@ export default defineConfig(({ command }) => ({
       }
     },
     build: { rollupOptions: { input: { index: resolve('src/renderer/index.html') } } },
-    plugins: [react(), katexWoff2Only()]
+    plugins: [react(), katexWoff2Only(), ghosttyWithoutInlineWasm()]
   }
 }))

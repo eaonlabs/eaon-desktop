@@ -1115,13 +1115,6 @@
 .provider-format {
   margin-bottom: 20px;
 }
-/* A switch of a few choices sits in an outlined tray, as on the page's fields. */
-.providers-shell .provider-format .segment {
-  padding: 2px;
-  border-radius: calc(var(--r-sm) + 2px);
-  background: var(--sunken);
-  box-shadow: inset 0 0 0 1px var(--border-soft);
-}
 
 /* With See-through: the page is one frosted acrylic pane, floating like the
    Settings list beside it and lined up with its top. The heavy blur and the

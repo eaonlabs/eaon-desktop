@@ -123,7 +123,7 @@ export function SpeechToTextDetail({ onOpenProvider }: { onOpenProvider: (id: st
             : using
               ? { tone: 'ok', title: `Dictation uses ${using}`, detail: chosen && modelLabel ? modelLabel : undefined }
               : using === null
-                ? { tone: 'idle', title: 'Nothing to dictate with yet', detail: 'Download a model below, or add an OpenAI or Groq key.' }
+                ? { tone: 'idle', title: 'Nothing to dictate with yet', detail: 'Download a model below, or add an OpenAI, Groq or xAI key.' }
                 : null
   const autoOrder = AUTO_SPEECH_PROVIDERS.map((id) => providers.find((p) => p.id === id)?.name ?? id).join(', then ')
   // Said at run time, so Settings search (shared/settingsIndex.ts) indexes the rows by their titles alone.
