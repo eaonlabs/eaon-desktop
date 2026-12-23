@@ -5,6 +5,9 @@ All notable changes to Eaon are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Added
+- Atlara added to the CLI's provider directory (Inference hosts).
+
 ## [2026.8.0] — 2026-12-21
 
 ### Added
