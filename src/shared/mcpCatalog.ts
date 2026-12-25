@@ -368,6 +368,7 @@ const ENTRIES: McpCatalogEntry[] = [
   open("microsoft-learn", "Microsoft Learn", "Microsoft and Azure documentation and code samples.", "https://learn.microsoft.com/api/mcp"),
   open("aws-knowledge", "AWS Knowledge", "AWS documentation and regional availability.", "https://knowledge-mcp.global.api.aws"),
   open("cloudflare-docs", "Cloudflare Docs", "Search Cloudflare's developer documentation.", "https://docs.mcp.cloudflare.com/mcp", "cloudflare.svg"),
+  open("health-vietnam", "Health Vietnam", "WHO Asia-Pacific clinical calculators and guides (read-only).", "https://healthvietnam.com/mcp"),
 
   // Browser sign-in, each verified to self-register and reach a login page.
   // Atlassian publishes no RFC 9728 document; discovery falls back to its origin.
@@ -502,7 +503,7 @@ export const COLOR_LOGOS: ReadonlySet<string> = new Set([
   "fireflies", "jam", "close", "prisma", "amplitude", "mixpanel", "sanity", "lucid", "buildkite", "postman",
   "klaviyo", "railway", "shortcut", "mapbox", "ramp", "box", "robinhood",
   "launchdarkly", "digitalocean", "huggingface", "granola", "semgrep", "mercury", "tradier", "tradier-paper",
-  "aws-knowledge", "microsoft-learn", "zapier", "webull", "ibkr", "honeycomb"
+  "aws-knowledge", "microsoft-learn", "zapier", "webull", "ibkr", "honeycomb", "health-vietnam"
 ]);
 
 export const MCP_CATALOG: McpCatalogEntry[] = ENTRIES.map((entry) => ({
